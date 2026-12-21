@@ -5,3 +5,17 @@ target/
 dist/
 __pycache__/
 *.pyc
+*.env
+.env*
+*.key
+*.pem
+credentials*
+*.bundle
+server/
+worlds/
+rx_*/
+plugins/
+cache/
+libraries/
+versions/
+crash-reports/

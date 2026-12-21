@@ -1,0 +1,32 @@
+PASS 69 assertions; 1000 match lifecycles
+Core only 256 simulated members / 8 arenas | p50 0.002 ms, p95 0.012 ms, p99 0.023 ms (includes occasional match reconstruction)
+PASS FRACTURE 463 assertions; 12 card pool; deterministic drafts; three phases; core atomic owner and fallback cases
+......
+----------------------------------------------------------------------
+Ran 6 tests in 0.004s
+
+OK
+1.8.8: COMPILE PASS; jar integrity PASS; 79356 bytes
+1.9.4: COMPILE PASS; jar integrity PASS; 79356 bytes
+1.10.2: COMPILE PASS; jar integrity PASS; 79356 bytes
+1.11.2: COMPILE PASS; jar integrity PASS; 79356 bytes
+1.12.2: COMPILE PASS; jar integrity PASS; 79356 bytes
+1.13.2: COMPILE PASS; jar integrity PASS; 79369 bytes
+1.14.4: COMPILE PASS; jar integrity PASS; 79370 bytes
+1.15.2: COMPILE PASS; jar integrity PASS; 79370 bytes
+1.16.5: COMPILE PASS; jar integrity PASS; 79370 bytes
+1.17.1: COMPILE PASS; jar integrity PASS; 79370 bytes
+1.18.2: COMPILE PASS; jar integrity PASS; 79370 bytes
+1.19.4: COMPILE PASS; jar integrity PASS; 79369 bytes
+1.20.4: COMPILE PASS; jar integrity PASS; 79369 bytes
+1.20.6: COMPILE PASS; jar integrity PASS; 79369 bytes
+1.21.1: COMPILE PASS; jar integrity PASS; 79368 bytes
+1.21.4: COMPILE PASS; jar integrity PASS; 79368 bytes
+1.21.11: COMPILE PASS; jar integrity PASS; 79368 bytes
+26.1: COMPILE PASS; jar integrity PASS; 79369 bytes
+26.1.2: COMPILE PASS; jar integrity PASS; 79369 bytes
+26.2: COMPILE PASS; jar integrity PASS; 79369 bytes
+26.3: COMPILE PASS; jar integrity PASS; 79369 bytes
+26.4.1: COMPILE PASS; jar integrity PASS; 79369 bytes
+
+Compile/core/pack tests only; runtime evidence is documented separately in docs/QA-V02.md.

@@ -1,0 +1,72 @@
+
+=== NEXO 0.1: clientes ===
+PASS original inventories [ 3, 5 ]
+PASS joined/start kits (17.5, 121, 40.5) (-16.5, 121, -39.5)
+PASS virtual shop purchase 32 64
+PLACEMENT UNCONFIRMED wait condition timeout
+PASS restored originals to both clients
+BASELINE PASS without placement
+
+=== FRACTURE 0.2: clientes ===
+FQA_A [NEXO] Nueva seleccion de poder: usa la estrella o /rx draft antes de 35 s
+FQA_B [NEXO] Nueva seleccion de poder: usa la estrella o /rx draft antes de 35 s
+FQA_A [NEXO] Poder activo: Hoja vibrante
+PASS live Java draft GUI and selection
+FQA_A QA_PLACE_PASS
+PASS real server BlockPlaceEvent journaling via QA harness
+FQA_B [NEXO] FASE FRACTURE · Puentes abiertos; traslado habilitado
+FQA_A [NEXO] FASE FRACTURE · Puentes abiertos; traslado habilitado
+FQA_A QA_GLASS_40
+PASS 40 dynamic bridge blocks created
+FQA_A QA_TOUCH_CARRIED
+PASS carry via Bukkit interaction
+FQA_A QA_TOUCH_RELOCATING
+FQA_A QA_STATE_STABLE_1
+PASS anchored at alternate authorized socket
+FQA_B QA_TOUCH_CARRIED
+FQA_B QA_STATE_STABLE_0
+PASS carry timeout fallback
+FQA_A [NEXO] Nueva seleccion de poder: usa la estrella o /rx draft antes de 35 s
+FQA_B [NEXO] Nueva seleccion de poder: usa la estrella o /rx draft antes de 35 s
+FQA_A [NEXO] Nueva seleccion de poder: usa la estrella o /rx draft antes de 35 s
+FQA_B [NEXO] Nueva seleccion de poder: usa la estrella o /rx draft antes de 35 s
+FQA_B [NEXO] FASE COLLAPSE · Puentes cerrados; nexos sin reaparicion
+FQA_A [NEXO] FASE COLLAPSE · Puentes cerrados; nexos sin reaparicion
+FQA_A QA_GLASS_0
+FQA_A QA_STATE_DESTROYED_1
+PASS collapse, core destroyed and bridges removed
+PASS original inventories restored
+FRACTURE PASS
+
+=== FRACTURE 0.2: servidor ===
+[23:02:18 INFO]: [NEXO] Arena lista: /rx join fracture
+[23:02:18 INFO]: [NEXO] Validacion correcta.
+[23:02:24 INFO]: [RECODEX] fracture equipo 1 null -> STABLE socket 1
+[23:02:24 INFO]: [RECODEX] fracture equipo 2 null -> STABLE socket 1
+[23:02:24 INFO]: [RECODEX_BedWars] Inicio fracture modo FRACTURE seed -1128924482521027580
+[23:02:50 INFO]: [RECODEX] fracture equipo 1 STABLE -> CARRIED socket 1
+[23:02:50 WARN]: FQA_A moved too quickly! -20.0,-1.0,-1.0
+[23:02:50 WARN]: FQA_A moved too quickly! -20.0,-1.0,-1.0
+[23:02:51 INFO]: [RECODEX] fracture equipo 1 CARRIED -> RELOCATING socket 1
+[23:02:51 INFO]: [RECODEX] fracture equipo 1 RELOCATING -> STABLE socket 2
+[23:02:52 INFO]: [RECODEX] fracture equipo 2 STABLE -> CARRIED socket 1
+[23:02:59 INFO]: [RECODEX] fracture equipo 2 CARRIED -> STABLE socket 1
+[23:03:50 INFO]: [RECODEX] fracture equipo 1 STABLE -> DESTROYED socket 2
+[23:03:50 INFO]: [RECODEX] fracture equipo 2 STABLE -> DESTROYED socket 1
+[23:03:55 INFO]: [RECODEX_QA_Local] QA_PASS_RESET GEOMETRY
+
+=== CRASH: servidor antes ===
+[23:05:32 INFO]: [RECODEX_QA_Local] QA_PLACE_PASS
+[23:05:32 INFO]: [RECODEX] fracture equipo 1 STABLE -> CARRIED socket 1
+[23:05:32 INFO]: [RECODEX_QA_Local] QA_TOUCH_CARRIED
+[23:05:32 INFO]: Saved the game
+
+=== CRASH: servidor despues ===
+[23:05:39 INFO]: [RECODEX_BedWars] RECODEX FRACTURE 0.2 alpha; 2 arenas. API base 1.8.8; compatibilidad runtime no certificada.
+[23:05:40 INFO]: [RECODEX_QA_Local] QA_PASS_RESET GEOMETRY
+[23:05:40 INFO]: [Not Secure] [Server] QA_WOOL_RESET
+
+=== CRASH: clientes recuperados ===
+CQA_B [NEXO] Inventario original recuperado
+CQA_A [NEXO] Inventario original recuperado
+PASS crash recovery original inventories
