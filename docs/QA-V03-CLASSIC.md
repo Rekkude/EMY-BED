@@ -45,3 +45,11 @@ Para repetir en Purpur, publicar una arena nueva con /bed studio classic currenc
 Paper durante la partida, lectura puntual: TPS 1 min 19.88. MSPT 5 s promedio/mínimo/máximo 1.5/0.6/33.5. La ventana de un minuto incluyó un máximo de 747.5 ms durante la ventana que abarcó arranque y preparación del mundo. Estas lecturas de un host no constituyen una comparación de rendimiento ni un ensayo multiarena.
 
 La prueba de cámara cubrió paquetes y desplazamiento, sin inspección gráfica. La de sonido verificó recepción de paquetes, sin escucha humana. Sigue pendiente validar la captura y aplicación de plantillas en Arena Studio 2.0, recuperación tras caída, reconexión representativa, carga multiarena y un cliente gráfico.
+
+## Defensa híbrida y cierre de partida
+
+Candidato 03def862e38dc728415851dbbf4a496299b1c467. JAR 1.21.4 SHA-256: 6395405cefc9c88026f4aa0990ce813b43380965ca97525fddb55a1a005e4c24. Volvieron a pasar las 11 suites y las verificaciones de los JAR para 1.8.8 y 1.21.4.
+
+En Purpur 2416, ejecutar node classic_beds.cjs --hybrid con Probe, sobre la arena realbeds. Seguir las dos líneas CONSOLE impresas por el script. Los intentos iniciales de colocación junto a y encima de la cama expiraron. En el sondeo junto a la cama, el evento de interacción llegaba con el soporte denegado, sin evento de colocación. Tras permitir el uso normal de los soportes pasivos al colocar lana, el cliente puso un bloque manual junto a la cama y Smart Defense completó los siete restantes. Se descontaron ocho lanas en total. Los dos clientes volvieron a verificar protección propia, destrucción del par enemigo, victoria y restauración de inventarios. En el servidor, /bed studio validate realbeds aprobó tras el reset, el journal desapareció y no quedaron snapshots. La colocación directamente encima de la cama queda fuera de este resultado.
+
+Comprobaciones pendientes para certificar una release: recorrido humano, reconexión, caída abrupta, ensayo de carga multiarena y matriz operativa fuera de 1.21.4.

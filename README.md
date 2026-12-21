@@ -6,6 +6,10 @@ Motor de partidas de combate por islas: protege tu nexo, disputa el relevo y eli
 ## Estado honesto
 **Alpha para servidor de prueba.** El motor y las 22 compilaciones se han probado. Se arrancó Purpur 1.21.4 con clientes automatizados para pruebas específicas (ver docs/QA-V02.md). No es prueba de jugabilidad humana, de todos los clientes/objetos ni de carga representativa. No instalar en una red pública ni sobre mundos o inventarios únicos. Usa un servidor aislado con copias de seguridad.
 
+## EMY-BED v0.3 en desarrollo
+
+En Paper o Purpur 1.21.4, `/bed studio classic demo 2` genera una arena original con camas reales, recursos físicos y Smart Defense. Los jugadores entran con `/bed jugar demo`. Sigue la [guía de CLASSIC](docs/QUICKSTART-PLAYABLE.md) para iniciar una partida y el [registro de QA](docs/QA-V03-CLASSIC.md) para ver qué se verificó en servidor.
+
 ## FRACTURE: prueba rápida v0.2
 1. Recomendada: Purpur 1.21.4 + Java 21 y JAR `MC-1.21.4` de la v0.2, **solo uno**.
 2. `/rx studio fracture fractura`: crea y publica un mapa simétrico de dos equipos con dos sockets por equipo, dos puentes dinámicos (40 bloques en total) y zona central con salto/gravedad alterados.
@@ -61,7 +65,7 @@ El paquete incluye región, POI, entidades, level.dat y marcadores; no incluye d
 | FRACTURE | 9 min | Núcleo móvil, tres fases, 12 cartas, 3 niveles y colapso a 7 min |
 | EVOLUTION | 15 min | Relevo, pulsos, tres evoluciones, puente fase, colapso a 13 min |
 | BLITZ | 6 min | Mismas mecánicas con colapso a 4 min |
-| CLASSIC | 15 min | Nexos, crédito por base y centro, tienda básica, sin pulsos/evoluciones/puente fase |
+| CLASSIC | 15 min | Camas de dos bloques, recursos físicos y Smart Defense en arenas nuevas. Las arenas anteriores conservan balizas y créditos |
 
 ### Mecánicas originales
 - **Relevo central disputable**: a 4 bloques, un solo equipo gana ingresos; si hay varios equipos presentes, se interrumpe la captura.
