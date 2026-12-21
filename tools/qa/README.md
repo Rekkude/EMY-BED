@@ -26,3 +26,9 @@ Añadir `inner-regen-test: true` al YAML de `breathqa` en BLITZ, con el servidor
 La prueba habilita ambas opciones en la misma arena. Inner Regen desactiva allí la regeneración natural por saciedad y por dificultad pacífica, y conserva las fuentes existentes de curación de combate. El primer pulso cuesta 2 puntos de hambre al cumplir 3 s; los siguientes llegan cada 2 s. Iniciar un rescate válido sustituye la concentración activa. El enfriamiento empieza al terminar o cancelar la concentración.
 
 Para probar el reinicio ordenado con un jugador todavía derribado, ejecutar el runner con `--restart`. Esta variante detiene e inicia otra vez solo el laboratorio en localhost:25579 y comprueba el inventario original y la entrada a una partida nueva.
+
+### SmartShop
+
+Entrar a la base y ejecutar `/bed tienda`. Clic izquierdo compra un lote, Mayús + clic izquierdo compra cuatro, y clic derecho marca o retira el favorito. Las categorías y favoritos se guardan por UUID. El cofre de reabastecimiento repite el último producto comprado en la partida. Los lotes se cobran y entregan completos o se rechazan.
+
+Para repetir la prueba, usar Purpur 1.21.4 build 2416 en el laboratorio de recuperación localhost:25579, con `endgame2` en CLASSIC físico y `breathqa` en BLITZ. Instalar Probe y el JAR actualizados, copiar `smart_shop.cjs` a `build/client-qa` y ejecutar `python tools/qa/run_smart_shop.py`. Reinicia el laboratorio entre modos para comprobar persistencia. `--mode classic` o `--mode blitz` ejecuta solo uno.

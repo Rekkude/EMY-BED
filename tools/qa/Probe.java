@@ -7,6 +7,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.*;
 import org.bukkit.event.block.*;
 import org.bukkit.event.player.*;
+import org.bukkit.event.inventory.*;
 import org.bukkit.event.entity.*;
 import org.bukkit.inventory.*;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -63,6 +64,48 @@ public final class Probe extends JavaPlugin implements Listener {
             }
             Player p=Bukkit.getPlayerExact(args[1]);Match m=match(p);Match.Member member=m.member(p.getUniqueId());int team=member.team,sign=team==0?1:-1;
             switch(args[0]){
+                case "shop":{
+                    if(!java.util.Arrays.asList("rx_endgame2","rx_breathqa").contains(p.getWorld().getName())
+                            ||m.state()!=Match.State.LIVE)throw new IllegalArgumentException("SmartShop fixture only");
+                    PlayerInventory inv=p.getInventory();
+                    String action=args[2];
+                    if("spam".equals(action)||"double".equals(action)){
+                        InventoryView view=p.getOpenInventory();
+                        if(view.getTopInventory().getHolder()==null||view.getTopInventory().getSize()!=27)
+                            throw new IllegalStateException("Open the SmartShop first");
+                        for(int i=0;i<("spam".equals(action)?5:1);i++){
+                            ClickType click="spam".equals(action)?ClickType.LEFT:ClickType.DOUBLE_CLICK;
+                            InventoryClickEvent event=new InventoryClickEvent(view,InventoryType.SlotType.CONTAINER,10,
+                                    click,click==ClickType.LEFT?InventoryAction.PICKUP_ALL:InventoryAction.COLLECT_TO_CURSOR);
+                            Bukkit.getPluginManager().callEvent(event);
+                            if(!event.isCancelled())throw new AssertionError("Uncancelled shop click");
+                        }
+                    }else if("indicators".equals(action)){
+                        java.util.List<String> lore=p.getOpenInventory().getTopInventory().getItem(10).getItemMeta().getLore();
+                        if(!lore.get(0).contains("Suficiente")
+                                ||!lore.get(1).contains("bulk".equals(args[3])?"Suficiente":"Insuficiente"))
+                            throw new AssertionError("SmartShop resource indicator mismatch: "+lore);
+                    }else if("credits".equals(action)){
+                        reply(p,"SHOP_CREDITS_"+member.credits());
+                        break;
+                    }else{
+                        inv.clear();
+                        Object a=arena(p);
+                        Field spawn=a.getClass().getDeclaredField("spawn");
+                        spawn.setAccessible(true);
+                        Location loc=((Location[])spawn.get(a))[team];
+                        Location site=loc.clone().add(loc.getX()>0?-7:7,0,0);
+                        if(p.getLocation().distanceSquared(site)>.01)tp(p,site);
+                        if("full".equals(action)||"merge".equals(action)||"exact".equals(action)){
+                            for(int slot=0;slot<36;slot++)inv.setItem(slot,new ItemStack(Material.COBBLESTONE,64));
+                            inv.setItem(0,new ItemStack(Material.IRON_INGOT,"exact".equals(action)?4:5));
+                            if("merge".equals(action))inv.setItem(1,new ItemStack(Material.WHITE_WOOL,32));
+                        }else if("funded".equals(action)){
+                            inv.setItem(0,new ItemStack(Material.IRON_INGOT,24));
+                        }
+                    }
+                    reply(p,"SHOP_"+action.toUpperCase(java.util.Locale.ROOT));
+                    break;}
                 case "breath":{
                     if(!p.getWorld().getName().equals("rx_breathqa")||m.mode()!=Match.Mode.BLITZ)
                         throw new IllegalArgumentException("Last Breath fixture only");

@@ -141,3 +141,9 @@ Probe ejercitó la ruta legacy con PlayerToggleSneakEvent en Purpur. Al soltar S
 Pasaron las 11 suites y la compilación e integridad de los JAR 1.8.8 y 1.21.4. No se repitió Endgame a 15 minutos. [Guía humana de cinco escenarios](PRUEBA-HUMANA-BLITZ.md).
 
 Captura final del JAR bf9d88a en el laboratorio: QA_PASS_RESCUE_REGEN_OVERLAP, QA_PASS_LAST_BREATH (2961 ms), QA_PASS_REGEN_CLEANUP y QA_PASS_INNER_REGEN. SHA-256 1.21.4: a7a5b52763622e5ef1d7f874bfbe8b2a26800eb33f29f2c1deaf407d0b066b02.
+
+### SmartShop (e9e73ac)
+
+Purpur 1.21.4 build 2416 con clientes de protocolo y Probe. CLASSIC verificó compra directa, lote x4, reabastecimiento, indicadores de fondos, entrega en pila existente y reutilización del hueco que libera el pago. Inventario sin espacio y fondos insuficientes no cobraron ni entregaron. Un doble clic de inventario no compró; cinco intentos en el mismo tick con 24 lingotes solo entregaron un lote y cobraron 4. La ventana siguió abierta al cambiar de categoría.
+
+Tras reiniciar Purpur en BLITZ, reaparecieron Favoritos y el producto marcado. Una compra debitó exactamente 6 créditos y entregó 32 bloques. Al reconectar se descartó el stock de partida y no reapareció la ventana. Reproducción en [tools/qa/README.md](../tools/qa/README.md). Pasaron las 11 suites y compilación 1.8.8/1.21.4. El runtime 1.8.8 y la prueba humana quedan pendientes.
