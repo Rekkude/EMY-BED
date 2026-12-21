@@ -12,6 +12,7 @@ final class Arena {
     final World world;
     final File file;
     final Location[] spawn, anchor, generator;
+    final ClassicBed[] beds;
     Location relay;
     int capacity=2, radius=80, floor=95;
     Match.Mode mode=Match.Mode.EVOLUTION;
@@ -28,7 +29,7 @@ final class Arena {
     long finishAt=-1;
     Arena(String id,World world,File file,int teams){
         this.id=id;this.world=world;this.file=file;
-        spawn=new Location[teams];anchor=new Location[teams];generator=new Location[teams];
+        spawn=new Location[teams];anchor=new Location[teams];generator=new Location[teams];beds=new ClassicBed[teams];
     }
     void resetMatch(){match=new Match(spawn.length,capacity,mode,new Random().nextLong());finishAt=-1;resetting=false;shield.clear();lastDefenseAttack.clear();temporary.clear();phaseCooldown.clear();}
     String validate(){
@@ -38,7 +39,10 @@ final class Arena {
         for(int i=0;i<spawn.length;i++){
             if(spawn[i]==null||anchor[i]==null||generator[i]==null)return "Faltan marcadores del equipo "+(i+1);
             if(!valid(spawn[i])||!valid(generator[i]))return "Punto inseguro del equipo "+(i+1);
-            if(!inside(anchor[i])||!anchor[i].getBlock().getType().isSolid()||!cores.add(new Cell(anchor[i])))return "Nexo invalido o duplicado: "+(i+1);
+            ClassicBed bed=mode==Match.Mode.CLASSIC?beds[i]:null;
+            if(bed!=null){
+                if(!bed.validSite(this)||!bed.matches()||!cores.add(new Cell(bed.foot))||!cores.add(new Cell(bed.head)))return "Cama invalida o duplicada: "+(i+1);
+            }else if(!inside(anchor[i])||!anchor[i].getBlock().getType().isSolid()||!cores.add(new Cell(anchor[i])))return "Nexo invalido o duplicado: "+(i+1);
             if(spawn[i].distanceSquared(anchor[i])>196||spawn[i].distanceSquared(relay)<64)return "Distancias invalidas: "+(i+1);
             for(int j=0;j<i;j++)if(spawn[i].distanceSquared(spawn[j])<100)return "Bases demasiado juntas";
         }
@@ -48,10 +52,26 @@ final class Arena {
     private double relayX(){return relay==null?0:relay.getX();}
     private double relayZ(){return relay==null?0:relay.getZ();}
     private boolean valid(Location l){return inside(l)&&l.getBlock().getType()==Material.AIR&&l.clone().add(0,1,0).getBlock().getType()==Material.AIR&&l.clone().add(0,-1,0).getBlock().getType().isSolid();}
-    int anchorAt(Block b){for(int i=0;i<anchor.length;i++)if(anchor[i]!=null&&new Cell(anchor[i]).equals(new Cell(b)))return i;return -1;}
+    boolean restoreBeds(){
+        if(mode!=Match.Mode.CLASSIC)return false;
+        boolean repaired=false;
+        for(ClassicBed bed:beds){
+            if(bed==null)continue;
+            if(!bed.validSite(this))throw new IllegalStateException("Cama fuera de limites o sin suelo");
+            repaired|=bed.restore();
+        }
+        return repaired;
+    }
+    boolean bedSpace(Cell cell){
+        if(mode!=Match.Mode.CLASSIC)return false;
+        for(ClassicBed bed:beds)if(bed!=null&&(cell.equals(new Cell(bed.foot))||cell.equals(new Cell(bed.head))))return true;
+        return false;
+    }
+    int anchorAt(Block b){for(int i=0;i<anchor.length;i++)if(anchor[i]!=null&&(new Cell(anchor[i]).equals(new Cell(b))||mode==Match.Mode.CLASSIC&&beds[i]!=null&&beds[i].head.equals(b)))return i;return -1;}
     void save() throws IOException{
         YamlConfiguration y=new YamlConfiguration();y.set("schema",1);y.set("teams",spawn.length);y.set("capacity",capacity);y.set("radius",radius);y.set("floor",floor);y.set("mode",mode.name());y.set("published",published);
         put(y,"relay",relay);for(int i=0;i<spawn.length;i++){put(y,"team."+i+".spawn",spawn[i]);put(y,"team."+i+".anchor",anchor[i]);put(y,"team."+i+".generator",generator[i]);}
+        for(int i=0;i<beds.length;i++)if(beds[i]!=null)y.set("team."+i+".bed",beds[i].descriptor());
         if(geometry!=null)geometry.save(y);
         y.save(file);
     }
@@ -63,6 +83,7 @@ final class Arena {
         if(a.capacity<1||a.capacity>4||a.radius<16||a.radius>256)throw new IOException("limites invalidos");
         a.mode=Match.Mode.valueOf(y.getString("mode","EVOLUTION"));a.published=y.getBoolean("published");a.relay=get(y,"relay",w);
         for(int i=0;i<n;i++){a.spawn[i]=get(y,"team."+i+".spawn",w);a.anchor[i]=get(y,"team."+i+".anchor",w);a.generator[i]=get(y,"team."+i+".generator",w);}
+        for(int i=0;i<n;i++)if(y.contains("team."+i+".bed"))a.beds[i]=ClassicBed.parse(a.anchor[i],y.getString("team."+i+".bed"));
         if(y.contains("fracture"))a.geometry=FractureMap.load(a,y);
         a.resetMatch();return a;
     }

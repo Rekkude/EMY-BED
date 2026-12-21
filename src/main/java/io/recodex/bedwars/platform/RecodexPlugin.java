@@ -48,7 +48,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(fs!=null)for(File f:fs){
             String id=f.getName().substring(0,f.getName().length()-4);
             if(arenas.size()>=maxArenas)break;
-            try{World w=Studio.open(id,false);Arena a=Arena.load(id,w,f);register(a);Journal.recover(a);if(a.mode==Match.Mode.FRACTURE){if(a.geometry==null)throw new IOException("Falta geometria");a.geometry.restore(a);}if(a.mode==Match.Mode.FRACTURE)a.world.save();if(a.published&&a.validate()!=null){a.published=false;getLogger().warning(id+": "+a.validate());}}
+            try{World w=Studio.open(id,false);Arena a=Arena.load(id,w,f);register(a);Journal.recover(a);if(a.published&&a.restoreBeds())a.world.save();if(a.mode==Match.Mode.FRACTURE){if(a.geometry==null)throw new IOException("Falta geometria");a.geometry.restore(a);}if(a.mode==Match.Mode.FRACTURE)a.world.save();if(a.published&&a.validate()!=null){a.published=false;getLogger().warning(id+": "+a.validate());}}
             catch(Exception ex){getLogger().severe("Arena "+id+" no disponible: "+ex.getMessage());Arena a=arenas.get(id);if(a!=null)a.published=false;}
         }
         getServer().getPluginManager().registerEvents(this,this);getCommand("rx").setTabCompleter(this);
@@ -60,7 +60,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         getServer().getScheduler().cancelTasks(this);
         if(studioSessions!=null)for(Player p:Bukkit.getOnlinePlayers())studioSessions.release(p.getUniqueId());
         for(UUID id:new ArrayList<>(players.keySet())){Player p=Bukkit.getPlayer(id);if(p!=null)leave(p);}
-        for(Arena a:arenas.values())try{CarrierFeedback.clear(a);Journal.recover(a);if(a.mode==Match.Mode.FRACTURE&&a.geometry!=null)a.geometry.restore(a);if(a.mode==Match.Mode.FRACTURE)a.world.save();}catch(Exception e){getLogger().severe("Journal retenido "+a.id+": "+e.getMessage());}
+        for(Arena a:arenas.values())try{CarrierFeedback.clear(a);Journal.recover(a);if(a.published&&a.restoreBeds())a.world.save();if(a.mode==Match.Mode.FRACTURE&&a.geometry!=null)a.geometry.restore(a);if(a.mode==Match.Mode.FRACTURE)a.world.save();}catch(Exception e){getLogger().severe("Journal retenido "+a.id+": "+e.getMessage());}
     }
     private void register(Arena a){arenas.put(a.id,a);worlds.put(a.world,a);}
     private static void msg(CommandSender s,String m){s.sendMessage(PREFIX+m);}
@@ -101,21 +101,22 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     }
     private Arena required(String id){Arena a=arenas.get(id.toLowerCase(Locale.ROOT));if(a==null)throw new IllegalArgumentException("Arena inexistente");return a;}
     private void studio(CommandSender s,String[] args)throws Exception{
-        if(args.length<2){msg(s,"Studio: fracture <id> | quick/create/import <id> <2-8 equipos>, edit/exit/wizard/validate/publish/unpublish <id>, mark <id> <spawn|anchor|generator|relay> [equipo], options <id> <modo> <capacidad> <radio> <suelo>, start <id>");return;}
+        if(args.length<2){msg(s,"Studio: fracture <id> | classic/quick/create/import <id> <2-8 equipos>, edit/exit/wizard/validate/publish/unpublish <id>, mark <id> <spawn|anchor|generator|relay> [equipo], options <id> <modo> <capacidad> <radio> <suelo>, start <id>");return;}
         String op=args[1].toLowerCase(Locale.ROOT);
         if(args.length<3)throw new IllegalArgumentException("Indica ID");
         String id=args[2].toLowerCase(Locale.ROOT);
-        if(op.equals("create")||op.equals("quick")||op.equals("import")||op.equals("fracture")){
+        if(op.equals("create")||op.equals("quick")||op.equals("import")||op.equals("fracture")||op.equals("classic")){
             if(args.length!=(op.equals("fracture")?3:4))throw new IllegalArgumentException("/rx studio "+op+" <id> <2-8>");
             if(!Studio.idValid(id)||arenas.containsKey(id)||arenas.size()>=maxArenas)throw new IllegalArgumentException("ID ocupado/invalido o limite de arenas");
+            if(op.equals("classic")&&!ClassicBed.supported())throw new IllegalArgumentException("Camas reales requieren Bukkit con BlockData");
             int n=op.equals("fracture")?2:Integer.parseInt(args[3]);if(n<2||n>8)throw new IllegalArgumentException("2-8 equipos");
             File f=new File(arenaDir,id+".yml");if(f.exists())throw new IllegalArgumentException("Ya existe la configuracion");
             World w=Studio.open(id,!op.equals("import"));
-            Arena a=new Arena(id,w,f,n);if(op.equals("fracture"))a.mode=Match.Mode.FRACTURE;a.resetMatch();register(a);
+            Arena a=new Arena(id,w,f,n);if(op.equals("fracture"))a.mode=Match.Mode.FRACTURE;if(op.equals("classic"))a.mode=Match.Mode.CLASSIC;a.resetMatch();register(a);
             if(!op.equals("import"))Studio.generate(a,id.hashCode());
             else {a.floor=0;a.radius=128;}
             a.save();
-            if(op.equals("quick")||op.equals("fracture")){
+            if(op.equals("quick")||op.equals("fracture")||op.equals("classic")){
                 String err=a.validate();if(err!=null)throw new IllegalArgumentException(err);a.published=true;
             }
             a.save();msg(s,a.published?"Arena lista: /rx join "+id:"Borrador "+id+" creado. /rx studio edit "+id+" y wizard "+id);return;
@@ -153,8 +154,11 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                     if(args.length!=5)throw new IllegalArgumentException("Indica numero de equipo");
                     int t=Integer.parseInt(args[4])-1;if(t<0||t>=a.spawn.length)throw new IllegalArgumentException("Equipo invalido");
                     if(type.equals("spawn"))a.spawn[t]=l;else if(type.equals("generator"))a.generator[t]=l;else if(type.equals("anchor")){
-                        Block b=p.getTargetBlock((Set<Material>)null,6);if(b==null||!b.getType().isSolid())throw new IllegalArgumentException("Mira un bloque solido a menos de 6 bloques");
-                        a.anchor[t]=b.getLocation();
+                        Block b=p.getTargetBlock((Set<Material>)null,6);
+                        ClassicBed bed=a.mode==Match.Mode.CLASSIC&&b!=null?ClassicBed.detect(b):null;
+                        if(b==null||bed==null&&!b.getType().isSolid())throw new IllegalArgumentException("Mira un bloque solido o una cama completa a menos de 6 bloques");
+                        a.beds[t]=bed;
+                        a.anchor[t]=bed==null?b.getLocation():bed.foot.getLocation();
                     }else throw new IllegalArgumentException("Marcador invalido");
                 }
                 a.save();msg(s,"Marcador guardado");break;}
@@ -222,7 +226,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         boolean underAttack=(ticks-a.lastDefenseAttack.getOrDefault(m.team,-100L))<10;
         Material wool=bridge();
         io.recodex.bedwars.platform.studio.Vec3i foot=new io.recodex.bedwars.platform.studio.Vec3i(anchor.getBlockX(),anchor.getBlockY(),anchor.getBlockZ());
-        io.recodex.bedwars.platform.defense.SmartDefense.Facing facing=io.recodex.bedwars.platform.defense.SmartDefense.Facing.NORTH;
+        io.recodex.bedwars.platform.defense.SmartDefense.Facing facing=a.beds[m.team]==null?io.recodex.bedwars.platform.defense.SmartDefense.Facing.NORTH:a.beds[m.team].facing;
         List<io.recodex.bedwars.platform.studio.Vec3i> shell=io.recodex.bedwars.platform.defense.SmartDefense.classicShell(foot,facing);
         Set<io.recodex.bedwars.platform.studio.Vec3i> occupied=new HashSet<>();
         for(io.recodex.bedwars.platform.studio.Vec3i v:shell){if(a.world.getBlockAt(v.x,v.y,v.z).getType()!=Material.AIR)occupied.add(v);}
@@ -239,7 +243,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             if(!a.inside(b.getLocation())||b.getType()!=Material.AIR||a.placed.size()>=maxPlaced)continue;
             if(a.world.getNearbyEntities(center,.5,.5,.5).stream().anyMatch(ent->ent instanceof LivingEntity))continue;
             Arena.Cell cell=new Arena.Cell(b);
-            if(a.geometry!=null&&a.geometry.reserved(cell))continue;
+            if(a.bedSpace(cell)||a.geometry!=null&&a.geometry.reserved(cell))continue;
             try{if(a.placed.add(cell))Journal.record(a,cell);}catch(IOException ex){a.placed.remove(cell);break;}
             b.setType(wool,false);placed++;
         }
@@ -313,7 +317,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             Map.Entry<Arena,Iterator<Arena.Cell>> job=jobs.next();Arena a=job.getKey();Iterator<Arena.Cell> blocks=job.getValue();
             try{
                 while(blocks.hasNext()&&budget-->0&&System.nanoTime()<deadline)blocks.next().block(a.world).setType(Material.AIR,false);
-                if(!blocks.hasNext()){if(a.mode==Match.Mode.FRACTURE&&a.geometry!=null)a.geometry.restore(a);Journal.finish(a);a.resetMatch();jobs.remove();break;}
+                if(!blocks.hasNext()){a.restoreBeds();if(a.mode==Match.Mode.FRACTURE&&a.geometry!=null)a.geometry.restore(a);Journal.finish(a);a.resetMatch();jobs.remove();break;}
             }catch(Exception e){a.published=false;getLogger().severe("Bloqueo por restauracion: "+a.id+" "+e.getMessage());jobs.remove();break;}
         }
         if(resets.isEmpty()){resetTask.cancel();resetTask=null;}
@@ -346,14 +350,14 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         Arena a=worlds.get(e.getBlock().getWorld());if(a==null||editor(e.getPlayer(),a))return;
         if(!live(e.getPlayer(),a)||!a.inside(e.getBlock().getLocation())||e.getBlockReplacedState().getType()!=Material.AIR||e.getBlock().getType()!=bridge()||a.placed.size()>=maxPlaced){e.setCancelled(true);return;}
         Arena.Cell cell=new Arena.Cell(e.getBlock());
-        if(a.geometry!=null&&a.geometry.reserved(cell)){e.setCancelled(true);return;}
+        if(a.bedSpace(cell)||a.geometry!=null&&a.geometry.reserved(cell)){e.setCancelled(true);return;}
         try{if(a.placed.add(cell))Journal.record(a,cell);}catch(IOException ex){a.placed.remove(cell);e.setCancelled(true);msg(e.getPlayer(),"Colocacion bloqueada: error de journal");}
     }
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true) public void blockBreak(BlockBreakEvent e){
         Arena a=worlds.get(e.getBlock().getWorld());if(a==null||editor(e.getPlayer(),a))return;
         e.setCancelled(true);Player p=e.getPlayer();if(!live(p,a))return;
         if(a.geometry!=null&&a.match.fracture()!=null){int socket=a.geometry.socket(new Arena.Cell(e.getBlock()));if(socket>=0){attackCore(p,a,socket);return;}}
-        int t=a.anchorAt(e.getBlock());if(t>=0){if(a.match.destroy(p.getUniqueId(),t)){for(Match.Member m:a.match.members()){Player pl=Bukkit.getPlayer(m.id);if(pl!=null)playCue(pl,io.recodex.bedwars.platform.audio.SoundCue.BED_DESTROYED);}broadcast(a,"Nexo del equipo "+(t+1)+" destruido por "+p.getName());}else msg(p,"Nexo propio, inactivo o ya destruido");return;}
+        int t=a.anchorAt(e.getBlock());if(t>=0){if(a.match.destroy(p.getUniqueId(),t)){if(a.mode==Match.Mode.CLASSIC&&a.beds[t]!=null)a.beds[t].remove();for(Match.Member m:a.match.members()){Player pl=Bukkit.getPlayer(m.id);if(pl!=null)playCue(pl,io.recodex.bedwars.platform.audio.SoundCue.BED_DESTROYED);}broadcast(a,"Nexo del equipo "+(t+1)+" destruido por "+p.getName());}else msg(p,"Nexo propio, inactivo o ya destruido");return;}
         Arena.Cell cell=new Arena.Cell(e.getBlock());
         if(a.placed.contains(cell)&&(e.getBlock().getType()==bridge()||a.temporary.containsKey(cell))){
             Match.Member breaker=a.match.member(p.getUniqueId());
@@ -388,6 +392,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     @EventHandler(ignoreCancelled=true) public void pickup(PlayerPickupItemEvent e){if(arena(e.getPlayer())!=null)e.setCancelled(true);}
     @EventHandler public void interact(PlayerInteractEvent e){
         Player p=e.getPlayer();Arena a=worlds.get(p.getWorld());if(a==null||editor(p,a))return;
+        if(e.getAction()==Action.RIGHT_CLICK_BLOCK&&e.getClickedBlock()!=null&&a.bedSpace(new Arena.Cell(e.getClickedBlock()))){e.setCancelled(true);return;}
         if(e.getAction()==Action.PHYSICAL){e.setCancelled(true);return;}
         if(e.isCancelled()&&e.getAction()!=Action.RIGHT_CLICK_AIR)return;
         if(live(p,a)&&a.match.fracture()!=null){
