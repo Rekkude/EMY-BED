@@ -78,6 +78,7 @@ final class Studio {
             int mx=(int)Math.round(Math.cos(angle)*23),mz=(int)Math.round(Math.sin(angle)*23);
             island(w,mx,y-1,mz,3,baseTheme,trimTheme);
             w.getBlockAt(mx,y,mz).setType(Material.GLOWSTONE);
+            if(a.physicalEconomy)a.diamonds[i]=new Location(w,mx+.5,y+1,mz+.5);
         }
         a.floor=98;a.radius=64;w.setSpawnLocation(0,y+1,0);
         if(a.mode==io.recodex.bedwars.core.Match.Mode.FRACTURE){

@@ -13,6 +13,9 @@ final class Arena {
     final File file;
     final Location[] spawn, anchor, generator;
     final ClassicBed[] beds;
+    final Location[] diamonds;
+    boolean physicalEconomy;
+    ClassicEconomy economy;
     Location relay;
     int capacity=2, radius=80, floor=95;
     Match.Mode mode=Match.Mode.EVOLUTION;
@@ -29,15 +32,18 @@ final class Arena {
     long finishAt=-1;
     Arena(String id,World world,File file,int teams){
         this.id=id;this.world=world;this.file=file;
-        spawn=new Location[teams];anchor=new Location[teams];generator=new Location[teams];beds=new ClassicBed[teams];
+        spawn=new Location[teams];anchor=new Location[teams];generator=new Location[teams];beds=new ClassicBed[teams];diamonds=new Location[teams];
     }
-    void resetMatch(){match=new Match(spawn.length,capacity,mode,new Random().nextLong());finishAt=-1;resetting=false;shield.clear();lastDefenseAttack.clear();temporary.clear();phaseCooldown.clear();}
+    boolean physical(){return mode==Match.Mode.CLASSIC&&physicalEconomy;}
+    void clearEconomy(){if(economy!=null)economy.clear();economy=null;}
+    void resetMatch(){clearEconomy();match=new Match(spawn.length,capacity,mode,new Random().nextLong());finishAt=-1;resetting=false;shield.clear();lastDefenseAttack.clear();temporary.clear();phaseCooldown.clear();}
     String validate(){
         if(relay==null)return "Falta relevo central";
         if(!valid(relay))return "Relevo fuera de limites o sin suelo";
         Set<Cell> cores=new HashSet<>();
         for(int i=0;i<spawn.length;i++){
             if(spawn[i]==null||anchor[i]==null||generator[i]==null)return "Faltan marcadores del equipo "+(i+1);
+            if(physical()&&(beds[i]==null||!valid(diamonds[i])))return "Economia CLASSIC: falta cama o marcador de diamantes seguro para equipo "+(i+1);
             if(!valid(spawn[i])||!valid(generator[i]))return "Punto inseguro del equipo "+(i+1);
             ClassicBed bed=mode==Match.Mode.CLASSIC?beds[i]:null;
             if(bed!=null){
@@ -72,6 +78,8 @@ final class Arena {
         YamlConfiguration y=new YamlConfiguration();y.set("schema",1);y.set("teams",spawn.length);y.set("capacity",capacity);y.set("radius",radius);y.set("floor",floor);y.set("mode",mode.name());y.set("published",published);
         put(y,"relay",relay);for(int i=0;i<spawn.length;i++){put(y,"team."+i+".spawn",spawn[i]);put(y,"team."+i+".anchor",anchor[i]);put(y,"team."+i+".generator",generator[i]);}
         for(int i=0;i<beds.length;i++)if(beds[i]!=null)y.set("team."+i+".bed",beds[i].descriptor());
+        y.set("physical-economy",physicalEconomy);
+        for(int i=0;i<diamonds.length;i++)put(y,"team."+i+".diamonds",diamonds[i]);
         if(geometry!=null)geometry.save(y);
         y.save(file);
     }
@@ -84,6 +92,8 @@ final class Arena {
         a.mode=Match.Mode.valueOf(y.getString("mode","EVOLUTION"));a.published=y.getBoolean("published");a.relay=get(y,"relay",w);
         for(int i=0;i<n;i++){a.spawn[i]=get(y,"team."+i+".spawn",w);a.anchor[i]=get(y,"team."+i+".anchor",w);a.generator[i]=get(y,"team."+i+".generator",w);}
         for(int i=0;i<n;i++)if(y.contains("team."+i+".bed"))a.beds[i]=ClassicBed.parse(a.anchor[i],y.getString("team."+i+".bed"));
+        a.physicalEconomy=y.getBoolean("physical-economy");
+        for(int i=0;i<n;i++)a.diamonds[i]=get(y,"team."+i+".diamonds",w);
         if(y.contains("fracture"))a.geometry=FractureMap.load(a,y);
         a.resetMatch();return a;
     }
