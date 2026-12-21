@@ -8,7 +8,58 @@ public final class CoreTest {
     static void check(boolean value,String label){tests++;if(!value)throw new AssertionError(label);}
     static UUID id(int i){return new UUID(3,i);}
     static Match two(Match.Mode mode,long seed){Match g=new Match(2,1,mode,seed);g.join(id(1));g.join(id(2));return g;}
+    static Match rescueFixture(Match.Mode mode,boolean enabled){
+        Match match=new Match(2,2,mode,42,enabled);
+        for(int i=1;i<=4;i++)match.join(id(i));
+        match.start();
+        match.destroy(id(2),0);
+        return match;
+    }
+    static void lastBreath(){
+        Match m=rescueFixture(Match.Mode.BLITZ,true);
+        check(m.defeat(id(2),id(1),1,true,false)==Match.Defeat.RESPAWN,"bed intact");
+        check(m.defeat(id(1),id(2),10,true,false)==Match.Defeat.DOWNED,"first knockdown");
+        check(m.member(id(2)).kills()==0,"knockdown grants no duplicate kill reward");
+        check(m.member(id(1)).alive()&&!m.member(id(1)).active(),"downed state");
+        check(!m.spend(id(1),1)&&!m.destroy(id(1),1),"downed cannot spend or destroy");
+        check(!m.beginRescue(id(2),id(1),11),"enemy cannot rescue");
+        check(m.beginRescue(id(3),id(1),11)&&!m.beginRescue(id(3),id(1),12),"one channel");
+        check(!m.completeRescue(id(1),70),"no early rescue");
+        m.interruptRescue(id(3));
+        check(!m.completeRescue(id(1),71),"interrupted rescue");
+        check(m.beginRescue(id(3),id(1),72)&&m.completeRescue(id(1),132),"rescue after 60 ticks");
+        check(!m.completeRescue(id(1),133)&&m.member(id(1)).active(),"rescue consumed once");
+        check(m.defeat(id(1),id(2),140,true,false)==Match.Defeat.ELIMINATED,"second death final");
+        Match simultaneous=rescueFixture(Match.Mode.BLITZ,true);
+        simultaneous.defeat(id(1),id(2),10,true,false);
+        check(simultaneous.defeat(id(3),id(2),10,true,false)==Match.Defeat.ELIMINATED
+                &&!simultaneous.member(id(1)).alive()&&simultaneous.winner()==1,"same tick loss resolves entire team");
+        Match disconnected=rescueFixture(Match.Mode.BLITZ,true);
+        disconnected.defeat(id(1),id(2),10,true,false);
+        disconnected.beginRescue(id(3),id(1),11);
+        disconnected.leave(id(3));
+        check(!disconnected.member(id(1)).alive()&&disconnected.winner()==1,"last helper disconnect");
+        Match expired=rescueFixture(Match.Mode.BLITZ,true);
+        expired.defeat(id(1),id(2),10,true,false);
+        expired.expireDowned(309);
+        check(expired.member(id(1)).downed()&&!expired.beginRescue(id(3),id(1),309),"rescue cannot outlive deadline");
+        expired.expireDowned(310);
+        check(!expired.member(id(1)).alive(),"downed expires at 300 ticks");
+        Match finisher=rescueFixture(Match.Mode.BLITZ,true);
+        finisher.defeat(id(1),id(2),10,true,false);
+        check(finisher.defeat(id(1),id(2),10,true,false)==Match.Defeat.ELIMINATED,"downed can take a second hit");
+        Match fall=rescueFixture(Match.Mode.BLITZ,true);
+        check(fall.defeat(id(1),null,10,true,true)==Match.Defeat.ELIMINATED,"void is final");
+        check(fall.defeat(id(2),null,10,true,true)==Match.Defeat.ELIMINATED,"void bypasses intact bed");
+        check(rescueFixture(Match.Mode.CLASSIC,true).defeat(id(1),id(2),10,true,false)
+                ==Match.Defeat.ELIMINATED,"classic always off");
+        check(rescueFixture(Match.Mode.BLITZ,false).defeat(id(1),id(2),10,true,false)
+                ==Match.Defeat.ELIMINATED,"opt in required");
+        check(rescueFixture(Match.Mode.BLITZ,true).defeat(id(1),id(2),10,false,false)
+                ==Match.Defeat.ELIMINATED,"physical bed required");
+    }
     public static void main(String[] args) {
+        lastBreath();
         Match g=new Match(2,2,Match.Mode.EVOLUTION,42);
         check(g.state()==Match.State.WAITING,"waiting");
         check(g.join(id(1)),"join");check(!g.join(id(1)),"duplicate");check(g.join(id(2)),"join2");
