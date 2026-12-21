@@ -323,7 +323,21 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         catch(Exception e){getLogger().warning("Snapshot de "+p.getUniqueId()+" preservado: "+e.getMessage());p.kickPlayer("RECODEX: tu sesion requiere recuperacion. Contacta a un administrador.");}
         finally{internal.remove(p.getUniqueId());}
     }
-    private void startPlayers(Arena a){if(a.physical())a.economy=new ClassicEconomy(a);syncGeometry(a);getLogger().info("Inicio "+a.id+" modo "+a.mode+" seed "+a.match.seed());for(Match.Member m:a.match.members()){Player p=Bukkit.getPlayer(m.id);if(p!=null){kit(p,a,m);playCue(p,io.recodex.bedwars.platform.audio.SoundCue.MATCH_START);if(a.mode==Match.Mode.CLASSIC)MatchFeedback.action(p,"Protege tu cama");msg(p,"Protege tu nexo, conquista el relevo y elige tu evolucion. /bed tienda");}}}
+    private void startPlayers(Arena a){
+        if(a.physical())a.economy=new ClassicEconomy(a);
+        syncGeometry(a);
+        getLogger().info("Inicio "+a.id+" modo "+a.mode+" seed "+a.match.seed());
+        for(Match.Member m:a.match.members()){
+            Player p=Bukkit.getPlayer(m.id);
+            if(p==null)continue;
+            kit(p,a,m);
+            playCue(p,io.recodex.bedwars.platform.audio.SoundCue.MATCH_START);
+            if(a.mode==Match.Mode.CLASSIC)MatchFeedback.action(p,"Protege tu cama");
+            msg(p,"Protege tu nexo, conquista el relevo y elige tu evolucion. /bed tienda");
+            if(a.lastBreath())msg(p,"Last Breath: tras perder la cama, haz clic derecho en un compañero derribado y quédate quieto 3 s.");
+            if(a.innerRegen())msg(p,"Inner Regen: mantén Shift sin moverte. Tras 3 s, cada pulso cura un corazón y cuesta 2 puntos de hambre.");
+        }
+    }
     private void kit(Player p,Arena a,Match.Member m){
         Sessions.clear(p);p.getInventory().addItem(new ItemStack(Material.STONE_SWORD),new ItemStack(bridge(),a.match.card(m.id,PowerDraft.Card.TINKER)?48:32));
         p.getInventory().setChestplate(new ItemStack(Material.LEATHER_CHESTPLATE));
@@ -530,7 +544,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 p.closeInventory();
                 p.setHealth(1.0);
                 p.setNoDamageTicks(0);
-                msg(p,"Derribado durante 15 s. Un compañero puede rescatarte.");
+                msg(p,"Derribado durante 15 s. Un compañero puede rescatarte con clic derecho.");
                 break;
             case ELIMINATED:
                 a.downedPlayers.remove(p.getUniqueId());
@@ -610,6 +624,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             if(!session.state.active())continue;
             Player player=Bukkit.getPlayer(entry.getKey());
             if(player==null||arena(player)!=a||!live(player,a)||!session.sneaking
+                    ||(!modernRegenInput&&!player.isSneaking())
                     ||!a.inside(player.getLocation())||a.match.rescuing(entry.getKey())
                     ||player.getLocation().distanceSquared(session.origin)>1e-8){
                 session.state.cancel(abilityTick);
