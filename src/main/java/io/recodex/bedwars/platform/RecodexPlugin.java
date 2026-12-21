@@ -35,6 +35,9 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private org.bukkit.scheduler.BukkitTask resetTask;
     private io.recodex.bedwars.platform.studio.EditorSession.Registry studioSessions;
     private io.recodex.bedwars.platform.studio.StudioCommandRouter studioRouter;
+    private final Map<UUID,io.recodex.bedwars.platform.audio.SoundDirector> soundDirectors=new HashMap<>();
+    private final Map<String,Long> lastDefenseAttack=new HashMap<>();
+    private final ExperienceService experience=new ExperienceService();
     private static final String PREFIX=ChatColor.DARK_AQUA+"[NEXO] "+ChatColor.RESET;
     @Override public void onEnable(){
         saveDefaultConfig();nativeDraft=new FloodgatePresenter(this);maxArenas=Math.max(1,Math.min(64,getConfig().getInt("max-arenas",16)));maxPlaced=Math.max(100,Math.min(40000,getConfig().getInt("max-placed-blocks",10000)));
@@ -65,10 +68,10 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private Arena arena(Player p){return players.get(p.getUniqueId());}
     private boolean editor(Player p,Arena a){return p!=null&&a!=null&&!a.published&&!a.resetting&&a.match.members().isEmpty()&&p.hasPermission("recodex.bedwars.admin");}
     @Override public boolean onCommand(CommandSender s,Command c,String label,String[] args){
-        if(args.length==0||args[0].equalsIgnoreCase("help")){msg(s,"/rx list | join <arena> | leave | shop | draft [1-3] | status | stats | studio");return true;}
+        if(args.length==0||args[0].equalsIgnoreCase("help")||args[0].equalsIgnoreCase("ayuda")){msg(s,"/bed lista | jugar <arena> | salir | tienda | defensa | poder [1-3] | estado | stats | studio");return true;}
         String sub=args[0].toLowerCase(Locale.ROOT);
         try{
-            if(sub.equals("list")){for(Arena a:arenas.values())if(a.published)msg(s,a.id+" · "+a.mode+" · "+a.match.state()+" · "+a.match.members().size()+"/"+(a.capacity*a.spawn.length));return true;}
+            if(sub.equals("list")||sub.equals("lista")){for(Arena a:arenas.values())if(a.published)msg(s,a.id+" · "+a.mode+" · "+a.match.state()+" · "+a.match.members().size()+"/"+(a.capacity*a.spawn.length));return true;}
             if(sub.equals("studio")){if(!s.hasPermission("recodex.bedwars.admin"))throw new IllegalArgumentException("Sin permiso");studio(s,args);return true;}
             if(sub.equals("studio2")){
                 if(!s.hasPermission("recodex.bedwars.admin"))throw new IllegalArgumentException("Sin permiso");
@@ -82,15 +85,16 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             if(!(s instanceof Player))throw new IllegalArgumentException("Solo jugadores");
             Player p=(Player)s;if(!p.hasPermission("recodex.bedwars.play"))throw new IllegalArgumentException("Sin permiso");
             switch(sub){
-                case "join": if(args.length!=2)throw new IllegalArgumentException("/rx join <arena>");join(p,required(args[1]));break;
-                case "leave": leave(p);break;
-                case "shop": {Arena a=arena(p);if(a==null||!canShop(p,a))throw new IllegalArgumentException("Tienda disponible en tu base durante la partida");shop(p,a);break;}
-                case "draft":{
+                case "join": case "jugar": if(args.length!=2)throw new IllegalArgumentException("/bed jugar <arena>");join(p,required(args[1]));break;
+                case "leave": case "salir": leave(p);break;
+                case "shop": case "tienda": {Arena a=arena(p);if(a==null||!canShop(p,a))throw new IllegalArgumentException("Tienda disponible en tu base durante la partida");shop(p,a);break;}
+                case "draft": case "poder":{
                     Arena a=arena(p);if(!live(p,a)||a.match.fracture()==null)throw new IllegalArgumentException("Draft solo en FRACTURE");
                     PowerDraft.Offer o=a.match.fracture().offer(p.getUniqueId(),a.match.seconds());if(o==null)throw new IllegalArgumentException("No hay carta pendiente");
                     if(args.length==2)selectDraft(p,a,a.match,o.round,Integer.parseInt(args[1])-1);else openDraft(p,a,o);break;}
                 case "stats": msg(p,results==null?"Resultados no disponibles":results.describe(p.getUniqueId()));break;
-                case "status": {Arena a=arena(p);if(a==null)msg(p,"Sin partida");else{msg(p,a.id+" · "+a.match.state()+" · "+a.match.flux()+" · "+a.match.seconds()+"s");if(a.match.fracture()!=null){Match.Member m=a.match.member(p.getUniqueId());LivingCore core=a.match.fracture().core(m.team);msg(p,"Fase "+a.match.fracture().phase()+" · Nexo "+core.state()+" "+core.integrity()+"/"+core.maxIntegrity()+" · Socket "+(core.socket()+1)+" · Nivel "+a.match.fracture().level(m.team));}}break;}
+                case "defensa": case "defense": {Arena a=arena(p);if(!live(p,a))throw new IllegalArgumentException("Defensa disponible durante la partida");autoDefend(p,a);break;}
+                case "status": case "estado": {Arena a=arena(p);if(a==null)msg(p,"Sin partida");else{msg(p,a.id+" · "+a.match.state()+" · "+a.match.flux()+" · "+a.match.seconds()+"s");if(a.match.fracture()!=null){Match.Member m=a.match.member(p.getUniqueId());LivingCore core=a.match.fracture().core(m.team);msg(p,"Fase "+a.match.fracture().phase()+" · Nexo "+core.state()+" "+core.integrity()+"/"+core.maxIntegrity()+" · Socket "+(core.socket()+1)+" · Nivel "+a.match.fracture().level(m.team));}}break;}
                 default: throw new IllegalArgumentException("Comando desconocido. /rx help");
             }
         }catch(Exception e){msg(s,ChatColor.RED+String.valueOf(e.getMessage()));getLogger().fine("Comando: "+e);}
@@ -196,7 +200,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         catch(Exception e){getLogger().warning("Snapshot de "+p.getUniqueId()+" preservado: "+e.getMessage());p.kickPlayer("RECODEX: tu sesion requiere recuperacion. Contacta a un administrador.");}
         finally{internal.remove(p.getUniqueId());}
     }
-    private void startPlayers(Arena a){syncGeometry(a);getLogger().info("Inicio "+a.id+" modo "+a.mode+" seed "+a.match.seed());for(Match.Member m:a.match.members()){Player p=Bukkit.getPlayer(m.id);if(p!=null){kit(p,a,m);msg(p,"Protege tu nexo, conquista el relevo y elige tu evolucion. /rx shop");}}}
+    private void startPlayers(Arena a){syncGeometry(a);getLogger().info("Inicio "+a.id+" modo "+a.mode+" seed "+a.match.seed());for(Match.Member m:a.match.members()){Player p=Bukkit.getPlayer(m.id);if(p!=null){kit(p,a,m);playCue(p,io.recodex.bedwars.platform.audio.SoundCue.MATCH_START);msg(p,"Protege tu nexo, conquista el relevo y elige tu evolucion. /bed tienda");}}}
     private void kit(Player p,Arena a,Match.Member m){
         Sessions.clear(p);p.getInventory().addItem(new ItemStack(Material.STONE_SWORD),new ItemStack(bridge(),a.match.card(m.id,PowerDraft.Card.TINKER)?48:32));
         p.getInventory().setChestplate(new ItemStack(Material.LEATHER_CHESTPLATE));
@@ -204,6 +208,49 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         teleport(p,spawnAt(a,m));a.shield.put(m.id,ticks+3);
     }
     private Material bridge(){return Studio.material("WHITE_WOOL","WOOL");}
+    private void playCue(Player p,io.recodex.bedwars.platform.audio.SoundCue cue){
+        io.recodex.bedwars.platform.audio.SoundDirector dir=soundDirectors.computeIfAbsent(p.getUniqueId(),k->new io.recodex.bedwars.platform.audio.SoundDirector(io.recodex.bedwars.platform.audio.SoundDirector.Profile.NORMAL));
+        if(!dir.allow(cue,System.currentTimeMillis()))return;
+        Sound s=null;try{s=Sound.valueOf(cue.modernKey);}catch(IllegalArgumentException e){try{s=Sound.valueOf(cue.legacyKey);}catch(IllegalArgumentException ignored){}}
+        if(s!=null)p.playSound(p.getLocation(),s,dir.effectiveVolume(cue),cue.pitch);
+    }
+    private void autoDefend(Player p,Arena a){
+        if(a.mode!=Match.Mode.CLASSIC){playCue(p,io.recodex.bedwars.platform.audio.SoundCue.SHOP_DENY);msg(p,"Smart Defense solo esta habilitado en modo CLASSIC en esta version");return;}
+        Match.Member m=a.match.member(p.getUniqueId());if(m==null||!p.getWorld().equals(a.world))return;
+        Location anchor=a.anchor[m.team];if(anchor==null)return;
+        if(p.getLocation().distanceSquared(anchor)>144){playCue(p,io.recodex.bedwars.platform.audio.SoundCue.SHOP_DENY);msg(p,"Acercate a tu cama/nexo (max 12 bloques) para usar Smart Defense");return;}
+        boolean bedAlive=a.match.team(m.team).anchor();
+        boolean underAttack=(ticks-lastDefenseAttack.getOrDefault(a.id+":"+m.team,-100L))<10;
+        Material wool=bridge();
+        io.recodex.bedwars.platform.studio.Vec3i foot=new io.recodex.bedwars.platform.studio.Vec3i(anchor.getBlockX(),anchor.getBlockY(),anchor.getBlockZ());
+        io.recodex.bedwars.platform.defense.SmartDefense.Facing facing=io.recodex.bedwars.platform.defense.SmartDefense.Facing.NORTH;
+        List<io.recodex.bedwars.platform.studio.Vec3i> shell=io.recodex.bedwars.platform.defense.SmartDefense.classicShell(foot,facing);
+        Set<io.recodex.bedwars.platform.studio.Vec3i> occupied=new HashSet<>();
+        for(io.recodex.bedwars.platform.studio.Vec3i v:shell){if(a.world.getBlockAt(v.x,v.y,v.z).getType()!=Material.AIR)occupied.add(v);}
+        int have=0;for(ItemStack it:p.getInventory().getContents())if(it!=null&&it.getType()==wool)have+=it.getAmount();
+        io.recodex.bedwars.platform.defense.SmartDefense.BuildPlan plan=io.recodex.bedwars.platform.defense.SmartDefense.planClassic(foot,facing,occupied,bedAlive,underAttack,have);
+        if(!plan.executable()){playCue(p,io.recodex.bedwars.platform.audio.SoundCue.SHOP_DENY);msg(p,plan.blockedReason==null?"Defensa completa ("+plan.alreadyProtected+"/8)":"No disponible: "+plan.blockedReason);return;}
+        // Reserve materials BEFORE mutating the world.
+        int toReserve=plan.reservedMaterials;
+        for(ItemStack it:p.getInventory().getContents()){if(toReserve<=0)break;if(it!=null&&it.getType()==wool){int take=Math.min(toReserve,it.getAmount());it.setAmount(it.getAmount()-take);toReserve-=take;}}
+        int placed=0;
+        for(io.recodex.bedwars.platform.studio.Vec3i v:plan.missing){
+            Block b=a.world.getBlockAt(v.x,v.y,v.z);
+            Location center=new Location(a.world,v.x+.5,v.y+.5,v.z+.5);
+            if(!a.inside(b.getLocation())||b.getType()!=Material.AIR||a.placed.size()>=maxPlaced)continue;
+            if(a.world.getNearbyEntities(center,.5,.5,.5).stream().anyMatch(ent->ent instanceof LivingEntity))continue;
+            Arena.Cell cell=new Arena.Cell(b);
+            if(a.geometry!=null&&a.geometry.reserved(cell))continue;
+            try{if(a.placed.add(cell))Journal.record(a,cell);}catch(IOException ex){a.placed.remove(cell);break;}
+            b.setType(wool,false);placed++;
+        }
+        // Refund any reserved wool that could not be placed.
+        int refund=plan.reservedMaterials-placed;
+        if(refund>0)p.getInventory().addItem(new ItemStack(wool,refund));
+        int total=plan.alreadyProtected+placed;
+        playCue(p,total>=8?io.recodex.bedwars.platform.audio.SoundCue.DEFENSE_COMPLETE:(placed>0?io.recodex.bedwars.platform.audio.SoundCue.DEFENSE_PLACE:io.recodex.bedwars.platform.audio.SoundCue.SHOP_DENY));
+        msg(p,total>=8?"Defensa completa: "+placed+" colocados (8/8)":"Defensa parcial: "+placed+" colocados ("+total+"/8)");
+    }
     private boolean live(Player p,Arena a){Match.Member m=a==null?null:a.match.member(p.getUniqueId());return m!=null&&m.alive()&&a.match.state()==Match.State.LIVE;}
     private boolean canShop(Player p,Arena a){if(!live(p,a)||!p.getWorld().equals(a.world))return false;Match.Member m=a.match.member(p.getUniqueId());return p.getLocation().distanceSquared(a.spawn[m.team])<=64||a.match.fracture()!=null&&a.geometry!=null&&p.getLocation().distanceSquared(spawnAt(a,m))<=64;}
     private void update(){
@@ -234,13 +281,17 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(a.match.flux()!=oldFlux)broadcast(a,"Pulso: "+a.match.flux()+" · "+fluxInfo(a.match.flux()));
         if(!expired&&a.match.anchorsExpired())broadcast(a,"COLAPSO: todos los nexos pierden su poder de reaparicion.");
         if(a.match.state()==Match.State.FINISHED){
-            if(a.finishAt<0){a.finishAt=ticks+7;if(results!=null)try{results.record(a.match);}catch(IOException ex){getLogger().warning("Resultado no guardado: "+ex.getMessage());}broadcast(a,a.match.winner()<0?"Fin sin ganador":"Victoria del equipo "+(a.match.winner()+1));}
+            if(a.finishAt<0){
+                a.finishAt=ticks+7;if(results!=null)try{results.record(a.match);}catch(IOException ex){getLogger().warning("Resultado no guardado: "+ex.getMessage());}
+                for(Match.Member m:a.match.members()){Player pl=Bukkit.getPlayer(m.id);if(pl!=null)playCue(pl,a.match.winner()==m.team?io.recodex.bedwars.platform.audio.SoundCue.VICTORY:io.recodex.bedwars.platform.audio.SoundCue.DEFEAT);}
+                broadcast(a,a.match.winner()<0?"Fin sin ganador":"Victoria del equipo "+(a.match.winner()+1));
+            }
             if(ticks>=a.finishAt){abort(a);return;}
         }
         for(Match.Member m:a.match.members()){
             Player p=Bukkit.getPlayer(m.id);if(p==null)continue;
             if(old==Match.State.COUNTDOWN&&!a.inside(p.getLocation()))teleport(p,a.relay);
-            Hud h=huds.get(m.id);if(h!=null)h.update(a,m);
+            Hud h=huds.get(m.id);if(h!=null)h.update(a,m,experience.directorFor(m.id,16));
             if(live(p,a)){
                 if(a.geometry==null&&a.match.team(m.team).path()==Match.Path.SURGE)p.addPotionEffect(new PotionEffect(PotionEffectType.SPEED,50,0),true);
                 if(a.match.fracture()!=null)cardEffects(p,a,m);
@@ -303,8 +354,19 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         Arena a=worlds.get(e.getBlock().getWorld());if(a==null||editor(e.getPlayer(),a))return;
         e.setCancelled(true);Player p=e.getPlayer();if(!live(p,a))return;
         if(a.geometry!=null&&a.match.fracture()!=null){int socket=a.geometry.socket(new Arena.Cell(e.getBlock()));if(socket>=0){attackCore(p,a,socket);return;}}
-        int t=a.anchorAt(e.getBlock());if(t>=0){if(a.match.destroy(p.getUniqueId(),t))broadcast(a,"Nexo del equipo "+(t+1)+" destruido por "+p.getName());else msg(p,"Nexo propio, inactivo o ya destruido");return;}
-        Arena.Cell cell=new Arena.Cell(e.getBlock());if(a.placed.contains(cell)&&(e.getBlock().getType()==bridge()||a.temporary.containsKey(cell))){e.getBlock().setType(Material.AIR,false);a.temporary.remove(cell);}
+        int t=a.anchorAt(e.getBlock());if(t>=0){lastDefenseAttack.put(a.id+":"+t,ticks);if(a.match.destroy(p.getUniqueId(),t)){for(Match.Member m:a.match.members()){Player pl=Bukkit.getPlayer(m.id);if(pl!=null)playCue(pl,io.recodex.bedwars.platform.audio.SoundCue.BED_DESTROYED);}broadcast(a,"Nexo del equipo "+(t+1)+" destruido por "+p.getName());}else msg(p,"Nexo propio, inactivo o ya destruido");return;}
+        Arena.Cell cell=new Arena.Cell(e.getBlock());
+        if(a.placed.contains(cell)&&(e.getBlock().getType()==bridge()||a.temporary.containsKey(cell))){
+            Match.Member breaker=a.match.member(p.getUniqueId());
+            if(breaker!=null){
+                for(int i=0;i<a.anchor.length;i++){
+                    if(i!=breaker.team&&a.anchor[i]!=null&&e.getBlock().getLocation().distanceSquared(a.anchor[i])<=25){
+                        lastDefenseAttack.put(a.id+":"+i,ticks);
+                    }
+                }
+            }
+            e.getBlock().setType(Material.AIR,false);a.temporary.remove(cell);a.placed.remove(cell);
+        }
     }
     @EventHandler(ignoreCancelled=true) public void explode(EntityExplodeEvent e){if(worlds.containsKey(e.getLocation().getWorld()))e.setCancelled(true);}
     @EventHandler(ignoreCancelled=true) public void blockExplode(BlockExplodeEvent e){if(worlds.containsKey(e.getBlock().getWorld()))e.setCancelled(true);}
@@ -361,7 +423,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(e.getFrom().getBlockX()==e.getTo().getBlockX()&&e.getFrom().getBlockY()==e.getTo().getBlockY()&&e.getFrom().getBlockZ()==e.getTo().getBlockZ())return;
         if(!a.inside(e.getTo())){e.setCancelled(true);if(live(e.getPlayer(),a))defeat(e.getPlayer(),a,null);else teleport(e.getPlayer(),a.relay);}
     }
-    @EventHandler public void quit(PlayerQuitEvent e){if(studioSessions!=null)studioSessions.release(e.getPlayer().getUniqueId());if(arena(e.getPlayer())!=null)leave(e.getPlayer());}
+    @EventHandler public void quit(PlayerQuitEvent e){soundDirectors.remove(e.getPlayer().getUniqueId());experience.removePlayer(e.getPlayer().getUniqueId());if(studioSessions!=null)studioSessions.release(e.getPlayer().getUniqueId());if(arena(e.getPlayer())!=null)leave(e.getPlayer());}
     @EventHandler public void join(PlayerJoinEvent e){
         Player p=e.getPlayer();recover(p);
         if(!sessions.pending(p)&&worlds.containsKey(p.getWorld())&&!editor(p,worlds.get(p.getWorld())))teleport(p,Bukkit.getWorlds().get(0).getSpawnLocation());
@@ -377,7 +439,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     @EventHandler(ignoreCancelled=true) public void commands(PlayerCommandPreprocessEvent e){
         if(arena(e.getPlayer())==null)return;
         String root=e.getMessage().split(" ",2)[0].toLowerCase(Locale.ROOT);
-        if(!Arrays.asList("/rx","/rxbw","/recodexbw").contains(root)){e.setCancelled(true);msg(e.getPlayer(),"Solo comandos del juego durante la partida");}
+        if(!Arrays.asList("/rx","/rxbw","/recodexbw","/bed").contains(root)){e.setCancelled(true);msg(e.getPlayer(),"Solo comandos del juego durante la partida");}
     }
     private Location spawnAt(Arena a,Match.Member m){
         return a.geometry!=null&&a.match.fracture()!=null?a.geometry.spawnAt(a,m.team,a.match.fracture().core(m.team).socket()):a.spawn[m.team];
@@ -556,7 +618,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 default:return;
             }
             if(p.getInventory().firstEmpty()<0){msg(p,"Inventario lleno");return;}
-            if(a.match.spend(p.getUniqueId(),cost)){p.getInventory().addItem(i);msg(p,"Compra realizada");}else msg(p,"Creditos insuficientes");
+            if(a.match.spend(p.getUniqueId(),cost)){p.getInventory().addItem(i);playCue(p,io.recodex.bedwars.platform.audio.SoundCue.SHOP_BUY);msg(p,"Compra realizada");}else{playCue(p,io.recodex.bedwars.platform.audio.SoundCue.SHOP_DENY);msg(p,"Creditos insuficientes");}
         }else if(a!=null&&(e.getView().getTopInventory().getType()!=InventoryType.CRAFTING||e.getSlotType()==InventoryType.SlotType.CRAFTING||e.getSlotType()==InventoryType.SlotType.RESULT||!live(p,a)))e.setCancelled(true);
     }
     @EventHandler(ignoreCancelled=true) public void drag(InventoryDragEvent e){if(e.getView().getTopInventory().getHolder() instanceof Wizard||e.getWhoClicked() instanceof Player&&arena((Player)e.getWhoClicked())!=null)e.setCancelled(true);}
@@ -564,11 +626,20 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private static final class Hud {
         final Scoreboard board;final Objective obj;final String[] old=new String[7];
         Hud(Player p){board=Bukkit.getScoreboardManager().getNewScoreboard();obj=board.registerNewObjective("nexo","dummy");obj.setDisplayName(ChatColor.AQUA+"RECODEX NEXO");obj.setDisplaySlot(DisplaySlot.SIDEBAR);p.setScoreboard(board);}
-        void update(Arena a,Match.Member m){
+        void update(Arena a,Match.Member m,io.recodex.bedwars.platform.hud.HudDirector director){
             Match g=a.match;Match.Team t=g.team(m.team);
-            String state=g.state()==Match.State.COUNTDOWN?"Inicio: "+g.countdown():g.state().name();
-            String[] lines={state,"Equipo: "+(m.team+1),"Creditos: "+m.credits(),"Resonancia: "+t.resonance(),"Nexo: "+(g.fracture()==null?(t.anchor()?"SI":"NO"):g.fracture().core(m.team).state().name()),g.fracture()==null?"Pulso: "+g.flux().name():"Fase: "+g.fracture().phase().name(),"Tiempo: "+g.seconds()+"s"};
-            for(int i=0;i<lines.length;i++){String line=lines[i];if(line.length()>16)line=line.substring(0,16);if(!line.equals(old[i])){if(old[i]!=null)board.resetScores(old[i]);obj.getScore(line).setScore(lines.length-i);old[i]=line;}}
+            List<String> desired=ExperienceService.buildSidebarLines(
+                    g.mode(),g.state(),g.seconds(),g.countdown(),m.team,t.anchor(),!m.alive(),m.kills(),m.credits(),g.winner());
+            io.recodex.bedwars.platform.hud.SidebarRenderer.Diff diff=director.updateSidebar(desired);
+            if(diff.changedCount==0)return;
+            List<String> lines=diff.lines;
+            for(int i=0;i<old.length;i++){
+                String line=i<lines.size()?lines.get(i):null;
+                if(Objects.equals(line,old[i]))continue;
+                if(old[i]!=null)board.resetScores(old[i]);
+                if(line!=null)obj.getScore(line).setScore(lines.size()-i);
+                old[i]=line;
+            }
         }
     }
 }

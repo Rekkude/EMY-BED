@@ -9,13 +9,11 @@
 | Rama estable | `main` (fast-forward desde `3c53fd3` a `d67674e`, más commit de gobernanza) |
 | Ramas de agentes | `codex/v0.3-core-hardening` (Codex) y `antigravity/v0.3-arena-studio` (Antigravity) |
 | Evidencia histórica v0.2 | Preservada en [docs/evidence/](evidence/) y detallada en [docs/QA-V02.md](QA-V02.md) |
-| Estado de CI / PR | PR #4 integrado en `main` (`a5a2010`); nuevo trabajo en `antigravity/v0.3-studio-interactive` (Issue #5) |
+| Estado de CI / PR | PR #4 (`a5a2010`), PR #6 (`cb36200`), PR #8 (`3841941`), PR #9 (`d54f9e4`) y PR #11 (`a2bf122`) integrados en `main`. **PR #12 abierto (NO fusionado)** en `antigravity/v0.3-playable-integration` (base antes de handoff: `b946edc`) |
 
-## División de responsabilidades (v0.3)
-- **Antigravity (`antigravity/v0.3-arena-studio`)**: Arena Studio 2.0 (plantillas de islas, duplicación/rotación/espejo, validación espacial/simetría, preview/dry-run e importación segura).
-- **Codex (`codex/v0.3-core-hardening`)**: Endurecimiento del núcleo (`core/`), journal/snapshots, recuperación tras reinicio, reconexión, optimización medida y matriz de compatibilidad.
-
-Ningún agente modifica rutas reservadas del otro sin coordinación explícita en el Issue correspondiente.
+## División de responsabilidades (entrega a Codex)
+- **Antigravity**: libera **todas** sus rutas reservadas al cerrar esta entrega para que Codex asuma el desarrollo sin bloqueos.
+- **Codex**: revisión cruzada de PR #12, endurecimiento del núcleo (`AUDIT-V02.md`), camas reales de 2 bloques y generadores físicos en `CLASSIC`, y pruebas reales en servidor Purpur/Paper aislado.
 
 ## Próximos pasos verificables
 1. Revisar e integrar el PR de Antigravity en `antigravity/v0.3-arena-studio` (Issue #2: auditoría v0.2, diseño Cinematic Engine y primer corte modular de Arena Studio 2.0 con pruebas).

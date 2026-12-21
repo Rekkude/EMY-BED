@@ -60,3 +60,22 @@
   - Build Spigot `1.21.4`: COMPILE PASS; JAR integrity PASS (`111927 bytes`).
 - **Pendiente (requiere coordinación y servidor Purpur/Paper real)**: conectar `StudioCommandRouter` desde `RecodexPlugin.java` / `Studio.java` y ejecutar pruebas in-game de captura/aplicación incremental/undo-redo/publicación y profiling MSPT.
 
+## Entrega definitiva de Antigravity a Codex
+- **Fecha:** 2026-12-21
+- **Agente saliente:** Antigravity
+- **Rama actual:** `antigravity/v0.3-playable-integration` (PR #12 **abierto, NO fusionado**, sin release publicada)
+- **Último commit de código:** `b946edc` (`feat(hud): replace raw sidebar builder in RecodexPlugin with ExperienceService and HudDirector differential updates`)
+- **PRs integrados en `main`:** #4 (`a5a2010`), #6 (`cb36200`), #8 (`3841941`), #9 (`d54f9e4`), #11 (`a2bf122`).
+- **Verificación real más reciente** (`python tools/dev_lab.py --version 1.21.4 --offline`):
+  - **11/11 suites PASS**: `CoreTest` (69), `test_arena_pack.py` (6/6), `FractureTest` (463), `ArenaStudio2Test` (37), `ArenaSecurityFuzzTest` (32), `StudioInteractiveTest` (107), `HudEngineTest` (19), `LensEngineTest` (94), `SmartDefenseTest` (18), `SoundEngineTest` (8), `ExperienceServiceTest` (14).
+  - Build Spigot `1.21.4`: **PASS** (`137495 bytes`, bytecode Java 8).
+- **Herramientas y estado del laboratorio local:**
+  - Disponibles: `Temurin JDK 21.0.13.1+2`, `Python 3.12.8`, `Node.js v26.14.0`, `Git 2.56.1`, `gh 2.106.1`, `SKLauncher` (`%APPDATA%\.sklauncher\sklauncher-fx.jar`).
+  - **No disponibles localmente en esta sesión:** JARs de Purpur/Paper/Spigot, WorldEdit/FAWE, spark, Geyser/Floodgate, ViaVersion ni Mineflayer.
+- **Pendientes para Codex:**
+  1. Revisión cruzada e integración de PR #12.
+  2. Hallazgos de `docs/AUDIT-V02.md` (`Journal.record()` flush síncrono, ventana de reconexión en `Match.leave()`).
+  3. Camas reales de 2 bloques con detección automática de orientación (`head`/`foot`) y generadores físicos (hierro, oro, diamantes, esmeraldas) en `CLASSIC`.
+  4. Prueba jugable completa en servidor Purpur/Paper aislado + clientes automatizados y cliente gráfico SKLauncher.
+- **Liberación de rutas:** Antigravity **libera explícitamente todas sus rutas reservadas** (`platform/studio/**`, `platform/hud/**`, `platform/lens/**`, `platform/defense/**`, `platform/audio/**`, `ExperienceService.java`, `RecodexPlugin.java`, `plugin.yml`, `tools/build.py`, `tools/dev_lab.py`, `src/test/**`, `docs/**`). Codex puede asumir el desarrollo completo desde el último commit remoto de `antigravity/v0.3-playable-integration`.
+
