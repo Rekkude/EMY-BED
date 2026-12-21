@@ -30,6 +30,10 @@ public final class Probe extends JavaPlugin implements Listener {
             }
             Player p=Bukkit.getPlayerExact(args[1]);Match m=match(p);Match.Member member=m.member(p.getUniqueId());int team=member.team,sign=team==0?1:-1;
             switch(args[0]){
+                case "bedspot":{
+                    if(!p.getWorld().getName().equals("rx_realbeds"))throw new IllegalArgumentException("Classic lab only");
+                    tp(p,new Location(p.getWorld(),Double.parseDouble(args[2]),121,Double.parseDouble(args[3])));
+                    reply(p,"BEDSPOT");break;}
                 case "spot":{
                     int socket=Integer.parseInt(args[2]);Location loc=socket==0?new Location(p.getWorld(),sign*43+.5,121,.5):new Location(p.getWorld(),sign*23+.5,120,-.5);tp(p,loc);reply(p,"SPOT_"+socket);break;}
                 case "touch":{
