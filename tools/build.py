@@ -54,7 +54,8 @@ def main():
     fracture=subprocess.run(["java","-cp",str(classes),"io.recodex.bedwars.core.FractureTest"],capture_output=True,text=True,check=True);print(fracture.stdout,end="")
     studio=subprocess.run(["java","-cp",str(classes),"io.recodex.bedwars.studio.ArenaStudio2Test"],capture_output=True,text=True,check=True);print(studio.stdout,end="")
     secfuzz=subprocess.run(["java","-cp",str(classes),"io.recodex.bedwars.studio.ArenaSecurityFuzzTest"],capture_output=True,text=True,check=True);print(secfuzz.stdout,end="")
-    metrics=[proc.stdout.strip(),fracture.stdout.strip(),studio.stdout.strip(),secfuzz.stdout.strip(),packtest.stderr.strip()]
+    interactive=subprocess.run(["java","-cp",str(classes),"io.recodex.bedwars.studio.StudioInteractiveTest"],capture_output=True,text=True,check=True);print(interactive.stdout,end="")
+    metrics=[proc.stdout.strip(),fracture.stdout.strip(),studio.stdout.strip(),secfuzz.stdout.strip(),interactive.stdout.strip(),packtest.stderr.strip()]
     versions=a.version or sorted(LOCK["apis"],key=lambda v:tuple(map(int,v.split("."))))
     hashes=[]
     for version in versions:
