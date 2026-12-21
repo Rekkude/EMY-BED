@@ -1,6 +1,7 @@
 const mineflayer = require('mineflayer')
 const assert = require('node:assert/strict')
 const { once } = require('node:events')
+const { Vec3 } = require('vec3')
 const bots = new Set()
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 
@@ -20,6 +21,10 @@ async function connect(username) {
   })
   bots.add(bot)
   bot.messages = []
+  bot.actionBars = []
+  bot.titles = []
+  bot._client.on('action_bar', packet => bot.actionBars.push(JSON.stringify(packet)))
+  bot._client.on('set_title_text', packet => bot.titles.push(JSON.stringify(packet)))
   bot.on('messagestr', text => { bot.messages.push(text); console.log(username, text) })
   await once(bot, 'spawn')
   return bot
@@ -55,8 +60,14 @@ async function main() {
   b.chat('/bed jugar recovery')
   await waitFor(() => count(a, 'stone_sword') === 1 && count(b, 'stone_sword') === 1, 'match started')
   const position = a.entity.position.clone()
+  const manual = new Vec3(19, 121, -41)
+  await a.equip(a.inventory.items().find(item => item.name === 'white_wool'), 'hand')
+  await a._placeBlockWithOptions(a.blockAt(manual.offset(0,-1,0)), new Vec3(0,1,0), {forceLook:true})
+  await waitFor(() => a.blockAt(manual)?.name === 'white_wool', 'manual side of south-facing bed')
   a.chat('/bed defensa')
-  await waitFor(() => a.messages.some(text => text.includes('Defensa completa:')), 'journaled defense')
+  await waitFor(() => a.messages.some(text => text.includes('Defensa completa: 7')), 'journaled hybrid defense')
+  await waitFor(() => a.actionBars.some(packet => packet.includes('Defensa')), 'defense action bar')
+  console.log('PASS south-facing hybrid defense and ActionBar packet')
   const wool = count(a, 'white_wool')
   assert.equal(wool, 24)
   await disconnect(a)
@@ -71,12 +82,26 @@ async function main() {
   if (process.argv[2] === 'expiry') {
     await disconnect(b)
     await waitFor(() => a.messages.some(text => text.includes('Victoria del equipo 1')), 'disconnect expiry', 40000)
+    await waitFor(() => a.titles.some(packet => packet.includes('Victoria')), 'victory title')
+    console.log('PASS victory title packet')
     b = await connect('RecoveryQA_B')
     await waitFor(() => count(b, 'diamond') === 5, 'expired original inventory')
     assert.equal(count(b, 'stone_sword'), 0)
     console.log('PASS reconnect expiry forfeits and restores original inventory')
     return
   }
+  command('rxqa bedspot RecoveryQA_A -19.5 43.5')
+  await waitFor(() => a.messages.some(text => text.includes('QA_BEDSPOT')), 'enemy base')
+  await waitFor(() => a.entity.position.distanceTo(new Vec3(-19.5,121,43.5)) < .25, 'position at foot')
+  const foot = new Vec3(-20,121,42)
+  const head = new Vec3(-20,121,41)
+  await waitFor(() => a.blockAt(foot)?.name === 'red_bed' && a.blockAt(head)?.name === 'red_bed', 'enemy bed')
+  assert.equal(a.blockAt(foot).getProperties().part, 'foot')
+  command('rxqa recoveryfoot RecoveryQA_A')
+  await waitFor(() => a.messages.some(text => text.includes('QA_FOOT_EVENT_SENT')), 'synthetic Bukkit event')
+  await waitFor(() => a.messages.some(text => text.includes('Nexo del equipo 2 destruido')), 'enemy foot')
+  await waitFor(() => [foot, head].every(pos => a.blockAt(pos)?.name === 'air'), 'both halves removed')
+  console.log('PASS synthetic foot event removes both halves')
   console.log('CRASH_READY')
   await sleep(60000)
 }

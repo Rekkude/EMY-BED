@@ -43,9 +43,14 @@ public final class Probe extends JavaPlugin implements Listener {
             }
             if(args[0].equals("recoverycheck")){
                 World world=Bukkit.getWorld("rx_recovery");
-                if(world==null||args.length!=4)throw new IllegalArgumentException("Recovery lab only");
+                if(world==null||args.length<4||args.length>5)throw new IllegalArgumentException("Recovery lab only");
                 Block block=world.getBlockAt(Integer.parseInt(args[1]),Integer.parseInt(args[2]),Integer.parseInt(args[3]));
-                if(block.getType()!=Material.AIR)throw new AssertionError("Journal block not restored: "+block.getType());
+                if(args.length==5){
+                    org.bukkit.block.data.BlockData data=block.getBlockData();
+                    if(!(data instanceof org.bukkit.block.data.type.Bed)
+                            || !((org.bukkit.block.data.type.Bed)data).getPart().name().equals(args[4]))
+                        throw new AssertionError("Bed half not restored: "+block.getType());
+                }else if(block.getType()!=Material.AIR)throw new AssertionError("Journal block not restored: "+block.getType());
                 getLogger().info("QA_CLASSIC_CLEAN");
                 return true;
             }
@@ -63,8 +68,17 @@ public final class Probe extends JavaPlugin implements Listener {
                     for(org.bukkit.entity.Item item:p.getWorld().getEntitiesByClass(org.bukkit.entity.Item.class))drops.add(item.getItemStack().getType());
                     reply(p,"DROPS_"+drops);
                     break;}
+                case "recoveryfoot":{
+                    if(!p.getWorld().getName().equals("rx_recovery"))throw new IllegalArgumentException("Recovery lab only");
+                    Block foot=p.getWorld().getBlockAt(-20,121,42);
+                    if(!(foot.getBlockData() instanceof org.bukkit.block.data.type.Bed)
+                            || ((org.bukkit.block.data.type.Bed)foot.getBlockData()).getPart()!=org.bukkit.block.data.type.Bed.Part.FOOT)
+                        throw new AssertionError("Recovery fixture requires a bed foot");
+                    Bukkit.getPluginManager().callEvent(new BlockBreakEvent(foot,p));
+                    reply(p,"FOOT_EVENT_SENT");
+                    break;}
                 case "bedspot":{
-                    if(!p.getWorld().getName().equals("rx_realbeds"))throw new IllegalArgumentException("Classic lab only");
+                    if(!java.util.Arrays.asList("rx_realbeds","rx_recovery").contains(p.getWorld().getName()))throw new IllegalArgumentException("Classic lab only");
                     tp(p,new Location(p.getWorld(),Double.parseDouble(args[2]),121,Double.parseDouble(args[3])));
                     reply(p,"BEDSPOT");break;}
                 case "spot":{

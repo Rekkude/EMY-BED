@@ -65,7 +65,8 @@ class Process:
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--allow-process-kill", action="store_true", required=True)
-    parser.parse_args()
+    parser.add_argument("--simulate-torn-tail", action="store_true")
+    args = parser.parse_args()
     properties = dict(line.split("=", 1) for line in
                       (LAB / "server.properties").read_text().splitlines()
                       if "=" in line and not line.startswith("#"))
@@ -103,10 +104,16 @@ def main():
         assert len(rows) == 8 and len(set(rows)) == 8
         server.close()
         before.close()
+        if args.simulate_torn_tail:
+            with journal.open("ab") as recovery_log:
+                recovery_log.write(b"999999,121,0")
         server = launch("restart")
         assert not journal.exists()
         for row in rows:
             server.send("rxqa recoverycheck " + row.replace(",", " "))
+            server.until("QA_CLASSIC_CLEAN")
+        for coordinates in ("-20 121 42 FOOT", "-20 121 41 HEAD"):
+            server.send("rxqa recoverycheck " + coordinates)
             server.until("QA_CLASSIC_CLEAN")
         after = client("after")
         after.until("PASS crash originals", server=server)
