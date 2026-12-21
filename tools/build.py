@@ -48,7 +48,7 @@ def main():
     ap=argparse.ArgumentParser(description=__doc__);ap.add_argument("--version",action="append",choices=LOCK["apis"]);ap.add_argument("--offline",action="store_true");a=ap.parse_args()
     for d in (DEPS,BUILD,DIST):d.mkdir(exist_ok=True)
     compiler=obtain("ecj.jar",LOCK["compiler"],a.offline)
-    classes=BUILD/"test-classes";compile_java(compiler,classes,list((ROOT/"src/main/java/io/recodex/bedwars/core").glob("*.java"))+list((ROOT/"src/main/java/io/recodex/bedwars/platform/studio").glob("*.java"))+list((ROOT/"src/main/java/io/recodex/bedwars/platform/hud").glob("*.java"))+list((ROOT/"src/main/java/io/recodex/bedwars/platform/lens").glob("*.java"))+list((ROOT/"src/test/java").rglob("*.java")))
+    classes=BUILD/"test-classes";compile_java(compiler,classes,list((ROOT/"src/main/java/io/recodex/bedwars/core").glob("*.java"))+list((ROOT/"src/main/java/io/recodex/bedwars/platform/studio").glob("*.java"))+list((ROOT/"src/main/java/io/recodex/bedwars/platform/hud").glob("*.java"))+list((ROOT/"src/main/java/io/recodex/bedwars/platform/lens").glob("*.java"))+list((ROOT/"src/main/java/io/recodex/bedwars/platform/defense").glob("*.java"))+list((ROOT/"src/main/java/io/recodex/bedwars/platform/audio").glob("*.java"))+list((ROOT/"src/test/java").rglob("*.java")))
     proc=subprocess.run(["java","-cp",str(classes),"io.recodex.bedwars.CoreTest"],capture_output=True,text=True,check=True);print(proc.stdout,end="")
     packtest=subprocess.run([sys.executable,str(ROOT/"tools/test_arena_pack.py")],capture_output=True,text=True,check=True);print(packtest.stderr,end="")
     fracture=subprocess.run(["java","-cp",str(classes),"io.recodex.bedwars.core.FractureTest"],capture_output=True,text=True,check=True);print(fracture.stdout,end="")
@@ -57,7 +57,9 @@ def main():
     interactive=subprocess.run(["java","-cp",str(classes),"io.recodex.bedwars.studio.StudioInteractiveTest"],capture_output=True,text=True,check=True);print(interactive.stdout,end="")
     hud=subprocess.run(["java","-cp",str(classes),"io.recodex.bedwars.hud.HudEngineTest"],capture_output=True,text=True,check=True);print(hud.stdout,end="")
     lens=subprocess.run(["java","-cp",str(classes),"io.recodex.bedwars.lens.LensEngineTest"],capture_output=True,text=True,check=True);print(lens.stdout,end="")
-    metrics=[proc.stdout.strip(),fracture.stdout.strip(),studio.stdout.strip(),secfuzz.stdout.strip(),interactive.stdout.strip(),hud.stdout.strip(),lens.stdout.strip(),packtest.stderr.strip()]
+    defense=subprocess.run(["java","-cp",str(classes),"io.recodex.bedwars.defense.SmartDefenseTest"],capture_output=True,text=True,check=True);print(defense.stdout,end="")
+    sound=subprocess.run(["java","-cp",str(classes),"io.recodex.bedwars.audio.SoundEngineTest"],capture_output=True,text=True,check=True);print(sound.stdout,end="")
+    metrics=[proc.stdout.strip(),fracture.stdout.strip(),studio.stdout.strip(),secfuzz.stdout.strip(),interactive.stdout.strip(),hud.stdout.strip(),lens.stdout.strip(),defense.stdout.strip(),sound.stdout.strip(),packtest.stderr.strip()]
     versions=a.version or sorted(LOCK["apis"],key=lambda v:tuple(map(int,v.split("."))))
     hashes=[]
     for version in versions:
