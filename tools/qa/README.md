@@ -12,3 +12,9 @@ Requiere:
 - Para v0.2: copiar el servidor de prueba bajo build/server-v02, quitar JAR v0.1, instalar exclusivamente el JAR v0.2 para 1.21.4. Compilar Probe.java con ECJ contra la API y JAR v0.2, empacar clases y probe-plugin.yml como plugin.yml en un JAR de QA separado; instalarlo solo en la carpeta de test. Ejecutar `python build/run_fracture.py`.
 - Se acelera tick rate durante la prueba de fases para reducir espera. No vale como benchmark de carga, ni test de recorrido humano.
 - Ensayo de cierre abrupto: copiar server-v02 ya apagado y restaurado bajo build/server-crash, mantener el módulo QA aislado, usar dificultad peaceful, copiar crash.cjs a build/client-qa y run_crash.py a build/. Ejecutar `python build/run_crash.py`. **Este script mata deliberadamente el proceso del servidor de pruebas** después de `save-all flush`. No ejecutarlo en producción ni apuntarlo a mundos reales.
+
+### Last Breath experimental
+
+En un laboratorio aislado, usar un mapa de camas físicas preparado con Arena Studio. Con el servidor detenido, configurar su archivo de arena con `mode: BLITZ` y `last-breath-test: true`. CLASSIC ignora esta opción. Se requieren camas reconocidas por la API moderna. La prueba usa la arena `breathqa`, una copia de `endgame2` con su YAML, `level.dat` y directorio `region`, con nombre de mundo `rx_breathqa` y sin copiar `uid.dat`.
+
+Compilar e instalar el plugin y Probe. Copiar `tools/qa/last_breath.cjs` a `build/client-qa` y ejecutar `python tools/qa/run_last_breath.py`. Probe rompe la cama y provoca daño mediante el servidor. Mineflayer inicia ambos intentos de rescate con interacción de protocolo.

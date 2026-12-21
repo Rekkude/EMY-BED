@@ -62,6 +62,30 @@ public final class Probe extends JavaPlugin implements Listener {
             }
             Player p=Bukkit.getPlayerExact(args[1]);Match m=match(p);Match.Member member=m.member(p.getUniqueId());int team=member.team,sign=team==0?1:-1;
             switch(args[0]){
+                case "breath":{
+                    if(!p.getWorld().getName().equals("rx_breathqa")||m.mode()!=Match.Mode.BLITZ)
+                        throw new IllegalArgumentException("Last Breath fixture only");
+                    Player other=Bukkit.getPlayerExact(args[3]);
+                    switch(args[2]){
+                        case "bed":{
+                            Object a=arena(p);
+                            Field anchors=a.getClass().getDeclaredField("anchor");
+                            anchors.setAccessible(true);
+                            Location bed=((Location[])anchors.get(a))[m.member(other.getUniqueId()).team];
+                            Bukkit.getPluginManager().callEvent(new BlockBreakEvent(bed.getBlock(),p));
+                            if(!bed.getBlock().isEmpty())throw new AssertionError("Bed not removed");
+                            reply(p,"BREATH_BED");
+                            break;}
+                        case "lethal": p.damage(100.0,other);break;
+                        case "hit": p.damage(1.0,other);break;
+                        case "near":{
+                            Location loc=other.getLocation();
+                            tp(p,loc.clone().add(1,0,0));
+                            reply(p,"BREATH_NEAR");
+                            break;}
+                        default: throw new IllegalArgumentException("Unknown Last Breath action");
+                    }
+                    break;}
                 case "endgamecenter":{
                     if(!java.util.Arrays.asList("rx_recovery","rx_endgame2").contains(p.getWorld().getName())
                             ||m.state()!=Match.State.LIVE)throw new IllegalArgumentException("Endgame fixture only");

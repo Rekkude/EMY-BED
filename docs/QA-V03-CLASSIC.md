@@ -115,3 +115,9 @@ Al cierre pasaron la regresión acelerada y las 11 suites con python tools/build
 
 - 1.8.8 SHA-256 18ef6e6b12574687feea37b7045f55fe39eb337d90abaaeab313e92cc164a038
 - 1.21.4 SHA-256 1374bfd2c4dabd50335bdb89579bf79d1d4c98698cfb5471f3fff5012c26a99f
+
+### Last Breath (c86b215)
+
+Purpur 1.21.4 build 2416, tres clientes de protocolo en BLITZ con `last-breath-test: true`. Una cama física fue destruida. Probe provocó las derrotas y el daño de interrupción. Los clientes comprobaron ambos clics de rescate, interrupción, reanimación a 1 HP en 2948 ms desde el aviso e inventario intacto. La segunda derrota fue definitiva y al salir regresaron los diamantes del inventario original.
+
+Las pruebas de núcleo cubren Classic desactivado, opt-in, cama intacta, límites de 300 y 60 ticks, vacío, golpes simultáneos, desconexión del último compañero y recompensas. Las 11 suites y ambos JAR pasaron con `python tools/build.py --offline --version 1.8.8 --version 1.21.4`. El ensayo interactivo solo se ejecutó en 1.21.4. Comandos y fixture en [tools/qa/README.md](../tools/qa/README.md).
