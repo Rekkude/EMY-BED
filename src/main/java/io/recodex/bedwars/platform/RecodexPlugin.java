@@ -36,7 +36,6 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private io.recodex.bedwars.platform.studio.EditorSession.Registry studioSessions;
     private io.recodex.bedwars.platform.studio.StudioCommandRouter studioRouter;
     private final Map<UUID,io.recodex.bedwars.platform.audio.SoundDirector> soundDirectors=new HashMap<>();
-    private final Map<String,Long> lastDefenseAttack=new HashMap<>();
     private final ExperienceService experience=new ExperienceService();
     private static final String PREFIX=ChatColor.DARK_AQUA+"[NEXO] "+ChatColor.RESET;
     @Override public void onEnable(){
@@ -220,7 +219,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         Location anchor=a.anchor[m.team];if(anchor==null)return;
         if(p.getLocation().distanceSquared(anchor)>144){playCue(p,io.recodex.bedwars.platform.audio.SoundCue.SHOP_DENY);msg(p,"Acercate a tu cama/nexo (max 12 bloques) para usar Smart Defense");return;}
         boolean bedAlive=a.match.team(m.team).anchor();
-        boolean underAttack=(ticks-lastDefenseAttack.getOrDefault(a.id+":"+m.team,-100L))<10;
+        boolean underAttack=(ticks-a.lastDefenseAttack.getOrDefault(m.team,-100L))<10;
         Material wool=bridge();
         io.recodex.bedwars.platform.studio.Vec3i foot=new io.recodex.bedwars.platform.studio.Vec3i(anchor.getBlockX(),anchor.getBlockY(),anchor.getBlockZ());
         io.recodex.bedwars.platform.defense.SmartDefense.Facing facing=io.recodex.bedwars.platform.defense.SmartDefense.Facing.NORTH;
@@ -354,14 +353,14 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         Arena a=worlds.get(e.getBlock().getWorld());if(a==null||editor(e.getPlayer(),a))return;
         e.setCancelled(true);Player p=e.getPlayer();if(!live(p,a))return;
         if(a.geometry!=null&&a.match.fracture()!=null){int socket=a.geometry.socket(new Arena.Cell(e.getBlock()));if(socket>=0){attackCore(p,a,socket);return;}}
-        int t=a.anchorAt(e.getBlock());if(t>=0){lastDefenseAttack.put(a.id+":"+t,ticks);if(a.match.destroy(p.getUniqueId(),t)){for(Match.Member m:a.match.members()){Player pl=Bukkit.getPlayer(m.id);if(pl!=null)playCue(pl,io.recodex.bedwars.platform.audio.SoundCue.BED_DESTROYED);}broadcast(a,"Nexo del equipo "+(t+1)+" destruido por "+p.getName());}else msg(p,"Nexo propio, inactivo o ya destruido");return;}
+        int t=a.anchorAt(e.getBlock());if(t>=0){if(a.match.destroy(p.getUniqueId(),t)){for(Match.Member m:a.match.members()){Player pl=Bukkit.getPlayer(m.id);if(pl!=null)playCue(pl,io.recodex.bedwars.platform.audio.SoundCue.BED_DESTROYED);}broadcast(a,"Nexo del equipo "+(t+1)+" destruido por "+p.getName());}else msg(p,"Nexo propio, inactivo o ya destruido");return;}
         Arena.Cell cell=new Arena.Cell(e.getBlock());
         if(a.placed.contains(cell)&&(e.getBlock().getType()==bridge()||a.temporary.containsKey(cell))){
             Match.Member breaker=a.match.member(p.getUniqueId());
             if(breaker!=null){
                 for(int i=0;i<a.anchor.length;i++){
                     if(i!=breaker.team&&a.anchor[i]!=null&&e.getBlock().getLocation().distanceSquared(a.anchor[i])<=25){
-                        lastDefenseAttack.put(a.id+":"+i,ticks);
+                        a.lastDefenseAttack.put(i,ticks);
                     }
                 }
             }

@@ -8,6 +8,7 @@
 ## 2. Crear una arena CLASSIC rápida (admin)
 ```text
 /bed studio quick demo 2
+/bed studio unpublish demo
 /bed studio options demo CLASSIC 2 64 98
 /bed studio validate demo
 /bed studio publish demo

@@ -21,6 +21,7 @@ final class Arena {
     Object carrierBar;
     final Set<Cell> placed=new HashSet<>();
     final Map<UUID,Long> shield=new HashMap<>();
+    final Map<Integer,Long> lastDefenseAttack=new HashMap<>();
     final Map<Cell,Long> temporary=new HashMap<>();
     final Map<UUID,Long> phaseCooldown=new HashMap<>();
     BufferedWriter journalWriter;
@@ -29,7 +30,7 @@ final class Arena {
         this.id=id;this.world=world;this.file=file;
         spawn=new Location[teams];anchor=new Location[teams];generator=new Location[teams];
     }
-    void resetMatch(){match=new Match(spawn.length,capacity,mode,new Random().nextLong());finishAt=-1;resetting=false;shield.clear();temporary.clear();phaseCooldown.clear();}
+    void resetMatch(){match=new Match(spawn.length,capacity,mode,new Random().nextLong());finishAt=-1;resetting=false;shield.clear();lastDefenseAttack.clear();temporary.clear();phaseCooldown.clear();}
     String validate(){
         if(relay==null)return "Falta relevo central";
         if(!valid(relay))return "Relevo fuera de limites o sin suelo";
