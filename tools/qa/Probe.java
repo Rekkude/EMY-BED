@@ -30,6 +30,12 @@ public final class Probe extends JavaPlugin implements Listener {
             }
             Player p=Bukkit.getPlayerExact(args[1]);Match m=match(p);Match.Member member=m.member(p.getUniqueId());int team=member.team,sign=team==0?1:-1;
             switch(args[0]){
+                case "currency":{
+                    if(!p.getWorld().getName().equals("rx_currency"))throw new IllegalArgumentException("Currency lab only");
+                    java.util.Set<Material> drops=new java.util.HashSet<>();
+                    for(org.bukkit.entity.Item item:p.getWorld().getEntitiesByClass(org.bukkit.entity.Item.class))drops.add(item.getItemStack().getType());
+                    reply(p,"DROPS_"+drops);
+                    break;}
                 case "bedspot":{
                     if(!p.getWorld().getName().equals("rx_realbeds"))throw new IllegalArgumentException("Classic lab only");
                     tp(p,new Location(p.getWorld(),Double.parseDouble(args[2]),121,Double.parseDouble(args[3])));

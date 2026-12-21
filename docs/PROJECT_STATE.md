@@ -25,3 +25,7 @@
 - Rama activa: codex/v0.3-first-playable-handoff desde ecee83e3366f686936bae368edf763c173f04141. Reserva registrada en Issue #1.
 - Purpur 1.21.4 build 2416: recorrido parcial CLASSIC con dos clientes de protocolo reales. Resultados y límites en [QA v0.3 CLASSIC](QA-V03-CLASSIC.md).
 - La revisión de la copia original de Antigravity mostró un árbol limpio en el mismo SHA. La evidencia de la entrega procede de AI_HANDOFF y del PR #12.
+
+### Candidato CLASSIC
+
+El PR #13 agrega camas fisicas, economia por objetos, HUD/BossBar/sonidos y un recorrido de espectador en Studio. La [evidencia CLASSIC](QA-V03-CLASSIC.md) distingue los recorridos automatizados y las brechas de validacion. El PR #12 conserva la entrega original de Antigravity.

@@ -5,14 +5,16 @@
 - **Java 21**.
 - Instalar **un solo JAR** en `plugins/`: `RECODEX-BedWars-0.2.0-alpha-MC-1.21.4.jar` (compilado con `python tools/dev_lab.py --version 1.21.4`).
 
-## 2. Crear una arena CLASSIC rápida (admin)
+## 2. Crear una arena CLASSIC (admin)
+
+En Paper/Purpur 1.21.4 con Java 21:
+
 ```text
-/bed studio quick demo 2
-/bed studio unpublish demo
-/bed studio options demo CLASSIC 2 64 98
+/bed studio classic demo 2
 /bed studio validate demo
-/bed studio publish demo
 ```
+
+La arena generada se publica si pasa la validacion. Incluye camas de dos bloques, hierro y oro en cada base, diamantes en los islotes y esmeraldas en el relevo. El mercado cobra recursos del inventario. Usa `/bed studio unpublish demo` para editar; sal del mundo con `/bed studio exit demo` antes de publicar. Las arenas CLASSIC anteriores con balizas y creditos conservan ese comportamiento.
 
 ## 3. Comandos de jugador (`/bed` o `/rx`)
 - `/bed jugar <arena>` (`join`) — entrar a la partida.
@@ -29,5 +31,10 @@
 - `/bed studio2 undo` / `redo` / `release` — deshacer, rehacer y liberar la sesión.
 - `/bed studio2 worldedit` — comprobar si WorldEdit está disponible (detección opcional).
 
-## 5. Estado honesto
-Esta guía describe el flujo actual implementado en PR #12. La orientación automática de camas reales de 2 bloques, generadores físicos de hierro/oro/diamantes/esmeraldas y la prueba completa con clientes en servidor aislado siguen pendientes antes de certificar v0.3.
+## 5. Recorrido opcional de un borrador
+
+Como administrador, entra al borrador con `/bed studio edit <arena>` y cambia a espectador. Ejecuta `/bed studio tour <arena>` para iniciar. Repite el comando para cancelar. El recorrido devuelve al espectador a la posicion inicial al finalizar o al cancelar.
+
+## 6. Validacion
+
+Consulta [el registro del laboratorio](QA-V03-CLASSIC.md) para versiones exactas, pruebas y limitaciones. El recorrido automatico de Studio, camas reales y economia CLASSIC se valida en un servidor aislado, con clientes de protocolo. La sesion grafica, el flujo completo de plantillas de Studio 2.0 y las pruebas de carga y reconexion siguen pendientes.
