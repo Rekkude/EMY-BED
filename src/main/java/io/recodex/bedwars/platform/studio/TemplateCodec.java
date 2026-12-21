@@ -10,6 +10,8 @@ import java.util.*;
  */
 public final class TemplateCodec {
     public static final int SCHEMA_VERSION = 1;
+    public static final int MAX_INPUT_CHARS = 262_144;
+    public static final int MAX_LINE_LENGTH = 128;
     public static final int MAX_LINES = IslandTemplate.MAX_BLOCKS + 64;
     private static final String MATERIAL_REGEX = "[A-Z0-9_]{1,48}";
     private static final int MAX_REL_COORD = 128;
@@ -44,7 +46,10 @@ public final class TemplateCodec {
         if (raw == null || raw.isEmpty()) {
             throw new IOException("Plantilla vacia");
         }
-        String[] lines = raw.split("\\r?\\n");
+        if (raw.length() > MAX_INPUT_CHARS) {
+            throw new IOException("Plantilla excede tamano maximo: " + raw.length());
+        }
+        String[] lines = raw.split("\\r?\\n", -1);
         if (lines.length > MAX_LINES) {
             throw new IOException("Plantilla excede limite de lineas: " + lines.length);
         }
@@ -52,9 +57,13 @@ public final class TemplateCodec {
         String id = null;
         String biome = "default";
         Vec3i spawn = null, anchor = null, generator = null, alternate = null, shop = null;
+        Set<String> seenUniqueKeys = new HashSet<>();
         Map<Vec3i, String> blocks = new LinkedHashMap<>();
 
         for (String line : lines) {
+            if (line.length() > MAX_LINE_LENGTH) {
+                throw new IOException("Linea excede longitud maxima: " + line.length());
+            }
             String trimmed = line.trim();
             if (trimmed.isEmpty() || trimmed.startsWith("#")) continue;
             int eq = trimmed.indexOf('=');
@@ -63,6 +72,9 @@ public final class TemplateCodec {
             }
             String key = trimmed.substring(0, eq);
             String val = trimmed.substring(eq + 1);
+            if (!"b".equals(key) && !seenUniqueKeys.add(key)) {
+                throw new IOException("Clave duplicada en plantilla: " + key);
+            }
             switch (key) {
                 case "schema":
                     schema = parseIntStrict(val, "schema");
@@ -133,8 +145,8 @@ public final class TemplateCodec {
     }
 
     private static Vec3i parseVec(String s) throws IOException {
-        String[] parts = s.split(",");
-        if (parts.length != 3) {
+        String[] parts = s.split(",", -1);
+        if (parts.length != 3 || parts[0].isEmpty() || parts[1].isEmpty() || parts[2].isEmpty()) {
             throw new IOException("Coordenada invalida: " + s);
         }
         Vec3i v = new Vec3i(
@@ -158,7 +170,9 @@ public final class TemplateCodec {
     }
 
     private static void validateRelCoord(Vec3i v) {
-        if (Math.abs(v.x) > MAX_REL_COORD || Math.abs(v.y) > MAX_REL_COORD || Math.abs(v.z) > MAX_REL_COORD) {
+        if (v.x < -MAX_REL_COORD || v.x > MAX_REL_COORD
+                || v.y < -MAX_REL_COORD || v.y > MAX_REL_COORD
+                || v.z < -MAX_REL_COORD || v.z > MAX_REL_COORD) {
             throw new IllegalArgumentException("Coordenada relativa fuera de limite (+/-" + MAX_REL_COORD + "): " + v);
         }
     }

@@ -41,6 +41,9 @@ public final class ArenaBlueprint {
         }
     }
 
+    private static final Set<String> ALLOWED_MODES = Collections.unmodifiableSet(
+            new HashSet<>(Arrays.asList("EVOLUTION", "BLITZ", "CLASSIC", "FRACTURE")));
+
     private final String id;
     private final String mode;
     private final int radius;
@@ -68,7 +71,11 @@ public final class ArenaBlueprint {
             throw new IllegalArgumentException("Radio fuera de rango (16-256): " + radius);
         }
         this.id = id;
-        this.mode = mode == null ? "EVOLUTION" : mode.toUpperCase(Locale.ROOT);
+        String normalizedMode = mode == null ? "EVOLUTION" : mode.toUpperCase(Locale.ROOT);
+        if (!ALLOWED_MODES.contains(normalizedMode)) {
+            throw new IllegalArgumentException("Modalidad desconocida: " + mode);
+        }
+        this.mode = normalizedMode;
         this.radius = radius;
         this.floorY = floorY;
         this.maxHeight = maxHeight;
@@ -126,7 +133,11 @@ public final class ArenaBlueprint {
             Vec3i origin = new Vec3i(ox, relay.y, oz);
             int quarterTurns = (int) Math.round((angle * 2.0) / Math.PI) % 4;
             IslandTemplate oriented = template.rotateY(quarterTurns);
-            worldBlocks.putAll(oriented.placeAt(origin));
+            for (Map.Entry<Vec3i, String> entry : oriented.placeAt(origin).entrySet()) {
+                if (worldBlocks.put(entry.getKey(), entry.getValue()) != null) {
+                    throw new IllegalArgumentException("Superposicion de bloques entre islas en " + entry.getKey());
+                }
+            }
 
             layouts.add(new TeamLayout(
                     i,

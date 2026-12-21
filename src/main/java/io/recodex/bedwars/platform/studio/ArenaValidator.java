@@ -67,7 +67,17 @@ public final class ArenaValidator {
         if (bp.teams().size() < 2 || bp.teams().size() > 8) {
             issues.add(new Issue(Severity.ERROR, "TEAM_COUNT", "Se requieren entre 2 y 8 equipos"));
         }
+        if (bp.blocks().isEmpty()) {
+            issues.add(new Issue(Severity.ERROR, "EMPTY_TERRAIN", "La arena no contiene bloques de terreno"));
+        }
+        for (Vec3i blockPos : bp.blocks().keySet()) {
+            if (!inside(bp, blockPos)) {
+                issues.add(new Issue(Severity.ERROR, "BLOCK_OUT_OF_BOUNDS", "Bloque fuera de los limites de la arena: " + blockPos));
+                break;
+            }
+        }
 
+        Set<Integer> seenTeams = new HashSet<>();
         Set<Vec3i> sockets = new HashSet<>();
         Set<Vec3i> spawns = new HashSet<>();
         double minRelayDist = Double.MAX_VALUE;
@@ -75,6 +85,10 @@ public final class ArenaValidator {
 
         for (ArenaBlueprint.TeamLayout t : bp.teams()) {
             int num = t.teamIndex + 1;
+            if (!seenTeams.add(t.teamIndex)) {
+                issues.add(new Issue(Severity.ERROR, "TEAM_INDEX_DUPLICATE", "Indice de equipo duplicado: " + num));
+                continue;
+            }
             if (t.spawn == null || t.anchor == null || t.generator == null) {
                 issues.add(new Issue(Severity.ERROR, "TEAM_MARKER_MISSING", "Faltan marcadores obligatorios en equipo " + num));
                 continue;
@@ -157,13 +171,20 @@ public final class ArenaValidator {
             if (sockets.contains(cell) || spawns.contains(cell)) {
                 issues.add(new Issue(Severity.ERROR, "FRACTURE_BRIDGE_COLLISION", "Celda de puente colisiona con socket/spawn: " + cell));
             }
+            String existing = bp.blocks().get(cell);
+            if (existing != null && !"AIR".equals(existing)) {
+                issues.add(new Issue(Severity.ERROR, "FRACTURE_BRIDGE_OCCUPIED", "Celda de puente sobre bloque solido (" + existing + "): " + cell));
+            }
         }
     }
 
     private static boolean inside(ArenaBlueprint bp, Vec3i v) {
         Vec3i r = bp.relay();
-        return Math.abs(v.x - r.x) <= bp.radius()
-                && Math.abs(v.z - r.z) <= bp.radius()
+        long dx = (long) v.x - r.x;
+        long dz = (long) v.z - r.z;
+        long rad = bp.radius();
+        return dx >= -rad && dx <= rad
+                && dz >= -rad && dz <= rad
                 && v.y > bp.floorY()
                 && v.y < bp.maxHeight() - 2;
     }
