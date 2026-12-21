@@ -15,14 +15,26 @@ final class Journal {
         if(a.journalWriter!=null){a.journalWriter.close();a.journalWriter=null;}
         File f=file(a);if(!f.exists()){a.journaled.clear();a.placed.clear();a.temporary.clear();return;}
         java.util.List<org.bukkit.Location> cells=new java.util.ArrayList<>();
+        boolean terminated;
+        try(RandomAccessFile journal=new RandomAccessFile(f,"r")){
+            long length=journal.length();
+            if(length>4_000_000L)throw new IOException("Journal supera el limite de bytes");
+            if(length==0)terminated=true;
+            else{journal.seek(length-1);terminated=journal.read()=='\n';}
+        }
         try(BufferedReader r=new BufferedReader(new FileReader(f))){
-            String l;int n=0;while((l=r.readLine())!=null){
+            int n=0;
+            String line=r.readLine();
+            while(line!=null){
+                String next=r.readLine();
+                // A record without the final LF never completed the write-ahead append.
+                if(next==null&&!terminated)break;
                 if(++n>100000)throw new IOException("Journal supera limite de recuperacion");
-                String[] v=l.split(",");if(v.length!=3)throw new IOException("Journal invalido");
+                String[] v=line.split(",",-1);if(v.length!=3)throw new IOException("Journal invalido");
                 int x=Integer.parseInt(v[0]),y=Integer.parseInt(v[1]),z=Integer.parseInt(v[2]);
                 org.bukkit.Location loc=new org.bukkit.Location(a.world,x,y,z);
                 if(!a.inside(loc))throw new IOException("Journal fuera del mapa");
-                cells.add(loc);
+                cells.add(loc);line=next;
             }
         }
         for(org.bukkit.Location loc:cells)loc.getBlock().setType(Material.AIR,false);
