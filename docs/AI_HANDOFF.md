@@ -87,3 +87,7 @@ Codex confirmó el SHA remoto ecee83e3366f686936bae368edf763c173f04141 y registr
 ## Continuidad de estabilidad desde c6db753
 
 Codex retomó Issue #1 y amplió Issue #5 desde el PR #13 en borrador. Los cortes de código identificados son 6fda6c8 para reconexión y snapshots y 3e158ac para plantillas y señales de experiencia. Consultar [QA CLASSIC](QA-V03-CLASSIC.md) para reproducir los ensayos, identificar sus límites y evitar repetir una afirmación como prueba gráfica.
+
+## Entrega Endgame CLASSIC
+
+661abe7 expone Match.classicPhase(), classicBorderScale(), seconds() y duration() para HUD y avisos de Antigravity. El adaptador conserva la autoridad sobre daño, camas y restauración. Director puede consumir estas señales. Last Breath e Inner Regen deben reutilizar el flujo de daño y derrota, con efectos por partida y sin persistir estado de combate en snapshots. Evidencia en QA-V03-CLASSIC. Rutas liberadas.

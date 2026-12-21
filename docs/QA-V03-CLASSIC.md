@@ -87,3 +87,9 @@ JAR 1.21.4 de 161713 bytes, SHA-256 09e0638bc3029aeb192b6940abd50c95df4963242e4e
 - Paper 232: se repitió el recorrido de economía base, compra, HUD, audio, BossBar y restauración de inventario con el corte 3e158ac. La carga 1/2/4/8 y el recorrido de plantillas también usaron 3e158ac. El cambio posterior de aec8212 afecta la lectura del journal al recuperar el mundo.
 
 En la arena realbeds del mismo candidato se repitió la defensa híbrida con una colocación manual y siete automáticas, con camas este/oeste. El modo --foot de classic_beds.cjs confirmó una rotura de pie enviada por el cliente; el servidor retiró las dos mitades. El traslado a la base y la eliminación rival se ejecutaron desde consola. El caso terminó con victoria, inventarios restaurados y journal ausente.
+
+### CLASSIC Endgame (661abe7)
+
+Purpur 1.21.4 build 2416, dos clientes Mineflayer y reloj adelantado mediante Probe. Pasaron colapso, daño fuera del borde, empate, mensaje de recuperación de inventario y verificación de los cuatro bloques de cama restaurados. Preparar el fixture de recuperación anterior, instalar Probe actualizado, copiar classic_endgame.cjs a build/client-qa y ejecutar python tools/qa/run_classic_endgame.py. La rampa se verificó en el núcleo. Queda pendiente una partida a ritmo normal.
+
+Build offline con --version 1.8.8 --version 1.21.4, 11 suites e integridad de ambos JAR. JAR 1.21.4 SHA-256 d35011263cd38eafce38dbeaf397453798b08d9903044a41847d4c2911f265ca.
