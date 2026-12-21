@@ -77,6 +77,16 @@ public final class Probe extends JavaPlugin implements Listener {
                             if(!bed.getBlock().isEmpty())throw new AssertionError("Bed not removed");
                             reply(p,"BREATH_BED");
                             break;}
+                        case "legacyshift":{
+                            Object plugin=plugin();
+                            Field modern=plugin.getClass().getDeclaredField("modernRegenInput");
+                            modern.setAccessible(true);
+                            modern.setBoolean(plugin,false);
+                            boolean sneak=Boolean.parseBoolean(args[4]);
+                            Bukkit.getPluginManager().callEvent(new PlayerToggleSneakEvent(p,sneak));
+                            p.setSneaking(sneak);
+                            reply(p,"LEGACY_SHIFT_"+sneak);
+                            break;}
                         case "prime":{
                             p.setFoodLevel(20);
                             p.setHealth(4.0);

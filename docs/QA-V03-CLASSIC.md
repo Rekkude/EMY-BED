@@ -131,3 +131,13 @@ Núcleo: 123 aserciones, incluyendo rescates con exactamente 60 ticks restantes 
 Last Breath en la misma configuración pasó con tres clientes. Se verificó el rechazo de ataque, colocación, drop, tienda y cambio de arena durante el derribo, además de la interrupción, el rescate en 2930 ms, la segunda muerte y el retorno de inventario.
 
 Reinicio ordenado separado en Purpur con un jugador todavía derribado. Tras reiniciar, el cliente recuperó sus dos diamantes originales y pudo entrar y salir de una partida nueva sin arrastrar el derribo ni el canal anterior.
+
+### Candidato para prueba humana de BLITZ
+
+Purpur 1.21.4 build 2416 con ambas opciones habilitadas. La prueba combinada inicia Inner Regen en el rescatador y confirma que el rescate termina a 1 HP sin curación, débito de hambre ni lentitud residual para el ayudante. Inner Regen repitió cinco pulsos (primer pulso a 2983 ms, intervalos de 1999 a 2001 ms).
+
+Probe ejercitó la ruta legacy con PlayerToggleSneakEvent en Purpur. Al soltar Shift se canceló el pulso y desapareció lentitud II. Se verificó limpieza tras una derrota con cama y, al desconectarse con concentración activa, la reconexión restauró salud y hambre sin lentitud residual. Esta prueba cubre el adaptador, no un servidor ni cliente 1.8.8 real.
+
+Pasaron las 11 suites y la compilación e integridad de los JAR 1.8.8 y 1.21.4. No se repitió Endgame a 15 minutos. [Guía humana de cinco escenarios](PRUEBA-HUMANA-BLITZ.md).
+
+Captura final del JAR bf9d88a en el laboratorio: QA_PASS_RESCUE_REGEN_OVERLAP, QA_PASS_LAST_BREATH (2961 ms), QA_PASS_REGEN_CLEANUP y QA_PASS_INNER_REGEN. SHA-256 1.21.4: a7a5b52763622e5ef1d7f874bfbe8b2a26800eb33f29f2c1deaf407d0b066b02.
