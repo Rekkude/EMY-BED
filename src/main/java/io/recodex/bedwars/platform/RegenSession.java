@@ -6,4 +6,5 @@ import org.bukkit.Location;
 final class RegenSession {
     final InnerRegen state=new InnerRegen();
     Location origin;
+    boolean sneaking;
 }

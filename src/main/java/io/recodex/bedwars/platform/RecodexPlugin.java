@@ -57,6 +57,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         return Arrays.asList("STONE","SANDSTONE","QUARTZ_BLOCK","GLOWSTONE","PRISMARINE","SEA_LANTERN","SMOOTH_BRICK","WOOL").contains(name);
     }
     private long abilityTick;
+    private boolean modernRegenInput;
     private static final int CLASSIC_RECONNECT_SECONDS=30;
     private static final int COMBAT_RECONNECT_LOCK_SECONDS=8;
     private static final String PREFIX=ChatColor.DARK_AQUA+"[NEXO] "+ChatColor.RESET;
@@ -79,6 +80,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         }
         getServer().getPluginManager().registerEvents(this,this);getCommand("rx").setTabCompleter(this);
         getServer().getScheduler().runTaskTimer(this,this::update,20L,20L);
+        if(arenas.values().stream().anyMatch(a->a.innerRegenTest))modernRegenInput=registerRegenInput();
         if(arenas.values().stream().anyMatch(a->a.lastBreathTest||a.innerRegenTest))
             getServer().getScheduler().runTaskTimer(this,this::updateAbilities,1L,1L);
         for(Player p:Bukkit.getOnlinePlayers())recover(p);
@@ -607,7 +609,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             RegenSession session=entry.getValue();
             if(!session.state.active())continue;
             Player player=Bukkit.getPlayer(entry.getKey());
-            if(player==null||arena(player)!=a||!live(player,a)||!player.isSneaking()
+            if(player==null||arena(player)!=a||!live(player,a)||!session.sneaking
                     ||!a.inside(player.getLocation())||a.match.rescuing(entry.getKey())
                     ||player.getLocation().distanceSquared(session.origin)>1e-8){
                 session.state.cancel(abilityTick);
@@ -632,14 +634,42 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             }
         }
     }
+    private boolean registerRegenInput(){
+        try{
+            Class<? extends Event> eventType=Class.forName("org.bukkit.event.player.PlayerInputEvent").asSubclass(Event.class);
+            java.lang.reflect.Method input=eventType.getMethod("getInput");
+            java.lang.reflect.Method sneak=input.getReturnType().getMethod("isSneak");
+            java.lang.reflect.Method jump=input.getReturnType().getMethod("isJump");
+            getServer().getPluginManager().registerEvent(eventType,this,EventPriority.MONITOR,(listener,event)->{
+                Player player=((PlayerEvent)event).getPlayer();
+                Arena a=arena(player);
+                if(a==null||!a.innerRegen())return;
+                try{
+                    Object state=input.invoke(event);
+                    concentrate(player,a,(Boolean)sneak.invoke(state),(Boolean)jump.invoke(state));
+                }catch(ReflectiveOperationException ex){throw new EventException(ex);}
+            },this);
+            return true;
+        }catch(ClassNotFoundException legacy){
+            return false;
+        }catch(ReflectiveOperationException unavailable){
+            getLogger().warning("Entrada moderna de Inner Regen no disponible: "+unavailable);
+            return false;
+        }
+    }
     @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true)
     public void concentrate(PlayerToggleSneakEvent event){
+        if(modernRegenInput)return;
         Player player=event.getPlayer();
         Arena a=arena(player);
-        if(a==null||!a.innerRegen())return;
-        if(!event.isSneaking()){cancelRegen(player,a);return;}
-        if(!live(player,a)||a.match.rescuing(player.getUniqueId()))return;
+        if(a!=null&&a.innerRegen())concentrate(player,a,event.isSneaking(),false);
+    }
+    private void concentrate(Player player,Arena a,boolean sneaking,boolean jumping){
         RegenSession session=a.regenSessions.computeIfAbsent(player.getUniqueId(),id->new RegenSession());
+        boolean alreadyHeld=session.sneaking;
+        session.sneaking=sneaking;
+        if(!sneaking||jumping){session.state.cancel(abilityTick);return;}
+        if(alreadyHeld||!live(player,a)||a.match.rescuing(player.getUniqueId()))return;
         if(session.state.start(abilityTick,player.getFoodLevel(),player.getHealth(),player.getMaxHealth())){
             session.origin=player.getLocation();
             msg(player,"Concentracion: mantente quieto y agachado durante 3 s.");
