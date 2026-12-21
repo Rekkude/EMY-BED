@@ -59,6 +59,11 @@ final class Arena {
         return mode==Match.Mode.FRACTURE?(geometry==null?"Falta geometria FRACTURE":geometry.validate(this,false)):null;
     }
     boolean inside(Location l){return l!=null&&world.equals(l.getWorld())&&Math.abs(l.getX()-relayX())<=radius&&Math.abs(l.getZ()-relayZ())<=radius&&l.getY()>floor&&l.getY()<world.getMaxHeight()-2;}
+    boolean insideClassicBorder(Location location){
+        double limit=radius*match.classicBorderScale();
+        return inside(location)&&Math.abs(location.getX()-relayX())<=limit
+                &&Math.abs(location.getZ()-relayZ())<=limit;
+    }
     private double relayX(){return relay==null?0:relay.getX();}
     private double relayZ(){return relay==null?0:relay.getZ();}
     private boolean valid(Location l){return inside(l)&&l.getBlock().getType()==Material.AIR&&l.clone().add(0,1,0).getBlock().getType()==Material.AIR&&l.clone().add(0,-1,0).getBlock().getType().isSolid();}

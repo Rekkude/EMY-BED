@@ -7,6 +7,7 @@ public final class Match {
     public enum State { WAITING, COUNTDOWN, LIVE, FINISHED }
     public enum Path { NONE, FORGE, AEGIS, SURGE }
     public enum Flux { CALM, FOUNDRY, RELAY, ASCENSION }
+    public enum ClassicPhase { NORMAL, NO_RESPAWN, SHRINKING, FINAL }
     public enum Mode { EVOLUTION, BLITZ, CLASSIC, FRACTURE }
     public static final class Member {
         public final UUID id;
@@ -48,6 +49,19 @@ public final class Match {
         this.duration=mode==Mode.FRACTURE?Fracture.DURATION:mode==Mode.BLITZ?360:900;
         this.fracture=mode==Mode.FRACTURE?new Fracture(teams,seed):null;
     }
+    public ClassicPhase classicPhase(){
+        if(mode!=Mode.CLASSIC || seconds<duration-120)return ClassicPhase.NORMAL;
+        if(seconds<duration-90)return ClassicPhase.NO_RESPAWN;
+        if(seconds<duration-30)return ClassicPhase.SHRINKING;
+        return ClassicPhase.FINAL;
+    }
+    public double classicBorderScale(){
+        switch(classicPhase()){
+            case SHRINKING: return 1.0-0.75*(seconds-(duration-90))/60.0;
+            case FINAL: return 0.25;
+            default: return 1.0;
+        }
+    }
     public Fracture fracture(){return fracture;}
     public State state(){return state;}
     public long seed(){return seed;}
@@ -77,10 +91,18 @@ public final class Match {
         state=State.LIVE; seconds=0; return true;
     }
     public void leave(UUID id){
+        removeMember(id);
+        if(state==State.LIVE)evaluate();
+    }
+    public void leaveTogether(Collection<UUID> ids){
+        for(UUID id:ids)removeMember(id);
+        if(state==State.LIVE)evaluate();
+    }
+    private void removeMember(UUID id){
         Member p=members.remove(id); if(p==null)return;
         if(fracture!=null){fracture.interrupt(p,seconds);fracture.draft.remove(id);}
         if(state==State.COUNTDOWN && members.size()<2){state=State.WAITING;countdown=0;}
-        if(state==State.LIVE) { p.forfeited=true;p.alive=false;if(!hasAlive(p.team)){teams[p.team].anchor=false;if(fracture!=null)fracture.core(p.team).destroy();} evaluate(); }
+        if(state==State.LIVE) { p.forfeited=true;p.alive=false;if(!hasAlive(p.team)){teams[p.team].anchor=false;if(fracture!=null)fracture.core(p.team).destroy();} }
     }
     public boolean destroy(UUID attacker,int target){
         if(fracture!=null)return false;

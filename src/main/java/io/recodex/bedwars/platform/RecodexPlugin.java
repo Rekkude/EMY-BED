@@ -379,6 +379,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         }
     }
     private void updateArena(Arena a)throws IOException{
+        List<UUID> expiredReconnects=new ArrayList<>();
         Iterator<Map.Entry<UUID,Long>> disconnected=a.reconnectUntil.entrySet().iterator();
         while(disconnected.hasNext()){
             Map.Entry<UUID,Long> entry=disconnected.next();
@@ -386,10 +387,12 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             UUID id=entry.getKey();
             disconnected.remove();
             players.remove(id,a);
-            a.match.leave(id);
+            expiredReconnects.add(id);
         }
+        if(!expiredReconnects.isEmpty())a.match.leaveTogether(expiredReconnects);
         if(a.resetting||a.match.members().isEmpty()&&a.match.state()==Match.State.WAITING)return;
         Match.State old=a.match.state();Match.Flux oldFlux=a.match.flux();boolean expired=a.match.anchorsExpired();
+        Match.ClassicPhase oldClassicPhase=a.match.classicPhase();
         Fracture.Phase oldPhase=a.match.fracture()==null?null:a.match.fracture().phase();
         Set<UUID> near=new HashSet<>();int relay=-1;
         Iterator<Map.Entry<Arena.Cell,Long>> temp=a.temporary.entrySet().iterator();
@@ -408,7 +411,8 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(a.match.fracture()!=null&&a.match.state()==Match.State.LIVE)updateFracture(a,oldPhase);
         if(old!=Match.State.LIVE&&a.match.state()==Match.State.LIVE)startPlayers(a);
         if(a.match.flux()!=oldFlux)broadcast(a,"Pulso: "+a.match.flux()+" · "+fluxInfo(a.match.flux()));
-        if(!expired&&a.match.anchorsExpired())broadcast(a,"COLAPSO: todos los nexos pierden su poder de reaparicion.");
+        if(a.mode==Match.Mode.CLASSIC)updateClassicEndgame(a,oldClassicPhase);
+        else if(!expired&&a.match.anchorsExpired())broadcast(a,"COLAPSO: todos los nexos pierden su poder de reaparicion.");
         if(a.match.state()==Match.State.FINISHED){
             if(a.finishAt<0){
                 a.clearEconomy();
@@ -430,6 +434,28 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 if(a.geometry==null&&a.match.team(m.team).path()==Match.Path.SURGE)p.addPotionEffect(new PotionEffect(PotionEffectType.SPEED,50,0),true);
                 if(a.match.fracture()!=null)cardEffects(p,a,m);
             }
+        }
+    }
+    private void updateClassicEndgame(Arena a,Match.ClassicPhase previous){
+        Match match=a.match;
+        if(match.state()!=Match.State.LIVE)return;
+        Match.ClassicPhase phase=match.classicPhase();
+        if(phase!=previous){
+            switch(phase){
+                case NO_RESPAWN:
+                    for(ClassicBed bed:a.beds)if(bed!=null)bed.remove();
+                    broadcast(a,"Colapso: todas las camas quedan destruidas.");
+                    break;
+                case SHRINKING: broadcast(a,"El borde de la arena se cierra hacia el centro.");break;
+                case FINAL: broadcast(a,"Fase final: quedan 30 segundos.");break;
+                default: break;
+            }
+        }
+        if(phase!=Match.ClassicPhase.SHRINKING&&phase!=Match.ClassicPhase.FINAL)return;
+        for(Match.Member member:match.members()){
+            if(match.state()!=Match.State.LIVE)break;
+            Player player=Bukkit.getPlayer(member.id);
+            if(player!=null&&member.alive()&&!a.insideClassicBorder(player.getLocation()))player.damage(2.0);
         }
     }
     private void classicBar(Arena a){
@@ -608,7 +634,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     }
     private boolean safeReconnectPosition(Player p,Arena a){
         Location loc=p.getLocation();
-        return a.inside(loc)&&loc.getBlock().isEmpty()&&loc.clone().add(0,1,0).getBlock().isEmpty()
+        return a.insideClassicBorder(loc)&&loc.getBlock().isEmpty()&&loc.clone().add(0,1,0).getBlock().isEmpty()
                 &&loc.clone().add(0,-1,0).getBlock().getType().isSolid();
     }
     @EventHandler public void join(PlayerJoinEvent e){

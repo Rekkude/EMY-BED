@@ -62,6 +62,15 @@ public final class Probe extends JavaPlugin implements Listener {
             }
             Player p=Bukkit.getPlayerExact(args[1]);Match m=match(p);Match.Member member=m.member(p.getUniqueId());int team=member.team,sign=team==0?1:-1;
             switch(args[0]){
+                case "endgameclock":{
+                    if(!p.getWorld().getName().equals("rx_recovery")||m.mode()!=Match.Mode.CLASSIC
+                            ||m.state()!=Match.State.LIVE)throw new IllegalArgumentException("Classic recovery fixture only");
+                    int second=Integer.parseInt(args[2]);
+                    if(second<m.seconds()||second>=m.duration())throw new IllegalArgumentException("Invalid clock advance");
+                    Field clock=Match.class.getDeclaredField("seconds");
+                    clock.setAccessible(true);
+                    clock.setInt(m,second);
+                    break;}
                 case "currency":{
                     if(!p.getWorld().getName().equals("rx_currency"))throw new IllegalArgumentException("Currency lab only");
                     java.util.Set<Material> drops=new java.util.HashSet<>();
