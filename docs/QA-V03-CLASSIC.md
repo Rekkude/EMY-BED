@@ -77,3 +77,13 @@ Windows 11, Java 21, heap 384–1400 MiB, servidor exclusivo en 127.0.0.1:25580,
 El tiempo final incluye la espera de resultado de siete segundos y el sondeo de salida. Todas las etapas terminaron sin snapshots ni journals activos. Es una prueba corta de defensas y generadores con clientes estacionarios. PvP sostenido, soak, latencia remota y calidad audiovisual humana requieren ensayos separados.
 
 Reproducción: Lab dedicado build/classic-load-lab con Purpur, caché del servidor, plugin, Probe, EULA autorizado y server-ip=127.0.0.1 / server-port=25580. Instalar Mineflayer 4.32.0 en build/client-qa y copiar allí classic_load.cjs. Ejecutar python tools/qa/run_classic_load.py. Para la recuperación, usar el laboratorio separado build/classic-recovery-lab en puerto 25579, instalar Probe, copiar classic_recovery.cjs y ejecutar python tools/qa/run_classic_recovery.py --allow-process-kill.
+
+### Candidato de desarrollo aec8212
+
+JAR 1.21.4 de 161713 bytes, SHA-256 09e0638bc3029aeb192b6940abd50c95df4963242e4e0af24ae2caa80faaad80. Pasaron 11 suites y la compilación e integridad para API 1.8.8 y 1.21.4.
+
+- Purpur 2416, opción --simulate-torn-tail: se cortó el proceso tras un guardado explícito y se añadió un fragmento de registro sin LF para simular una última escritura incompleta. El reinicio verificó las ocho celdas del journal, ambos bloques de la cama y los dos inventarios originales. La restauración tras pérdida de alimentación sigue pendiente.
+- Defensa híbrida al sur: una colocación manual por el cliente más siete piezas automáticas, ocho lanas descontadas. Paquetes de ActionBar de defensa y título de victoria confirmados. El adaptador retiró las dos mitades al recibir el evento de rotura del pie. Este caso de rotura usó un evento Bukkit sintético de Probe tras dos intentos de cliente que expiraron en la arena recovery.
+- Paper 232: se repitió el recorrido de economía base, compra, HUD, audio, BossBar y restauración de inventario con el corte 3e158ac. La carga 1/2/4/8 y el recorrido de plantillas también usaron 3e158ac. El cambio posterior de aec8212 afecta la lectura del journal al recuperar el mundo.
+
+En la arena realbeds del mismo candidato se repitió la defensa híbrida con una colocación manual y siete automáticas, con camas este/oeste. El modo --foot de classic_beds.cjs confirmó una rotura de pie enviada por el cliente; el servidor retiró las dos mitades. El traslado a la base y la eliminación rival se ejecutaron desde consola. El caso terminó con victoria, inventarios restaurados y journal ausente.
