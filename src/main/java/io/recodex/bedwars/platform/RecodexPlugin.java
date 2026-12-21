@@ -308,7 +308,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private boolean teleport(Player p,Location loc){internal.add(p.getUniqueId());try{return p.teleport(loc);}finally{internal.remove(p.getUniqueId());}}
     private void leave(Player p){
         stopTour(p,false);
-        Arena a=players.remove(p.getUniqueId());if(a!=null){a.reconnectUntil.remove(p.getUniqueId());a.match.leave(p.getUniqueId());if(a.mode==Match.Mode.FRACTURE&&a.match.state()!=Match.State.WAITING)syncGeometry(a);CarrierFeedback.clear(a);}
+        Arena a=players.remove(p.getUniqueId());if(a!=null){a.classicBorderView.detach(p);a.reconnectUntil.remove(p.getUniqueId());a.match.leave(p.getUniqueId());if(a.mode==Match.Mode.FRACTURE&&a.match.state()!=Match.State.WAITING)syncGeometry(a);CarrierFeedback.clear(a);}
         huds.remove(p.getUniqueId());experience.removePlayer(p.getUniqueId());soundDirectors.remove(p.getUniqueId());recover(p);
     }
     private void recover(Player p){
@@ -452,6 +452,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             }
         }
         if(phase!=Match.ClassicPhase.SHRINKING&&phase!=Match.ClassicPhase.FINAL)return;
+        a.classicBorderView.update(a,2*a.radius*match.classicBorderScale());
         for(Match.Member member:match.members()){
             if(match.state()!=Match.State.LIVE)break;
             Player player=Bukkit.getPlayer(member.id);
@@ -626,6 +627,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(studioSessions!=null)studioSessions.release(id);
         if(studioTemplates!=null)studioTemplates.release(id);
         if(a==null)return;
+        a.classicBorderView.detach(p);
         if(a.mode==Match.Mode.CLASSIC&&live(p,a)&&safeReconnectPosition(p,a)
                 &&a.combatUntil.getOrDefault(id,0L)<=ticks&&a.reconnectUsed.add(id)){
             p.closeInventory();huds.remove(id);CarrierFeedback.clear(a);

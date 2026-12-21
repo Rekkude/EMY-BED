@@ -16,6 +16,7 @@ final class Arena {
     final Location[] diamonds;
     boolean physicalEconomy;
     ClassicEconomy economy;
+    final ClassicBorderView classicBorderView=new ClassicBorderView();
     Location relay;
     int capacity=2, radius=80, floor=95;
     Match.Mode mode=Match.Mode.EVOLUTION;
@@ -40,7 +41,7 @@ final class Arena {
     }
     boolean physical(){return mode==Match.Mode.CLASSIC&&physicalEconomy;}
     void clearEconomy(){if(economy!=null)economy.clear();economy=null;}
-    void resetMatch(){clearEconomy();match=new Match(spawn.length,capacity,mode,new Random().nextLong());finishAt=-1;resetting=false;shield.clear();reconnectUntil.clear();reconnectUsed.clear();combatUntil.clear();lastDefenseAttack.clear();temporary.clear();phaseCooldown.clear();}
+    void resetMatch(){clearEconomy();classicBorderView.reset();match=new Match(spawn.length,capacity,mode,new Random().nextLong());finishAt=-1;resetting=false;shield.clear();reconnectUntil.clear();reconnectUsed.clear();combatUntil.clear();lastDefenseAttack.clear();temporary.clear();phaseCooldown.clear();}
     String validate(){
         if(relay==null)return "Falta relevo central";
         if(!valid(relay))return "Relevo fuera de limites o sin suelo";
