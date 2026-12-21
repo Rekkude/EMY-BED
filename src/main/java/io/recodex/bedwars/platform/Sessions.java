@@ -25,6 +25,9 @@ final class Sessions {
         y.set("held-slot",p.getInventory().getHeldItemSlot());y.set("total-exp",p.getTotalExperience());y.set("exhaustion",p.getExhaustion());
         y.set("effects",new ArrayList<>(p.getActivePotionEffects()));
         File tmp=new File(dir,f.getName()+".tmp");y.save(tmp);
+        try(java.nio.channels.FileChannel channel=java.nio.channels.FileChannel.open(tmp.toPath(),StandardOpenOption.WRITE)){
+            channel.force(true);
+        }
         try{Files.move(tmp.toPath(),f.toPath(),StandardCopyOption.ATOMIC_MOVE);}catch(AtomicMoveNotSupportedException e){Files.move(tmp.toPath(),f.toPath());}
         boards.put(p.getUniqueId(),p.getScoreboard());
     }
@@ -43,6 +46,8 @@ final class Sessions {
         for(PotionEffect e:p.getActivePotionEffects())p.removePotionEffect(e.getType());
         List<?> effects=y.getList("effects");if(effects!=null)for(Object e:effects)if(e instanceof PotionEffect)p.addPotionEffect((PotionEffect)e);
         Scoreboard original=boards.remove(p.getUniqueId());p.setScoreboard(original==null?Bukkit.getScoreboardManager().getMainScoreboard():original);
+        // Persist restored player data before retiring the only recovery record.
+        p.saveData();
         Files.delete(f.toPath());return true;
     }
     private static ItemStack[] items(List<?> raw)throws IOException{

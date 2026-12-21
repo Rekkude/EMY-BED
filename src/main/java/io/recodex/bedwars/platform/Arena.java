@@ -23,7 +23,11 @@ final class Arena {
     Match match;
     FractureMap geometry;
     Object carrierBar;
+    final Set<Cell> journaled=new HashSet<>();
     final Set<Cell> placed=new HashSet<>();
+    final Map<UUID,Long> reconnectUntil=new HashMap<>();
+    final Map<UUID,Long> combatUntil=new HashMap<>();
+    final Set<UUID> reconnectUsed=new HashSet<>();
     final Map<UUID,Long> shield=new HashMap<>();
     final Map<Integer,Long> lastDefenseAttack=new HashMap<>();
     final Map<Cell,Long> temporary=new HashMap<>();
@@ -36,7 +40,7 @@ final class Arena {
     }
     boolean physical(){return mode==Match.Mode.CLASSIC&&physicalEconomy;}
     void clearEconomy(){if(economy!=null)economy.clear();economy=null;}
-    void resetMatch(){clearEconomy();match=new Match(spawn.length,capacity,mode,new Random().nextLong());finishAt=-1;resetting=false;shield.clear();lastDefenseAttack.clear();temporary.clear();phaseCooldown.clear();}
+    void resetMatch(){clearEconomy();match=new Match(spawn.length,capacity,mode,new Random().nextLong());finishAt=-1;resetting=false;shield.clear();reconnectUntil.clear();reconnectUsed.clear();combatUntil.clear();lastDefenseAttack.clear();temporary.clear();phaseCooldown.clear();}
     String validate(){
         if(relay==null)return "Falta relevo central";
         if(!valid(relay))return "Relevo fuera de limites o sin suelo";
