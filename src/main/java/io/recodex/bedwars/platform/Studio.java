@@ -4,6 +4,8 @@ import java.io.*;
 import java.nio.file.*;
 import java.util.*;
 import org.bukkit.*;
+import org.bukkit.block.Block;
+import io.recodex.bedwars.platform.defense.SmartDefense.Facing;
 
 final class Studio {
     static boolean idValid(String id){return id!=null&&id.matches("[a-z0-9][a-z0-9_-]{0,23}");}
@@ -64,13 +66,19 @@ final class Studio {
             double angle=rotation+2*Math.PI*i/n;int x=(int)Math.round(Math.cos(angle)*43),z=(int)Math.round(Math.sin(angle)*43);
             island(w,x,y,z,7,baseTheme,trimTheme);
             int ax=x+(int)Math.round(Math.cos(angle)*3),az=z+(int)Math.round(Math.sin(angle)*3);
-            w.getBlockAt(ax,y+1,az).setType(Material.BEACON);
-            a.anchor[i]=new Location(w,ax,y+1,az);
+            Block anchor=w.getBlockAt(ax,y+1,az);
+            a.anchor[i]=anchor.getLocation();
+            if(a.mode==io.recodex.bedwars.core.Match.Mode.CLASSIC){
+                Facing facing=Math.abs(x)>Math.abs(z)?(x>0?Facing.WEST:Facing.EAST):(z>0?Facing.NORTH:Facing.SOUTH);
+                a.beds[i]=new ClassicBed(anchor,facing,Material.matchMaterial("RED_BED"));
+                a.beds[i].restore();
+            }else anchor.setType(Material.BEACON);
             a.spawn[i]=new Location(w,x+.5,y+1,z+.5,(float)(Math.toDegrees(angle)+90),0);
             a.generator[i]=new Location(w,x+.5,y+1,z+.5);
             int mx=(int)Math.round(Math.cos(angle)*23),mz=(int)Math.round(Math.sin(angle)*23);
             island(w,mx,y-1,mz,3,baseTheme,trimTheme);
             w.getBlockAt(mx,y,mz).setType(Material.GLOWSTONE);
+            if(a.physicalEconomy)a.diamonds[i]=new Location(w,mx+.5,y+1,mz+.5);
         }
         a.floor=98;a.radius=64;w.setSpawnLocation(0,y+1,0);
         if(a.mode==io.recodex.bedwars.core.Match.Mode.FRACTURE){

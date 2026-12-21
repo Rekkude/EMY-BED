@@ -3,3 +3,6 @@
 max-arenas: 16
 # Limites por arena: bloques colocados durante la partida.
 max-placed-blocks: 10000
+
+# Shared cap across opted-in BLITZ arenas (1-24).
+incursion-global-limit: 24

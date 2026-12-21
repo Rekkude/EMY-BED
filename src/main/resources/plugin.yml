@@ -7,8 +7,8 @@ softdepend: [floodgate]
 commands:
   rx:
     description: RECODEX NEXO - FRACTURE, nucleos vivos y arena dinamica
-    usage: /rx help
-    aliases: [recodexbw, rxbw]
+    usage: /bed help
+    aliases: [recodexbw, rxbw, bed]
 permissions:
   recodex.bedwars.play:
     default: true

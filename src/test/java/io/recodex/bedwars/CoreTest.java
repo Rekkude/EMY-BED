@@ -1,6 +1,8 @@
 package io.recodex.bedwars;
 
 import io.recodex.bedwars.core.Match;
+import io.recodex.bedwars.core.InnerRegen;
+import io.recodex.bedwars.core.Incursion;
 import java.util.*;
 
 public final class CoreTest {
@@ -8,7 +10,131 @@ public final class CoreTest {
     static void check(boolean value,String label){tests++;if(!value)throw new AssertionError(label);}
     static UUID id(int i){return new UUID(3,i);}
     static Match two(Match.Mode mode,long seed){Match g=new Match(2,1,mode,seed);g.join(id(1));g.join(id(2));return g;}
+    static Match rescueFixture(Match.Mode mode,boolean enabled){
+        Match match=new Match(2,2,mode,42,enabled);
+        for(int i=1;i<=4;i++)match.join(id(i));
+        match.start();
+        match.destroy(id(2),0);
+        return match;
+    }
+    static void lastBreath(){
+        Match m=rescueFixture(Match.Mode.BLITZ,true);
+        check(m.defeat(id(2),id(1),1,true,false)==Match.Defeat.RESPAWN,"bed intact");
+        check(m.defeat(id(1),id(2),10,true,false)==Match.Defeat.DOWNED,"first knockdown");
+        check(m.member(id(2)).kills()==0,"knockdown grants no duplicate kill reward");
+        check(m.member(id(1)).alive()&&!m.member(id(1)).active(),"downed state");
+        check(!m.spend(id(1),1)&&!m.destroy(id(1),1),"downed cannot spend or destroy");
+        check(!m.beginRescue(id(2),id(1),11),"enemy cannot rescue");
+        check(m.beginRescue(id(3),id(1),11)&&!m.beginRescue(id(3),id(1),12),"one channel");
+        check(!m.completeRescue(id(1),70),"no early rescue");
+        m.interruptRescue(id(3));
+        check(!m.completeRescue(id(1),71),"interrupted rescue");
+        check(m.beginRescue(id(3),id(1),72)&&m.completeRescue(id(1),132),"rescue after 60 ticks");
+        check(!m.completeRescue(id(1),133)&&m.member(id(1)).active(),"rescue consumed once");
+        check(m.defeat(id(1),id(2),140,true,false)==Match.Defeat.ELIMINATED,"second death final");
+        Match simultaneous=rescueFixture(Match.Mode.BLITZ,true);
+        simultaneous.defeat(id(1),id(2),10,true,false);
+        check(simultaneous.defeat(id(3),id(2),10,true,false)==Match.Defeat.ELIMINATED
+                &&!simultaneous.member(id(1)).alive()&&simultaneous.winner()==1,"same tick loss resolves entire team");
+        Match disconnected=rescueFixture(Match.Mode.BLITZ,true);
+        disconnected.defeat(id(1),id(2),10,true,false);
+        disconnected.beginRescue(id(3),id(1),11);
+        disconnected.leave(id(3));
+        check(!disconnected.member(id(1)).alive()&&disconnected.winner()==1,"last helper disconnect");
+        Match boundary=rescueFixture(Match.Mode.BLITZ,true);
+        boundary.defeat(id(1),id(2),10,true,false);
+        check(!boundary.beginRescue(id(3),id(1),251),"under three seconds rejected");
+        check(boundary.beginRescue(id(3),id(1),250)&&!boundary.completeRescue(id(1),309)
+                &&boundary.completeRescue(id(1),310),"exact remaining rescue duration");
+        Match afterDeadline=rescueFixture(Match.Mode.BLITZ,true);
+        afterDeadline.defeat(id(1),id(2),10,true,false);
+        afterDeadline.beginRescue(id(3),id(1),250);
+        check(!afterDeadline.completeRescue(id(1),311),"late completion rejected");
+        Match multiple=new Match(2,3,Match.Mode.BLITZ,42,true);
+        for(int i=1;i<=6;i++)multiple.join(id(i));
+        multiple.start();
+        multiple.destroy(id(2),0);
+        multiple.defeat(id(1),id(2),10,true,false);
+        check(multiple.beginRescue(id(3),id(1),11)&&!multiple.beginRescue(id(5),id(1),11),"second helper held out");
+        multiple.leave(id(3));
+        check(multiple.beginRescue(id(5),id(1),12),"replacement helper after disconnect");
+        multiple.leave(id(1));
+        check(!multiple.rescuing(id(5))&&!multiple.completeRescue(id(1),72),"downed disconnect invalidates channel");
+        Match finished=rescueFixture(Match.Mode.BLITZ,true);
+        finished.defeat(id(1),id(2),10,true,false);
+        finished.beginRescue(id(3),id(1),11);
+        while(finished.state()==Match.State.LIVE)finished.tick(Collections.emptySet(),-1);
+        check(!finished.member(id(1)).downed()&&!finished.rescuing(id(3))
+                &&!finished.completeRescue(id(1),71),"match finish clears rescue");
+        Match expired=rescueFixture(Match.Mode.BLITZ,true);
+        expired.defeat(id(1),id(2),10,true,false);
+        expired.expireDowned(309);
+        check(expired.member(id(1)).downed()&&!expired.beginRescue(id(3),id(1),309),"rescue cannot outlive deadline");
+        expired.expireDowned(310);
+        check(!expired.member(id(1)).alive(),"downed expires at 300 ticks");
+        Match finisher=rescueFixture(Match.Mode.BLITZ,true);
+        finisher.defeat(id(1),id(2),10,true,false);
+        check(finisher.defeat(id(1),id(2),10,true,false)==Match.Defeat.ELIMINATED,"downed can take a second hit");
+        Match fall=rescueFixture(Match.Mode.BLITZ,true);
+        check(fall.defeat(id(1),null,10,true,true)==Match.Defeat.ELIMINATED,"void is final");
+        check(fall.defeat(id(2),null,10,true,true)==Match.Defeat.ELIMINATED,"void bypasses intact bed");
+        check(rescueFixture(Match.Mode.CLASSIC,true).defeat(id(1),id(2),10,true,false)
+                ==Match.Defeat.ELIMINATED,"classic always off");
+        check(rescueFixture(Match.Mode.BLITZ,false).defeat(id(1),id(2),10,true,false)
+                ==Match.Defeat.ELIMINATED,"opt in required");
+        check(rescueFixture(Match.Mode.BLITZ,true).defeat(id(1),id(2),10,false,false)
+                ==Match.Defeat.ELIMINATED,"physical bed required");
+    }
+    static void innerRegen(){
+        InnerRegen regen=new InnerRegen();
+        check(!regen.start(0,1,2,20)&&!regen.start(0,20,20,20),"regen requires hunger and missing health");
+        check(regen.start(0,20,2,20)&&!regen.pulse(59,20,2,20),"regen warmup");
+        int food=20;
+        double health=2;
+        for(int i=0;i<5;i++){
+            long tick=60+i*40;
+            check(regen.pulse(tick,food,health,20),"paid two-second pulse");
+            food-=InnerRegen.FOOD_COST;
+            health+=InnerRegen.HEALTH_PER_PULSE;
+            check(!regen.pulse(tick,food,health,20),"no repeated pulse in same tick");
+        }
+        check(food==10&&health==12&&!regen.active(),"session capped at five hearts");
+        check(!regen.start(379,food,health,20)&&regen.start(380,food,health,20),"eight-second cooldown");
+        regen.cancel(390);
+        check(!regen.pulse(450,food,health,20)&&!regen.start(549,food,health,20),"interruption has no free heal");
+        check(regen.start(550,2,18,20)&&regen.pulse(610,2,18,20)&&!regen.active(),"last paid pulse");
+        check(regen.start(770,4,10,20)&&!regen.pulse(830,1,10,20)&&!regen.active(),"insufficient hunger stops session");
+    }
+    static void incursion(){
+        Incursion wave=new Incursion(5,10,7);
+        wave.tick(4,240,true);
+        check(wave.phase()==Incursion.Phase.WAITING&&wave.reward(5)==0,"incursion before warning");
+        wave.tick(5,240,true);
+        check(wave.phase()==Incursion.Phase.WARNING,"incursion warning");
+        wave.tick(10,240,true);
+        check(wave.phase()==Incursion.Phase.ACTIVE,"incursion active");
+        check(wave.reward(5)==5&&wave.reward(5)==2&&wave.reward(1)==0,"incursion reward budget");
+        wave.tick(20,240,true);
+        check(wave.phase()==Incursion.Phase.RETREAT&&wave.reward(1)==0,"incursion retreat");
+        wave.tick(23,240,true);
+        check(wave.phase()==Incursion.Phase.FINISHED,"incursion finishes");
+        Incursion tooLate=new Incursion(222,10,7);
+        tooLate.tick(222,240,true);
+        check(tooLate.phase()==Incursion.Phase.FINISHED,"no wave that reaches collapse");
+        Incursion stopped=new Incursion(1,5,5);
+        stopped.tick(1,240,true);
+        stopped.tick(6,240,false);
+        check(stopped.phase()==Incursion.Phase.FINISHED,"incursion stops if match ends");
+        Match blitz=two(Match.Mode.BLITZ,1);
+        blitz.start();
+        check(blitz.rewardIncursion(id(1),2)==2,"BLITZ uses match economy");
+        while(!blitz.anchorsExpired())blitz.tick(Collections.emptySet(),-1);
+        check(blitz.rewardIncursion(id(1),2)==0,"no reward after collapse");
+    }
     public static void main(String[] args) {
+        lastBreath();
+        innerRegen();
+        incursion();
         Match g=new Match(2,2,Match.Mode.EVOLUTION,42);
         check(g.state()==Match.State.WAITING,"waiting");
         check(g.join(id(1)),"join");check(!g.join(id(1)),"duplicate");check(g.join(id(2)),"join2");
@@ -27,6 +153,23 @@ public final class CoreTest {
         g.leave(id(5));check(g.state()==Match.State.FINISHED,"finish");check(g.winner()==0,"winner");check(g.roster().size()==4,"roster retained");
         Match c=two(Match.Mode.CLASSIC,1);for(int i=0;i<12;i++)c.tick(Collections.emptySet(),-1);check(c.state()==Match.State.LIVE,"auto start");
         for(int i=0;i<80;i++)c.tick(Collections.emptySet(),0);check(c.flux()==Match.Flux.CALM,"classic no flux");check(c.team(0).resonance()==0,"classic no evolution");check(!c.evolve(id(1),Match.Path.FORGE),"classic reject");
+        while(c.seconds()<779)c.tick(Collections.emptySet(),-1);
+        check(c.classicPhase()==Match.ClassicPhase.NORMAL&&c.team(0).anchor(),"classic before collapse");
+        c.tick(Collections.emptySet(),-1);
+        check(c.classicPhase()==Match.ClassicPhase.NO_RESPAWN&&!c.team(0).anchor()&&!c.team(1).anchor(),"classic collapse");
+        Match parallel=two(Match.Mode.CLASSIC,2);parallel.start();
+        while(c.seconds()<840)c.tick(Collections.emptySet(),-1);
+        check(c.classicPhase()==Match.ClassicPhase.SHRINKING&&c.classicBorderScale()==0.625,"classic linear border");
+        check(parallel.classicBorderScale()==1.0&&parallel.team(0).anchor(),"classic arena isolation");
+        while(c.seconds()<870)c.tick(Collections.emptySet(),-1);
+        check(c.classicPhase()==Match.ClassicPhase.FINAL&&c.classicBorderScale()==0.25,"classic minimum border");
+        while(c.seconds()<900)c.tick(Collections.emptySet(),-1);
+        check(c.state()==Match.State.FINISHED&&c.winner()==-1,"classic absolute draw");
+        parallel.leaveTogether(Arrays.asList(id(1),id(2)));
+        check(parallel.state()==Match.State.FINISHED&&parallel.winner()==-1,"simultaneous reconnect expiry draws");
+        Match finalKill=two(Match.Mode.CLASSIC,3);finalKill.start();
+        while(finalKill.seconds()<780)finalKill.tick(Collections.emptySet(),-1);
+        check(!finalKill.defeat(id(2),id(1))&&finalKill.winner()==0,"classic post-collapse final kill");
         Match w=two(Match.Mode.BLITZ,1);w.leave(id(2));check(w.state()==Match.State.WAITING,"countdown cancel");
         w.join(id(2));w.start();for(int i=0;i<240;i++)w.tick(Collections.emptySet(),-1);
         check(w.anchorsExpired()&&!w.team(0).anchor()&&!w.team(1).anchor(),"collapse");for(int i=240;i<360;i++)w.tick(Collections.emptySet(),-1);

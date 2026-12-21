@@ -60,3 +60,38 @@
   - Build Spigot `1.21.4`: COMPILE PASS; JAR integrity PASS (`111927 bytes`).
 - **Pendiente (requiere coordinación y servidor Purpur/Paper real)**: conectar `StudioCommandRouter` desde `RecodexPlugin.java` / `Studio.java` y ejecutar pruebas in-game de captura/aplicación incremental/undo-redo/publicación y profiling MSPT.
 
+## Entrega definitiva de Antigravity a Codex
+- **Fecha:** 2026-12-21
+- **Agente saliente:** Antigravity
+- **Rama actual:** `antigravity/v0.3-playable-integration` (PR #12 **abierto, NO fusionado**, sin release publicada)
+- **Último commit de código:** `b946edc` (`feat(hud): replace raw sidebar builder in RecodexPlugin with ExperienceService and HudDirector differential updates`)
+- **PRs integrados en `main`:** #4 (`a5a2010`), #6 (`cb36200`), #8 (`3841941`), #9 (`d54f9e4`), #11 (`a2bf122`).
+- **Verificación real más reciente** (`python tools/dev_lab.py --version 1.21.4 --offline`):
+  - **11/11 suites PASS**: `CoreTest` (69), `test_arena_pack.py` (6/6), `FractureTest` (463), `ArenaStudio2Test` (37), `ArenaSecurityFuzzTest` (32), `StudioInteractiveTest` (107), `HudEngineTest` (19), `LensEngineTest` (94), `SmartDefenseTest` (18), `SoundEngineTest` (8), `ExperienceServiceTest` (14).
+  - Build Spigot `1.21.4`: **PASS** (`137495 bytes`, bytecode Java 8).
+- **Herramientas y estado del laboratorio local:**
+  - Disponibles: `Temurin JDK 21.0.13.1+2`, `Python 3.12.8`, `Node.js v26.14.0`, `Git 2.56.1`, `gh 2.106.1`, `SKLauncher` (`%APPDATA%\.sklauncher\sklauncher-fx.jar`).
+  - **No disponibles localmente en esta sesión:** JARs de Purpur/Paper/Spigot, WorldEdit/FAWE, spark, Geyser/Floodgate, ViaVersion ni Mineflayer.
+- **Pendientes para Codex:**
+  1. Revisión cruzada e integración de PR #12.
+  2. Hallazgos de `docs/AUDIT-V02.md` (`Journal.record()` flush síncrono, ventana de reconexión en `Match.leave()`).
+  3. Camas reales de 2 bloques con detección automática de orientación (`head`/`foot`) y generadores físicos (hierro, oro, diamantes, esmeraldas) en `CLASSIC`.
+  4. Prueba jugable completa en servidor Purpur/Paper aislado + clientes automatizados y cliente gráfico SKLauncher.
+- **Liberación de rutas:** Antigravity **libera explícitamente todas sus rutas reservadas** (`platform/studio/**`, `platform/hud/**`, `platform/lens/**`, `platform/defense/**`, `platform/audio/**`, `ExperienceService.java`, `RecodexPlugin.java`, `plugin.yml`, `tools/build.py`, `tools/dev_lab.py`, `src/test/**`, `docs/**`). Codex puede asumir el desarrollo completo desde el último commit remoto de `antigravity/v0.3-playable-integration`.
+
+
+## Recepción de Codex
+
+Codex confirmó el SHA remoto ecee83e3366f686936bae368edf763c173f04141 y registró su alcance en el Issue #1. El [registro del laboratorio](QA-V03-CLASSIC.md) contiene el primer recorrido reproducible y las comprobaciones pendientes para certificar CLASSIC.
+
+## Continuidad de estabilidad desde c6db753
+
+Codex retomó Issue #1 y amplió Issue #5 desde el PR #13 en borrador. Los cortes de código identificados son 6fda6c8 para reconexión y snapshots y 3e158ac para plantillas y señales de experiencia. Consultar [QA CLASSIC](QA-V03-CLASSIC.md) para reproducir los ensayos, identificar sus límites y evitar repetir una afirmación como prueba gráfica.
+
+## Entrega Endgame CLASSIC
+
+661abe7 expone Match.classicPhase(), classicBorderScale(), seconds() y duration() para HUD y avisos de Antigravity. El adaptador conserva la autoridad sobre daño, camas y restauración. Director puede consumir estas señales. Last Breath e Inner Regen deben reutilizar el flujo de daño y derrota, con efectos por partida y sin persistir estado de combate en snapshots. Evidencia en QA-V03-CLASSIC. Rutas liberadas.
+
+## Señal experimental de Incursion
+
+`IncursionPhaseEvent` publica arena, fase y número de criaturas al cambiar de estado. HUD y audio pueden consumir WARNING, ACTIVE, RETREAT y FINISHED sin tocar entidades, recompensas ni la lógica del combate. Las zonas no forman parte de la señal.

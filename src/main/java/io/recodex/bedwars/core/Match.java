@@ -7,6 +7,8 @@ public final class Match {
     public enum State { WAITING, COUNTDOWN, LIVE, FINISHED }
     public enum Path { NONE, FORGE, AEGIS, SURGE }
     public enum Flux { CALM, FOUNDRY, RELAY, ASCENSION }
+    public enum Defeat { RESPAWN, DOWNED, ELIMINATED, IGNORED }
+    public enum ClassicPhase { NORMAL, NO_RESPAWN, SHRINKING, FINAL }
     public enum Mode { EVOLUTION, BLITZ, CLASSIC, FRACTURE }
     public static final class Member {
         public final UUID id;
@@ -15,6 +17,11 @@ public final class Match {
         private boolean forfeited;
         public boolean forfeited(){return forfeited;}
         private boolean alive = true;
+        private boolean rescueUsed;
+        private long downUntil, rescueAt;
+        private UUID rescuer;
+        public boolean downed(){return downUntil!=0;}
+        public boolean active(){return alive&&!downed();}
         public int credits() { return credits; }
         public int kills() { return kills; }
         public boolean alive() { return alive; }
@@ -36,17 +43,37 @@ public final class Match {
     private final Random rng;
     private final Fracture fracture;
     private final long seed;
+    private final boolean lastBreath;
     private State state = State.WAITING;
     private Flux flux = Flux.CALM;
     private int seconds, countdown, winner = -1;
     private boolean anchorsExpired;
+    private static final int RESCUE_TICKS=60;
+    private static final int DOWNED_TICKS=300;
     public Match(int teams, int capacity, Mode mode, long seed) {
+        this(teams,capacity,mode,seed,false);
+    }
+    public Match(int teams, int capacity, Mode mode, long seed, boolean lastBreath) {
+        this.lastBreath=lastBreath&&mode==Mode.BLITZ;
         if(teams<2 || teams>8 || capacity<1 || capacity>4 || mode==Mode.FRACTURE&&teams!=2) throw new IllegalArgumentException("2-8 equipos, 1-4 jugadores");
         this.teams=new Team[teams];
         for(int i=0;i<teams;i++) this.teams[i]=new Team();
         this.capacity=capacity; this.mode=Objects.requireNonNull(mode); this.seed=seed; this.rng=new Random(seed);
         this.duration=mode==Mode.FRACTURE?Fracture.DURATION:mode==Mode.BLITZ?360:900;
         this.fracture=mode==Mode.FRACTURE?new Fracture(teams,seed):null;
+    }
+    public ClassicPhase classicPhase(){
+        if(mode!=Mode.CLASSIC || seconds<duration-120)return ClassicPhase.NORMAL;
+        if(seconds<duration-90)return ClassicPhase.NO_RESPAWN;
+        if(seconds<duration-30)return ClassicPhase.SHRINKING;
+        return ClassicPhase.FINAL;
+    }
+    public double classicBorderScale(){
+        switch(classicPhase()){
+            case SHRINKING: return 1.0-0.75*(seconds-(duration-90))/60.0;
+            case FINAL: return 0.25;
+            default: return 1.0;
+        }
     }
     public Fracture fracture(){return fracture;}
     public State state(){return state;}
@@ -77,15 +104,23 @@ public final class Match {
         state=State.LIVE; seconds=0; return true;
     }
     public void leave(UUID id){
+        removeMember(id);
+        if(state==State.LIVE)evaluate();
+    }
+    public void leaveTogether(Collection<UUID> ids){
+        for(UUID id:ids)removeMember(id);
+        if(state==State.LIVE)evaluate();
+    }
+    private void removeMember(UUID id){
         Member p=members.remove(id); if(p==null)return;
         if(fracture!=null){fracture.interrupt(p,seconds);fracture.draft.remove(id);}
         if(state==State.COUNTDOWN && members.size()<2){state=State.WAITING;countdown=0;}
-        if(state==State.LIVE) { p.forfeited=true;p.alive=false;if(!hasAlive(p.team)){teams[p.team].anchor=false;if(fracture!=null)fracture.core(p.team).destroy();} evaluate(); }
+        if(state==State.LIVE) { p.forfeited=true;eliminate(p);interruptRescue(id);if(!hasAlive(p.team)){teams[p.team].anchor=false;if(fracture!=null)fracture.core(p.team).destroy();} }
     }
     public boolean destroy(UUID attacker,int target){
         if(fracture!=null)return false;
         Member p=members.get(attacker);
-        if(state!=State.LIVE || p==null || !p.alive || target<0 || target>=teams.length || p.team==target || !teams[target].anchor)return false;
+        if(state!=State.LIVE || p==null || !p.active() || target<0 || target>=teams.length || p.team==target || !teams[target].anchor)return false;
         teams[target].anchor=false; addCredits(p,8); return true;
     }
     public boolean carryCore(UUID id,int at){return fracture!=null&&state==State.LIVE&&fracture.carry(members.get(id),at,seconds);}
@@ -98,25 +133,97 @@ public final class Match {
         if(hit==LivingCore.Hit.DESTROYED){teams[target].anchor=false;addCredits(p,8);}return hit;
     }
     public PowerDraft.Card chooseCard(UUID id,int round,int slot){
-        Member p=members.get(id);return fracture==null||state!=State.LIVE||p==null||!p.alive?null:fracture.draft.choose(id,round,slot,seconds);
+        Member p=members.get(id);return fracture==null||state!=State.LIVE||p==null||!p.active()?null:fracture.draft.choose(id,round,slot,seconds);
     }
     public boolean card(UUID id,PowerDraft.Card c){return fracture!=null&&fracture.has(members.get(id),c);}
-    /** true = respawn, false = eliminated or ignored. */
+    /** Legacy defeat path for vanilla deaths and arena exits, where rescue is unavailable. */
     public boolean defeat(UUID victim,UUID killer){
-        Member p=members.get(victim); if(state!=State.LIVE || p==null || !p.alive)return false;
+        return defeat(victim,killer,0,false,true)==Defeat.RESPAWN;
+    }
+    public Defeat defeat(UUID victim,UUID killer,long tick,boolean bedEligible,boolean terminal){
+        Member p=members.get(victim);
+        if(state!=State.LIVE||p==null||!p.alive)return Defeat.IGNORED;
+        interruptRescue(victim);
+        if(p.downed()){
+            awardDefeat(p,killer);
+            eliminate(p);
+            evaluate();
+            return Defeat.ELIMINATED;
+        }
         if(fracture!=null)fracture.interrupt(p,seconds);
-        Member k=members.get(killer); if(k!=null && k.alive && k.team!=p.team){k.kills++;addCredits(k,5+(card(k.id,PowerDraft.Card.BOUNTY)?2:0));}
+        if(!teams[p.team].anchor&&lastBreath&&bedEligible&&!terminal&&!p.rescueUsed&&hasActive(p.team,p.id)){
+            p.rescueUsed=true;
+            p.downUntil=tick+DOWNED_TICKS;
+            return Defeat.DOWNED;
+        }
+        awardDefeat(p,killer);
         p.credits=card(p.id,PowerDraft.Card.RESERVE)?p.credits*65/100:p.credits/2;
-        if(teams[p.team].anchor)return true;
-        p.alive=false;evaluate();return false;
+        if(teams[p.team].anchor&&!(lastBreath&&bedEligible&&terminal))return Defeat.RESPAWN;
+        eliminate(p);
+        evaluate();
+        return Defeat.ELIMINATED;
+    }
+    private void awardDefeat(Member victim,UUID killer){
+        Member attacker=members.get(killer);
+        if(attacker!=null&&attacker.active()&&attacker.team!=victim.team){
+            attacker.kills++;
+            addCredits(attacker,5+(card(attacker.id,PowerDraft.Card.BOUNTY)?2:0));
+        }
+    }
+    public boolean beginRescue(UUID helper,UUID target,long tick){
+        Member h=members.get(helper),p=members.get(target);
+        if(state!=State.LIVE||h==null||p==null||!h.active()||h.team!=p.team
+                ||!p.downed()||p.rescuer!=null||tick+RESCUE_TICKS>p.downUntil)return false;
+        if(rescuing(helper))return false;
+        p.rescuer=helper;
+        p.rescueAt=tick+RESCUE_TICKS;
+        return true;
+    }
+    public void interruptRescue(UUID id){
+        for(Member p:members.values())if(id.equals(p.rescuer)||id.equals(p.id))p.rescuer=null;
+    }
+    public boolean rescuing(UUID helper){
+        for(Member member:members.values())if(helper.equals(member.rescuer))return true;
+        return false;
+    }
+    public UUID rescuer(UUID target){
+        Member p=members.get(target);
+        return p==null?null:p.rescuer;
+    }
+    public boolean completeRescue(UUID target,long tick){
+        Member p=members.get(target);
+        if(state!=State.LIVE||p==null||!p.downed()||tick>p.downUntil||tick<p.rescueAt)return false;
+        Member h=members.get(p.rescuer);
+        if(h==null||!h.active())return false;
+        p.downUntil=0;
+        p.rescuer=null;
+        return true;
+    }
+    public void expireDowned(long tick){
+        if(state!=State.LIVE)return;
+        boolean changed=false;
+        for(Member p:members.values())if(p.downed()&&tick>=p.downUntil){
+            eliminate(p);
+            changed=true;
+        }
+        if(changed)evaluate();
+    }
+    private void eliminate(Member p){
+        p.alive=false;
+        p.downUntil=0;
+        p.rescuer=null;
+    }
+    private boolean hasActive(int team,UUID except){
+        for(Member p:members.values())if(p.team==team&&p.active()&&!p.id.equals(except))return true;
+        return false;
     }
     public boolean spend(UUID id,int amount){
         Member p=members.get(id);
-        if(state!=State.LIVE || p==null || !p.alive || amount<=0 || p.credits<amount)return false;
+        if(state!=State.LIVE || p==null || !p.active() || amount<=0 || p.credits<amount)return false;
         p.credits-=amount;return true;
     }
     public boolean evolve(UUID id,Path path){
-        Member p=members.get(id); if(mode==Mode.CLASSIC || state!=State.LIVE || p==null || !p.alive || path==null || path==Path.NONE)return false;
+        Member p=members.get(id); if(mode==Mode.CLASSIC || state!=State.LIVE || p==null || !p.active() || path==null || path==Path.NONE)return false;
         Team t=teams[p.team];
         if(fracture!=null){
             int level=fracture.level(p.team);int cost=8+level*4;
@@ -139,19 +246,33 @@ public final class Match {
         }
         int expire=duration-120;
         if(seconds>=expire && !anchorsExpired){anchorsExpired=true;for(Team t:teams)t.anchor=false;}
-        if(seconds>=duration){state=State.FINISHED;winner=-1;return;}
+        if(seconds>=duration){finish(-1);return;}
         if(seconds%3==0){
-            for(UUID id:atBase){Member p=members.get(id);if(p!=null&&p.alive)addCredits(p,2+(teams[p.team].path==Path.FORGE?(fracture==null?1:fracture.level(p.team)):0)+(flux==Flux.FOUNDRY?1:0)+(card(p.id,PowerDraft.Card.FOUNDRY)?1:0));}
+            for(UUID id:atBase){Member p=members.get(id);if(p!=null&&p.active())addCredits(p,2+(teams[p.team].path==Path.FORGE?(fracture==null?1:fracture.level(p.team)):0)+(flux==Flux.FOUNDRY?1:0)+(card(p.id,PowerDraft.Card.FOUNDRY)?1:0));}
         }
         if(relayTeam>=0 && relayTeam<teams.length && hasAlive(relayTeam)){
-            if(seconds%4==0){Team t=teams[relayTeam];if(mode!=Mode.CLASSIC)t.resonance=Math.min(20,t.resonance+(flux==Flux.RELAY?2:1));for(Member p:members.values())if(p.alive&&p.team==relayTeam)addCredits(p,2+(card(p.id,PowerDraft.Card.RELAY)?1:0));}
+            if(seconds%4==0){Team t=teams[relayTeam];if(mode!=Mode.CLASSIC)t.resonance=Math.min(20,t.resonance+(flux==Flux.RELAY?2:1));for(Member p:members.values())if(p.active()&&p.team==relayTeam)addCredits(p,2+(card(p.id,PowerDraft.Card.RELAY)?1:0));}
         }
+    }
+    public int rewardIncursion(UUID id,int amount){
+        Member member=members.get(id);
+        if(mode!=Mode.BLITZ||state!=State.LIVE||anchorsExpired||member==null||!member.active()||amount<=0)return 0;
+        int actual=Math.min(amount,500-member.credits);
+        addCredits(member,actual);
+        return actual;
     }
     private void addCredits(Member p,int x){p.credits=Math.min(500,p.credits+x);}
     private boolean hasAlive(int team){for(Member p:members.values())if(p.alive&&p.team==team)return true;return false;}
     private void evaluate(){
+        if(lastBreath)for(Member p:members.values())
+            if(p.downed()&&!hasActive(p.team,p.id))eliminate(p);
         int n=0,last=-1;
         for(int i=0;i<teams.length;i++)if(hasAlive(i)){n++;last=i;}
-        if(n<=1){state=State.FINISHED;winner=last;}
+        if(n<=1)finish(last);
+    }
+    private void finish(int winningTeam){
+        state=State.FINISHED;
+        winner=winningTeam;
+        if(lastBreath)for(Member member:members.values())if(member.downed())eliminate(member);
     }
 }
