@@ -1,0 +1,74 @@
+package io.recodex.bedwars.platform;
+
+import io.recodex.bedwars.core.Match;
+import java.io.*;
+import java.util.*;
+import org.bukkit.*;
+import org.bukkit.block.Block;
+import org.bukkit.configuration.file.YamlConfiguration;
+
+final class Arena {
+    final String id;
+    final World world;
+    final File file;
+    final Location[] spawn, anchor, generator;
+    Location relay;
+    int capacity=2, radius=80, floor=95;
+    Match.Mode mode=Match.Mode.EVOLUTION;
+    boolean published,resetting;
+    Match match;
+    final Set<Cell> placed=new HashSet<>();
+    final Map<UUID,Long> shield=new HashMap<>();
+    final Map<Cell,Long> temporary=new HashMap<>();
+    final Map<UUID,Long> phaseCooldown=new HashMap<>();
+    BufferedWriter journalWriter;
+    long finishAt=-1;
+    Arena(String id,World world,File file,int teams){
+        this.id=id;this.world=world;this.file=file;
+        spawn=new Location[teams];anchor=new Location[teams];generator=new Location[teams];
+    }
+    void resetMatch(){match=new Match(spawn.length,capacity,mode,new Random().nextLong());finishAt=-1;resetting=false;shield.clear();temporary.clear();phaseCooldown.clear();}
+    String validate(){
+        if(relay==null)return "Falta relevo central";
+        if(!valid(relay))return "Relevo fuera de limites o sin suelo";
+        Set<Cell> cores=new HashSet<>();
+        for(int i=0;i<spawn.length;i++){
+            if(spawn[i]==null||anchor[i]==null||generator[i]==null)return "Faltan marcadores del equipo "+(i+1);
+            if(!valid(spawn[i])||!valid(generator[i]))return "Punto inseguro del equipo "+(i+1);
+            if(!inside(anchor[i])||!anchor[i].getBlock().getType().isSolid()||!cores.add(new Cell(anchor[i])))return "Nexo invalido o duplicado: "+(i+1);
+            if(spawn[i].distanceSquared(anchor[i])>196||spawn[i].distanceSquared(relay)<64)return "Distancias invalidas: "+(i+1);
+            for(int j=0;j<i;j++)if(spawn[i].distanceSquared(spawn[j])<100)return "Bases demasiado juntas";
+        }
+        return null;
+    }
+    boolean inside(Location l){return l!=null&&world.equals(l.getWorld())&&Math.abs(l.getX()-relayX())<=radius&&Math.abs(l.getZ()-relayZ())<=radius&&l.getY()>floor&&l.getY()<world.getMaxHeight()-2;}
+    private double relayX(){return relay==null?0:relay.getX();}
+    private double relayZ(){return relay==null?0:relay.getZ();}
+    private boolean valid(Location l){return inside(l)&&l.getBlock().getType()==Material.AIR&&l.clone().add(0,1,0).getBlock().getType()==Material.AIR&&l.clone().add(0,-1,0).getBlock().getType().isSolid();}
+    int anchorAt(Block b){for(int i=0;i<anchor.length;i++)if(anchor[i]!=null&&new Cell(anchor[i]).equals(new Cell(b)))return i;return -1;}
+    void save() throws IOException{
+        YamlConfiguration y=new YamlConfiguration();y.set("schema",1);y.set("teams",spawn.length);y.set("capacity",capacity);y.set("radius",radius);y.set("floor",floor);y.set("mode",mode.name());y.set("published",published);
+        put(y,"relay",relay);for(int i=0;i<spawn.length;i++){put(y,"team."+i+".spawn",spawn[i]);put(y,"team."+i+".anchor",anchor[i]);put(y,"team."+i+".generator",generator[i]);}
+        y.save(file);
+    }
+    static Arena load(String id,World w,File file)throws Exception{
+        YamlConfiguration y=YamlConfiguration.loadConfiguration(file);
+        if(y.getInt("schema")!=1)throw new IOException("schema incompatible");
+        int n=y.getInt("teams");if(n<2||n>8)throw new IOException("teams invalido");
+        Arena a=new Arena(id,w,file,n);a.capacity=y.getInt("capacity",2);a.radius=y.getInt("radius",80);a.floor=y.getInt("floor",95);
+        if(a.capacity<1||a.capacity>4||a.radius<16||a.radius>256)throw new IOException("limites invalidos");
+        a.mode=Match.Mode.valueOf(y.getString("mode","EVOLUTION"));a.published=y.getBoolean("published");a.relay=get(y,"relay",w);
+        for(int i=0;i<n;i++){a.spawn[i]=get(y,"team."+i+".spawn",w);a.anchor[i]=get(y,"team."+i+".anchor",w);a.generator[i]=get(y,"team."+i+".generator",w);}
+        a.resetMatch();return a;
+    }
+    private static void put(YamlConfiguration y,String path,Location l){if(l==null)return;y.set(path,Arrays.asList(l.getX(),l.getY(),l.getZ(),(double)l.getYaw(),(double)l.getPitch()));}
+    private static Location get(YamlConfiguration y,String path,World w){List<Double> l=y.getDoubleList(path);if(l.size()!=5)return null;for(double d:l)if(!Double.isFinite(d))return null;return new Location(w,l.get(0),l.get(1),l.get(2),l.get(3).floatValue(),l.get(4).floatValue());}
+    static final class Cell{
+        final int x,y,z;
+        Cell(Location l){x=l.getBlockX();y=l.getBlockY();z=l.getBlockZ();}
+        Cell(Block b){x=b.getX();y=b.getY();z=b.getZ();}
+        Block block(World w){return w.getBlockAt(x,y,z);}
+        @Override public int hashCode(){return ((x*31)+y)*31+z;}
+        @Override public boolean equals(Object o){if(!(o instanceof Cell))return false;Cell c=(Cell)o;return x==c.x&&y==c.y&&z==c.z;}
+    }
+}

@@ -1,0 +1,52 @@
+package io.recodex.bedwars;
+
+import io.recodex.bedwars.core.Match;
+import java.util.*;
+
+public final class CoreTest {
+    static int tests;
+    static void check(boolean value,String label){tests++;if(!value)throw new AssertionError(label);}
+    static UUID id(int i){return new UUID(3,i);}
+    static Match two(Match.Mode mode,long seed){Match g=new Match(2,1,mode,seed);g.join(id(1));g.join(id(2));return g;}
+    public static void main(String[] args) {
+        Match g=new Match(2,2,Match.Mode.EVOLUTION,42);
+        check(g.state()==Match.State.WAITING,"waiting");
+        check(g.join(id(1)),"join");check(!g.join(id(1)),"duplicate");check(g.join(id(2)),"join2");
+        check(g.state()==Match.State.COUNTDOWN,"countdown");check(g.member(id(1)).team!=g.member(id(2)).team,"balance");
+        check(g.join(id(3))&&g.join(id(4)),"fill");check(!g.join(id(5)),"full");
+        g.leave(id(4));check(g.join(id(5)),"rejoin slot");check(g.start(),"start");check(!g.start(),"double start");
+        check(!g.join(id(6)),"live reject");check(g.member(id(1)).credits()==12,"start economy");
+        check(!g.spend(id(1),-5),"negative spend");check(!g.spend(id(1),1000),"no overdraft");check(g.spend(id(1),6),"purchase");check(g.member(id(1)).credits()==6,"purchase debit");
+        Set<UUID> base=new HashSet<>(Arrays.asList(id(1),id(2),id(5)));
+        for(int i=0;i<36;i++)g.tick(base,0);
+        check(g.team(0).resonance()>=8,"relay");check(g.evolve(id(1),Match.Path.FORGE),"evolve");check(!g.evolve(id(1),Match.Path.AEGIS),"exclusive");
+        check(g.team(0).path()==Match.Path.FORGE,"team path");check(!g.destroy(id(1),0),"own anchor");check(!g.destroy(id(1),99),"invalid anchor");
+        check(g.defeat(id(2),id(1)),"respawn");check(g.member(id(2)).alive(),"respawn alive");
+        check(g.destroy(id(1),1),"enemy anchor");check(!g.destroy(id(1),1),"anchor idempotent");
+        check(!g.defeat(id(2),id(1)),"eliminate");check(!g.member(id(2)).alive(),"eliminated state");check(!g.spend(id(2),1),"eliminated cannot buy");
+        g.leave(id(5));check(g.state()==Match.State.FINISHED,"finish");check(g.winner()==0,"winner");check(g.roster().size()==4,"roster retained");
+        Match c=two(Match.Mode.CLASSIC,1);for(int i=0;i<12;i++)c.tick(Collections.emptySet(),-1);check(c.state()==Match.State.LIVE,"auto start");
+        for(int i=0;i<80;i++)c.tick(Collections.emptySet(),0);check(c.flux()==Match.Flux.CALM,"classic no flux");check(c.team(0).resonance()==0,"classic no evolution");check(!c.evolve(id(1),Match.Path.FORGE),"classic reject");
+        Match w=two(Match.Mode.BLITZ,1);w.leave(id(2));check(w.state()==Match.State.WAITING,"countdown cancel");
+        w.join(id(2));w.start();for(int i=0;i<240;i++)w.tick(Collections.emptySet(),-1);
+        check(w.anchorsExpired()&&!w.team(0).anchor()&&!w.team(1).anchor(),"collapse");for(int i=240;i<360;i++)w.tick(Collections.emptySet(),-1);
+        check(w.state()==Match.State.FINISHED&&w.winner()==-1,"hard time limit draw");
+        Match a=two(Match.Mode.EVOLUTION,777),b=two(Match.Mode.EVOLUTION,777);a.start();b.start();
+        Match.Flux last=a.flux();
+        for(int i=1;i<=780;i++){a.tick(Collections.emptySet(),-1);b.tick(Collections.emptySet(),-1);if(i%60==0){check(a.flux()==b.flux(),"determinism");check(a.flux()!=last,"no adjacent repeated flux");last=a.flux();}}
+        Match cap=two(Match.Mode.EVOLUTION,2);cap.start();Set<UUID> both=new HashSet<>(Arrays.asList(id(1),id(2)));for(int i=0;i<850;i++)cap.tick(both,0);
+        check(cap.member(id(1)).credits()<=500&&cap.team(0).resonance()<=20,"caps");check(!cap.evolve(id(2),Match.Path.FORGE),"enemy resonance unavailable");
+        for(int cycle=0;cycle<1000;cycle++){Match m=two(Match.Mode.EVOLUTION,cycle);m.start();m.destroy(id(1),1);m.defeat(id(2),id(1));if(m.winner()!=0||m.state()!=Match.State.FINISHED)throw new AssertionError("lifecycle "+cycle);}
+        check(true,"1000 lifecycles");
+        System.out.println("PASS "+tests+" assertions; 1000 match lifecycles");
+        // Isolated core: 8 arenas x 32 members; 20,000 simulated seconds.
+        Match[] matches=new Match[8];List<Set<UUID>> occupants=new ArrayList<>();
+        for(int i=0;i<matches.length;i++){matches[i]=new Match(8,4,Match.Mode.EVOLUTION,i);Set<UUID> ids=new HashSet<>();for(int j=0;j<32;j++){UUID u=new UUID(i,j);ids.add(u);matches[i].join(u);}matches[i].start();occupants.add(ids);}
+        long[] sample=new long[20000];for(int s=0;s<sample.length;s++){
+            long start=System.nanoTime();
+            for(int i=0;i<matches.length;i++){if(matches[i].state()==Match.State.FINISHED){matches[i]=new Match(8,4,Match.Mode.EVOLUTION,i+s);for(UUID u:occupants.get(i))matches[i].join(u);matches[i].start();}matches[i].tick(occupants.get(i),(s+i)%8);}
+            sample[s]=System.nanoTime()-start;
+        }
+        Arrays.sort(sample);System.out.printf(Locale.ROOT,"Core only 256 simulated members / 8 arenas | p50 %.3f ms, p95 %.3f ms, p99 %.3f ms (includes occasional match reconstruction)%n",sample[10000]/1e6,sample[19000]/1e6,sample[19800]/1e6);
+    }
+}

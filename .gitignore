@@ -1,0 +1,7 @@
+.deps/
+build/
+target/
+*.log
+dist/
+__pycache__/
+*.pyc

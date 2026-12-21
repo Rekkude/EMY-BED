@@ -1,0 +1,5 @@
+# Todos los mapas se mantienen en mundos dedicados rx_<id>.
+# Limite de miembros en servidor, no modifica el max-players del servidor.
+max-arenas: 16
+# Limites por arena: bloques colocados durante la partida.
+max-placed-blocks: 10000

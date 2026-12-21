@@ -1,0 +1,65 @@
+#!/usr/bin/env python3
+"""Reproducible RECODEX build. Requires Python 3 and Java 21+ (no Maven)."""
+import argparse, hashlib, json, pathlib, shutil, subprocess, sys, urllib.request, zipfile
+ROOT=pathlib.Path(__file__).resolve().parents[1]
+DEPS=ROOT/".deps"; BUILD=ROOT/"build"; DIST=ROOT/"dist"
+LOCK=json.loads((ROOT/"tools/dependencies.lock.json").read_text())
+def hashfile(p):
+    h=hashlib.sha256()
+    with p.open("rb") as f:
+        for c in iter(lambda:f.read(1024*1024),b""):h.update(c)
+    return h.hexdigest()
+def obtain(name,meta,offline):
+    p=DEPS/name
+    if not p.exists():
+        if offline:raise RuntimeError("Missing dependency "+name)
+        tmp=p.with_suffix(".tmp")
+        try:
+            with urllib.request.urlopen(meta["url"],timeout=60) as r,tmp.open("wb") as f:shutil.copyfileobj(r,f)
+            if hashfile(tmp)!=meta["sha256"]:raise RuntimeError("SHA-256 mismatch "+name)
+            tmp.replace(p)
+        finally:
+            if tmp.exists():tmp.unlink()
+    if hashfile(p)!=meta["sha256"]:raise RuntimeError("SHA-256 mismatch "+name)
+    return p
+def compile_java(compiler,out,files,api=None,log=None):
+    if out.exists():shutil.rmtree(out)
+    out.mkdir(parents=True)
+    cmd=["java","-Xmx512m","-jar",str(compiler),"-8","-encoding","UTF-8","-proc:none","-d",str(out)]
+    if api:cmd+=["-cp",str(api)]
+    cmd+=list(map(str,files))
+    proc=subprocess.run(cmd,capture_output=True,text=True)
+    if log:log.write_text(proc.stdout+proc.stderr)
+    if proc.returncode:raise RuntimeError(proc.stdout+proc.stderr)
+def jar(out,classes,api_version):
+    resources=ROOT/"src/main/resources"
+    files={p.relative_to(classes).as_posix():p.read_bytes() for p in classes.rglob("*.class")}
+    files.update({p.relative_to(resources).as_posix():p.read_bytes() for p in resources.rglob("*") if p.is_file()})
+    if api_version:files["plugin.yml"]+=f"api-version: '{api_version}'\n".encode()
+    files["META-INF/MANIFEST.MF"]=b"Manifest-Version: 1.0\r\nImplementation-Title: RECODEX NEXO\r\nImplementation-Version: 0.1.0-alpha\r\n\r\n"
+    with zipfile.ZipFile(out,"w",zipfile.ZIP_DEFLATED,compresslevel=9) as z:
+        for name,data in sorted(files.items()):
+            i=zipfile.ZipInfo(name,(2026,12,20,0,0,0));i.compress_type=zipfile.ZIP_DEFLATED;z.writestr(i,data)
+    with zipfile.ZipFile(out) as z:
+        assert z.testzip() is None and "plugin.yml" in z.namelist()
+        assert all(int.from_bytes(z.read(n)[6:8],"big")==52 for n in z.namelist() if n.endswith(".class"))
+        assert not any(n.startswith("org/bukkit/") for n in z.namelist())
+def main():
+    ap=argparse.ArgumentParser(description=__doc__);ap.add_argument("--version",action="append",choices=LOCK["apis"]);ap.add_argument("--offline",action="store_true");a=ap.parse_args()
+    for d in (DEPS,BUILD,DIST):d.mkdir(exist_ok=True)
+    compiler=obtain("ecj.jar",LOCK["compiler"],a.offline)
+    classes=BUILD/"test-classes";compile_java(compiler,classes,[ROOT/"src/main/java/io/recodex/bedwars/core/Match.java",ROOT/"src/test/java/io/recodex/bedwars/CoreTest.java"])
+    proc=subprocess.run(["java","-cp",str(classes),"io.recodex.bedwars.CoreTest"],capture_output=True,text=True,check=True);print(proc.stdout,end="")
+    packtest=subprocess.run([sys.executable,str(ROOT/"tools/test_arena_pack.py")],capture_output=True,text=True,check=True);print(packtest.stderr,end="")
+    metrics=[proc.stdout.strip(),packtest.stderr.strip()]
+    versions=a.version or sorted(LOCK["apis"],key=lambda v:tuple(map(int,v.split("."))))
+    hashes=[]
+    for version in versions:
+        meta=LOCK["apis"][version];api=obtain(version+".jar",meta,a.offline);classes=BUILD/("classes-"+version)
+        compile_java(compiler,classes,list((ROOT/"src/main/java").rglob("*.java")),api,BUILD/("compile-"+version+".log"))
+        output=DIST/("RECODEX-BedWars-0.1.0-alpha-MC-"+version+".jar");jar(output,classes,meta["api_version"])
+        msg=f"{version}: COMPILE PASS; jar integrity PASS; {output.stat().st_size} bytes"
+        metrics.append(msg);print(msg,flush=True);hashes.append(hashfile(output)+"  "+output.name)
+    (DIST/"SHA256SUMS.txt").write_text("\n".join(hashes)+"\n")
+    (DIST/"BUILD-RESULTS.txt").write_text("\n".join(metrics)+"\n\nNo live Minecraft server, TPS, MSPT or Bukkit event behavior tested.\n")
+if __name__=="__main__":main()

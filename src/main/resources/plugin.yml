@@ -1,0 +1,15 @@
+name: RECODEX_BedWars
+main: io.recodex.bedwars.platform.RecodexPlugin
+version: 0.1.0-alpha
+description: Motor original de combate por islas y nexos evolutivos
+author: RECODEX
+commands:
+  rx:
+    description: RECODEX BedWars
+    usage: /rx help
+    aliases: [recodexbw, rxbw]
+permissions:
+  recodex.bedwars.play:
+    default: true
+  recodex.bedwars.admin:
+    default: op

@@ -1,0 +1,118 @@
+{
+  "compiler": {
+    "url": "https://repo.maven.apache.org/maven2/org/eclipse/jdt/ecj/3.42.0/ecj-3.42.0.jar",
+    "sha256": "29f6d3918ee02db4400c103bc25dd90a22491c3a395867d9393070cb96a7dd29"
+  },
+  "apis": {
+    "1.10.2": {
+      "url": "https://hub.spigotmc.org/nexus/content/repositories/snapshots/org/spigotmc/spigot-api/1.10.2-R0.1-SNAPSHOT/spigot-api-1.10.2-R0.1-20161106.012206-93-shaded.jar",
+      "sha256": "f2b21375d60701d72ce642244b81837ad9642514237c4904e4671e13b1f4a744",
+      "api_version": null
+    },
+    "1.11.2": {
+      "url": "https://hub.spigotmc.org/nexus/content/repositories/snapshots/org/spigotmc/spigot-api/1.11.2-R0.1-SNAPSHOT/spigot-api-1.11.2-R0.1-20170514.012204-124-shaded.jar",
+      "sha256": "a1f16b7c12b766f9e7209aac98d2520550808d6c0448e8c2e175095d07816449",
+      "api_version": null
+    },
+    "1.12.2": {
+      "url": "https://hub.spigotmc.org/nexus/content/repositories/snapshots/org/spigotmc/spigot-api/1.12.2-R0.1-SNAPSHOT/spigot-api-1.12.2-R0.1-20180712.012057-156-shaded.jar",
+      "sha256": "4cf81f8d3c348c2d931810b93fcd0ba7acd6fc59c8594e0e67523220762e56a9",
+      "api_version": null
+    },
+    "1.13.2": {
+      "url": "https://hub.spigotmc.org/nexus/content/repositories/snapshots/org/spigotmc/spigot-api/1.13.2-R0.1-SNAPSHOT/spigot-api-1.13.2-R0.1-20190423.030901-214-shaded.jar",
+      "sha256": "7f16405652a4d8adbdb3aac0ec39e5daa637312a9391b4137fe4db603d946274",
+      "api_version": "1.13"
+    },
+    "1.14.4": {
+      "url": "https://hub.spigotmc.org/nexus/content/repositories/snapshots/org/spigotmc/spigot-api/1.14.4-R0.1-SNAPSHOT/spigot-api-1.14.4-R0.1-20191210.224154-92-shaded.jar",
+      "sha256": "7b47d1c5948fa26ca973eea66853cb03951b530bf97381293405c0cc26a762cf",
+      "api_version": "1.14"
+    },
+    "1.15.2": {
+      "url": "https://hub.spigotmc.org/nexus/content/repositories/snapshots/org/spigotmc/spigot-api/1.15.2-R0.1-SNAPSHOT/spigot-api-1.15.2-R0.1-20200624.001023-124-shaded.jar",
+      "sha256": "40f10f3765601329553a57baae1ff917ff3274d3b747af53c05fde95c8465e65",
+      "api_version": "1.15"
+    },
+    "1.16.5": {
+      "url": "https://hub.spigotmc.org/nexus/content/repositories/snapshots/org/spigotmc/spigot-api/1.16.5-R0.1-SNAPSHOT/spigot-api-1.16.5-R0.1-20210611.041013-99-shaded.jar",
+      "sha256": "0041d10074bab41d0b646d574a3a5b27e4d9d219c48d35b57657a4b03118ec50",
+      "api_version": "1.16"
+    },
+    "1.17.1": {
+      "url": "https://hub.spigotmc.org/nexus/content/repositories/snapshots/org/spigotmc/spigot-api/1.17.1-R0.1-SNAPSHOT/spigot-api-1.17.1-R0.1-20211121.234319-104-shaded.jar",
+      "sha256": "df9732818c3379ae83a4839e63f1a4f9f1cf598b9be52765e290cb1c5ebe31d9",
+      "api_version": "1.17"
+    },
+    "1.18.2": {
+      "url": "https://hub.spigotmc.org/nexus/content/repositories/snapshots/org/spigotmc/spigot-api/1.18.2-R0.1-SNAPSHOT/spigot-api-1.18.2-R0.1-20220607.160742-53-shaded.jar",
+      "sha256": "dd5deeefc571f6ab2c5684dde2714656b10daa7c0b5ce6b1ef8b5c53983cfe8f",
+      "api_version": "1.18"
+    },
+    "1.19.4": {
+      "url": "https://hub.spigotmc.org/nexus/content/repositories/snapshots/org/spigotmc/spigot-api/1.19.4-R0.1-SNAPSHOT/spigot-api-1.19.4-R0.1-20230607.155743-88-shaded.jar",
+      "sha256": "cc2de76cf55b83c9d46e006cba0d04fc217a4d4356bd3878f7991b6f68801286",
+      "api_version": "1.19"
+    },
+    "1.20.4": {
+      "url": "https://hub.spigotmc.org/nexus/content/repositories/snapshots/org/spigotmc/spigot-api/1.20.4-R0.1-SNAPSHOT/spigot-api-1.20.4-R0.1-20240423.152506-123-shaded.jar",
+      "sha256": "60307fe037d748e4f371ee6755647841a999b7aa27d66079b2c53d6a7375867a",
+      "api_version": "1.20"
+    },
+    "1.20.6": {
+      "url": "https://hub.spigotmc.org/nexus/content/repositories/snapshots/org/spigotmc/spigot-api/1.20.6-R0.1-SNAPSHOT/spigot-api-1.20.6-R0.1-20240613.150924-57-shaded.jar",
+      "sha256": "4d818237569fe3cfc2759463d513fe68200a7d224aba0393c91283ffdb8ae2f3",
+      "api_version": "1.20"
+    },
+    "1.21.1": {
+      "url": "https://hub.spigotmc.org/nexus/content/repositories/snapshots/org/spigotmc/spigot-api/1.21.1-R0.1-SNAPSHOT/spigot-api-1.21.1-R0.1-20241022.152140-54-shaded.jar",
+      "sha256": "ca73c014c34073a379da186eadf2b65d9e24875686aa79c7a7d9bb536bf34af7",
+      "api_version": "1.21"
+    },
+    "1.21.11": {
+      "url": "https://hub.spigotmc.org/nexus/content/repositories/snapshots/org/spigotmc/spigot-api/1.21.11-R0.1-SNAPSHOT/spigot-api-1.21.11-R0.1-20251231.154832-9-shaded.jar",
+      "sha256": "ef11cf3f570a0dd0bd556dea59ca9314f814a4c3d41b2b1304cecb8897a8c18b",
+      "api_version": "1.21"
+    },
+    "1.9.4": {
+      "url": "https://hub.spigotmc.org/nexus/content/repositories/snapshots/org/spigotmc/spigot-api/1.9.4-R0.1-SNAPSHOT/spigot-api-1.9.4-R0.1-20160603.113501-25-shaded.jar",
+      "sha256": "3e8e3a828b096cff68cc0cd13c7c6b0df8ae499d69789956e2c33f15decb85f8",
+      "api_version": null
+    },
+    "26.1.2": {
+      "url": "https://hub.spigotmc.org/nexus/content/repositories/snapshots/org/spigotmc/spigot-api/26.1.2-R0.1-SNAPSHOT/spigot-api-26.1.2-R0.1-20260616.152059-13-shaded.jar",
+      "sha256": "7b1a8c54e85f5c91138c0a91cdf134e2f6ae118d9b61dd068372522d3748c378",
+      "api_version": "26.1"
+    },
+    "26.1": {
+      "url": "https://hub.spigotmc.org/nexus/content/repositories/snapshots/org/spigotmc/spigot-api/26.1-R0.1-SNAPSHOT/spigot-api-26.1-R0.1-20260329.091546-5-shaded.jar",
+      "sha256": "35ff40600b7cedc1419cad13f2ea91c84d1a56d7d9fe95778002f989b7cb3d30",
+      "api_version": "26.1"
+    },
+    "26.2": {
+      "url": "https://hub.spigotmc.org/nexus/content/repositories/snapshots/org/spigotmc/spigot-api/26.2-R0.1-SNAPSHOT/spigot-api-26.2-R0.1-20260915.151451-13-shaded.jar",
+      "sha256": "775a7d7569ea2aef2b8886ee5542f53268584d9dd75b5849de53c5135fef3046",
+      "api_version": "26.2"
+    },
+    "26.3": {
+      "url": "https://hub.spigotmc.org/nexus/content/repositories/snapshots/org/spigotmc/spigot-api/26.3-R0.1-SNAPSHOT/spigot-api-26.3-R0.1-20261208.093510-12-shaded.jar",
+      "sha256": "fb22cd524bc4eccb4b60f738c0731f4598a9d235d7723a59957d0cb209174b85",
+      "api_version": "26.3"
+    },
+    "26.4.1": {
+      "url": "https://hub.spigotmc.org/nexus/content/repositories/snapshots/org/spigotmc/spigot-api/26.4.1-R0.1-SNAPSHOT/spigot-api-26.4.1-R0.1-20261219.231127-2-shaded.jar",
+      "sha256": "632a9d35c6d2429e36023c726078a0b496984a9ac557da97b70b89fe9f6f67d6",
+      "api_version": "26.4"
+    },
+    "1.21.4": {
+      "url": "https://hub.spigotmc.org/nexus/content/repositories/snapshots/org/spigotmc/spigot-api/1.21.4-R0.1-SNAPSHOT/spigot-api-1.21.4-R0.1-20250325.160956-56-shaded.jar",
+      "sha256": "482755de06bafe125373acbc62df671cb7d980fbc4ef0dcddcc4f2436dcc082e",
+      "api_version": "1.21"
+    },
+    "1.8.8": {
+      "url": "https://hub.spigotmc.org/nexus/content/repositories/snapshots/org/spigotmc/spigot-api/1.8.8-R0.1-SNAPSHOT/spigot-api-1.8.8-R0.1-20160221.082514-43-shaded.jar",
+      "sha256": "2e192832b9ddb70d89b376559282969371d9b062110d5b93aa698ae9784f8608",
+      "api_version": null
+    }
+  }
+}
