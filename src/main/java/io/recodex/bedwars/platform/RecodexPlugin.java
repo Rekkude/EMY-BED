@@ -43,6 +43,18 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private io.recodex.bedwars.platform.studio.StudioCommandRouter studioRouter;
     private final Map<UUID,io.recodex.bedwars.platform.audio.SoundDirector> soundDirectors=new HashMap<>();
     private final ExperienceService experience=new ExperienceService();
+    private static final java.lang.reflect.Method INTERACTABLE=interactableMethod();
+    private static java.lang.reflect.Method interactableMethod(){
+        try{return Material.class.getMethod("isInteractable");}catch(NoSuchMethodException e){return null;}
+    }
+    private static boolean passiveSupport(Material material){
+        if(INTERACTABLE!=null){
+            try{return material.isSolid()&&!Boolean.TRUE.equals(INTERACTABLE.invoke(material));}
+            catch(ReflectiveOperationException e){return false;}
+        }
+        String name=material.name();
+        return Arrays.asList("STONE","SANDSTONE","QUARTZ_BLOCK","GLOWSTONE","PRISMARINE","SEA_LANTERN","SMOOTH_BRICK","WOOL").contains(name);
+    }
     private static final String PREFIX=ChatColor.DARK_AQUA+"[NEXO] "+ChatColor.RESET;
     @Override public void onEnable(){
         saveDefaultConfig();nativeDraft=new FloodgatePresenter(this);maxArenas=Math.max(1,Math.min(64,getConfig().getInt("max-arenas",16)));maxPlaced=Math.max(100,Math.min(40000,getConfig().getInt("max-placed-blocks",10000)));
@@ -480,7 +492,6 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     }
     @EventHandler public void interact(PlayerInteractEvent e){
         Player p=e.getPlayer();Arena a=worlds.get(p.getWorld());if(a==null||editor(p,a))return;
-        if(e.getAction()==Action.RIGHT_CLICK_BLOCK&&e.getClickedBlock()!=null&&a.bedSpace(new Arena.Cell(e.getClickedBlock()))){e.setCancelled(true);return;}
         if(e.getAction()==Action.PHYSICAL){e.setCancelled(true);return;}
         if(e.isCancelled()&&e.getAction()!=Action.RIGHT_CLICK_AIR)return;
         if(live(p,a)&&a.match.fracture()!=null){
@@ -498,7 +509,10 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(e.getClickedBlock()!=null&&e.getAction()==Action.RIGHT_CLICK_BLOCK){
             e.setUseInteractedBlock(Event.Result.DENY);
             if(canShop(p,a)&&p.isSneaking()){e.setCancelled(true);shop(p,a);}
-            else if(live(p,a)&&e.getItem()!=null&&e.getItem().getType()==bridge()){e.setUseItemInHand(Event.Result.ALLOW);}
+            else if(live(p,a)&&e.getItem()!=null&&e.getItem().getType()==bridge()){
+                if(passiveSupport(e.getClickedBlock().getType()))e.setUseInteractedBlock(Event.Result.DEFAULT);
+                e.setUseItemInHand(Event.Result.ALLOW);
+            }
             else e.setUseItemInHand(Event.Result.DENY);
         }
         if(!live(p,a))e.setCancelled(true);
