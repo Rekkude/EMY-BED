@@ -23,3 +23,22 @@
   - `src/main/java/io/recodex/bedwars/platform/Sessions.java`
   - `src/main/java/io/recodex/bedwars/platform/Results.java`
   - `tools/qa/**`
+
+## Registro de entrega — Auditoría v0.2 y Arena Studio 2.0 (corte 1)
+- **Agente saliente**: Antigravity
+- **Rama**: `antigravity/v0.3-arena-studio` (Issue #2)
+- **SHA base**: `5910560`
+- **Entregables**:
+  - [docs/AUDIT-V02.md](AUDIT-V02.md) — auditoría real de `v0.2.0-alpha` con hallazgos en `Journal`, `RecodexPlugin`, `Match`, `Studio` y `tools/test_arena_pack.py`.
+  - [docs/CINEMATIC-ENGINE-DESIGN.md](CINEMATIC-ENGINE-DESIGN.md) — diseño conceptual MIT-clean del futuro Cinematic Engine (sin copiar código privado de `EMY-Waystones`).
+  - `src/main/java/io/recodex/bedwars/platform/studio/**` (`Vec3i`, `IslandTemplate`, `ArenaBlueprint`, `ArenaValidator`, `EditHistory`, `StudioPreview`).
+  - `src/test/java/io/recodex/bedwars/studio/ArenaStudio2Test.java` (37 assertions).
+  - Fix de `sys.path` en `tools/test_arena_pack.py` y ejecución automática de `ArenaStudio2Test` en `tools/build.py`.
+- **Verificación ejecutada** (`python tools/build.py --version 1.21.4`):
+  - `CoreTest`: PASS 69 assertions; 1000 match lifecycles (`p50 0.001 ms`, `p95 0.013 ms`, `p99 0.021 ms`, core-only sin Bukkit).
+  - `test_arena_pack.py`: PASS 6 tests en `0.099s`.
+  - `FractureTest`: PASS 463 assertions.
+  - `ArenaStudio2Test`: PASS 37 assertions.
+  - Build Spigot `1.21.4`: COMPILE PASS; JAR integrity PASS (`95320 bytes`, Java 8 bytecode).
+- **Siguiente acción para Codex**: revisar el PR de `antigravity/v0.3-arena-studio`, y priorizar en `codex/v0.3-core-hardening` (Issue #1) los hallazgos #1 (`Journal.record()`), #2 (`a.placed` en `blockBreak`) y #3 (reconexión en `Match.leave()`).
+

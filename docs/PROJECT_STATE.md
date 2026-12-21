@@ -18,6 +18,6 @@
 Ningún agente modifica rutas reservadas del otro sin coordinación explícita en el Issue correspondiente.
 
 ## Próximos pasos verificables
-1. Auditoría técnica de `v0.2.0-alpha` y ejecución local de `tools/build.py` y pruebas unitarias.
-2. Primer corte funcional de Arena Studio 2.0 en `antigravity/v0.3-arena-studio` con pruebas automatizadas y PR hacia `main`.
-3. Revisión por Codex e integración ordenada sin modificar simultáneamente el motor principal.
+1. Revisar e integrar el PR de Antigravity en `antigravity/v0.3-arena-studio` (Issue #2: auditoría v0.2, diseño Cinematic Engine y primer corte modular de Arena Studio 2.0 con pruebas).
+2. Codex (`codex/v0.3-core-hardening`, Issue #1): atender los hallazgos de [docs/AUDIT-V02.md](AUDIT-V02.md) (flush por lotes de `Journal`, limpieza de `a.placed` al romper lana, ventana de reconexión en `Match.leave()`).
+3. Integrar `platform/studio/**` en comandos `/rx studio` y añadir pruebas reales en servidor Paper/Purpur con clientes Java y Floodgate/Bedrock.
