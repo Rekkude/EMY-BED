@@ -1,0 +1,57 @@
+package io.recodex.bedwars.hud;
+
+import io.recodex.bedwars.platform.hud.*;
+import java.util.*;
+
+/** Standalone unit tests for EMY HUD Engine. */
+public final class HudEngineTest {
+    private static int assertions;
+
+    private static void check(boolean cond, String msg) {
+        assertions++;
+        if (!cond) throw new AssertionError("FAIL: " + msg);
+    }
+
+    public static void main(String[] args) {
+        // 1. AudiencePolicy prevents team info leakage
+        check(AudiencePolicy.canView(AudiencePolicy.Scope.PUBLIC, 0, 1, false, false), "public visible");
+        check(AudiencePolicy.canView(AudiencePolicy.Scope.TEAM_ONLY, 0, 0, false, false), "same team visible");
+        check(!AudiencePolicy.canView(AudiencePolicy.Scope.TEAM_ONLY, 0, 1, false, false), "enemy team hidden");
+        check(!AudiencePolicy.canView(AudiencePolicy.Scope.TEAM_ONLY, 0, 0, true, false), "spectator cannot see team-only");
+        check(AudiencePolicy.canView(AudiencePolicy.Scope.SPECTATOR_ONLY, -1, -1, true, false), "spectator sees spectator scope");
+        check(AudiencePolicy.canView(AudiencePolicy.Scope.SELF_ONLY, 0, 0, false, true), "self visible");
+        check(!AudiencePolicy.canView(AudiencePolicy.Scope.SELF_ONLY, 0, 0, false, false), "other hidden for self-only");
+
+        // 2. BossBarArbiter priority & deterministic fallback
+        BossBarArbiter arbiter = new BossBarArbiter();
+        check(arbiter.active() == null, "empty arbiter");
+        arbiter.put(new BossBarArbiter.Entry("phase", 10, "Fase FRACTURE", 0.5));
+        arbiter.put(new BossBarArbiter.Entry("carrier", 50, "Nucleo en traslado", 1.5));
+        check("carrier".equals(arbiter.active().channel), "highest priority wins");
+        check(arbiter.active().progress == 1.0, "progress clamped to 1.0");
+        arbiter.clear("carrier");
+        check("phase".equals(arbiter.active().channel), "fallback to lower priority");
+        arbiter.clearAll();
+        check(arbiter.active() == null, "clearAll empties arbiter");
+
+        // 3. SidebarRenderer deduplication, safe truncation, and differential count
+        SidebarRenderer renderer = new SidebarRenderer(16);
+        List<String> lines = Arrays.asList("Dup", "Dup", "123456789012345\u00a7aExtra");
+        SidebarRenderer.Diff d1 = renderer.render(lines);
+        check(d1.lines.size() == 3, "sidebar size 3");
+        check(!d1.lines.get(0).equals(d1.lines.get(1)), "duplicate entries disambiguated");
+        check(!d1.lines.get(2).endsWith("\u00a7"), "no dangling color code");
+        check(d1.changedCount == 3, "initial render counts all changes");
+        SidebarRenderer.Diff d2 = renderer.render(lines);
+        check(d2.changedCount == 0, "identical update emits zero diffs");
+
+        // 4. HudDirector respects VisualProfile.COMPETITIVE cap
+        HudDirector director = new HudDirector(16, VisualProfile.COMPETITIVE);
+        List<String> many = Arrays.asList("1", "2", "3", "4", "5", "6", "7", "8");
+        check(director.updateSidebar(many).lines.size() == 6, "COMPETITIVE caps sidebar at 6");
+        director.setProfile(VisualProfile.FULL);
+        check(director.updateSidebar(many).lines.size() == 8, "FULL allows all 8 lines");
+
+        System.out.println("PASS HudEngineTest " + assertions + " assertions");
+    }
+}
