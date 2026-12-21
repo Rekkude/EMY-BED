@@ -42,3 +42,21 @@
   - Build Spigot `1.21.4`: COMPILE PASS; JAR integrity PASS (`95320 bytes`, Java 8 bytecode).
 - **Siguiente acción para Codex**: revisar el PR de `antigravity/v0.3-arena-studio`, y priorizar en `codex/v0.3-core-hardening` (Issue #1) los hallazgos #1 (`Journal.record()`), #2 (`a.placed` en `blockBreak`) y #3 (reconexión en `Match.leave()`).
 
+## Registro de entrega — Arena Studio Interactive (corte modular)
+- **Agente saliente**: Antigravity
+- **Rama**: `antigravity/v0.3-studio-interactive` (Issue #5)
+- **SHA base**: `a5a2010` (`main` tras merge de PR #4)
+- **Entregables**:
+  - `RegionSelection.java`, `EditorSession.java` (con `SessionRegistry` y bloqueo por arena), `TemplateRepository.java` (`.rxtpl` fail-closed y escritura atómica), `PreviewRenderer.java` (presupuesto `128` puntos/tick), `WorldEditAdapter.java` (detección opcional por reflexión) y `StudioCommandRouter.java`.
+  - `src/test/java/io/recodex/bedwars/studio/StudioInteractiveTest.java` (33 assertions).
+  - `tools/build.py` ejecuta automáticamente `StudioInteractiveTest`.
+- **Verificación ejecutada** (`python tools/dev_lab.py --version 1.21.4 --offline`):
+  - `CoreTest`: PASS 69 assertions (`p50 0.002 ms`, `p95 0.014 ms`, `p99 0.026 ms`).
+  - `test_arena_pack.py`: PASS 6 tests en `0.129s`.
+  - `FractureTest`: PASS 463 assertions.
+  - `ArenaStudio2Test`: PASS 37 assertions.
+  - `ArenaSecurityFuzzTest`: PASS 32 assertions.
+  - `StudioInteractiveTest`: PASS 33 assertions.
+  - Build Spigot `1.21.4`: COMPILE PASS; JAR integrity PASS (`111927 bytes`).
+- **Pendiente (requiere coordinación y servidor Purpur/Paper real)**: conectar `StudioCommandRouter` desde `RecodexPlugin.java` / `Studio.java` y ejecutar pruebas in-game de captura/aplicación incremental/undo-redo/publicación y profiling MSPT.
+

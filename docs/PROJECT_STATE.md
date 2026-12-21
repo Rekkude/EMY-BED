@@ -9,7 +9,7 @@
 | Rama estable | `main` (fast-forward desde `3c53fd3` a `d67674e`, más commit de gobernanza) |
 | Ramas de agentes | `codex/v0.3-core-hardening` (Codex) y `antigravity/v0.3-arena-studio` (Antigravity) |
 | Evidencia histórica v0.2 | Preservada en [docs/evidence/](evidence/) y detallada en [docs/QA-V02.md](QA-V02.md) |
-| Estado de CI / PR | En configuración inicial; ver sección de próximos pasos |
+| Estado de CI / PR | PR #4 integrado en `main` (`a5a2010`); nuevo trabajo en `antigravity/v0.3-studio-interactive` (Issue #5) |
 
 ## División de responsabilidades (v0.3)
 - **Antigravity (`antigravity/v0.3-arena-studio`)**: Arena Studio 2.0 (plantillas de islas, duplicación/rotación/espejo, validación espacial/simetría, preview/dry-run e importación segura).
