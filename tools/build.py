@@ -36,7 +36,7 @@ def jar(out,classes,api_version):
     files={p.relative_to(classes).as_posix():p.read_bytes() for p in classes.rglob("*.class")}
     files.update({p.relative_to(resources).as_posix():p.read_bytes() for p in resources.rglob("*") if p.is_file()})
     if api_version:files["plugin.yml"]+=f"api-version: '{api_version}'\n".encode()
-    files["META-INF/MANIFEST.MF"]=b"Manifest-Version: 1.0\r\nImplementation-Title: RECODEX NEXO\r\nImplementation-Version: 0.1.0-alpha\r\n\r\n"
+    files["META-INF/MANIFEST.MF"]=b"Manifest-Version: 1.0\r\nImplementation-Title: RECODEX NEXO\r\nImplementation-Version: 0.2.0-alpha\r\n\r\n"
     with zipfile.ZipFile(out,"w",zipfile.ZIP_DEFLATED,compresslevel=9) as z:
         for name,data in sorted(files.items()):
             i=zipfile.ZipInfo(name,(2026,12,20,0,0,0));i.compress_type=zipfile.ZIP_DEFLATED;z.writestr(i,data)
@@ -48,18 +48,19 @@ def main():
     ap=argparse.ArgumentParser(description=__doc__);ap.add_argument("--version",action="append",choices=LOCK["apis"]);ap.add_argument("--offline",action="store_true");a=ap.parse_args()
     for d in (DEPS,BUILD,DIST):d.mkdir(exist_ok=True)
     compiler=obtain("ecj.jar",LOCK["compiler"],a.offline)
-    classes=BUILD/"test-classes";compile_java(compiler,classes,[ROOT/"src/main/java/io/recodex/bedwars/core/Match.java",ROOT/"src/test/java/io/recodex/bedwars/CoreTest.java"])
+    classes=BUILD/"test-classes";compile_java(compiler,classes,list((ROOT/"src/main/java/io/recodex/bedwars/core").glob("*.java"))+list((ROOT/"src/test/java").rglob("*.java")))
     proc=subprocess.run(["java","-cp",str(classes),"io.recodex.bedwars.CoreTest"],capture_output=True,text=True,check=True);print(proc.stdout,end="")
     packtest=subprocess.run([sys.executable,str(ROOT/"tools/test_arena_pack.py")],capture_output=True,text=True,check=True);print(packtest.stderr,end="")
-    metrics=[proc.stdout.strip(),packtest.stderr.strip()]
+    fracture=subprocess.run(["java","-cp",str(classes),"io.recodex.bedwars.core.FractureTest"],capture_output=True,text=True,check=True);print(fracture.stdout,end="")
+    metrics=[proc.stdout.strip(),fracture.stdout.strip(),packtest.stderr.strip()]
     versions=a.version or sorted(LOCK["apis"],key=lambda v:tuple(map(int,v.split("."))))
     hashes=[]
     for version in versions:
         meta=LOCK["apis"][version];api=obtain(version+".jar",meta,a.offline);classes=BUILD/("classes-"+version)
         compile_java(compiler,classes,list((ROOT/"src/main/java").rglob("*.java")),api,BUILD/("compile-"+version+".log"))
-        output=DIST/("RECODEX-BedWars-0.1.0-alpha-MC-"+version+".jar");jar(output,classes,meta["api_version"])
+        output=DIST/("RECODEX-BedWars-0.2.0-alpha-MC-"+version+".jar");jar(output,classes,meta["api_version"])
         msg=f"{version}: COMPILE PASS; jar integrity PASS; {output.stat().st_size} bytes"
         metrics.append(msg);print(msg,flush=True);hashes.append(hashfile(output)+"  "+output.name)
     (DIST/"SHA256SUMS.txt").write_text("\n".join(hashes)+"\n")
-    (DIST/"BUILD-RESULTS.txt").write_text("\n".join(metrics)+"\n\nNo live Minecraft server, TPS, MSPT or Bukkit event behavior tested.\n")
+    (DIST/"BUILD-RESULTS.txt").write_text("\n".join(metrics)+"\n\nCompile/core/pack tests only; runtime evidence is documented separately in docs/QA-V02.md.\n")
 if __name__=="__main__":main()

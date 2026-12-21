@@ -17,6 +17,8 @@ final class Arena {
     Match.Mode mode=Match.Mode.EVOLUTION;
     boolean published,resetting;
     Match match;
+    FractureMap geometry;
+    Object carrierBar;
     final Set<Cell> placed=new HashSet<>();
     final Map<UUID,Long> shield=new HashMap<>();
     final Map<Cell,Long> temporary=new HashMap<>();
@@ -39,7 +41,7 @@ final class Arena {
             if(spawn[i].distanceSquared(anchor[i])>196||spawn[i].distanceSquared(relay)<64)return "Distancias invalidas: "+(i+1);
             for(int j=0;j<i;j++)if(spawn[i].distanceSquared(spawn[j])<100)return "Bases demasiado juntas";
         }
-        return null;
+        return mode==Match.Mode.FRACTURE?(geometry==null?"Falta geometria FRACTURE":geometry.validate(this,false)):null;
     }
     boolean inside(Location l){return l!=null&&world.equals(l.getWorld())&&Math.abs(l.getX()-relayX())<=radius&&Math.abs(l.getZ()-relayZ())<=radius&&l.getY()>floor&&l.getY()<world.getMaxHeight()-2;}
     private double relayX(){return relay==null?0:relay.getX();}
@@ -49,6 +51,7 @@ final class Arena {
     void save() throws IOException{
         YamlConfiguration y=new YamlConfiguration();y.set("schema",1);y.set("teams",spawn.length);y.set("capacity",capacity);y.set("radius",radius);y.set("floor",floor);y.set("mode",mode.name());y.set("published",published);
         put(y,"relay",relay);for(int i=0;i<spawn.length;i++){put(y,"team."+i+".spawn",spawn[i]);put(y,"team."+i+".anchor",anchor[i]);put(y,"team."+i+".generator",generator[i]);}
+        if(geometry!=null)geometry.save(y);
         y.save(file);
     }
     static Arena load(String id,World w,File file)throws Exception{
@@ -59,6 +62,7 @@ final class Arena {
         if(a.capacity<1||a.capacity>4||a.radius<16||a.radius>256)throw new IOException("limites invalidos");
         a.mode=Match.Mode.valueOf(y.getString("mode","EVOLUTION"));a.published=y.getBoolean("published");a.relay=get(y,"relay",w);
         for(int i=0;i<n;i++){a.spawn[i]=get(y,"team."+i+".spawn",w);a.anchor[i]=get(y,"team."+i+".anchor",w);a.generator[i]=get(y,"team."+i+".generator",w);}
+        if(y.contains("fracture"))a.geometry=FractureMap.load(a,y);
         a.resetMatch();return a;
     }
     private static void put(YamlConfiguration y,String path,Location l){if(l==null)return;y.set(path,Arrays.asList(l.getX(),l.getY(),l.getZ(),(double)l.getYaw(),(double)l.getPitch()));}

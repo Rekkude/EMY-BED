@@ -20,7 +20,14 @@ final class Studio {
             try(java.util.stream.Stream<Path> files=Files.walk(dir)){if(files.anyMatch(Files::isSymbolicLink))throw new IOException("El mundo contiene enlaces simbolicos");}
         }
         WorldCreator wc=new WorldCreator(name);
-        if(create)wc.type(WorldType.FLAT).generateStructures(false);
+        if(create){
+            wc.type(WorldType.FLAT).generateStructures(false);
+            String ver=Bukkit.getBukkitVersion();
+            if(ver.startsWith("1.20.")||ver.startsWith("1.21.")||ver.startsWith("26.")){
+                try{WorldCreator.class.getMethod("generatorSettings",String.class).invoke(wc,"{\"layers\":[{\"block\":\"minecraft:bedrock\",\"height\":1}],\"biome\":\"minecraft:the_void\",\"features\":false,\"lakes\":false}");}
+                catch(ReflectiveOperationException ignored){}
+            }
+        }
         World w=wc.createWorld();if(w==null)throw new IOException("No se pudo cargar mundo");
         if(Bukkit.getWorlds().get(0).equals(w))throw new IOException("No se puede utilizar el mundo principal");
         try{World.class.getMethod("setKeepSpawnInMemory",boolean.class).invoke(w,false);}catch(ReflectiveOperationException ignored){}
@@ -42,7 +49,7 @@ final class Studio {
     static void generate(Arena a,long seed){
         if(a.world.getMaxHeight()<140)throw new IllegalStateException("Mundo demasiado bajo");
         Random r=new Random(seed);World w=a.world;int y=120;int n=a.spawn.length;
-        double rotation=r.nextInt(360)*Math.PI/180;
+        double rotation=a.mode==io.recodex.bedwars.core.Match.Mode.FRACTURE?0:r.nextInt(360)*Math.PI/180;
         // Original constellation of asymmetric terraces, mirrored base layout for fairness.
         Material baseTheme,trimTheme;
         switch(r.nextInt(3)){
@@ -65,7 +72,21 @@ final class Studio {
             island(w,mx,y-1,mz,3,baseTheme,trimTheme);
             w.getBlockAt(mx,y,mz).setType(Material.GLOWSTONE);
         }
-        a.floor=98;a.radius=64;w.setSpawnLocation(0,y+1,0);w.save();
+        a.floor=98;a.radius=64;w.setSpawnLocation(0,y+1,0);
+        if(a.mode==io.recodex.bedwars.core.Match.Mode.FRACTURE){
+            a.geometry=new FractureMap(2);
+            for(int i=0;i<2;i++){
+                int sign=i==0?1:-1;
+                // Alternate socket on a satellite island; generator stays at original base.
+                int x=sign*23,z=1;
+                w.getBlockAt(x,y,z).setType(Material.SEA_LANTERN,false);
+                a.geometry.alternate[i]=new Arena.Cell(new Location(w,x,y,z));
+                // Two explicit patches across the central gaps; width two.
+                for(int d=10;d<=19;d++)for(int dz=0;dz<=1;dz++)a.geometry.bridgeCells.add(new Arena.Cell(new Location(w,sign*d,y,dz)));
+            }
+            a.geometry.index(a);
+        }
+        w.save();
     }
     static Material material(String modern,String old){
         Material m=Material.matchMaterial(modern);if(m==null)m=Material.matchMaterial(old);

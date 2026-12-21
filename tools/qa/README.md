@@ -1,0 +1,14 @@
+# QA local (no es código de producción)
+Estos scripts y el plugin Probe son exclusivamente para reproducir los ensayos en un servidor aislado; **jamás instalar Probe en producción**. El auxiliar permite teleport controlado desde consola y genera eventos Bukkit sintéticos en el servidor para ejercitar el adaptador. No aparece en ningún JAR distribuido de RECODEX.
+
+Requiere:
+- Java 21, Python 3, Node.js, ECJ y el JAR oficial Purpur 1.21.4 build 2416.
+- Solo si el operador acepta el EULA de Minecraft, configurar eula.txt en una carpeta de prueba. No iniciar si no acepta.
+- Configuración localhost (127.0.0.1:25577), modo offline solo para los clientes automáticos, sin conexiones públicas. Restaurar online-mode=true para servidores reales.
+- Obtener Purpur de https://api.purpurmc.org/v2/purpur/1.21.4/2416/download (SHA-256 del utilizado: 5d5e7fbac52581f468768260a6ca3fa5879dcb7839ecf2bfbba342a1c639793d).
+- El bootstrap necesita el servidor original: https://piston-data.mojang.com/v1/objects/4707d00eb834b446575d89a61a11b5d548d8c001/server.jar (SHA-256 1066970b09e9c671844572291c4a871cc1ac2b85838bf7004fa0e778e10f1358). Emplear cache/mojang_1.21.4.jar si Java no puede descargarlo. No se redistribuye ninguno de los JAR de terceros.
+- Instalar mineflayer@4.32.0 bajo build/client-qa, colocar baseline.cjs y fracture.cjs allí. Copiar los dos run_*.py directamente bajo build/.
+- Crear build/server-baseline con el JAR alpha v0.1, iniciar y ejecutar `rx studio quick baseline 2`; apagarlo. Colocar Purpur como build/purpur-1.21.4.jar. Ejecutar `python build/run_baseline.py`.
+- Para v0.2: copiar el servidor de prueba bajo build/server-v02, quitar JAR v0.1, instalar exclusivamente el JAR v0.2 para 1.21.4. Compilar Probe.java con ECJ contra la API y JAR v0.2, empacar clases y probe-plugin.yml como plugin.yml en un JAR de QA separado; instalarlo solo en la carpeta de test. Ejecutar `python build/run_fracture.py`.
+- Se acelera tick rate durante la prueba de fases para reducir espera. No vale como benchmark de carga, ni test de recorrido humano.
+- Ensayo de cierre abrupto: copiar server-v02 ya apagado y restaurado bajo build/server-crash, mantener el módulo QA aislado, usar dificultad peaceful, copiar crash.cjs a build/client-qa y run_crash.py a build/. Ejecutar `python build/run_crash.py`. **Este script mata deliberadamente el proceso del servidor de pruebas** después de `save-all flush`. No ejecutarlo en producción ni apuntarlo a mundos reales.

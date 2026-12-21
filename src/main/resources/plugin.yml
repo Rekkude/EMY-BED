@@ -1,11 +1,12 @@
 name: RECODEX_BedWars
 main: io.recodex.bedwars.platform.RecodexPlugin
-version: 0.1.0-alpha
-description: Motor original de combate por islas y nexos evolutivos
+version: 0.2.0-alpha
+description: RECODEX NEXO - FRACTURE, nucleos vivos y arena dinamica
 author: RECODEX
+softdepend: [floodgate]
 commands:
   rx:
-    description: RECODEX BedWars
+    description: RECODEX NEXO - FRACTURE, nucleos vivos y arena dinamica
     usage: /rx help
     aliases: [recodexbw, rxbw]
 permissions:

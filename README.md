@@ -1,17 +1,29 @@
-# RECODEX BEDWARS — NEXO
-### v0.1.0-alpha · primer corte ejecutable, proyecto original
+# RECODEX BEDWARS — FRACTURE (NEXO)
+### v0.2.0-alpha · núcleo vivo, tres fases, 12 cartas
 
 Motor de partidas de combate por islas: protege tu nexo, disputa el relevo y elige una evolución de equipo. Cada partida tiene pulsos cambiantes y un final de colapso. No utiliza mapas, interfaces, código ni recursos de otros juegos o servidores.
 
 ## Estado honesto
-**Alpha para servidor de prueba.** El motor puro y la compilación se han probado; todavía no se han arrancado servidores Minecraft ni jugado partidas reales. No instalar en una red pública ni sobre mundos o inventarios únicos. Usa un servidor aislado con copias de seguridad.
+**Alpha para servidor de prueba.** El motor y las 22 compilaciones se han probado. Se arrancó Purpur 1.21.4 con clientes automatizados para pruebas específicas (ver docs/QA-V02.md). No es prueba de jugabilidad humana, de todos los clientes/objetos ni de carga representativa. No instalar en una red pública ni sobre mundos o inventarios únicos. Usa un servidor aislado con copias de seguridad.
+
+## FRACTURE: prueba rápida v0.2
+1. Recomendada: Purpur 1.21.4 + Java 21 y JAR `MC-1.21.4` de la v0.2, **solo uno**.
+2. `/rx studio fracture fractura`: crea y publica un mapa simétrico de dos equipos con dos sockets por equipo, dos puentes dinámicos (40 bloques en total) y zona central con salto/gravedad alterados.
+3. Dos jugadores: `/rx join fractura`. Cada uno mantiene su inventario original al salir. La apertura protege el núcleo 60 segundos, no al jugador.
+4. A los 5, 180 y 360 s se ofrecen tres de 12 cartas; usa estrella / clic derecho, `/rx draft` o `/rx draft 1`–`3`. Elige dentro de 35 s. Solo una carta activa; reemplaza la anterior. No se abre un menú por fuerza.
+5. A los 120 s se abren puentes y se permite mover los núcleos. Agachado + clic derecho en tu socket activo, luego en el socket alternativo; 3 s de canalización a menos de 3 bloques. Dispones de 35 s y cooldown de 45 s. Daño mientras se ancla, salida, muerte o timeout devuelven el núcleo al socket anterior.
+6. A los 420 s se cierran los puentes y se desactivan todos los núcleos; límite 540 s. Aviso 10 s antes de cada cambio. Se restaura el mapa al acabar.
+7. Tres ramas exclusivas, 3 niveles: economía, fortaleza y asalto, cuestan 8/12/16 resonancias. Fortaleza incrementa integridad hasta cinco; asalto y cartas tienen caps de daño.
+8. Los ataques al nexo fuera de protección restan integridad; uno cada 2 s por núcleo. Home/alternativo se representan por beacon activo y linterna marina inactiva.
+
+La UI de cartas funciona en Java. Floodgate se intenta usar por integración opcional; si no está o falla, usa menú/comando. No se ha certificado Bedrock. No hay clases ni Combat 2.0 en esta etapa. Los mapas FRACTURE generados son de 2 equipos; las importaciones de mundos clásicos siguen disponibles en los demás modos. El editor de geometría FRACTURE importada viene en Studio 2.0.
 
 ## Instalación en 3 minutos (tras arrancar un servidor de pruebas)
 1. Apaga el servidor **Spigot o Paper**. Selecciona un JAR de `JARS/` cuyo sufijo coincida con tu versión de Minecraft (p. ej. `MC-1.21.4.jar`). Instala **solo uno** en `plugins/`. Requiere el Java adecuado al servidor.
 2. Inícialo, comprueba el log de habilitación y otórgate OP en el servidor privado.
 3. Ejecuta `/rx studio quick cosmos 2` como administrador. Genera un mapa de dos bases y lo publica si es válido.
 4. Dos jugadores ejecutan `/rx join cosmos`. La partida comienza en 12 s. Cada jugador entra con equipo inicial.
-5. Rompe el nexo rival para quitarle reapariciones. El núcleo es un bloque señal; visualmente permanece en el mapa, pero la capacidad de reaparecer se desactiva. Compra con `/rx shop` cerca de tu base (también agachado al interactuar con un bloque).
+5. Rompe el nexo rival para quitarle reapariciones. En modos clásicos el núcleo es un bloque señal que permanece; en FRACTURE cambia visualmente entre dos sockets y puede ser transportado. Compra con `/rx shop` cerca de tu base (también agachado al interactuar con un bloque).
 6. Captura el centro sin rivales presentes para conseguir créditos y resonancia. Elige FORJA, AEGIS o IMPULSO. En EVOLUTION y BLITZ puedes comprar un puente temporal.
 7. `/rx leave` devuelve el inventario y ubicación originales. Al terminar se limpia el mapa.
 
@@ -46,6 +58,7 @@ El paquete incluye región, POI, entidades, level.dat y marcadores; no incluye d
 ## Diseño del juego
 | Modo | Duración máxima | Mecánicas |
 |---|---:|---|
+| FRACTURE | 9 min | Núcleo móvil, tres fases, 12 cartas, 3 niveles y colapso a 7 min |
 | EVOLUTION | 15 min | Relevo, pulsos, tres evoluciones, puente fase, colapso a 13 min |
 | BLITZ | 6 min | Mismas mecánicas con colapso a 4 min |
 | CLASSIC | 15 min | Nexos, crédito por base y centro, tienda básica, sin pulsos/evoluciones/puente fase |
@@ -83,5 +96,6 @@ No es necesario compilar para usar los JAR entregados. Instala exactamente un ar
 
 ## Ver más
 - `docs/COMPATIBILITY.md`: matriz y requisitos.
-- `docs/QA.md`: prueba real de aceptación y riesgos conocidos.
+- `docs/QA.md`: matriz general de pruebas y riesgos históricos de v0.1.
+- `docs/QA-V02.md`: evidencias y límites de v0.2.
 - `docs/ROADMAP.md`: profundidad completa, fases y criterio de entrega.

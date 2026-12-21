@@ -9,7 +9,7 @@ Fecha de corte: 2026-12-20. El código fuente se compila por separado contra cad
 | Moderna reciente | 1.20.4, 1.20.6, 1.21.1, 1.21.4, 1.21.11 | Java 17/21, según servidor |
 | Nueva numeración | 26.1, 26.1.2, 26.2, 26.3, 26.4.1 | Java 25 para Paper 26.1+ |
 
-No es una certificación runtime. Se han usado artefactos API reales de Spigot y cada build tiene su descriptor de API cuando procede. Las builds intermedias no listadas y servidores Paper/Purpur deben probarse en entornos reales. No se garantiza compatibilidad 1.7 ni futuras. Folia queda explícitamente fuera hasta implementar schedulers por región/entidad. Velocity, BungeeCord, ViaVersion, Geyser/Floodgate son integraciones previstas, no certificadas. No se recomienda exponer versiones antiguas sin mantenimiento a Internet.
+No es una certificación runtime universal. Purpur 1.21.4 fue probado por separado en QA local; el resto de versiones corresponde a compilación. Se han usado artefactos API reales de Spigot y cada build tiene su descriptor de API cuando procede. Las builds intermedias no listadas y servidores Paper/Purpur deben probarse en entornos reales. No se garantiza compatibilidad 1.7 ni futuras. Folia queda explícitamente fuera hasta implementar schedulers por región/entidad. Velocity, BungeeCord, ViaVersion, Geyser/Floodgate son integraciones previstas, no certificadas. No se recomienda exponer versiones antiguas sin mantenimiento a Internet.
 
 Fuentes oficiales:
 - https://docs.papermc.io/paper/getting-started/ — Java requerido por versiones.

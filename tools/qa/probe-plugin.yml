@@ -1,0 +1,8 @@
+name: RECODEX_QA_Local
+main: qa.Probe
+version: '0.1'
+api-version: '1.21'
+depend: [RECODEX_BedWars]
+commands:
+  rxqa:
+    description: Isolated console only test harness

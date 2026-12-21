@@ -1,0 +1,36 @@
+const mineflayer=require('mineflayer'), assert=require('node:assert/strict')
+const sleep=ms=>new Promise(r=>setTimeout(r,ms))
+const once=(b,e,ms=25000)=>new Promise((ok,fail)=>{const t=setTimeout(()=>{b.removeListener(e,f);fail(Error('timeout '+e))},ms);function f(...x){clearTimeout(t);ok(x)}b.once(e,f)})
+const wait=async(fn,ms=25000)=>{const start=Date.now();while(Date.now()-start<ms){if(fn())return;await sleep(100)}throw Error('wait condition timeout')}
+const make=username=>{let b=mineflayer.createBot({host:'127.0.0.1',port:25577,version:'1.21.4',username,auth:'offline'});b.logs=[];b.on('messagestr',m=>{b.logs.push(m);console.log(username,m)});b.on('error',e=>console.log(username,'error',e.message));b.on('kicked',e=>console.log(username,'kicked',JSON.stringify(e)));return b}
+const issue=cmd=>console.log('QA_CMD '+cmd)
+const ask=async(b,cmd,expected,ms=7000)=>{const n=b.logs.length;issue('rxqa '+cmd+' '+b.username);await wait(()=>b.logs.slice(n).some(x=>x.includes('QA_'+expected)),ms)}
+let a,b
+;(async()=>{
+ a=make('FQA_A');b=make('FQA_B');await Promise.all([once(a,'spawn'),once(b,'spawn')]);a.physicsEnabled=false;b.physicsEnabled=false;console.log('CLIENTS_CONNECTED')
+ await wait(()=>[a,b].every(x=>x.inventory.items().some(i=>i.name==='diamond')),30000)
+ a.chat('/rx join fracture');b.chat('/rx join fracture');await wait(()=>a.logs.some(x=>x.includes('Protege tu nexo'))&&b.logs.some(x=>x.includes('Protege tu nexo')),30000)
+ await wait(()=>a.logs.some(x=>x.includes('Nueva seleccion')),15000)
+ a.chat('/rx draft');await wait(()=>a.currentWindow!==null);assert.ok(a.currentWindow.slots[11]&&a.currentWindow.slots[13]&&a.currentWindow.slots[15]);await a.clickWindow(11,0,0);await wait(()=>a.logs.some(x=>x.includes('Poder activo')));console.log('PASS live Java draft GUI and selection')
+ // Synthetic Bukkit event on the real server and real player. No claim of actual client block placement.
+ await ask(a,'place','PLACE_PASS');console.log('PASS real server BlockPlaceEvent journaling via QA harness')
+ issue('tick rate 100')
+ await wait(()=>a.logs.some(x=>x.includes('FASE FRACTURE')),45000)
+ await ask(a,'geometry','GLASS_40');console.log('PASS 40 dynamic bridge blocks created')
+ issue('rxqa spot '+a.username+' 0');await wait(()=>a.logs.some(x=>x.includes('QA_SPOT_0')))
+ issue('rxqa touch '+a.username+' 0');await wait(()=>a.logs.some(x=>x.includes('QA_TOUCH_CARRIED')));console.log('PASS carry via Bukkit interaction')
+ issue('rxqa spot '+a.username+' 1');await wait(()=>a.logs.some(x=>x.includes('QA_SPOT_1')))
+ issue('rxqa touch '+a.username+' 1');await wait(()=>a.logs.some(x=>x.includes('QA_TOUCH_RELOCATING')))
+ await sleep(1600);await ask(a,'state','STATE_STABLE_1');console.log('PASS anchored at alternate authorized socket')
+ issue('rxqa spot '+b.username+' 0');await wait(()=>b.logs.some(x=>x.includes('QA_SPOT_0')))
+ issue('rxqa touch '+b.username+' 0');await wait(()=>b.logs.some(x=>x.includes('QA_TOUCH_CARRIED')))
+ await sleep(9000);await ask(b,'state','STATE_STABLE_0');console.log('PASS carry timeout fallback')
+ await wait(()=>a.logs.some(x=>x.includes('FASE COLLAPSE')),100000)
+ await ask(a,'geometry','GLASS_0');await ask(a,'state','STATE_DESTROYED_1');console.log('PASS collapse, core destroyed and bridges removed')
+ a.chat('/rx leave');b.chat('/rx leave')
+ await wait(()=>[a,b].every(x=>x.logs.some(m=>m.includes('Inventario original recuperado'))&&x.inventory.items().some(i=>i.name==='diamond')),12000)
+ assert.equal(a.inventory.items().filter(i=>i.name==='diamond').reduce((n,i)=>n+i.count,0),3)
+ assert.equal(b.inventory.items().filter(i=>i.name==='diamond').reduce((n,i)=>n+i.count,0),5)
+ console.log('PASS original inventories restored')
+ await sleep(4000);console.log('FRACTURE PASS')
+})().catch(e=>{console.error('FRACTURE FAIL',e);process.exitCode=1}).finally(()=>{if(a)a.quit();if(b)b.quit();setTimeout(()=>process.exit(process.exitCode||0),1000)})

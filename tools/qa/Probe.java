@@ -1,0 +1,53 @@
+package qa;
+import io.recodex.bedwars.core.*;
+import org.bukkit.*;
+import org.bukkit.block.*;
+import org.bukkit.command.*;
+import org.bukkit.entity.Player;
+import org.bukkit.event.*;
+import org.bukkit.event.block.*;
+import org.bukkit.event.player.*;
+import org.bukkit.inventory.*;
+import org.bukkit.plugin.java.JavaPlugin;
+import java.lang.reflect.*;
+public final class Probe extends JavaPlugin implements Listener {
+    public void onEnable(){getServer().getPluginManager().registerEvents(this,this);}
+    @EventHandler(priority=EventPriority.MONITOR) public void interact(PlayerInteractEvent e){if(e.getPlayer().getName().startsWith("FQA"))getLogger().info("INTERACT "+e.getAction()+" block="+e.useInteractedBlock()+" item="+e.useItemInHand()+" cancelled="+e.isCancelled());}
+    @EventHandler(priority=EventPriority.MONITOR) public void place(BlockPlaceEvent e){if(e.getPlayer().getName().startsWith("FQA"))getLogger().info("PLACE "+e.getBlock().getLocation()+" cancelled="+e.isCancelled());}
+    Object plugin(){return Bukkit.getPluginManager().getPlugin("RECODEX_BedWars");}
+    Object arena(Player p)throws Exception{Object x=plugin();Method m=x.getClass().getDeclaredMethod("arena",Player.class);m.setAccessible(true);return m.invoke(x,p);}
+    Match match(Player p)throws Exception{Object a=arena(p);Field f=a.getClass().getDeclaredField("match");f.setAccessible(true);return (Match)f.get(a);}
+    void tp(Player p,Location l)throws Exception{Object x=plugin();Method m=x.getClass().getDeclaredMethod("teleport",Player.class,Location.class);m.setAccessible(true);m.invoke(x,p,l);}
+    void reply(Player p,String s){p.sendMessage("QA_"+s);getLogger().info("QA_"+s);}
+    public boolean onCommand(CommandSender sender,Command c,String label,String[] args){
+        if(!(sender instanceof ConsoleCommandSender))return true;
+        try{
+            if(args[0].equals("resetcheck")){
+                World w=Bukkit.getWorld("rx_fracture");int glass=0;
+                for(int sign:new int[]{-1,1})for(int x=10;x<=19;x++)for(int z=0;z<=1;z++)if(w.getBlockAt(sign*x,120,z).getType()==Material.GLASS)glass++;
+                if(glass!=0||w.getBlockAt(46,121,0).getType()!=Material.BEACON||w.getBlockAt(-46,121,0).getType()!=Material.BEACON||w.getBlockAt(23,120,1).getType()!=Material.SEA_LANTERN||w.getBlockAt(-23,120,1).getType()!=Material.SEA_LANTERN)throw new AssertionError("reset marker mismatch");
+                getLogger().info("QA_PASS_RESET GEOMETRY");return true;
+            }
+            Player p=Bukkit.getPlayerExact(args[1]);Match m=match(p);Match.Member member=m.member(p.getUniqueId());int team=member.team,sign=team==0?1:-1;
+            switch(args[0]){
+                case "spot":{
+                    int socket=Integer.parseInt(args[2]);Location loc=socket==0?new Location(p.getWorld(),sign*43+.5,121,.5):new Location(p.getWorld(),sign*23+.5,120,-.5);tp(p,loc);reply(p,"SPOT_"+socket);break;}
+                case "touch":{
+                    int socket=Integer.parseInt(args[2]);p.getInventory().setHeldItemSlot(0);p.setSneaking(true);
+                    Block b=socket==0?p.getWorld().getBlockAt(sign*46,121,0):p.getWorld().getBlockAt(sign*23,120,1);
+                    Bukkit.getPluginManager().callEvent(new PlayerInteractEvent(p,Action.RIGHT_CLICK_BLOCK,p.getInventory().getItemInMainHand(),b,BlockFace.UP,EquipmentSlot.HAND));
+                    p.setSneaking(false);LivingCore core=m.fracture().core(team);reply(p,"TOUCH_"+core.state().name());break;}
+                case "phase":reply(p,"PHASE_"+m.fracture().phase());break;
+                case "state":{LivingCore core=m.fracture().core(team);reply(p,"STATE_"+core.state()+"_"+core.socket());break;}
+                case "place":{
+                    Location l=new Location(p.getWorld(),sign*42,121,2);Block b=l.getBlock(),against=l.clone().add(0,-1,0).getBlock();BlockState old=b.getState();
+                    b.setType(Material.WHITE_WOOL,false);BlockPlaceEvent e=new BlockPlaceEvent(b,old,against,new ItemStack(Material.WHITE_WOOL),p,true,EquipmentSlot.HAND);
+                    Bukkit.getPluginManager().callEvent(e);if(e.isCancelled())old.update(true,false);reply(p,"PLACE_"+(!e.isCancelled()&&b.getType()==Material.WHITE_WOOL?"PASS":"FAIL"));break;}
+                case "geometry":{
+                    int glass=0;for(int side:new int[]{-1,1})for(int x=10;x<=19;x++)for(int z=0;z<=1;z++)if(p.getWorld().getBlockAt(side*x,120,z).getType()==Material.GLASS)glass++;
+                    reply(p,"GLASS_"+glass);break;}
+            }
+        }catch(Throwable e){getLogger().severe("QA_FAIL "+e);e.printStackTrace();}
+        return true;
+    }
+}
