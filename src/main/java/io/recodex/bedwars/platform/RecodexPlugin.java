@@ -33,10 +33,14 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private long ticks;
     private final Map<Arena,Iterator<Arena.Cell>> resets=new LinkedHashMap<>();
     private org.bukkit.scheduler.BukkitTask resetTask;
+    private io.recodex.bedwars.platform.studio.EditorSession.Registry studioSessions;
+    private io.recodex.bedwars.platform.studio.StudioCommandRouter studioRouter;
     private static final String PREFIX=ChatColor.DARK_AQUA+"[NEXO] "+ChatColor.RESET;
     @Override public void onEnable(){
         saveDefaultConfig();nativeDraft=new FloodgatePresenter(this);maxArenas=Math.max(1,Math.min(64,getConfig().getInt("max-arenas",16)));maxPlaced=Math.max(100,Math.min(40000,getConfig().getInt("max-placed-blocks",10000)));
         arenaDir=new File(getDataFolder(),"arenas");arenaDir.mkdirs();sessions=new Sessions(new File(getDataFolder(),"sessions"));
+        studioSessions=new io.recodex.bedwars.platform.studio.EditorSession.Registry();
+        try{studioRouter=new io.recodex.bedwars.platform.studio.StudioCommandRouter(studioSessions,new io.recodex.bedwars.platform.studio.TemplateRepository(new File(getDataFolder(),"templates").toPath()));}catch(IOException e){getLogger().warning("Studio 2.0 desactivado: "+e.getMessage());}
         try{results=new Results(new File(getDataFolder(),"results.tsv"));}catch(IOException e){getLogger().warning("Resultados desactivados: "+e.getMessage());}
         File[] fs=arenaDir.listFiles((d,n)->n.endsWith(".yml"));
         if(fs!=null)for(File f:fs){
@@ -52,6 +56,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     }
     @Override public void onDisable(){
         getServer().getScheduler().cancelTasks(this);
+        if(studioSessions!=null)for(Player p:Bukkit.getOnlinePlayers())studioSessions.release(p.getUniqueId());
         for(UUID id:new ArrayList<>(players.keySet())){Player p=Bukkit.getPlayer(id);if(p!=null)leave(p);}
         for(Arena a:arenas.values())try{CarrierFeedback.clear(a);Journal.recover(a);if(a.mode==Match.Mode.FRACTURE&&a.geometry!=null)a.geometry.restore(a);if(a.mode==Match.Mode.FRACTURE)a.world.save();}catch(Exception e){getLogger().severe("Journal retenido "+a.id+": "+e.getMessage());}
     }
@@ -65,6 +70,15 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         try{
             if(sub.equals("list")){for(Arena a:arenas.values())if(a.published)msg(s,a.id+" · "+a.mode+" · "+a.match.state()+" · "+a.match.members().size()+"/"+(a.capacity*a.spawn.length));return true;}
             if(sub.equals("studio")){if(!s.hasPermission("recodex.bedwars.admin"))throw new IllegalArgumentException("Sin permiso");studio(s,args);return true;}
+            if(sub.equals("studio2")){
+                if(!s.hasPermission("recodex.bedwars.admin"))throw new IllegalArgumentException("Sin permiso");
+                if(!(s instanceof Player))throw new IllegalArgumentException("Solo jugadores");
+                if(studioRouter==null)throw new IllegalArgumentException("Studio 2.0 no disponible");
+                Player admin=(Player)s;Location loc=admin.getLocation();
+                String[] tail=args.length<=1?new String[0]:Arrays.copyOfRange(args,1,args.length);
+                msg(admin,studioRouter.dispatch(admin.getUniqueId(),new io.recodex.bedwars.platform.studio.Vec3i(loc.getBlockX(),loc.getBlockY(),loc.getBlockZ()),tail));
+                return true;
+            }
             if(!(s instanceof Player))throw new IllegalArgumentException("Solo jugadores");
             Player p=(Player)s;if(!p.hasPermission("recodex.bedwars.play"))throw new IllegalArgumentException("Sin permiso");
             switch(sub){
@@ -347,7 +361,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(e.getFrom().getBlockX()==e.getTo().getBlockX()&&e.getFrom().getBlockY()==e.getTo().getBlockY()&&e.getFrom().getBlockZ()==e.getTo().getBlockZ())return;
         if(!a.inside(e.getTo())){e.setCancelled(true);if(live(e.getPlayer(),a))defeat(e.getPlayer(),a,null);else teleport(e.getPlayer(),a.relay);}
     }
-    @EventHandler public void quit(PlayerQuitEvent e){if(arena(e.getPlayer())!=null)leave(e.getPlayer());}
+    @EventHandler public void quit(PlayerQuitEvent e){if(studioSessions!=null)studioSessions.release(e.getPlayer().getUniqueId());if(arena(e.getPlayer())!=null)leave(e.getPlayer());}
     @EventHandler public void join(PlayerJoinEvent e){
         Player p=e.getPlayer();recover(p);
         if(!sessions.pending(p)&&worlds.containsKey(p.getWorld())&&!editor(p,worlds.get(p.getWorld())))teleport(p,Bukkit.getWorlds().get(0).getSpawnLocation());
