@@ -30,6 +30,8 @@ final class Arena {
     Match.Mode mode=Match.Mode.EVOLUTION;
     boolean published,resetting;
     Match match;
+    IncursionRules incursionRules;
+    io.recodex.bedwars.core.Incursion incursion;
     FractureMap geometry;
     Object carrierBar;
     final Set<Cell> journaled=new HashSet<>();
@@ -51,7 +53,7 @@ final class Arena {
     }
     boolean physical(){return mode==Match.Mode.CLASSIC&&physicalEconomy;}
     void clearEconomy(){if(economy!=null)economy.clear();economy=null;}
-    void resetMatch(){clearEconomy();classicBorderView.reset();downedPlayers.clear();rescueOrigins.clear();regenSessions.clear();match=new Match(spawn.length,capacity,mode,new Random().nextLong(),lastBreath());finishAt=-1;resetting=false;shield.clear();reconnectUntil.clear();reconnectUsed.clear();combatUntil.clear();shopActions.clear();shopLastPurchase.clear();lastDefenseAttack.clear();temporary.clear();phaseCooldown.clear();}
+    void resetMatch(){clearEconomy();classicBorderView.reset();downedPlayers.clear();rescueOrigins.clear();regenSessions.clear();match=new Match(spawn.length,capacity,mode,new Random().nextLong(),lastBreath());incursion=mode==Match.Mode.BLITZ&&incursionRules!=null?incursionRules.create():null;finishAt=-1;resetting=false;shield.clear();reconnectUntil.clear();reconnectUsed.clear();combatUntil.clear();shopActions.clear();shopLastPurchase.clear();lastDefenseAttack.clear();temporary.clear();phaseCooldown.clear();}
     String validate(){
         if(relay==null)return "Falta relevo central";
         if(!valid(relay))return "Relevo fuera de limites o sin suelo";
@@ -104,6 +106,7 @@ final class Arena {
         if(lastBreathTest)y.set("last-breath-test",true);
         for(int i=0;i<diamonds.length;i++)put(y,"team."+i+".diamonds",diamonds[i]);
         if(geometry!=null)geometry.save(y);
+        if(incursionRules!=null)incursionRules.save(y);
         y.save(file);
     }
     static Arena load(String id,World w,File file)throws Exception{
@@ -120,6 +123,7 @@ final class Arena {
         if(y.contains("fracture"))a.geometry=FractureMap.load(a,y);
         a.innerRegenTest=y.getBoolean("inner-regen-test",false);
         a.lastBreathTest=y.getBoolean("last-breath-test",false);
+        if(a.mode==Match.Mode.BLITZ)a.incursionRules=IncursionRules.load(a,y);
         a.resetMatch();return a;
     }
     private static void put(YamlConfiguration y,String path,Location l){if(l==null)return;y.set(path,Arrays.asList(l.getX(),l.getY(),l.getZ(),(double)l.getYaw(),(double)l.getPitch()));}

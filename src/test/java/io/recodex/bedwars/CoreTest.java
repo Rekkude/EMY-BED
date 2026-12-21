@@ -2,6 +2,7 @@ package io.recodex.bedwars;
 
 import io.recodex.bedwars.core.Match;
 import io.recodex.bedwars.core.InnerRegen;
+import io.recodex.bedwars.core.Incursion;
 import java.util.*;
 
 public final class CoreTest {
@@ -104,9 +105,36 @@ public final class CoreTest {
         check(regen.start(550,2,18,20)&&regen.pulse(610,2,18,20)&&!regen.active(),"last paid pulse");
         check(regen.start(770,4,10,20)&&!regen.pulse(830,1,10,20)&&!regen.active(),"insufficient hunger stops session");
     }
+    static void incursion(){
+        Incursion wave=new Incursion(5,10,7);
+        wave.tick(4,240,true);
+        check(wave.phase()==Incursion.Phase.WAITING&&wave.reward(5)==0,"incursion before warning");
+        wave.tick(5,240,true);
+        check(wave.phase()==Incursion.Phase.WARNING,"incursion warning");
+        wave.tick(10,240,true);
+        check(wave.phase()==Incursion.Phase.ACTIVE,"incursion active");
+        check(wave.reward(5)==5&&wave.reward(5)==2&&wave.reward(1)==0,"incursion reward budget");
+        wave.tick(20,240,true);
+        check(wave.phase()==Incursion.Phase.RETREAT&&wave.reward(1)==0,"incursion retreat");
+        wave.tick(23,240,true);
+        check(wave.phase()==Incursion.Phase.FINISHED,"incursion finishes");
+        Incursion tooLate=new Incursion(222,10,7);
+        tooLate.tick(222,240,true);
+        check(tooLate.phase()==Incursion.Phase.FINISHED,"no wave that reaches collapse");
+        Incursion stopped=new Incursion(1,5,5);
+        stopped.tick(1,240,true);
+        stopped.tick(6,240,false);
+        check(stopped.phase()==Incursion.Phase.FINISHED,"incursion stops if match ends");
+        Match blitz=two(Match.Mode.BLITZ,1);
+        blitz.start();
+        check(blitz.rewardIncursion(id(1),2)==2,"BLITZ uses match economy");
+        while(!blitz.anchorsExpired())blitz.tick(Collections.emptySet(),-1);
+        check(blitz.rewardIncursion(id(1),2)==0,"no reward after collapse");
+    }
     public static void main(String[] args) {
         lastBreath();
         innerRegen();
+        incursion();
         Match g=new Match(2,2,Match.Mode.EVOLUTION,42);
         check(g.state()==Match.State.WAITING,"waiting");
         check(g.join(id(1)),"join");check(!g.join(id(1)),"duplicate");check(g.join(id(2)),"join2");

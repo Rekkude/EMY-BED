@@ -254,6 +254,13 @@ public final class Match {
             if(seconds%4==0){Team t=teams[relayTeam];if(mode!=Mode.CLASSIC)t.resonance=Math.min(20,t.resonance+(flux==Flux.RELAY?2:1));for(Member p:members.values())if(p.active()&&p.team==relayTeam)addCredits(p,2+(card(p.id,PowerDraft.Card.RELAY)?1:0));}
         }
     }
+    public int rewardIncursion(UUID id,int amount){
+        Member member=members.get(id);
+        if(mode!=Mode.BLITZ||state!=State.LIVE||anchorsExpired||member==null||!member.active()||amount<=0)return 0;
+        int actual=Math.min(amount,500-member.credits);
+        addCredits(member,actual);
+        return actual;
+    }
     private void addCredits(Member p,int x){p.credits=Math.min(500,p.credits+x);}
     private boolean hasAlive(int team){for(Member p:members.values())if(p.alive&&p.team==team)return true;return false;}
     private void evaluate(){

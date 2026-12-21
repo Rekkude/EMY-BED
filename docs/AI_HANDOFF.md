@@ -91,3 +91,7 @@ Codex retomó Issue #1 y amplió Issue #5 desde el PR #13 en borrador. Los corte
 ## Entrega Endgame CLASSIC
 
 661abe7 expone Match.classicPhase(), classicBorderScale(), seconds() y duration() para HUD y avisos de Antigravity. El adaptador conserva la autoridad sobre daño, camas y restauración. Director puede consumir estas señales. Last Breath e Inner Regen deben reutilizar el flujo de daño y derrota, con efectos por partida y sin persistir estado de combate en snapshots. Evidencia en QA-V03-CLASSIC. Rutas liberadas.
+
+## Señal experimental de Incursion
+
+`IncursionPhaseEvent` publica arena, fase y número de criaturas al cambiar de estado. HUD y audio pueden consumir WARNING, ACTIVE, RETREAT y FINISHED sin tocar entidades, recompensas ni la lógica del combate. Las zonas no forman parte de la señal.

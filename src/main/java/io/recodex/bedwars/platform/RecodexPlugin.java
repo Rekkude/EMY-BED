@@ -56,6 +56,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         String name=material.name();
         return Arrays.asList("STONE","SANDSTONE","QUARTZ_BLOCK","GLOWSTONE","PRISMARINE","SEA_LANTERN","SMOOTH_BRICK","WOOL").contains(name);
     }
+    private final Incursions incursions=new Incursions();
     private long abilityTick;
     private boolean modernRegenInput;
     private static final int CLASSIC_RECONNECT_SECONDS=30;
@@ -63,6 +64,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private static final String PREFIX=ChatColor.DARK_AQUA+"[NEXO] "+ChatColor.RESET;
     @Override public void onEnable(){
         saveDefaultConfig();nativeDraft=new FloodgatePresenter(this);maxArenas=Math.max(1,Math.min(64,getConfig().getInt("max-arenas",16)));maxPlaced=Math.max(100,Math.min(40000,getConfig().getInt("max-placed-blocks",10000)));
+        incursions.configure(getConfig().getInt("incursion-global-limit",24));
         arenaDir=new File(getDataFolder(),"arenas");arenaDir.mkdirs();sessions=new Sessions(new File(getDataFolder(),"sessions"));
         studioSessions=new io.recodex.bedwars.platform.studio.EditorSession.Registry();
         try{
@@ -91,9 +93,13 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         getServer().getScheduler().cancelTasks(this);
         if(studioSessions!=null)for(Player p:Bukkit.getOnlinePlayers())studioSessions.release(p.getUniqueId());
         for(UUID id:new ArrayList<>(players.keySet())){Player p=Bukkit.getPlayer(id);if(p!=null)leave(p);}
-        for(Arena a:arenas.values())try{CarrierFeedback.clear(a);a.clearEconomy();Journal.recover(a);if(a.published&&a.restoreBeds())a.world.save();if(a.mode==Match.Mode.FRACTURE&&a.geometry!=null)a.geometry.restore(a);if(a.mode==Match.Mode.FRACTURE)a.world.save();}catch(Exception e){getLogger().severe("Journal retenido "+a.id+": "+e.getMessage());}
+        for(Arena a:arenas.values())try{incursions.finish(a);CarrierFeedback.clear(a);a.clearEconomy();Journal.recover(a);if(a.published&&a.restoreBeds())a.world.save();if(a.mode==Match.Mode.FRACTURE&&a.geometry!=null)a.geometry.restore(a);if(a.mode==Match.Mode.FRACTURE)a.world.save();}catch(Exception e){getLogger().severe("Journal retenido "+a.id+": "+e.getMessage());}
     }
-    private void register(Arena a){arenas.put(a.id,a);worlds.put(a.world,a);}
+    private void register(Arena a){
+        arenas.put(a.id,a);worlds.put(a.world,a);
+        if(a.incursion!=null&&!incursions.supported())
+            getLogger().warning(a.id+": Incursion desactivada; la API no permite entidades descartables.");
+    }
     private static void msg(CommandSender s,String m){s.sendMessage(PREFIX+m);}
     private Arena arena(Player p){return players.get(p.getUniqueId());}
     private boolean editor(Player p,Arena a){return p!=null&&a!=null&&!a.published&&!a.resetting&&a.match.members().isEmpty()&&p.hasPermission("recodex.bedwars.admin")&&(studioSessions==null||!studioSessions.isLockedByOther(p.getUniqueId(),a.id));}
@@ -426,6 +432,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             }
         }
         a.match.tick(near,a.physical()?-1:relay);
+        incursions.tick(a);
         if(a.economy!=null&&a.match.state()==Match.State.LIVE)a.economy.tick(a.match.seconds());
         if(a.match.fracture()!=null&&a.match.state()==Match.State.LIVE)updateFracture(a,oldPhase);
         if(old!=Match.State.LIVE&&a.match.state()==Match.State.LIVE)startPlayers(a);
@@ -503,7 +510,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private static String fluxInfo(Match.Flux f){switch(f){case FOUNDRY:return "mas creditos en bases";case RELAY:return "doble resonancia en el centro";case ASCENSION:return "descuento de bloques";default:return "economia normal";}}
     private void broadcast(Arena a,String s){for(Match.Member m:a.match.members()){Player p=Bukkit.getPlayer(m.id);if(p!=null)msg(p,s);}}
     private void abort(Arena a){
-        if(a.resetting)return;a.resetting=true;a.clearEconomy();CarrierFeedback.clear(a);
+        if(a.resetting)return;a.resetting=true;incursions.finish(a);a.clearEconomy();CarrierFeedback.clear(a);
         for(Match.Member m:new ArrayList<>(a.match.members())){Player p=Bukkit.getPlayer(m.id);if(p!=null)leave(p);else{players.remove(m.id,a);a.reconnectUntil.remove(m.id);a.match.leave(m.id);}}
         resets.put(a,a.placed.iterator());
         if(resetTask==null)resetTask=getServer().getScheduler().runTaskTimer(this,this::resetSlice,1L,1L);
@@ -698,8 +705,10 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     }
     private Player attacker(Entity e){if(e instanceof Player)return (Player)e;if(e instanceof Projectile&&((Projectile)e).getShooter() instanceof Player)return (Player)((Projectile)e).getShooter();return null;}
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true) public void damage(EntityDamageEvent e){
-        Player k=e instanceof EntityDamageByEntityEvent?attacker(((EntityDamageByEntityEvent)e).getDamager()):null;
+        Entity source=e instanceof EntityDamageByEntityEvent?((EntityDamageByEntityEvent)e).getDamager():null;
+        Player k=source==null?null:attacker(source);
         if(k!=null)cancelRegen(k,arena(k));
+        if(incursions.hasMobs()&&incursions.damage(e,source,k))return;
         if(!(e.getEntity() instanceof Player))return;Player p=(Player)e.getEntity();Arena a=worlds.get(p.getWorld());if(a==null)return;
         if(!live(p,a)&&!downed(p,a)){e.setCancelled(true);return;}
         if(k!=null&&(!live(k,a)||a.match.member(k.getUniqueId()).team==a.match.member(p.getUniqueId()).team)){e.setCancelled(true);return;}
@@ -761,10 +770,26 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     @EventHandler(ignoreCancelled=true) public void physics(BlockPhysicsEvent e){Arena a=worlds.get(e.getBlock().getWorld());if(a!=null&&a.published)e.setCancelled(true);}
     @EventHandler(ignoreCancelled=true) public void piston(BlockPistonExtendEvent e){Arena a=worlds.get(e.getBlock().getWorld());if(a!=null&&a.published)e.setCancelled(true);}
     @EventHandler(ignoreCancelled=true) public void piston(BlockPistonRetractEvent e){Arena a=worlds.get(e.getBlock().getWorld());if(a!=null&&a.published)e.setCancelled(true);}
-    @EventHandler(ignoreCancelled=true) public void mob(CreatureSpawnEvent e){Arena a=worlds.get(e.getLocation().getWorld());if(a!=null&&a.published)e.setCancelled(true);}
+    @EventHandler(ignoreCancelled=true) public void mob(CreatureSpawnEvent e){Arena a=worlds.get(e.getLocation().getWorld());if(a!=null&&a.published&&!incursions.permitSpawn(e))e.setCancelled(true);}
     @EventHandler(ignoreCancelled=true) public void bucket(PlayerBucketEmptyEvent e){Arena a=worlds.get(e.getPlayer().getWorld());if(a!=null&&!editor(e.getPlayer(),a))e.setCancelled(true);}
     @EventHandler(ignoreCancelled=true) public void bucket(PlayerBucketFillEvent e){Arena a=worlds.get(e.getPlayer().getWorld());if(a!=null&&!editor(e.getPlayer(),a))e.setCancelled(true);}
-    @EventHandler(ignoreCancelled=true) public void blockEntity(EntityChangeBlockEvent e){Arena a=worlds.get(e.getBlock().getWorld());if(a!=null&&a.published)e.setCancelled(true);}
+    @EventHandler(ignoreCancelled=true) public void blockEntity(EntityChangeBlockEvent e){Arena a=worlds.get(e.getBlock().getWorld());if((a!=null&&a.published)||incursions.owns(e.getEntity()))e.setCancelled(true);}
+    @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true) public void incursionTarget(EntityTargetEvent e){
+        if(incursions.hasMobs())incursions.target(e);
+    }
+    @EventHandler(priority=EventPriority.HIGHEST) public void incursionDeath(EntityDeathEvent e){
+        if(incursions.hasMobs())incursions.death(e);
+    }
+    @EventHandler public void incursionSignal(IncursionPhaseEvent e){
+        Arena a=arenas.get(e.arenaId());
+        if(a==null||a.match.state()!=Match.State.LIVE)return;
+        switch(e.phase()){
+            case WARNING: broadcast(a,"Incursion inminente en zona neutral.");break;
+            case ACTIVE: broadcast(a,"Incursion activa: "+e.entities()+" criaturas.");break;
+            case RETREAT: broadcast(a,"Incursion en retirada.");break;
+            default: break;
+        }
+    }
     @EventHandler(ignoreCancelled=true) public void blockFade(BlockFadeEvent e){Arena a=worlds.get(e.getBlock().getWorld());if(a!=null&&a.published)e.setCancelled(true);}
     @EventHandler(ignoreCancelled=true) public void blockForm(BlockFormEvent e){Arena a=worlds.get(e.getBlock().getWorld());if(a!=null&&a.published)e.setCancelled(true);}
     @EventHandler(ignoreCancelled=true) public void blockSpread(BlockSpreadEvent e){Arena a=worlds.get(e.getBlock().getWorld());if(a!=null&&a.published)e.setCancelled(true);}
