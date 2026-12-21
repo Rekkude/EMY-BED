@@ -19,3 +19,9 @@
 1. Revisar e integrar el PR de Antigravity en `antigravity/v0.3-arena-studio` (Issue #2: auditoría v0.2, diseño Cinematic Engine y primer corte modular de Arena Studio 2.0 con pruebas).
 2. Codex (`codex/v0.3-core-hardening`, Issue #1): atender los hallazgos de [docs/AUDIT-V02.md](AUDIT-V02.md) (flush por lotes de `Journal`, limpieza de `a.placed` al romper lana, ventana de reconexión en `Match.leave()`).
 3. Integrar `platform/studio/**` en comandos `/rx studio` y añadir pruebas reales en servidor Paper/Purpur con clientes Java y Floodgate/Bedrock.
+
+## Continuidad de Codex
+
+- Rama activa: codex/v0.3-first-playable-handoff desde ecee83e3366f686936bae368edf763c173f04141. Reserva registrada en Issue #1.
+- Purpur 1.21.4 build 2416: recorrido parcial CLASSIC con dos clientes de protocolo reales. Resultados y límites en [QA v0.3 CLASSIC](QA-V03-CLASSIC.md).
+- La revisión de la copia original de Antigravity mostró un árbol limpio en el mismo SHA. La evidencia de la entrega procede de AI_HANDOFF y del PR #12.

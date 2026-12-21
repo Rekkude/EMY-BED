@@ -79,3 +79,7 @@
   4. Prueba jugable completa en servidor Purpur/Paper aislado + clientes automatizados y cliente gráfico SKLauncher.
 - **Liberación de rutas:** Antigravity **libera explícitamente todas sus rutas reservadas** (`platform/studio/**`, `platform/hud/**`, `platform/lens/**`, `platform/defense/**`, `platform/audio/**`, `ExperienceService.java`, `RecodexPlugin.java`, `plugin.yml`, `tools/build.py`, `tools/dev_lab.py`, `src/test/**`, `docs/**`). Codex puede asumir el desarrollo completo desde el último commit remoto de `antigravity/v0.3-playable-integration`.
 
+
+## Recepción de Codex
+
+Codex confirmó el SHA remoto ecee83e3366f686936bae368edf763c173f04141 y registró su alcance en el Issue #1. El [registro del laboratorio](QA-V03-CLASSIC.md) contiene el primer recorrido reproducible y las comprobaciones pendientes para certificar CLASSIC.
