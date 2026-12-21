@@ -22,6 +22,33 @@ public final class Probe extends JavaPlugin implements Listener {
     public boolean onCommand(CommandSender sender,Command c,String label,String[] args){
         if(!(sender instanceof ConsoleCommandSender))return true;
         try{
+            if(args[0].equals("loadsample")){
+                Object server=Bukkit.getServer();
+                double[] tps=(double[])server.getClass().getMethod("getTPS").invoke(server);
+                double mspt=((Number)server.getClass().getMethod("getAverageTickTime").invoke(server)).doubleValue();
+                java.lang.management.OperatingSystemMXBean os=java.lang.management.ManagementFactory.getOperatingSystemMXBean();
+                long cpu=os instanceof com.sun.management.OperatingSystemMXBean?((com.sun.management.OperatingSystemMXBean)os).getProcessCpuTime():-1;
+                long gcCount=0,gcMs=0;
+                for(java.lang.management.GarbageCollectorMXBean gc:java.lang.management.ManagementFactory.getGarbageCollectorMXBeans()){
+                    gcCount+=Math.max(0,gc.getCollectionCount());gcMs+=Math.max(0,gc.getCollectionTime());
+                }
+                int entities=0,players=0;
+                for(World w:Bukkit.getWorlds())if(w.getName().matches("rx_load[1-8]")){
+                    entities+=w.getEntities().size();players+=w.getPlayers().size();
+                }
+                Runtime jvm=Runtime.getRuntime();
+                getLogger().info(String.format(java.util.Locale.ROOT,"QA_LOAD players=%d entities=%d tps1m=%.3f mspt=%.3f heapMiB=%.1f cpuNs=%d gcCount=%d gcMs=%d",
+                        players,entities,tps[0],mspt,(jvm.totalMemory()-jvm.freeMemory())/1048576.0,cpu,gcCount,gcMs));
+                return true;
+            }
+            if(args[0].equals("recoverycheck")){
+                World world=Bukkit.getWorld("rx_recovery");
+                if(world==null||args.length!=4)throw new IllegalArgumentException("Recovery lab only");
+                Block block=world.getBlockAt(Integer.parseInt(args[1]),Integer.parseInt(args[2]),Integer.parseInt(args[3]));
+                if(block.getType()!=Material.AIR)throw new AssertionError("Journal block not restored: "+block.getType());
+                getLogger().info("QA_CLASSIC_CLEAN");
+                return true;
+            }
             if(args[0].equals("resetcheck")){
                 World w=Bukkit.getWorld("rx_fracture");int glass=0;
                 for(int sign:new int[]{-1,1})for(int x=10;x<=19;x++)for(int z=0;z<=1;z++)if(w.getBlockAt(sign*x,120,z).getType()==Material.GLASS)glass++;
