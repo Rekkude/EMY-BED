@@ -340,8 +340,8 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             playCue(p,io.recodex.bedwars.platform.audio.SoundCue.MATCH_START);
             if(a.mode==Match.Mode.CLASSIC)MatchFeedback.action(p,"Protege tu cama");
             msg(p,"Protege tu nexo, conquista el relevo y elige tu evolucion. /bed tienda");
-            if(a.lastBreath())msg(p,"Last Breath: tras perder la cama, haz clic derecho en un compañero derribado y quédate quieto 3 s.");
-            if(a.innerRegen())msg(p,"Inner Regen: mantén Shift sin moverte. Tras 3 s, cada pulso cura un corazón y cuesta 2 puntos de hambre.");
+            if(a.lastBreath())msg(p,"Last Breath: tras perder la cama, haz clic derecho en un compaï¿½ero derribado y quï¿½date quieto 3 s.");
+            if(a.innerRegen())msg(p,"Inner Regen: mantï¿½n Shift sin moverte. Tras 3 s, cada pulso cura un corazï¿½n y cuesta 2 puntos de hambre.");
         }
     }
     private void kit(Player p,Arena a,Match.Member m){
@@ -553,7 +553,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 p.closeInventory();
                 p.setHealth(1.0);
                 p.setNoDamageTicks(0);
-                msg(p,"Derribado durante 15 s. Un compañero puede rescatarte con clic derecho.");
+                msg(p,"Derribado durante 15 s. Un compaï¿½ero puede rescatarte con clic derecho.");
                 break;
             case ELIMINATED:
                 a.downedPlayers.remove(p.getUniqueId());
@@ -783,12 +783,31 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     @EventHandler public void incursionSignal(IncursionPhaseEvent e){
         Arena a=arenas.get(e.arenaId());
         if(a==null||a.match.state()!=Match.State.LIVE)return;
+        io.recodex.bedwars.platform.hud.BossBarArbiter bar=experience.arbiterFor(e.arenaId());
         switch(e.phase()){
-            case WARNING: broadcast(a,"Incursion inminente en zona neutral.");break;
-            case ACTIVE: broadcast(a,"Incursion activa: "+e.entities()+" criaturas.");break;
-            case RETREAT: broadcast(a,"Incursion en retirada.");break;
+            case WARNING:
+                bar.put(new io.recodex.bedwars.platform.hud.BossBarArbiter.Entry("incursion",70,"Incursion inminente",1.0));
+                for(Match.Member m:a.match.members()){Player pl=Bukkit.getPlayer(m.id);if(pl!=null)playCue(pl,io.recodex.bedwars.platform.audio.SoundCue.COUNTDOWN_TICK);}
+                broadcast(a,"Incursion inminente en zona neutral.");
+                break;
+            case ACTIVE:
+                bar.put(new io.recodex.bedwars.platform.hud.BossBarArbiter.Entry("incursion",70,"Incursion activa ("+e.entities()+")",1.0));
+                for(Match.Member m:a.match.members()){Player pl=Bukkit.getPlayer(m.id);if(pl!=null)playCue(pl,io.recodex.bedwars.platform.audio.SoundCue.BED_BREACH);}
+                broadcast(a,"Incursion activa: "+e.entities()+" criaturas.");
+                break;
+            case RETREAT:
+                bar.put(new io.recodex.bedwars.platform.hud.BossBarArbiter.Entry("incursion",70,"Incursion en retirada",0.35));
+                for(Match.Member m:a.match.members()){Player pl=Bukkit.getPlayer(m.id);if(pl!=null)playCue(pl,io.recodex.bedwars.platform.audio.SoundCue.DEFENSE_COMPLETE);}
+                broadcast(a,"Incursion en retirada.");
+                break;
+            case FINISHED:
+                bar.clear("incursion");
+                break;
             default: break;
         }
+        io.recodex.bedwars.platform.hud.BossBarArbiter.Entry top=bar.active();
+        if(top!=null&&"incursion".equals(top.channel))CarrierFeedback.update(a,top.title,top.progress);
+        else if(top==null)CarrierFeedback.clear(a);
     }
     @EventHandler(ignoreCancelled=true) public void blockFade(BlockFadeEvent e){Arena a=worlds.get(e.getBlock().getWorld());if(a!=null&&a.published)e.setCancelled(true);}
     @EventHandler(ignoreCancelled=true) public void blockForm(BlockFormEvent e){Arena a=worlds.get(e.getBlock().getWorld());if(a!=null&&a.published)e.setCancelled(true);}
@@ -847,7 +866,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 &&a.match.beginRescue(helper.getUniqueId(),target.getUniqueId(),abilityTick)){
             cancelRegen(helper,a);
             a.rescueOrigins.put(target.getUniqueId(),helper.getLocation());
-            msg(helper,"Rescatando. Mantente quieto y evita daño durante 3 s.");
+            msg(helper,"Rescatando. Mantente quieto y evita daï¿½o durante 3 s.");
         }
     }
     @EventHandler(ignoreCancelled=true) public void entityInteractAt(PlayerInteractAtEntityEvent e){
