@@ -37,6 +37,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private io.recodex.bedwars.platform.studio.StudioCommandRouter studioRouter;
     private final Map<UUID,io.recodex.bedwars.platform.audio.SoundDirector> soundDirectors=new HashMap<>();
     private final Map<String,Long> lastDefenseAttack=new HashMap<>();
+    private final ExperienceService experience=new ExperienceService();
     private static final String PREFIX=ChatColor.DARK_AQUA+"[NEXO] "+ChatColor.RESET;
     @Override public void onEnable(){
         saveDefaultConfig();nativeDraft=new FloodgatePresenter(this);maxArenas=Math.max(1,Math.min(64,getConfig().getInt("max-arenas",16)));maxPlaced=Math.max(100,Math.min(40000,getConfig().getInt("max-placed-blocks",10000)));
@@ -290,7 +291,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         for(Match.Member m:a.match.members()){
             Player p=Bukkit.getPlayer(m.id);if(p==null)continue;
             if(old==Match.State.COUNTDOWN&&!a.inside(p.getLocation()))teleport(p,a.relay);
-            Hud h=huds.get(m.id);if(h!=null)h.update(a,m);
+            Hud h=huds.get(m.id);if(h!=null)h.update(a,m,experience.directorFor(m.id,16));
             if(live(p,a)){
                 if(a.geometry==null&&a.match.team(m.team).path()==Match.Path.SURGE)p.addPotionEffect(new PotionEffect(PotionEffectType.SPEED,50,0),true);
                 if(a.match.fracture()!=null)cardEffects(p,a,m);
@@ -422,7 +423,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(e.getFrom().getBlockX()==e.getTo().getBlockX()&&e.getFrom().getBlockY()==e.getTo().getBlockY()&&e.getFrom().getBlockZ()==e.getTo().getBlockZ())return;
         if(!a.inside(e.getTo())){e.setCancelled(true);if(live(e.getPlayer(),a))defeat(e.getPlayer(),a,null);else teleport(e.getPlayer(),a.relay);}
     }
-    @EventHandler public void quit(PlayerQuitEvent e){soundDirectors.remove(e.getPlayer().getUniqueId());if(studioSessions!=null)studioSessions.release(e.getPlayer().getUniqueId());if(arena(e.getPlayer())!=null)leave(e.getPlayer());}
+    @EventHandler public void quit(PlayerQuitEvent e){soundDirectors.remove(e.getPlayer().getUniqueId());experience.removePlayer(e.getPlayer().getUniqueId());if(studioSessions!=null)studioSessions.release(e.getPlayer().getUniqueId());if(arena(e.getPlayer())!=null)leave(e.getPlayer());}
     @EventHandler public void join(PlayerJoinEvent e){
         Player p=e.getPlayer();recover(p);
         if(!sessions.pending(p)&&worlds.containsKey(p.getWorld())&&!editor(p,worlds.get(p.getWorld())))teleport(p,Bukkit.getWorlds().get(0).getSpawnLocation());
@@ -625,11 +626,20 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private static final class Hud {
         final Scoreboard board;final Objective obj;final String[] old=new String[7];
         Hud(Player p){board=Bukkit.getScoreboardManager().getNewScoreboard();obj=board.registerNewObjective("nexo","dummy");obj.setDisplayName(ChatColor.AQUA+"RECODEX NEXO");obj.setDisplaySlot(DisplaySlot.SIDEBAR);p.setScoreboard(board);}
-        void update(Arena a,Match.Member m){
+        void update(Arena a,Match.Member m,io.recodex.bedwars.platform.hud.HudDirector director){
             Match g=a.match;Match.Team t=g.team(m.team);
-            String state=g.state()==Match.State.COUNTDOWN?"Inicio: "+g.countdown():g.state().name();
-            String[] lines={state,"Equipo: "+(m.team+1),"Creditos: "+m.credits(),"Resonancia: "+t.resonance(),"Nexo: "+(g.fracture()==null?(t.anchor()?"SI":"NO"):g.fracture().core(m.team).state().name()),g.fracture()==null?"Pulso: "+g.flux().name():"Fase: "+g.fracture().phase().name(),"Tiempo: "+g.seconds()+"s"};
-            for(int i=0;i<lines.length;i++){String line=lines[i];if(line.length()>16)line=line.substring(0,16);if(!line.equals(old[i])){if(old[i]!=null)board.resetScores(old[i]);obj.getScore(line).setScore(lines.length-i);old[i]=line;}}
+            List<String> desired=ExperienceService.buildSidebarLines(
+                    g.mode(),g.state(),g.seconds(),g.countdown(),m.team,t.anchor(),!m.alive(),m.kills(),m.credits(),g.winner());
+            io.recodex.bedwars.platform.hud.SidebarRenderer.Diff diff=director.updateSidebar(desired);
+            if(diff.changedCount==0)return;
+            List<String> lines=diff.lines;
+            for(int i=0;i<old.length;i++){
+                String line=i<lines.size()?lines.get(i):null;
+                if(Objects.equals(line,old[i]))continue;
+                if(old[i]!=null)board.resetScores(old[i]);
+                if(line!=null)obj.getScore(line).setScore(lines.size()-i);
+                old[i]=line;
+            }
         }
     }
 }
