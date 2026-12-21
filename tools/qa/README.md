@@ -18,3 +18,11 @@ Requiere:
 En un laboratorio aislado, usar un mapa de camas físicas preparado con Arena Studio. Con el servidor detenido, configurar su archivo de arena con `mode: BLITZ` y `last-breath-test: true`. CLASSIC ignora esta opción. Se requieren camas reconocidas por la API moderna. La prueba usa la arena `breathqa`, una copia de `endgame2` con su YAML, `level.dat` y directorio `region`, con nombre de mundo `rx_breathqa` y sin copiar `uid.dat`.
 
 Compilar e instalar el plugin y Probe. Copiar `tools/qa/last_breath.cjs` a `build/client-qa` y ejecutar `python tools/qa/run_last_breath.py`. Probe rompe la cama y provoca daño mediante el servidor. Mineflayer inicia ambos intentos de rescate con interacción de protocolo.
+
+### Inner Regen experimental
+
+Añadir `inner-regen-test: true` al YAML de `breathqa` en BLITZ, con el servidor detenido. Puede coexistir con Last Breath. CLASSIC ignora ambas opciones. Copiar `inner_regen.cjs` al mismo directorio de clientes y añadir `--regen` al comando anterior. El cliente comprueba los pulsos, hambre, ralentización, cooldown y cancelaciones. Para volver a concentrarse tras una cancelación, hay que soltar y pulsar Shift otra vez.
+
+La prueba habilita ambas opciones en la misma arena. Inner Regen desactiva allí la regeneración natural por saciedad y por dificultad pacífica, y conserva las fuentes existentes de curación de combate. El primer pulso cuesta 2 puntos de hambre al cumplir 3 s; los siguientes llegan cada 2 s. Iniciar un rescate válido sustituye la concentración activa. El enfriamiento empieza al terminar o cancelar la concentración.
+
+Para probar el reinicio ordenado con un jugador todavía derribado, ejecutar el runner con `--restart`. Esta variante detiene e inicia otra vez solo el laboratorio en localhost:25579 y comprueba el inventario original y la entrada a una partida nueva.

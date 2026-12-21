@@ -121,3 +121,13 @@ Al cierre pasaron la regresión acelerada y las 11 suites con python tools/build
 Purpur 1.21.4 build 2416, tres clientes de protocolo en BLITZ con `last-breath-test: true`. Una cama física fue destruida. Probe provocó las derrotas y el daño de interrupción. Los clientes comprobaron ambos clics de rescate, interrupción, reanimación a 1 HP en 2948 ms desde el aviso e inventario intacto. La segunda derrota fue definitiva y al salir regresaron los diamantes del inventario original.
 
 Las pruebas de núcleo cubren Classic desactivado, opt-in, cama intacta, límites de 300 y 60 ticks, vacío, golpes simultáneos, desconexión del último compañero y recompensas. Las 11 suites y ambos JAR pasaron con `python tools/build.py --offline --version 1.8.8 --version 1.21.4`. El ensayo interactivo solo se ejecutó en 1.21.4. Comandos y fixture en [tools/qa/README.md](../tools/qa/README.md).
+
+### Last Breath e Inner Regen experimental (8a21f78)
+
+Purpur 1.21.4 build 2416. Con ambas opciones activas en BLITZ, el cliente de protocolo de Inner Regen recibió el primer pulso a 3005 ms y cuatro más a intervalos de 1994 a 2002 ms. Subió de 4 a 14 HP y bajó de 20 a 10 puntos de hambre. Verificó ralentización II, límite y cooldown, cancelación por movimiento y daño, y ausencia de regeneración natural durante la espera. El ensayo 1.21.4 detectó que Shift necesita el adaptador de PlayerInputEvent, además de conservar PlayerToggleSneakEvent para la API antigua.
+
+Núcleo: 123 aserciones, incluyendo rescates con exactamente 60 ticks restantes y rechazo con menos, ayuda concurrente, ambas desconexiones y limpieza al terminar. Pasaron las 11 suites y compilación e integridad para 1.8.8 y 1.21.4. El comportamiento de juego en 1.8.8 y el ensayo humano quedan pendientes. Reproducción en [tools/qa/README.md](../tools/qa/README.md).
+
+Last Breath en la misma configuración pasó con tres clientes. Se verificó el rechazo de ataque, colocación, drop, tienda y cambio de arena durante el derribo, además de la interrupción, el rescate en 2930 ms, la segunda muerte y el retorno de inventario.
+
+Reinicio ordenado separado en Purpur con un jugador todavía derribado. Tras reiniciar, el cliente recuperó sus dos diamantes originales y pudo entrar y salir de una partida nueva sin arrastrar el derribo ni el canal anterior.

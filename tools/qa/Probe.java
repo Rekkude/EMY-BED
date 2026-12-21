@@ -7,6 +7,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.*;
 import org.bukkit.event.block.*;
 import org.bukkit.event.player.*;
+import org.bukkit.event.entity.*;
 import org.bukkit.inventory.*;
 import org.bukkit.plugin.java.JavaPlugin;
 import java.lang.reflect.*;
@@ -75,6 +76,32 @@ public final class Probe extends JavaPlugin implements Listener {
                             Bukkit.getPluginManager().callEvent(new BlockBreakEvent(bed.getBlock(),p));
                             if(!bed.getBlock().isEmpty())throw new AssertionError("Bed not removed");
                             reply(p,"BREATH_BED");
+                            break;}
+                        case "prime":{
+                            p.setFoodLevel(20);
+                            p.setHealth(4.0);
+                            EntityRegainHealthEvent vanilla=new EntityRegainHealthEvent(p,2,EntityRegainHealthEvent.RegainReason.SATIATED);
+                            Bukkit.getPluginManager().callEvent(vanilla);
+                            if(!vanilla.isCancelled())throw new AssertionError("Vanilla regeneration still enabled");
+                            reply(p,"REGEN_PRIMED");
+                            break;}
+                        case "guard":{
+                            EntityDamageByEntityEvent attack=new EntityDamageByEntityEvent(p,other,EntityDamageEvent.DamageCause.ENTITY_ATTACK,
+                                    org.bukkit.damage.DamageSource.builder(org.bukkit.damage.DamageType.PLAYER_ATTACK).withCausingEntity(p).withDirectEntity(p).build(),2);
+                            Block target=p.getLocation().getBlock().getRelative(BlockFace.EAST);
+                            BlockState previous=target.getState();
+                            if(previous.getType()!=Material.AIR)throw new AssertionError("Fixture needs an empty bridge position");
+                            target.setType(Material.WHITE_WOOL,false);
+                            BlockPlaceEvent place=new BlockPlaceEvent(target,previous,target.getRelative(BlockFace.DOWN),
+                                    new ItemStack(Material.WHITE_WOOL),p,true,EquipmentSlot.HAND);
+                            PlayerDropItemEvent drop=new PlayerDropItemEvent(p,p.getWorld().dropItemNaturally(p.getLocation(),new ItemStack(Material.STICK)));
+                            try{
+                                Bukkit.getPluginManager().callEvent(attack);
+                                Bukkit.getPluginManager().callEvent(place);
+                                Bukkit.getPluginManager().callEvent(drop);
+                                if(!attack.isCancelled()||!place.isCancelled()||!drop.isCancelled())throw new AssertionError("Downed action escaped");
+                            }finally{previous.update(true,false);drop.getItemDrop().remove();}
+                            reply(p,"BREATH_GUARDED");
                             break;}
                         case "lethal": p.damage(100.0,other);break;
                         case "hit": p.damage(1.0,other);break;

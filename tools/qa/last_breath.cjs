@@ -28,6 +28,17 @@ async function connect(name) {
 const heard = (bot, text) => bot.messages.filter(message => message.includes(text)).length
 
 async function main() {
+  if (process.argv.includes('--verify-restart')) {
+    const victim = await connect('BreathQA_A')
+    await until(() => victim.inventory.items().some(i => i.name === 'diamond' && i.count === 2), 'restart restores original inventory')
+    victim.chat('/bed join breathqa')
+    await until(() => heard(victim, 'Esperando jugadores'), 'fresh match after restart')
+    assert.equal(heard(victim, 'Derribado'), 0)
+    victim.chat('/bed leave')
+    await until(() => victim.inventory.items().some(i => i.name === 'diamond' && i.count === 2), 'fresh match exit restores inventory')
+    console.log('QA_PASS_BREATH_RESTART')
+    return
+  }
   const [victim, enemy, helper] = await Promise.all(['BreathQA_A', 'BreathQA_B', 'BreathQA_C'].map(connect))
   for (const bot of [victim, enemy, helper]) {
     command('clear ' + bot.username)
@@ -43,6 +54,17 @@ async function main() {
   await delay(4200) // Let the existing match-start shield expire.
   probe(victim, 'lethal', enemy)
   await until(() => heard(victim, 'Derribado'), 'knockdown')
+  probe(victim, 'guard', enemy)
+  await until(() => heard(victim, 'QA_BREATH_GUARDED'), 'downed attack, placement and drop denied')
+  victim.chat('/bed tienda')
+  await until(() => heard(victim, 'Tienda disponible'), 'downed shop denied')
+  victim.chat('/bed join recovery')
+  await until(() => heard(victim, 'Sal del studio/partida'), 'downed arena switch denied')
+  if (process.argv.includes('--prepare-restart')) {
+    console.log('QA_BREATH_RESTART_READY')
+    await once(victim, 'end')
+    return
+  }
   const matchItems = () => victim.inventory.items().map(i => [i.name, i.count]).sort()
   const previous = matchItems()
   probe(helper, 'near', victim)
