@@ -35,6 +35,8 @@ final class Arena {
     final Set<Cell> journaled=new HashSet<>();
     final Set<Cell> placed=new HashSet<>();
     final Map<UUID,Long> reconnectUntil=new HashMap<>();
+    final Map<UUID,Long> shopActions=new HashMap<>();
+    final Map<UUID,ShopProfile.Product> shopLastPurchase=new HashMap<>();
     final Map<UUID,Long> combatUntil=new HashMap<>();
     final Set<UUID> reconnectUsed=new HashSet<>();
     final Map<UUID,Long> shield=new HashMap<>();
@@ -49,7 +51,7 @@ final class Arena {
     }
     boolean physical(){return mode==Match.Mode.CLASSIC&&physicalEconomy;}
     void clearEconomy(){if(economy!=null)economy.clear();economy=null;}
-    void resetMatch(){clearEconomy();classicBorderView.reset();downedPlayers.clear();rescueOrigins.clear();regenSessions.clear();match=new Match(spawn.length,capacity,mode,new Random().nextLong(),lastBreath());finishAt=-1;resetting=false;shield.clear();reconnectUntil.clear();reconnectUsed.clear();combatUntil.clear();lastDefenseAttack.clear();temporary.clear();phaseCooldown.clear();}
+    void resetMatch(){clearEconomy();classicBorderView.reset();downedPlayers.clear();rescueOrigins.clear();regenSessions.clear();match=new Match(spawn.length,capacity,mode,new Random().nextLong(),lastBreath());finishAt=-1;resetting=false;shield.clear();reconnectUntil.clear();reconnectUsed.clear();combatUntil.clear();shopActions.clear();shopLastPurchase.clear();lastDefenseAttack.clear();temporary.clear();phaseCooldown.clear();}
     String validate(){
         if(relay==null)return "Falta relevo central";
         if(!valid(relay))return "Relevo fuera de limites o sin suelo";

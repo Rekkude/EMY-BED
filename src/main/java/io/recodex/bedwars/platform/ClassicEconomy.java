@@ -8,7 +8,6 @@ import org.bukkit.Material;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Item;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.PlayerInventory;
 
 /** Each source accrues into one bounded physical stack. No world-wide scans on ticks. */
 final class ClassicEconomy {
@@ -65,29 +64,6 @@ final class ClassicEconomy {
             if (source.drop != null) source.drop.remove();
             source.drop = null;
         }
-    }
-
-    static boolean pay(PlayerInventory inventory, Price price) {
-        int available = 0;
-        for (int slot = 0; slot < 36; slot++) {
-            ItemStack stack = inventory.getItem(slot);
-            if (stack != null && stack.getType() == price.material) available += stack.getAmount();
-        }
-        if (available < price.amount) return false;
-        int remaining = price.amount;
-        for (int slot = 0; slot < 36 && remaining > 0; slot++) {
-            ItemStack stack = inventory.getItem(slot);
-            if (stack == null || stack.getType() != price.material) continue;
-            int taken = Math.min(remaining, stack.getAmount());
-            int left = stack.getAmount() - taken;
-            if (left == 0) inventory.setItem(slot, null);
-            else {
-                stack.setAmount(left);
-                inventory.setItem(slot, stack);
-            }
-            remaining -= taken;
-        }
-        return true;
     }
 
     enum Price {

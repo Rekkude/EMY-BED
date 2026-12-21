@@ -313,7 +313,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private boolean teleport(Player p,Location loc){internal.add(p.getUniqueId());try{return p.teleport(loc);}finally{internal.remove(p.getUniqueId());}}
     private void leave(Player p){
         stopTour(p,false);
-        Arena a=players.remove(p.getUniqueId());if(a!=null){a.regenSessions.remove(p.getUniqueId());a.classicBorderView.detach(p);a.reconnectUntil.remove(p.getUniqueId());a.match.leave(p.getUniqueId());if(a.mode==Match.Mode.FRACTURE&&a.match.state()!=Match.State.WAITING)syncGeometry(a);CarrierFeedback.clear(a);}
+        Arena a=players.remove(p.getUniqueId());if(a!=null){a.shopLastPurchase.remove(p.getUniqueId());a.regenSessions.remove(p.getUniqueId());a.classicBorderView.detach(p);a.reconnectUntil.remove(p.getUniqueId());a.match.leave(p.getUniqueId());if(a.mode==Match.Mode.FRACTURE&&a.match.state()!=Match.State.WAITING)syncGeometry(a);CarrierFeedback.clear(a);}
         huds.remove(p.getUniqueId());experience.removePlayer(p.getUniqueId());soundDirectors.remove(p.getUniqueId());recover(p);
     }
     private void recover(Player p){
@@ -451,6 +451,8 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         for(Match.Member m:a.match.members()){
             Player p=Bukkit.getPlayer(m.id);if(p==null)continue;
             if(old==Match.State.COUNTDOWN&&!a.inside(p.getLocation()))teleport(p,a.relay);
+            InventoryHolder holder=p.getOpenInventory().getTopInventory().getHolder();
+            if(holder instanceof Shop&&validShop(p,(Shop)holder))renderShop(p,(Shop)holder);
             Hud h=huds.get(m.id);if(h!=null)h.update(a,m,experience.directorFor(m.id,16));
             if(live(p,a)){
                 if(a.geometry==null&&a.match.team(m.team).path()==Match.Path.SURGE)p.addPotionEffect(new PotionEffect(PotionEffectType.SPEED,50,0),true);
@@ -1058,27 +1060,188 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         p.openInventory(menu.inv);
     }
     private static final class Shop implements InventoryHolder {
-        final Arena arena;Inventory inv;Shop(Arena a){arena=a;}@Override public Inventory getInventory(){return inv;}
+        final Arena arena;
+        final Match match;
+        final UUID owner;
+        final ShopProfile profile;
+        final Map<Integer,String> rendered=new HashMap<>();
+        Inventory inv;
+        Shop(Arena arena,UUID owner,ShopProfile profile){
+            this.arena=arena;this.match=arena.match;this.owner=owner;this.profile=profile;
+        }
+        @Override public Inventory getInventory(){return inv;}
+    }
+    private static final int RESTOCK_SLOT=8;
+    private static final long SHOP_COOLDOWN_NANOS=175_000_000L;
+    private static final String[] SHOP_TAB_LABELS={"Todo","Equipo","Suministros","Favoritos"};
+    private static final class Offer {
+        final Material icon;
+        final String label;
+        final int credits;
+        final ClassicEconomy.Price price;
+        final int amount;
+        Offer(Material icon,String label,int amount,int credits,ClassicEconomy.Price price){
+            this.icon=icon;this.label=label;this.amount=amount;this.credits=credits;this.price=price;
+        }
+        ItemStack stack(){return icon==Material.BLAZE_ROD?phaseItem():new ItemStack(icon,amount);}
     }
     private static ItemStack item(Material m,String name,String lore){ItemStack i=new ItemStack(m);ItemMeta meta=i.getItemMeta();meta.setDisplayName(ChatColor.AQUA+name);meta.setLore(Collections.singletonList(ChatColor.GRAY+lore));i.setItemMeta(meta);return i;}
-    private void shop(Player p,Arena a){
-        Shop holder=new Shop(a);Inventory inv=Bukkit.createInventory(holder,27,ChatColor.DARK_AQUA+"NEXO | Mercado");holder.inv=inv;
-        inv.setItem(10,item(bridge(),"Fibra de puente x32",a.physical()?ClassicEconomy.Price.WOOL.text():woolCost(p,a)+" creditos"));
-        inv.setItem(12,item(Material.IRON_SWORD,"Hoja reforzada",a.physical()?ClassicEconomy.Price.SWORD.text():"18 creditos"));
-        inv.setItem(14,item(Material.IRON_CHESTPLATE,"Coraza",a.physical()?ClassicEconomy.Price.ARMOR.text():"25 creditos"));
-        inv.setItem(16,item(Material.GOLDEN_APPLE,"Fruta de campo",a.physical()?ClassicEconomy.Price.APPLE.text():"12 creditos"));
-        if(a.mode!=Match.Mode.CLASSIC)inv.setItem(4,phaseItem());
-        if(a.mode==Match.Mode.FRACTURE){
-            int lvl=a.match.fracture().level(a.match.member(p.getUniqueId()).team),cost=8+lvl*4;
-            inv.setItem(21,item(Material.GOLD_INGOT,"ECONOMIA",lvl>=3?"Nivel maximo":cost+" resonancias · +1 produccion/nivel"));
-            inv.setItem(22,item(Material.IRON_INGOT,"FORTALEZA",lvl>=3?"Nivel maximo":cost+" resonancias · defensa e integridad"));
-            inv.setItem(23,item(Material.FEATHER,"ASALTO",lvl>=3?"Nivel maximo":cost+" resonancias · +3% dano/nivel"));
-        }else if(a.mode!=Match.Mode.CLASSIC){
-            inv.setItem(21,item(Material.GOLD_INGOT,"FORJA","8 resonancias: +1 credito por ciclo de base"));
-            inv.setItem(22,item(Material.IRON_INGOT,"AEGIS","8 resonancias: -15% dano recibido"));
-            inv.setItem(23,item(Material.FEATHER,"IMPULSO","8 resonancias: velocidad continua"));
+    private Offer offer(Player player,Arena a,ShopProfile.Product product){
+        switch(product){
+            case PHASE: return a.mode==Match.Mode.CLASSIC?null:new Offer(Material.BLAZE_ROD,"Puente Fase",1,16,null);
+            case WOOL: return new Offer(bridge(),"Fibra de puente x32",32,woolCost(player,a),a.physical()?ClassicEconomy.Price.WOOL:null);
+            case SWORD: return new Offer(Material.IRON_SWORD,"Hoja reforzada",1,18,a.physical()?ClassicEconomy.Price.SWORD:null);
+            case ARMOR: return new Offer(Material.IRON_CHESTPLATE,"Coraza",1,25,a.physical()?ClassicEconomy.Price.ARMOR:null);
+            case APPLE: return new Offer(Material.GOLDEN_APPLE,"Fruta de campo",1,12,a.physical()?ClassicEconomy.Price.APPLE:null);
+            default: throw new IllegalArgumentException("Producto desconocido");
         }
-        p.openInventory(inv);
+    }
+    private void shop(Player p,Arena a){
+        InventoryHolder top=p.getOpenInventory().getTopInventory().getHolder();
+        if(top instanceof Shop&&validShop(p,(Shop)top)){
+            renderShop(p,(Shop)top);
+            return;
+        }
+        UUID id=p.getUniqueId();
+        ShopProfile profile=new ShopProfile(new File(getDataFolder(),"shop-profiles/"+id+".yml").toPath());
+        try{profile.load();}
+        catch(IOException|org.bukkit.configuration.InvalidConfigurationException ex){
+            getLogger().warning("No se pudo leer el perfil SmartShop de "+id+": "+ex.getMessage());
+            msg(p,"No se pudieron cargar tus preferencias de tienda.");
+            return;
+        }
+        Shop holder=new Shop(a,id,profile);
+        holder.inv=Bukkit.createInventory(holder,27,ChatColor.DARK_AQUA+"EMY SmartShop");
+        renderShop(p,holder);
+        p.openInventory(holder.inv);
+    }
+    private boolean validShop(Player p,Shop shop){
+        return p.isOnline()&&shop.owner.equals(p.getUniqueId())&&arena(p)==shop.arena
+                &&shop.match==shop.arena.match&&p.hasPermission("recodex.bedwars.play")&&canShop(p,shop.arena);
+    }
+    private void renderShop(Player p,Shop shop){
+        Arena a=shop.arena;
+        ShopProfile profile=shop.profile;
+        for(int i=0;i<SHOP_TAB_LABELS.length;i++)
+            shopSlot(shop,i,Material.PAPER,SHOP_TAB_LABELS[i],profile.category.ordinal()==i?"Categor\u00eda actual":"Clic para abrir");
+        for(ShopProfile.Product product:ShopProfile.Product.values()){
+            Offer offer=offer(p,a,product);
+            boolean favorite=profile.favorites.contains(product);
+            if(offer==null||!(profile.category==ShopProfile.Category.ALL||profile.category==product.category
+                    ||profile.category==ShopProfile.Category.FAVORITES&&favorite)){
+                shopSlot(shop,product.slot,null,"","");
+                continue;
+            }
+            shopSlot(shop,product.slot,offer.icon,offer.label+(favorite?" \u2605":""),
+                    offerLore(p,a,offer)+"\nClic: comprar \u00b7 May\u00fas + clic: x4 \u00b7 Derecho: favorito");
+        }
+        ShopProfile.Product last=a.shopLastPurchase.get(p.getUniqueId());
+        Offer restock=last==null?null:offer(p,a,last);
+        shopSlot(shop,RESTOCK_SLOT,Material.CHEST,"Reabastecer",
+                restock==null?"Compra un producto primero.":restock.label+"\n"+offerLore(p,a,restock)+"\nClic: x1 \u00b7 May\u00fas + clic: x4");
+        if(a.mode!=Match.Mode.CLASSIC){
+            String[] names={"FORJA","AEGIS","IMPULSO"};
+            Material[] icons={Material.GOLD_INGOT,Material.IRON_INGOT,Material.FEATHER};
+            int team=a.match.member(p.getUniqueId()).team;
+            boolean fracture=a.mode==Match.Mode.FRACTURE;
+            int level=fracture?a.match.fracture().level(team):0;
+            String lore=fracture?(level>=3?"Nivel m\u00e1ximo":(8+level*4)+" resonancias \u00b7 Nivel "+(level+1)):"8 resonancias";
+            String[] effects=fracture?new String[]{"+1 producci\u00f3n/nivel","Defensa e integridad","+5% da\u00f1o/nivel"}
+                    :new String[]{"+1 cr\u00e9dito por ciclo de base","-15% da\u00f1o recibido","Velocidad continua"};
+            for(int i=0;i<names.length;i++)shopSlot(shop,21+i,icons[i],names[i],lore+" \u00b7 "+effects[i]);
+        }
+    }
+    private String offerLore(Player p,Arena a,Offer offer){
+        int unit=offer.price==null?offer.credits:offer.price.amount;
+        int available=offer.price==null?a.match.member(p.getUniqueId()).credits()
+                :ShopPurchase.available(p.getInventory(),offer.price.material);
+        String cost=offer.price==null?unit+" cr\u00e9ditos":offer.price.text();
+        return cost+" \u00b7 "+(available>=unit?ChatColor.GREEN+"Suficiente":ChatColor.RED+"Insuficiente")
+                +"\nx4: "+(unit*ShopPurchase.BULK)
+                +" \u00b7 "+(available>=unit*ShopPurchase.BULK?ChatColor.GREEN+"Suficiente":ChatColor.RED+"Insuficiente");
+    }
+    private static void shopSlot(Shop shop,int slot,Material icon,String title,String lore){
+        if(icon==null){
+            if(shop.rendered.remove(slot)!=null)shop.inv.clear(slot);
+            return;
+        }
+        String key=icon.name()+"\n"+title+"\n"+lore;
+        if(key.equals(shop.rendered.get(slot)))return;
+        ItemStack stack=item(icon,title,lore);
+        ItemMeta meta=stack.getItemMeta();
+        meta.setLore(Arrays.asList(lore.split("\n")));
+        stack.setItemMeta(meta);
+        shop.inv.setItem(slot,stack);
+        shop.rendered.put(slot,key);
+    }
+    private boolean saveShopProfile(Player player,ShopProfile profile){
+        try{profile.save();return true;}
+        catch(IOException ex){
+            msg(player,"No se pudieron guardar tus preferencias.");
+            getLogger().warning("No se pudo escribir el perfil SmartShop: "+ex.getMessage());
+            return false;
+        }
+    }
+    private void shopClick(Player p,Shop shop,InventoryClickEvent e){
+        e.setCancelled(true);
+        int slot=e.getRawSlot();
+        ClickType click=e.getClick();
+        if(!validShop(p,shop)||p.getOpenInventory().getTopInventory().getHolder()!=shop
+                ||!shop.rendered.containsKey(slot)||e.getCurrentItem()==null
+                ||(e.getCursor()!=null&&e.getCursor().getType()!=Material.AIR)
+                ||(click!=ClickType.LEFT&&click!=ClickType.SHIFT_LEFT&&click!=ClickType.RIGHT))return;
+        Arena a=shop.arena;
+        UUID id=p.getUniqueId();
+        long now=System.nanoTime();
+        Long previous=a.shopActions.get(id);
+        if(previous!=null&&now-previous<SHOP_COOLDOWN_NANOS)return;
+        a.shopActions.put(id,now);
+        if(slot>=0&&slot<SHOP_TAB_LABELS.length){
+            if(click!=ClickType.LEFT)return;
+            ShopProfile.Category old=shop.profile.category;
+            ShopProfile.Category selected=ShopProfile.Category.values()[slot];
+            if(selected!=old){
+                shop.profile.category=selected;
+                if(!saveShopProfile(p,shop.profile))shop.profile.category=old;
+                renderShop(p,shop);
+            }
+            return;
+        }
+        if(a.mode!=Match.Mode.CLASSIC&&slot>=21&&slot<=23&&click==ClickType.LEFT){
+            Match.Path path=slot==21?Match.Path.FORGE:slot==22?Match.Path.AEGIS:Match.Path.SURGE;
+            if(a.match.evolve(id,path))broadcast(a,"Equipo "+(a.match.member(id).team+1)+" evoluciona hacia "+path);
+            else msg(p,"Resonancia insuficiente o evolucion ya elegida");
+            renderShop(p,shop);
+            return;
+        }
+        ShopProfile.Product selected=slot==RESTOCK_SLOT?a.shopLastPurchase.get(id):null;
+        if(slot!=RESTOCK_SLOT)for(ShopProfile.Product product:ShopProfile.Product.values())
+            if(product.slot==slot){selected=product;break;}
+        if(selected==null)return;
+        Offer offer=offer(p,a,selected);
+        if(offer==null)return;
+        if(click==ClickType.RIGHT){
+            if(slot==RESTOCK_SLOT)return;
+            boolean added=shop.profile.favorites.add(selected);
+            if(!added)shop.profile.favorites.remove(selected);
+            if(!saveShopProfile(p,shop.profile)){
+                if(added)shop.profile.favorites.remove(selected);
+                else shop.profile.favorites.add(selected);
+            }
+        }else{
+            int count=click==ClickType.SHIFT_LEFT?ShopPurchase.BULK:1;
+            ShopPurchase.Result result=ShopPurchase.buy(p.getInventory(),a.match,id,offer.stack(),count,offer.credits,offer.price);
+            if(result==ShopPurchase.Result.BOUGHT){
+                a.shopLastPurchase.put(id,selected);
+                playCue(p,io.recodex.bedwars.platform.audio.SoundCue.SHOP_BUY);
+                msg(p,"Compra realizada: "+offer.label+(count==1?"":" \u00d7"+count));
+            }else{
+                playCue(p,io.recodex.bedwars.platform.audio.SoundCue.SHOP_DENY);
+                msg(p,result==ShopPurchase.Result.SPACE?"Inventario lleno":result==ShopPurchase.Result.FUNDS
+                        ?"Recursos insuficientes":"Compra no disponible");
+            }
+        }
+        renderShop(p,shop);
     }
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true) public void click(InventoryClickEvent e){
         if(!(e.getWhoClicked() instanceof Player))return;Player p=(Player)e.getWhoClicked();Arena a=arena(p);
@@ -1125,22 +1288,10 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             return;
         }
         if(top.getHolder() instanceof Shop){
-            e.setCancelled(true);if(a==null||((Shop)top.getHolder()).arena!=a||!canShop(p,a)||e.getRawSlot()<0||e.getRawSlot()>=top.getSize())return;
-            int slot=e.getRawSlot();Match.Path path=slot==21?Match.Path.FORGE:slot==22?Match.Path.AEGIS:slot==23?Match.Path.SURGE:Match.Path.NONE;
-            if(path!=Match.Path.NONE){if(a.match.evolve(p.getUniqueId(),path))broadcast(a,"Equipo "+(a.match.member(p.getUniqueId()).team+1)+" evoluciona hacia "+path);else msg(p,"Resonancia insuficiente o evolucion ya elegida");return;}
-            ItemStack i;int cost;ClassicEconomy.Price price;switch(slot){
-                case 4:if(a.mode==Match.Mode.CLASSIC)return;i=phaseItem();cost=16;price=null;break;
-                case 10:i=new ItemStack(bridge(),32);cost=woolCost(p,a);price=ClassicEconomy.Price.WOOL;break;
-                case 12:i=new ItemStack(Material.IRON_SWORD);cost=18;price=ClassicEconomy.Price.SWORD;break;
-                case 14:i=new ItemStack(Material.IRON_CHESTPLATE);cost=25;price=ClassicEconomy.Price.ARMOR;break;
-                case 16:i=new ItemStack(Material.GOLDEN_APPLE);cost=12;price=ClassicEconomy.Price.APPLE;break;
-                default:return;
-            }
-            if(p.getInventory().firstEmpty()<0){msg(p,"Inventario lleno");return;}
-            if(a.physical()?ClassicEconomy.pay(p.getInventory(),price):a.match.spend(p.getUniqueId(),cost)){p.getInventory().addItem(i);playCue(p,io.recodex.bedwars.platform.audio.SoundCue.SHOP_BUY);msg(p,"Compra realizada");}else{playCue(p,io.recodex.bedwars.platform.audio.SoundCue.SHOP_DENY);msg(p,a.physical()?"Recursos insuficientes":"Creditos insuficientes");}
+            shopClick(p,(Shop)top.getHolder(),e);
         }else if(a!=null&&(e.getView().getTopInventory().getType()!=InventoryType.CRAFTING||e.getSlotType()==InventoryType.SlotType.CRAFTING||e.getSlotType()==InventoryType.SlotType.RESULT||!live(p,a)))e.setCancelled(true);
     }
-    @EventHandler(ignoreCancelled=true) public void drag(InventoryDragEvent e){if(e.getView().getTopInventory().getHolder() instanceof Wizard||e.getView().getTopInventory().getHolder() instanceof TemplateMenu||e.getWhoClicked() instanceof Player&&arena((Player)e.getWhoClicked())!=null)e.setCancelled(true);}
+    @EventHandler(ignoreCancelled=true) public void drag(InventoryDragEvent e){if(e.getView().getTopInventory().getHolder() instanceof Shop||e.getView().getTopInventory().getHolder() instanceof Wizard||e.getView().getTopInventory().getHolder() instanceof TemplateMenu||e.getWhoClicked() instanceof Player&&arena((Player)e.getWhoClicked())!=null)e.setCancelled(true);}
     @EventHandler(ignoreCancelled=true) public void inventoryOpen(InventoryOpenEvent e){if(e.getPlayer() instanceof Player&&arena((Player)e.getPlayer())!=null&&!(e.getInventory().getHolder() instanceof Shop)&&!(e.getInventory().getHolder() instanceof DraftMenu))e.setCancelled(true);}
     private static final class Hud {
         final Scoreboard board;final Objective obj;final String[] old=new String[7];
