@@ -62,6 +62,15 @@ public final class Probe extends JavaPlugin implements Listener {
             }
             Player p=Bukkit.getPlayerExact(args[1]);Match m=match(p);Match.Member member=m.member(p.getUniqueId());int team=member.team,sign=team==0?1:-1;
             switch(args[0]){
+                case "endgamecenter":{
+                    if(!java.util.Arrays.asList("rx_recovery","rx_endgame2").contains(p.getWorld().getName())
+                            ||m.state()!=Match.State.LIVE)throw new IllegalArgumentException("Endgame fixture only");
+                    Object a=arena(p);
+                    Field relay=a.getClass().getDeclaredField("relay");
+                    relay.setAccessible(true);
+                    tp(p,(Location)relay.get(a));
+                    reply(p,"CENTER");
+                    break;}
                 case "endgameclock":{
                     if(!p.getWorld().getName().equals("rx_recovery")||m.mode()!=Match.Mode.CLASSIC
                             ||m.state()!=Match.State.LIVE)throw new IllegalArgumentException("Classic recovery fixture only");
