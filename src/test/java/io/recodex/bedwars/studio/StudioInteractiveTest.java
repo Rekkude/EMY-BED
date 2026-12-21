@@ -40,9 +40,21 @@ public final class StudioInteractiveTest {
         RegionSelection huge = new RegionSelection(new Vec3i(0, 0, 0), new Vec3i(100, 100, 100));
         check(!huge.withinLimit(), "oversized selection exceeds MAX_VOLUME");
 
-        // 2. PreviewRenderer budget cap
+        // Regression 1: RegionSelection volume overflow protection (2^96 > Long.MAX_VALUE)
+        RegionSelection overflowSel = new RegionSelection(
+                new Vec3i(Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE),
+                new Vec3i(Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE));
+        check(overflowSel.volume() == Long.MAX_VALUE, "regression 1: overflow volume saturates to Long.MAX_VALUE");
+        check(!overflowSel.withinLimit(), "regression 1: overflow selection rejected");
+
+        // 2. PreviewRenderer budget cap + Regression 2: overflow-safe wireframe within selection
         List<Vec3i> wire = PreviewRenderer.wireframePoints(sel, PreviewRenderer.MAX_POINTS_PER_TICK);
         check(wire.size() >= 8 && wire.size() <= PreviewRenderer.MAX_POINTS_PER_TICK, "preview respects particle budget");
+        for (Vec3i pt : wire) {
+            check(sel.contains(pt), "regression 2: preview point inside selection");
+        }
+        List<Vec3i> bigWire = PreviewRenderer.wireframePoints(overflowSel, 32);
+        check(bigWire.size() >= 8 && bigWire.size() <= 32, "regression 2: extreme coords preview bounded without overflow");
 
         // 3. EditorSession conflict locking
         EditorSession.Registry registry = new EditorSession.Registry();
@@ -51,6 +63,14 @@ public final class StudioInteractiveTest {
         EditorSession sA = registry.acquire(adminA, "fracture");
         check(registry.activeCount() == 1, "one active session");
         check(registry.isLockedByOther(adminB, "fracture"), "arena locked against adminB");
+        // Regression 3: transactional arena switch — invalid target must keep prior lock intact
+        try {
+            registry.acquire(adminA, "../invalid");
+            throw new AssertionError("FAIL: invalid arena switch should throw");
+        } catch (IllegalArgumentException expected) {
+            assertions++;
+        }
+        check(registry.isLockedByOther(adminB, "fracture"), "regression 3: prior lock preserved after failed switch");
         try {
             registry.acquire(adminB, "fracture");
             throw new AssertionError("FAIL: adminB should not steal lock");
@@ -74,6 +94,10 @@ public final class StudioInteractiveTest {
             repo.save(tpl, false);
             check(repo.listIds().equals(Collections.singletonList("demo_isl")), "repo lists saved template");
             expectIO(() -> repo.save(tpl, false), "refuse overwrite without flag");
+            // Regression 4: no leftover .tmp files after save
+            try (DirectoryStream<Path> tmpCheck = Files.newDirectoryStream(tmpDir, "*.tmp")) {
+                check(!tmpCheck.iterator().hasNext(), "regression 4: no leftover temp files");
+            }
             repo.save(tpl, true);
             IslandTemplate loaded = repo.load("demo_isl");
             check(loaded.id().equals("demo_isl") && loaded.blocks().size() == 2, "repo roundtrip load");

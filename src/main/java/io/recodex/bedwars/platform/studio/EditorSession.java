@@ -44,6 +44,7 @@ public final class EditorSession {
         private final Map<String, UUID> locksByArena = new HashMap<>();
 
         public EditorSession acquire(UUID owner, String arenaId) {
+            Objects.requireNonNull(owner, "owner");
             UUID currentLock = locksByArena.get(arenaId);
             if (currentLock != null && !currentLock.equals(owner)) {
                 throw new IllegalStateException("Arena '" + arenaId + "' bloqueada por otro editor");
@@ -52,10 +53,11 @@ public final class EditorSession {
             if (existing != null && existing.arenaId().equals(arenaId)) {
                 return existing;
             }
-            if (existing != null) {
-                locksByArena.remove(existing.arenaId());
-            }
+            // Construct and validate the new session BEFORE releasing any existing lock (transactional switch).
             EditorSession created = new EditorSession(owner, arenaId);
+            if (existing != null) {
+                locksByArena.remove(existing.arenaId(), owner);
+            }
             byOwner.put(owner, created);
             locksByArena.put(arenaId, owner);
             return created;

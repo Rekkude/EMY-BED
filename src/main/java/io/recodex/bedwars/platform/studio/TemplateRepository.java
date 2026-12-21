@@ -14,7 +14,11 @@ public final class TemplateRepository {
     private final Path root;
 
     public TemplateRepository(Path root) throws IOException {
-        this.root = Objects.requireNonNull(root, "root").toAbsolutePath().normalize();
+        Path normalized = Objects.requireNonNull(root, "root").toAbsolutePath().normalize();
+        if (Files.isSymbolicLink(normalized)) {
+            throw new IOException("No se permiten enlaces simbolicos como raiz de plantillas");
+        }
+        this.root = normalized;
         Files.createDirectories(this.root);
     }
 
@@ -41,12 +45,24 @@ public final class TemplateRepository {
             throw new IOException("La plantilla ya existe: " + template.id() + " (usa confirmacion para sobrescribir)");
         }
         byte[] bytes = TemplateCodec.encode(template).getBytes(StandardCharsets.UTF_8);
-        Path tmp = root.resolve(template.id() + EXTENSION + ".tmp");
-        Files.write(tmp, bytes);
+        Path tmp = Files.createTempFile(root, template.id() + "-", ".tmp");
         try {
-            Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-        } catch (AtomicMoveNotSupportedException e) {
-            Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING);
+            Files.write(tmp, bytes);
+            if (overwrite) {
+                try {
+                    Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+                } catch (AtomicMoveNotSupportedException e) {
+                    Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING);
+                }
+            } else {
+                try {
+                    Files.move(tmp, target, StandardCopyOption.ATOMIC_MOVE);
+                } catch (AtomicMoveNotSupportedException e) {
+                    Files.move(tmp, target);
+                }
+            }
+        } finally {
+            Files.deleteIfExists(tmp);
         }
     }
 

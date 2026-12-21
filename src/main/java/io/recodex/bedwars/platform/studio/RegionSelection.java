@@ -50,10 +50,14 @@ public final class RegionSelection {
 
     public long volume() {
         if (!complete()) return 0L;
-        long dx = (long) max().x - min().x + 1L;
-        long dy = (long) max().y - min().y + 1L;
-        long dz = (long) max().z - min().z + 1L;
-        return dx * dy * dz;
+        long dx = (long) max().x - (long) min().x + 1L;
+        long dy = (long) max().y - (long) min().y + 1L;
+        long dz = (long) max().z - (long) min().z + 1L;
+        if (dx <= 0 || dy <= 0 || dz <= 0) return Long.MAX_VALUE;
+        if (dx > Long.MAX_VALUE / dy) return Long.MAX_VALUE;
+        long xy = dx * dy;
+        if (xy > Long.MAX_VALUE / dz) return Long.MAX_VALUE;
+        return xy * dz;
     }
 
     public boolean withinLimit() {

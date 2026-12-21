@@ -30,17 +30,18 @@ public final class PreviewRenderer {
         int[] zs = {lo.z, hi.z};
         for (int x : xs) for (int y : ys) for (int z : zs) pts.add(new Vec3i(x, y, z));
 
-        // Sample the 12 edges uniformly within remaining budget
-        int step = Math.max(1, (int) Math.ceil(
-                ((hi.x - lo.x) + (hi.y - lo.y) + (hi.z - lo.z)) * 4.0 / Math.max(1, budget - pts.size())));
-        for (int x = lo.x + step; x < hi.x && pts.size() < budget; x += step) {
-            for (int y : ys) for (int z : zs) if (pts.size() < budget) pts.add(new Vec3i(x, y, z));
+        // Sample the 12 edges uniformly within remaining budget using safe long arithmetic
+        long span = ((long) hi.x - lo.x) + ((long) hi.y - lo.y) + ((long) hi.z - lo.z);
+        long remaining = Math.max(1, budget - pts.size());
+        long step = Math.max(1L, (long) Math.ceil((span * 4.0) / remaining));
+        for (long x = (long) lo.x + step; x < hi.x && pts.size() < budget; x += step) {
+            for (int y : ys) for (int z : zs) if (pts.size() < budget) pts.add(new Vec3i((int) x, y, z));
         }
-        for (int y = lo.y + step; y < hi.y && pts.size() < budget; y += step) {
-            for (int x : xs) for (int z : zs) if (pts.size() < budget) pts.add(new Vec3i(x, y, z));
+        for (long y = (long) lo.y + step; y < hi.y && pts.size() < budget; y += step) {
+            for (int x : xs) for (int z : zs) if (pts.size() < budget) pts.add(new Vec3i(x, (int) y, z));
         }
-        for (int z = lo.z + step; z < hi.z && pts.size() < budget; z += step) {
-            for (int x : xs) for (int y : ys) if (pts.size() < budget) pts.add(new Vec3i(x, y, z));
+        for (long z = (long) lo.z + step; z < hi.z && pts.size() < budget; z += step) {
+            for (int x : xs) for (int y : ys) if (pts.size() < budget) pts.add(new Vec3i(x, y, (int) z));
         }
         return new ArrayList<>(pts);
     }
