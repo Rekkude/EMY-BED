@@ -1,6 +1,10 @@
 package io.recodex.bedwars.platform;
 
 import io.recodex.bedwars.core.*;
+import io.recodex.bedwars.platform.hud.VisualProfile;
+import io.recodex.bedwars.platform.lens.CameraPath;
+import io.recodex.bedwars.platform.lens.CameraPoint;
+import io.recodex.bedwars.platform.lens.LensSession;
 import java.util.function.IntConsumer;
 import java.io.*;
 import java.util.*;
@@ -25,6 +29,8 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private final Map<UUID,Arena> players=new HashMap<>();
     private final Set<UUID> internal=new HashSet<>();
     private final Map<UUID,Hud> huds=new HashMap<>();
+    private final Map<UUID,StudioTour> studioTours=new HashMap<>();
+    private org.bukkit.scheduler.BukkitTask tourTask;
     private File arenaDir;
     private Sessions sessions;
     private DraftPresenter nativeDraft;
@@ -57,6 +63,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         getLogger().info("RECODEX FRACTURE 0.2 alpha; "+arenas.size()+" arenas. API base 1.8.8; compatibilidad runtime no certificada.");
     }
     @Override public void onDisable(){
+        for(Player p:Bukkit.getOnlinePlayers())stopTour(p,true);
         getServer().getScheduler().cancelTasks(this);
         if(studioSessions!=null)for(Player p:Bukkit.getOnlinePlayers())studioSessions.release(p.getUniqueId());
         for(UUID id:new ArrayList<>(players.keySet())){Player p=Bukkit.getPlayer(id);if(p!=null)leave(p);}
@@ -99,9 +106,52 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         }catch(Exception e){msg(s,ChatColor.RED+String.valueOf(e.getMessage()));getLogger().fine("Comando: "+e);}
         return true;
     }
+    private void startTour(Player player,Arena arena){
+        if(!editor(player,arena)||!arena.world.equals(player.getWorld())||arena.relay==null||player.getGameMode()!=GameMode.SPECTATOR){
+            throw new IllegalArgumentException("Entra al borrador en modo espectador para iniciar el recorrido");
+        }
+        if(studioTours.size()>=8)throw new IllegalArgumentException("Limite de recorridos activos");
+        Location center=arena.relay;
+        CameraPath path=CameraPath.arenaOrbit(arena.id,center.getX(),center.getY()+8,center.getZ(),8,25);
+        for(CameraPoint point:path.points()){
+            if(!arena.inside(new Location(arena.world,point.x,point.y,point.z)))throw new IllegalArgumentException("Recorrido fuera de limites");
+        }
+        UUID id=player.getUniqueId();
+        LensSession session=new LensSession(id,path,VisualProfile.FULL);
+        session.start();
+        studioTours.put(id,new StudioTour(arena,session,player.getLocation()));
+        if(tourTask==null)tourTask=getServer().getScheduler().runTaskTimer(this,this::updateTours,1L,2L);
+        msg(player,"Recorrido iniciado. Repite el comando para cancelar");
+    }
+    private void updateTours(){
+        for(UUID id:new ArrayList<>(studioTours.keySet())){
+            StudioTour tour=studioTours.get(id);
+            Player player=Bukkit.getPlayer(id);
+            if(player==null){studioTours.remove(id);continue;}
+            if(!editor(player,tour.arena)||!tour.arena.world.equals(player.getWorld())||player.getGameMode()!=GameMode.SPECTATOR){
+                stopTour(player,false);continue;
+            }
+            CameraPoint point=tour.session.step();
+            if(point==null){stopTour(player,true);msg(player,"Recorrido finalizado");continue;}
+            if(!teleport(player,new Location(tour.arena.world,point.x,point.y,point.z,point.yaw,point.pitch)))stopTour(player,true);
+        }
+        if(studioTours.isEmpty()&&tourTask!=null){tourTask.cancel();tourTask=null;}
+    }
+    private void stopTour(Player player,boolean restore){
+        StudioTour tour=studioTours.remove(player.getUniqueId());
+        if(tour==null)return;
+        tour.session.restore();
+        if(restore&&tour.arena.world.equals(player.getWorld()))teleport(player,tour.origin);
+    }
+    private static final class StudioTour {
+        final Arena arena;
+        final LensSession session;
+        final Location origin;
+        StudioTour(Arena arena,LensSession session,Location origin){this.arena=arena;this.session=session;this.origin=origin;}
+    }
     private Arena required(String id){Arena a=arenas.get(id.toLowerCase(Locale.ROOT));if(a==null)throw new IllegalArgumentException("Arena inexistente");return a;}
     private void studio(CommandSender s,String[] args)throws Exception{
-        if(args.length<2){msg(s,"Studio: fracture <id> | classic/quick/create/import <id> <2-8 equipos>, edit/exit/wizard/validate/publish/unpublish <id>, mark <id> <spawn|anchor|generator|diamonds|relay> [equipo], options <id> <modo> <capacidad> <radio> <suelo>, start <id>");return;}
+        if(args.length<2){msg(s,"Studio: fracture <id> | classic/quick/create/import <id> <2-8 equipos>, edit/exit/wizard/tour/validate/publish/unpublish <id>, mark <id> <spawn|anchor|generator|diamonds|relay> [equipo], options <id> <modo> <capacidad> <radio> <suelo>, start <id>");return;}
         String op=args[1].toLowerCase(Locale.ROOT);
         if(args.length<3)throw new IllegalArgumentException("Indica ID");
         String id=args[2].toLowerCase(Locale.ROOT);
@@ -140,10 +190,16 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             case "wizard": {
                 if(!(s instanceof Player)||!editor((Player)s,a)||!((Player)s).getWorld().equals(a.world))throw new IllegalArgumentException("Entra a un borrador primero");
                 wizard((Player)s,a);break;}
+            case "tour": {
+                if(!(s instanceof Player))throw new IllegalArgumentException("Solo jugador");
+                Player p=(Player)s;
+                if(studioTours.containsKey(p.getUniqueId())){stopTour(p,true);msg(p,"Recorrido cancelado");break;}
+                startTour(p,a);break;
+            }
             case "exit": {
                 if(!(s instanceof Player))throw new IllegalArgumentException("Solo jugador");
                 Player p=(Player)s;if(arena(p)!=null)throw new IllegalArgumentException("Usa /rx leave");
-                p.teleport(Bukkit.getWorlds().get(0).getSpawnLocation());msg(s,"Fuera del Studio");break;}
+                stopTour(p,false);p.teleport(Bukkit.getWorlds().get(0).getSpawnLocation());msg(s,"Fuera del Studio");break;}
             case "mark":{
                 if(a.published||!(s instanceof Player)||args.length<4)throw new IllegalArgumentException("Despublica y entra al mundo");
                 Player p=(Player)s;if(!p.getWorld().equals(a.world))throw new IllegalArgumentException("Entra al mundo");
@@ -176,7 +232,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(a.length==1)options=s.hasPermission("recodex.bedwars.admin")?Arrays.asList("help","list","join","leave","shop","draft","status","stats","studio"):Arrays.asList("help","list","join","leave","shop","draft","status","stats");
         else if(a.length==2&&a[0].equalsIgnoreCase("join")){List<String> p=new ArrayList<>();for(Arena ar:arenas.values())if(ar.published)p.add(ar.id);options=p;}
         else if(s.hasPermission("recodex.bedwars.admin")&&a[0].equalsIgnoreCase("studio")){
-            if(a.length==2)options=Arrays.asList("fracture","classic","quick","create","import","edit","exit","wizard","mark","options","validate","publish","unpublish","start");
+            if(a.length==2)options=Arrays.asList("fracture","classic","quick","create","import","edit","exit","wizard","tour","mark","options","validate","publish","unpublish","start");
             else if(a.length==3)options=arenas.keySet();
             else if(a.length==4&&a[1].equalsIgnoreCase("mark"))options=Arrays.asList("spawn","anchor","generator","diamonds","relay");
             else if(a.length==4&&a[1].equalsIgnoreCase("options"))options=Arrays.asList("EVOLUTION","CLASSIC","BLITZ","FRACTURE");
@@ -459,7 +515,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(e.getFrom().getBlockX()==e.getTo().getBlockX()&&e.getFrom().getBlockY()==e.getTo().getBlockY()&&e.getFrom().getBlockZ()==e.getTo().getBlockZ())return;
         if(!a.inside(e.getTo())){e.setCancelled(true);if(live(e.getPlayer(),a))defeat(e.getPlayer(),a,null);else teleport(e.getPlayer(),a.relay);}
     }
-    @EventHandler public void quit(PlayerQuitEvent e){soundDirectors.remove(e.getPlayer().getUniqueId());experience.removePlayer(e.getPlayer().getUniqueId());if(studioSessions!=null)studioSessions.release(e.getPlayer().getUniqueId());if(arena(e.getPlayer())!=null)leave(e.getPlayer());}
+    @EventHandler public void quit(PlayerQuitEvent e){stopTour(e.getPlayer(),true);soundDirectors.remove(e.getPlayer().getUniqueId());experience.removePlayer(e.getPlayer().getUniqueId());if(studioSessions!=null)studioSessions.release(e.getPlayer().getUniqueId());if(arena(e.getPlayer())!=null)leave(e.getPlayer());}
     @EventHandler public void join(PlayerJoinEvent e){
         Player p=e.getPlayer();recover(p);
         if(!sessions.pending(p)&&worlds.containsKey(p.getWorld())&&!editor(p,worlds.get(p.getWorld())))teleport(p,Bukkit.getWorlds().get(0).getSpawnLocation());
