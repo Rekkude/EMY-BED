@@ -16,6 +16,9 @@ final class Arena {
     final Location[] diamonds;
     boolean physicalEconomy;
     boolean lastBreathTest;
+    boolean innerRegenTest;
+    final Map<UUID,RegenSession> regenSessions=new HashMap<>();
+    boolean innerRegen(){return innerRegenTest&&mode==Match.Mode.BLITZ;}
     final Set<UUID> downedPlayers=new HashSet<>();
     final Map<UUID,Location> rescueOrigins=new HashMap<>();
     boolean lastBreath(){return lastBreathTest&&mode==Match.Mode.BLITZ;}
@@ -46,7 +49,7 @@ final class Arena {
     }
     boolean physical(){return mode==Match.Mode.CLASSIC&&physicalEconomy;}
     void clearEconomy(){if(economy!=null)economy.clear();economy=null;}
-    void resetMatch(){clearEconomy();classicBorderView.reset();downedPlayers.clear();rescueOrigins.clear();match=new Match(spawn.length,capacity,mode,new Random().nextLong(),lastBreath());finishAt=-1;resetting=false;shield.clear();reconnectUntil.clear();reconnectUsed.clear();combatUntil.clear();lastDefenseAttack.clear();temporary.clear();phaseCooldown.clear();}
+    void resetMatch(){clearEconomy();classicBorderView.reset();downedPlayers.clear();rescueOrigins.clear();regenSessions.clear();match=new Match(spawn.length,capacity,mode,new Random().nextLong(),lastBreath());finishAt=-1;resetting=false;shield.clear();reconnectUntil.clear();reconnectUsed.clear();combatUntil.clear();lastDefenseAttack.clear();temporary.clear();phaseCooldown.clear();}
     String validate(){
         if(relay==null)return "Falta relevo central";
         if(!valid(relay))return "Relevo fuera de limites o sin suelo";
@@ -95,6 +98,7 @@ final class Arena {
         put(y,"relay",relay);for(int i=0;i<spawn.length;i++){put(y,"team."+i+".spawn",spawn[i]);put(y,"team."+i+".anchor",anchor[i]);put(y,"team."+i+".generator",generator[i]);}
         for(int i=0;i<beds.length;i++)if(beds[i]!=null)y.set("team."+i+".bed",beds[i].descriptor());
         y.set("physical-economy",physicalEconomy);
+        if(innerRegenTest)y.set("inner-regen-test",true);
         if(lastBreathTest)y.set("last-breath-test",true);
         for(int i=0;i<diamonds.length;i++)put(y,"team."+i+".diamonds",diamonds[i]);
         if(geometry!=null)geometry.save(y);
@@ -112,6 +116,7 @@ final class Arena {
         a.physicalEconomy=y.getBoolean("physical-economy");
         for(int i=0;i<n;i++)a.diamonds[i]=get(y,"team."+i+".diamonds",w);
         if(y.contains("fracture"))a.geometry=FractureMap.load(a,y);
+        a.innerRegenTest=y.getBoolean("inner-regen-test",false);
         a.lastBreathTest=y.getBoolean("last-breath-test",false);
         a.resetMatch();return a;
     }

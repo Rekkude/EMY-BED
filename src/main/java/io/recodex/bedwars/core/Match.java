@@ -48,6 +48,8 @@ public final class Match {
     private Flux flux = Flux.CALM;
     private int seconds, countdown, winner = -1;
     private boolean anchorsExpired;
+    private static final int RESCUE_TICKS=60;
+    private static final int DOWNED_TICKS=300;
     public Match(int teams, int capacity, Mode mode, long seed) {
         this(teams,capacity,mode,seed,false);
     }
@@ -151,7 +153,7 @@ public final class Match {
         if(fracture!=null)fracture.interrupt(p,seconds);
         if(!teams[p.team].anchor&&lastBreath&&bedEligible&&!terminal&&!p.rescueUsed&&hasActive(p.team,p.id)){
             p.rescueUsed=true;
-            p.downUntil=tick+300;
+            p.downUntil=tick+DOWNED_TICKS;
             return Defeat.DOWNED;
         }
         awardDefeat(p,killer);
@@ -171,14 +173,18 @@ public final class Match {
     public boolean beginRescue(UUID helper,UUID target,long tick){
         Member h=members.get(helper),p=members.get(target);
         if(state!=State.LIVE||h==null||p==null||!h.active()||h.team!=p.team
-                ||!p.downed()||p.rescuer!=null||tick+60>=p.downUntil)return false;
-        for(Member m:members.values())if(helper.equals(m.rescuer))return false;
+                ||!p.downed()||p.rescuer!=null||tick+RESCUE_TICKS>p.downUntil)return false;
+        if(rescuing(helper))return false;
         p.rescuer=helper;
-        p.rescueAt=tick+60;
+        p.rescueAt=tick+RESCUE_TICKS;
         return true;
     }
     public void interruptRescue(UUID id){
         for(Member p:members.values())if(id.equals(p.rescuer)||id.equals(p.id))p.rescuer=null;
+    }
+    public boolean rescuing(UUID helper){
+        for(Member member:members.values())if(helper.equals(member.rescuer))return true;
+        return false;
     }
     public UUID rescuer(UUID target){
         Member p=members.get(target);
@@ -186,7 +192,7 @@ public final class Match {
     }
     public boolean completeRescue(UUID target,long tick){
         Member p=members.get(target);
-        if(state!=State.LIVE||p==null||!p.downed()||tick>=p.downUntil||tick<p.rescueAt)return false;
+        if(state!=State.LIVE||p==null||!p.downed()||tick>p.downUntil||tick<p.rescueAt)return false;
         Member h=members.get(p.rescuer);
         if(h==null||!h.active())return false;
         p.downUntil=0;
@@ -240,7 +246,7 @@ public final class Match {
         }
         int expire=duration-120;
         if(seconds>=expire && !anchorsExpired){anchorsExpired=true;for(Team t:teams)t.anchor=false;}
-        if(seconds>=duration){state=State.FINISHED;winner=-1;return;}
+        if(seconds>=duration){finish(-1);return;}
         if(seconds%3==0){
             for(UUID id:atBase){Member p=members.get(id);if(p!=null&&p.active())addCredits(p,2+(teams[p.team].path==Path.FORGE?(fracture==null?1:fracture.level(p.team)):0)+(flux==Flux.FOUNDRY?1:0)+(card(p.id,PowerDraft.Card.FOUNDRY)?1:0));}
         }
@@ -255,6 +261,11 @@ public final class Match {
             if(p.downed()&&!hasActive(p.team,p.id))eliminate(p);
         int n=0,last=-1;
         for(int i=0;i<teams.length;i++)if(hasAlive(i)){n++;last=i;}
-        if(n<=1){state=State.FINISHED;winner=last;}
+        if(n<=1)finish(last);
+    }
+    private void finish(int winningTeam){
+        state=State.FINISHED;
+        winner=winningTeam;
+        if(lastBreath)for(Member member:members.values())if(member.downed())eliminate(member);
     }
 }

@@ -1,6 +1,7 @@
 package io.recodex.bedwars;
 
 import io.recodex.bedwars.core.Match;
+import io.recodex.bedwars.core.InnerRegen;
 import java.util.*;
 
 public final class CoreTest {
@@ -39,6 +40,31 @@ public final class CoreTest {
         disconnected.beginRescue(id(3),id(1),11);
         disconnected.leave(id(3));
         check(!disconnected.member(id(1)).alive()&&disconnected.winner()==1,"last helper disconnect");
+        Match boundary=rescueFixture(Match.Mode.BLITZ,true);
+        boundary.defeat(id(1),id(2),10,true,false);
+        check(!boundary.beginRescue(id(3),id(1),251),"under three seconds rejected");
+        check(boundary.beginRescue(id(3),id(1),250)&&!boundary.completeRescue(id(1),309)
+                &&boundary.completeRescue(id(1),310),"exact remaining rescue duration");
+        Match afterDeadline=rescueFixture(Match.Mode.BLITZ,true);
+        afterDeadline.defeat(id(1),id(2),10,true,false);
+        afterDeadline.beginRescue(id(3),id(1),250);
+        check(!afterDeadline.completeRescue(id(1),311),"late completion rejected");
+        Match multiple=new Match(2,3,Match.Mode.BLITZ,42,true);
+        for(int i=1;i<=6;i++)multiple.join(id(i));
+        multiple.start();
+        multiple.destroy(id(2),0);
+        multiple.defeat(id(1),id(2),10,true,false);
+        check(multiple.beginRescue(id(3),id(1),11)&&!multiple.beginRescue(id(5),id(1),11),"second helper held out");
+        multiple.leave(id(3));
+        check(multiple.beginRescue(id(5),id(1),12),"replacement helper after disconnect");
+        multiple.leave(id(1));
+        check(!multiple.rescuing(id(5))&&!multiple.completeRescue(id(1),72),"downed disconnect invalidates channel");
+        Match finished=rescueFixture(Match.Mode.BLITZ,true);
+        finished.defeat(id(1),id(2),10,true,false);
+        finished.beginRescue(id(3),id(1),11);
+        while(finished.state()==Match.State.LIVE)finished.tick(Collections.emptySet(),-1);
+        check(!finished.member(id(1)).downed()&&!finished.rescuing(id(3))
+                &&!finished.completeRescue(id(1),71),"match finish clears rescue");
         Match expired=rescueFixture(Match.Mode.BLITZ,true);
         expired.defeat(id(1),id(2),10,true,false);
         expired.expireDowned(309);
@@ -58,8 +84,29 @@ public final class CoreTest {
         check(rescueFixture(Match.Mode.BLITZ,true).defeat(id(1),id(2),10,false,false)
                 ==Match.Defeat.ELIMINATED,"physical bed required");
     }
+    static void innerRegen(){
+        InnerRegen regen=new InnerRegen();
+        check(!regen.start(0,1,2,20)&&!regen.start(0,20,20,20),"regen requires hunger and missing health");
+        check(regen.start(0,20,2,20)&&!regen.pulse(59,20,2,20),"regen warmup");
+        int food=20;
+        double health=2;
+        for(int i=0;i<5;i++){
+            long tick=60+i*40;
+            check(regen.pulse(tick,food,health,20),"paid two-second pulse");
+            food-=InnerRegen.FOOD_COST;
+            health+=InnerRegen.HEALTH_PER_PULSE;
+            check(!regen.pulse(tick,food,health,20),"no repeated pulse in same tick");
+        }
+        check(food==10&&health==12&&!regen.active(),"session capped at five hearts");
+        check(!regen.start(379,food,health,20)&&regen.start(380,food,health,20),"eight-second cooldown");
+        regen.cancel(390);
+        check(!regen.pulse(450,food,health,20)&&!regen.start(549,food,health,20),"interruption has no free heal");
+        check(regen.start(550,2,18,20)&&regen.pulse(610,2,18,20)&&!regen.active(),"last paid pulse");
+        check(regen.start(770,4,10,20)&&!regen.pulse(830,1,10,20)&&!regen.active(),"insufficient hunger stops session");
+    }
     public static void main(String[] args) {
         lastBreath();
+        innerRegen();
         Match g=new Match(2,2,Match.Mode.EVOLUTION,42);
         check(g.state()==Match.State.WAITING,"waiting");
         check(g.join(id(1)),"join");check(!g.join(id(1)),"duplicate");check(g.join(id(2)),"join2");
