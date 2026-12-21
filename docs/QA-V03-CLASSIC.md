@@ -93,3 +93,25 @@ En la arena realbeds del mismo candidato se repitió la defensa híbrida con una
 Purpur 1.21.4 build 2416, dos clientes Mineflayer y reloj adelantado mediante Probe. Pasaron colapso, daño fuera del borde, empate, mensaje de recuperación de inventario y verificación de los cuatro bloques de cama restaurados. Preparar el fixture de recuperación anterior, instalar Probe actualizado, copiar classic_endgame.cjs a build/client-qa y ejecutar python tools/qa/run_classic_endgame.py. La rampa se verificó en el núcleo. Queda pendiente una partida a ritmo normal.
 
 Build offline con --version 1.8.8 --version 1.21.4, 11 suites e integridad de ambos JAR. JAR 1.21.4 SHA-256 d35011263cd38eafce38dbeaf397453798b08d9903044a41847d4c2911f265ca.
+
+### Endgame CLASSIC a ritmo normal
+
+Purpur 1.21.4 build 2416 en Windows, dos arenas simultáneas y cuatro clientes Mineflayer. Código del JAR 6cf3ff4 y prueba 0ecab30. Probe dio el inventario inicial y trasladó tres clientes al centro después del colapso. El reloj avanzó exclusivamente con el scheduler del servidor.
+
+| Aserción | Evidencia automatizada |
+| --- | --- |
+| Colapso | 779.960 s y 779.962 s desde el aviso de inicio. Los cuatro clientes comprobaron ausencia de camas cerca de sus bases. |
+| Borde | Llegaron los paquetes de reducción, el diámetro final de 32 bloques y la retirada del borde personal al salir. Los tres clientes en el centro quedaron sin daño. |
+| Reconexión | Un cliente volvió durante el cierre, recibió la confirmación de partida recuperada y mantuvo su inventario de partida. |
+| Derrota | Un cliente fuera del borde recibió 13 pulsos de daño, con intervalos de 953 a 1013 ms, y fue eliminado. El rival recibió la victoria. |
+| Empate | La otra arena llegó a la fase final y empató a los 899.959 s. |
+| Restauración | Regresaron los cuatro inventarios originales con 1, 2, 3 y 4 diamantes. Probe confirmó las cuatro mitades de cama de la arena del empate después del reset. |
+
+Repetición sobre el fixture de recuperación en localhost:25579. Instalar el plugin y Probe actualizados, copiar classic_endgame_normal.cjs a build/client-qa y ejecutar python tools/qa/run_classic_endgame.py --normal. El runner crea endgame2 si falta. El modo sin --normal repite la regresión con reloj adelantado.
+
+Los paquetes prueban que el servidor envía el límite visible al cliente moderno. Queda pendiente observarlo en un cliente gráfico y jugar el cierre con jugadores humanos. En 1.8.8 solo se valida la compilación e integridad del JAR.
+
+Al cierre pasaron la regresión acelerada y las 11 suites con python tools/build.py --offline --version 1.8.8 --version 1.21.4. Los JAR compilados de nuevo coinciden con los entregados.
+
+- 1.8.8 SHA-256 18ef6e6b12574687feea37b7045f55fe39eb337d90abaaeab313e92cc164a038
+- 1.21.4 SHA-256 1374bfd2c4dabd50335bdb89579bf79d1d4c98698cfb5471f3fff5012c26a99f
