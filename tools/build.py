@@ -53,7 +53,8 @@ def main():
     packtest=subprocess.run([sys.executable,str(ROOT/"tools/test_arena_pack.py")],capture_output=True,text=True,check=True);print(packtest.stderr,end="")
     fracture=subprocess.run(["java","-cp",str(classes),"io.recodex.bedwars.core.FractureTest"],capture_output=True,text=True,check=True);print(fracture.stdout,end="")
     studio=subprocess.run(["java","-cp",str(classes),"io.recodex.bedwars.studio.ArenaStudio2Test"],capture_output=True,text=True,check=True);print(studio.stdout,end="")
-    metrics=[proc.stdout.strip(),fracture.stdout.strip(),studio.stdout.strip(),packtest.stderr.strip()]
+    secfuzz=subprocess.run(["java","-cp",str(classes),"io.recodex.bedwars.studio.ArenaSecurityFuzzTest"],capture_output=True,text=True,check=True);print(secfuzz.stdout,end="")
+    metrics=[proc.stdout.strip(),fracture.stdout.strip(),studio.stdout.strip(),secfuzz.stdout.strip(),packtest.stderr.strip()]
     versions=a.version or sorted(LOCK["apis"],key=lambda v:tuple(map(int,v.split("."))))
     hashes=[]
     for version in versions:
