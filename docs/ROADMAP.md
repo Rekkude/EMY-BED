@@ -28,3 +28,7 @@ Principio: desarrollar sistemas originales, conservar el combate por islas y evi
 - Cero I/O de base de datos síncrono en tick; el journal debe conservar garantías y medirse con pruebas de caídas.
 - Sin tareas por jugador o generador en reposo; pools de arenas con límites de memoria.
 - Pruebas de APIs/Java y ejecución en servidores de cada familia, mediante CI y staging.
+
+## Corte jugable v0.3 CLASSIC
+
+El [PR #13](https://github.com/Rekkude/EMY-BED/pull/13) entrega un candidato con camas, economía física y defensa híbrida, con [evidencia de laboratorio](QA-V03-CLASSIC.md). Para cerrar v0.3 siguen abiertos el endurecimiento de reconexión y recuperación ([#1](https://github.com/Rekkude/EMY-BED/issues/1)), el flujo completo de plantillas de Arena Studio ([#5](https://github.com/Rekkude/EMY-BED/issues/5)) y la validación humana y de carga. Las fases posteriores siguen fuera de este corte.

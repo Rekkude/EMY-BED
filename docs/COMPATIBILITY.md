@@ -16,3 +16,7 @@ Fuentes oficiales:
 - https://docs.papermc.io/paper/dev/folia-support/ — modelo de regiones y schedulers.
 - https://hub.spigotmc.org/javadocs/spigot/org/bukkit/WorldCreator.html — creación/carga de mundos.
 - https://hub.spigotmc.org/nexus/content/repositories/snapshots/org/spigotmc/spigot-api/ — artefactos API utilizados (URLs y SHA-256 exactos en tools/dependencies.lock.json).
+
+## Evidencia v0.3 CLASSIC
+
+En Windows 11 con Java 21 se ejecutó un recorrido de partida con clientes Java de protocolo en Purpur 1.21.4 build 2416 y un recorrido de economía base en Paper 1.21.4 build 232. Las pruebas no certifican clientes gráficos, Bedrock ni otras versiones de servidor. El modo de arenas nuevas con camas y generadores físicos usa APIs modernas; las arenas anteriores siguen siendo compatibles con su esquema de balizas y créditos. Ver [QA de CLASSIC](QA-V03-CLASSIC.md) para commits, alcance y resultados.
