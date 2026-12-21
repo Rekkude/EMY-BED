@@ -53,3 +53,27 @@ Candidato 03def862e38dc728415851dbbf4a496299b1c467. JAR 1.21.4 SHA-256: 6395405c
 En Purpur 2416, ejecutar node classic_beds.cjs --hybrid con Probe, sobre la arena realbeds. Seguir las dos líneas CONSOLE impresas por el script. Los intentos iniciales de colocación junto a y encima de la cama expiraron. En el sondeo junto a la cama, el evento de interacción llegaba con el soporte denegado, sin evento de colocación. Tras permitir el uso normal de los soportes pasivos al colocar lana, el cliente puso un bloque manual junto a la cama y Smart Defense completó los siete restantes. Se descontaron ocho lanas en total. Los dos clientes volvieron a verificar protección propia, destrucción del par enemigo, victoria y restauración de inventarios. En el servidor, /bed studio validate realbeds aprobó tras el reset, el journal desapareció y no quedaron snapshots. La colocación directamente encima de la cama queda fuera de este resultado.
 
 Comprobaciones pendientes para certificar una release: recorrido humano, reconexión, caída abrupta, ensayo de carga multiarena y matriz operativa fuera de 1.21.4.
+
+## Continuidad desde c6db753 · estabilidad y Studio
+
+- Implementación de reconexión CLASSIC: una oportunidad por partida, 30 segundos del reloj de arena, posición con suelo y fuera de la ventana de combate de ocho segundos. El jugador recupera el mismo estado de partida sin volver a recibir el kit. Si expira, se retira al participante y el snapshot original vuelve al siguiente login. Los modos restantes conservan su ciclo de salida.
+- El snapshot se fuerza a disco antes de entrar. Se pide a Bukkit guardar los datos restaurados antes de eliminar el snapshot. El journal registra una vez cada celda distinta por partida y las recupera al arrancar.
+- Purpur 2416, dos clientes reales de protocolo: reconexión inmediata con posición y lana exactas, vencimiento con victoria rival, y cierre forzado del proceso después de save-all flush. Se constataron ocho celdas del journal limpias, dos inventarios originales recuperados y ausencia de snapshots al terminar. El primer intento de la comprobación tras reinicio usó una consulta vanilla sobre un chunk descargado y expiró; Probe repitió la comprobación cargando la celda en Bukkit. Esto prueba reinicio del proceso tras guardado explícito, sin inferencia sobre pérdida de alimentación.
+- Studio en Purpur 2416: creación de borrador, selección de una celda, captura, guardado rxtpl, carga desde menú, previsualización, aplicación, deshacer, reaplicación y publicación. El cliente verificó el bloque y su retirada. Primer intento del menú en espectador expiró; el recorrido de edición aprobado se ejecutó en creativo.
+- Plantillas de este corte: hasta 512 bloques decorativos de estado por defecto, aplicación aditiva sobre aire, una última aplicación deshacible por sesión. La importación consiste en cargar un archivo propio .rxtpl validado en el repositorio de plantillas. Camas, marcadores, contenedores, estados complejos y WorldEdit requieren su propio flujo.
+- Cliente gráfico: SKLauncher está instalado en el host, pero su lista local no contiene 1.21.4. Los resultados publicados corresponden a Purpur y clientes de protocolo. No se efectuaron cambios en perfiles ni cuentas del launcher.
+
+### Carga progresiva · Purpur 1.21.4 build 2416
+
+Windows 11, Java 21, heap 384–1400 MiB, servidor exclusivo en 127.0.0.1:25580, dos clientes Mineflayer 4.32.0 por arena y defensa automática por cliente. Ocho mapas cargados, con 1/2/4/8 partidas activas en secuencia. Se mantuvo cada etapa activa 18 s tras armar las defensas; las muestras inicial y final se separaron 12 s. TPS corresponde a la media móvil de un minuto. MSPT es el promedio nativo de cada muestra, no un percentil. CPU equivale a núcleos ocupados por el proceso, RSS es memoria residente y GC indica diferencias entre muestras.
+
+| Arenas | Clientes | TPS 1 min (inicio → fin) | MSPT (inicio → fin) | Heap final MiB | RSS MiB | CPU núcleos | GC eventos/ms | Entidades (inicio → fin) | Salida y limpieza |
+| --- | ---: | --- | --- | ---: | ---: | ---: | --- | --- | ---: |
+| 1 | 2 | 20.002 → 20.054 | 1.315 → 0.968 | 584.1 | 1218.7 | 0.125 | 0/0 | 2 → 4 | 8.00 s |
+| 2 | 4 | 19.995 → 20.040 | 1.106 → 0.872 | 542.8 | 1226.5 | 0.148 | 1/13 | 4 → 8 | 7.98 s |
+| 4 | 8 | 20.011 → 20.053 | 1.320 → 1.252 | 721.8 | 1355.2 | 0.152 | 0/0 | 8 → 16 | 8.11 s |
+| 8 | 16 | 19.978 → 20.026 | 2.028 → 2.465 | 732.5 | 1489.0 | 0.224 | 1/21 | 16 → 30 | 8.27 s |
+
+El tiempo final incluye la espera de resultado de siete segundos y el sondeo de salida. Todas las etapas terminaron sin snapshots ni journals activos. Es una prueba corta de defensas y generadores con clientes estacionarios. PvP sostenido, soak, latencia remota y calidad audiovisual humana requieren ensayos separados.
+
+Reproducción: Lab dedicado build/classic-load-lab con Purpur, caché del servidor, plugin, Probe, EULA autorizado y server-ip=127.0.0.1 / server-port=25580. Instalar Mineflayer 4.32.0 en build/client-qa y copiar allí classic_load.cjs. Ejecutar python tools/qa/run_classic_load.py. Para la recuperación, usar el laboratorio separado build/classic-recovery-lab en puerto 25579, instalar Probe, copiar classic_recovery.cjs y ejecutar python tools/qa/run_classic_recovery.py --allow-process-kill.

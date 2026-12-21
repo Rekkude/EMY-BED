@@ -29,3 +29,7 @@
 ### Candidato CLASSIC
 
 El PR #13 agrega camas fisicas, economia por objetos, HUD/BossBar/sonidos y un recorrido de espectador en Studio. La [evidencia CLASSIC](QA-V03-CLASSIC.md) distingue los recorridos automatizados y las brechas de validacion. El PR #12 conserva la entrega original de Antigravity.
+
+### Corte de estabilidad y Studio
+
+Sobre c6db753 se añadió la reconexión limitada de CLASSIC y se verificaron restauración y journal tras cierre forzado. Studio ya conecta una paleta decorativa con menú, vista previa, aplicación y deshacer. El formato y el alcance de los ensayos se registran en [QA CLASSIC](QA-V03-CLASSIC.md). El PR #13 permanece en borrador. La revisión humana y los ensayos de interrupción adicionales siguen pendientes.

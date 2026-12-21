@@ -83,3 +83,7 @@
 ## Recepción de Codex
 
 Codex confirmó el SHA remoto ecee83e3366f686936bae368edf763c173f04141 y registró su alcance en el Issue #1. El [registro del laboratorio](QA-V03-CLASSIC.md) contiene el primer recorrido reproducible y las comprobaciones pendientes para certificar CLASSIC.
+
+## Continuidad de estabilidad desde c6db753
+
+Codex retomó Issue #1 y amplió Issue #5 desde el PR #13 en borrador. Los cortes de código identificados son 6fda6c8 para reconexión y snapshots y 3e158ac para plantillas y señales de experiencia. Consultar [QA CLASSIC](QA-V03-CLASSIC.md) para reproducir los ensayos, identificar sus límites y evitar repetir una afirmación como prueba gráfica.
