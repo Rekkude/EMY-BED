@@ -1,0 +1,23 @@
+Paste these commands ONE AT A TIME into the server console, after "Done".
+Wait for "Arena lista" before continuing. Maps are generated from original MIT Studio code.
+
+bed studio classic preview2 2
+bed studio validate preview2
+bed studio classic preview4 4
+bed studio validate preview4
+bed studio classic preview8 8
+bed studio validate preview8
+
+Optional experimental map (not certified for human balance):
+bed studio fracture previewf 2
+bed studio validate previewf
+
+Connect an authorized Java 1.21.4 client to localhost:25581.
+Players: /bed jugar preview2, /bed tienda, /bed defensa menu, /bed salir.
+Two players are needed. The default arena capacity is two players per team.
+To stop and flush inventories/worlds, enter: stop
+Never end Java from Task Manager during ordinary testing.
+
+BLITZ fixtures require an unpublished copy and mode: BLITZ in its arena YAML
+while stopped. Leave last-breath-test, inner-regen-test and incursion.enabled false
+unless explicitly testing the documented experimental abilities.
