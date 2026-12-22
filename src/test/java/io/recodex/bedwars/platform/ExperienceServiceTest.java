@@ -186,8 +186,12 @@ public final class ExperienceServiceTest {
         check(lobbyLines.size() <= SidebarRenderer.MAX_LINES, "lobby sidebar fits row limit");
         check(lobbyLines.stream().anyMatch(l -> l.contains("CLASSIC") && l.contains("1")), "lobby CLASSIC count");
         check(lobbyLines.stream().anyMatch(l -> l.contains("Arenas") && l.contains("3")), "lobby total arenas");
+        check(lobbyLines.stream().anyMatch(l -> l.contains("DISPONIBLE")), "lobby available state when arenas > 0");
+        List<String> emptyLobby = ExperienceService.lobbySidebar(1, 0, 0, 0);
+        check(emptyLobby.stream().anyMatch(l -> l.contains("PREPARANDO")), "lobby preparing state when arenas == 0");
         check(!ExperienceService.lobbyTitle(0).equals(ExperienceService.lobbyTitle(1)), "lobby title animates");
-        check(ExperienceService.lobbyTitle(0).equals(ExperienceService.lobbyTitle(4)), "lobby title loops");
+        check(ExperienceService.lobbyTitle(0).equals(ExperienceService.lobbyTitle(6)), "lobby title loops across 6 frames");
+        check(!ExperienceService.activityPulse(0).equals(ExperienceService.activityPulse(1)), "lobby pulse animates");
         System.out.println("PASS ExperienceServiceTest " + assertions + " assertions");
     }
 }

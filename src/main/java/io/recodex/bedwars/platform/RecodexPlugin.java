@@ -533,7 +533,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         director.setProfile(visual(p));
         String bar="EMY-BED | "+online+" jugadores | /bed para jugar";
         double fraction=Math.min(1.0,(double)online/Math.max(1,getServer().getMaxPlayers()));
-        hud.updateLobby(p,director,ExperienceService.lobbySidebar(online,classic,blitz,fracture),bar,fraction);
+        hud.updateLobby(p,director,ExperienceService.lobbySidebar(online,classic,blitz,fracture,ticks),bar,fraction);
     }
     private void updateArena(Arena a)throws IOException{
         List<UUID> expiredReconnects=new ArrayList<>();
