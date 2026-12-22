@@ -119,3 +119,16 @@ Nuevos E2E: `run_multiarena_test.py` (dos TEST simultaneos, aislamiento, timers,
 ## Fase 10 Visual Engine V1
 
 `Hud` ahora existe para todo jugador conectado: sidebar de lobby (jugadores, arenas por modalidad, comandos), BossBar de lobby por jugador, prelobby con arena/modalidad/cuenta atras y restauracion al salir; reutiliza el mismo scoreboard al entrar/salir de arenas. Nuevo E2E `tools/qa/run_lobby_demo.py`. Regresiones de menus/TEST y CLASSIC en verde. Arquitectura y pendientes V2-V5 en docs/VISUAL-ENGINE.md.
+
+## Bloque Visual Engine V2-V5 + Diseño Rankings (handoff a OpenCode)
+
+- **Agente:** Antigravity
+- **Rama local (sin push ni merge):** `antigravity/v0.3-visual-engine-v2-v5`
+- **Commit base:** `66e57e6` (`codex/v0.3-reconciled` local)
+- **Archivos modificados/creados:**
+  - `src/main/java/io/recodex/bedwars/platform/ExperienceService.java`: `classicBossBar(Match)` (V2 Endgame), sobrecarga `sidebar(..., Incursion.Phase)` (V3 BLITZ `WARNING`/`ACTIVE`/`RETREAT`), nombres de fase localizados + `Poder` activo real (V4 FRACTURE) y pistas limpias de retorno (V5 ESPECTADOR/FINISHED).
+  - `src/main/java/io/recodex/bedwars/platform/RecodexPlugin.java`: `classicBar` delega en `ExperienceService.classicBossBar`; `Hud.update` pasa `a.incursion.phase()`.
+  - `src/test/java/io/recodex/bedwars/platform/ExperienceServiceTest.java`: nuevas aserciones V2-V5 (total 86).
+  - `docs/VISUAL-ENGINE.md`: tabla V1-V5 actualizada con estado honesto.
+  - `docs/RANKINGS-DESIGN.md`: diseño técnico de tops/estadísticas originales y evaluación de coste (GUI `/bed top` base + podio opcional estático; descarta hologramas pesados y animación por tick).
+- **No modificado:** `main`, `core/`, `Permissions`, `SmartShop`, `Incursion` ni el worktree local de Codex.

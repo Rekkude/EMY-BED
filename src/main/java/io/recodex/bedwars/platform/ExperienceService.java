@@ -92,12 +92,23 @@ public final class ExperienceService {
         return sidebar(match, viewer, teams, arenaId, null);
     }
 
+    public static List<String> sidebar(Match match, Match.Member viewer, int teams, String arenaId, String generatorLine) {
+        return sidebar(match, viewer, teams, arenaId, generatorLine, null);
+    }
+
     /**
      * Unified sidebar with a common EMY-BED identity and a per-mode body.
      * Only public team survival plus the viewer's own private data is shown.
      * generatorLine is an optional, already bounded summary of the viewer's base.
+     * incursionPhase is an optional real BLITZ Incursion phase (null when disabled).
      */
-    public static List<String> sidebar(Match match, Match.Member viewer, int teams, String arenaId, String generatorLine) {
+    public static List<String> sidebar(
+            Match match,
+            Match.Member viewer,
+            int teams,
+            String arenaId,
+            String generatorLine,
+            io.recodex.bedwars.core.Incursion.Phase incursionPhase) {
         List<String> lines = new ArrayList<>();
         lines.add("\u00a78> \u00a77" + modeName(match.mode()) + " \u00a78| \u00a77" + arenaId + (match.test() ? " \u00a7cTEST" : ""));
         Match.State state = match.state();
@@ -112,21 +123,70 @@ public final class ExperienceService {
         } else if (state == Match.State.FINISHED) {
             lines.add("\u00a78> " + (match.winner() < 0 ? "\u00a7eEmpate" : "\u00a7aGana el equipo " + (match.winner() + 1)));
             lines.add(row("Tus bajas", String.valueOf(viewer.kills())));
-            lines.add("\u00a78> \u00a77Sal con \u00a7f/bed salir");
+            lines.add("\u00a78> \u00a77Regresa con \u00a7f/bed salir");
         } else if (!viewer.alive()) {
             lines.add("\u00a78> \u00a7cESPECTADOR");
             lines.add(row("Tiempo", formatTime(match.seconds())));
             lines.add(row("Vivos", aliveSummary(match, teams)));
+            lines.add("\u00a78> \u00a77Salir: \u00a7f/bed salir");
         } else {
             switch (match.mode()) {
                 case CLASSIC: classicBody(lines, match, viewer, teams, generatorLine); break;
-                case BLITZ: blitzBody(lines, match, viewer); break;
+                case BLITZ: blitzBody(lines, match, viewer, incursionPhase); break;
                 case FRACTURE: fractureBody(lines, match, viewer); break;
                 default: evolutionBody(lines, match, viewer); break;
             }
         }
         lines.add("\u00a78EMY NETWORK");
         return lines;
+    }
+
+    /**
+     * Build the CLASSIC BossBar entry directly from real Match state and Endgame phase.
+     * Uses a single channel ("classic") so transitions replace stale bars cleanly.
+     */
+    public static BossBarArbiter.Entry classicBossBar(Match match) {
+        switch (match.state()) {
+            case COUNTDOWN:
+                return new BossBarArbiter.Entry(
+                        "classic", 20,
+                        "CLASSIC | Inicio en " + match.countdown() + "s",
+                        match.countdown() / 12.0);
+            case LIVE: {
+                int remaining = Math.max(0, match.duration() - match.seconds());
+                String clock = formatTime(remaining);
+                Match.ClassicPhase phase = match.classicPhase();
+                if (phase == Match.ClassicPhase.FINAL) {
+                    return new BossBarArbiter.Entry(
+                            "classic", 50,
+                            "CLASSIC | Fase final (" + clock + ")",
+                            Math.min(1.0, remaining / 30.0));
+                }
+                if (phase == Match.ClassicPhase.SHRINKING) {
+                    return new BossBarArbiter.Entry(
+                            "classic", 40,
+                            "CLASSIC | Borde cerrando (" + clock + ")",
+                            match.classicBorderScale());
+                }
+                if (phase == Match.ClassicPhase.NO_RESPAWN) {
+                    return new BossBarArbiter.Entry(
+                            "classic", 30,
+                            "CLASSIC | Sin reaparicion (" + clock + ")",
+                            (double) remaining / Math.max(1, match.duration()));
+                }
+                return new BossBarArbiter.Entry(
+                        "classic", 10,
+                        "CLASSIC | " + clock + " restantes",
+                        (double) remaining / Math.max(1, match.duration()));
+            }
+            case FINISHED:
+                return new BossBarArbiter.Entry(
+                        "classic", 90,
+                        match.winner() < 0 ? "CLASSIC | Empate" : "CLASSIC | Victoria del equipo " + (match.winner() + 1),
+                        1.0);
+            default:
+                return null;
+        }
     }
 
     private static void classicBody(List<String> lines, Match match, Match.Member viewer, int teams, String generatorLine) {
@@ -144,9 +204,15 @@ public final class ExperienceService {
         lines.add(row("Tus bajas", viewer.kills() + " \u00a78| \u00a77Creditos \u00a7f" + viewer.credits()));
     }
 
-    private static void blitzBody(List<String> lines, Match match, Match.Member viewer) {
+    private static void blitzBody(
+            List<String> lines,
+            Match match,
+            Match.Member viewer,
+            io.recodex.bedwars.core.Incursion.Phase incursionPhase) {
         lines.add(row("Tiempo", formatTime(match.seconds())));
         lines.add(row("Flujo", fluxName(match.flux())));
+        String inc = incursionLabel(incursionPhase);
+        if (inc != null) lines.add(row("Evento", inc));
         lines.add(row("Tu nexo", anchor(match.team(viewer.team).anchor())));
         lines.add(row("Tus bajas", viewer.kills() + " \u00a78| \u00a77Creditos \u00a7f" + viewer.credits()));
     }
@@ -156,12 +222,39 @@ public final class ExperienceService {
         io.recodex.bedwars.core.Fracture fracture = match.fracture();
         if (fracture != null) {
             io.recodex.bedwars.core.LivingCore core = fracture.core(viewer.team);
-            lines.add(row("Fase", fracture.phase().name()));
+            lines.add(row("Fase", fracturePhaseName(fracture.phase())));
             lines.add(row("Nucleo", core.integrity() + "/" + core.maxIntegrity() + " " + core.state()));
             lines.add(row("Socket", String.valueOf(core.socket() + 1)));
             lines.add(row("Nivel", String.valueOf(fracture.level(viewer.team))));
+            String card = activeFractureCard(match, viewer.id);
+            if (card != null) lines.add(row("Poder", card));
         }
         lines.add(row("Tus bajas", viewer.kills() + " \u00a78| \u00a77Creditos \u00a7f" + viewer.credits()));
+    }
+
+    private static String incursionLabel(io.recodex.bedwars.core.Incursion.Phase phase) {
+        if (phase == null) return null;
+        switch (phase) {
+            case WARNING: return "\u00a7eIncursion!";
+            case ACTIVE: return "\u00a7cIncursion";
+            case RETREAT: return "\u00a76Retirada";
+            default: return null;
+        }
+    }
+
+    private static String fracturePhaseName(io.recodex.bedwars.core.Fracture.Phase phase) {
+        switch (phase) {
+            case FRACTURE: return "Fractura";
+            case COLLAPSE: return "Colapso";
+            default: return "Inicial";
+        }
+    }
+
+    private static String activeFractureCard(Match match, UUID viewerId) {
+        for (io.recodex.bedwars.core.PowerDraft.Card c : io.recodex.bedwars.core.PowerDraft.Card.values()) {
+            if (match.card(viewerId, c)) return c.title;
+        }
+        return null;
     }
 
     private static void evolutionBody(List<String> lines, Match match, Match.Member viewer) {

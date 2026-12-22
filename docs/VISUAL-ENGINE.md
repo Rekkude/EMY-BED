@@ -24,10 +24,10 @@ Rama `codex/v0.3-reconciled`. Motor visual de EMY-BED sobre los sistemas existen
 | Version | Contenido | Estado |
 | --- | --- | --- |
 | V1 Lobby/prelobby | Sidebar de lobby (jugadores, arenas, comandos), BossBar de lobby, prelobby con arena/modalidad/cuenta atras, restauracion al salir | **VERIFICADA en laboratorio** (`lobby-demo-2`) |
-| V2 CLASSIC | Sidebar CLASSIC completa (equipo, camas, equipos, bajas, fase, tiempo, generadores), BossBar de partida y resultado | Base verificada (`classic-integration-visual-v1`); alertas de Endgame en BossBar pendientes |
-| V3 BLITZ | Eventos de Incursion en BossBar y alertas; indicador de evento en sidebar | Parcial: Incursion ya usa el arbiter; falta indicador en sidebar |
-| V4 FRACTURE | Identidad propia (nucleo, socket, nivel, fase, traslado) | Parcial: sidebar y barra de traslado ya existen; falta pulido visual |
-| V5 Espectador/final | Scoreboard de espectador y de finalizacion, transicion al lobby | Parcial: estados ESPECTADOR/FINISHED existen; falta transicion y pulido |
+| V2 CLASSIC | Sidebar CLASSIC completa (equipo, camas, equipos, bajas, fase, tiempo, generadores) y BossBar de Endgame (`NORMAL`, `NO_RESPAWN`, `SHRINKING`, `FINAL`) via `ExperienceService.classicBossBar` | **Implementada + unit tests** (pendiente E2E en servidor real) |
+| V3 BLITZ | Eventos de Incursion en BossBar/alertas e indicador compacto de evento (`WARNING`/`ACTIVE`/`RETREAT`) en sidebar | **Implementada + unit tests** (pendiente E2E en servidor real) |
+| V4 FRACTURE | Identidad propia (nucleo, socket, nivel, fase localizada, poder activo opcional y traslado) | **Implementada + unit tests** (pendiente E2E en servidor real) |
+| V5 Espectador/final | Scoreboard de espectador y de finalizacion con pista limpia de retorno (`/bed salir`) | **Implementada + unit tests** (pendiente E2E/cliente grafico) |
 
 ## Limitaciones reales
 

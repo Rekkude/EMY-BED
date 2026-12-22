@@ -633,23 +633,9 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         }
     }
     private void classicBar(Arena a){
-        Match match=a.match;
-        // Single channel: each state replaces the previous one, so a stale
-        // countdown can never outrank the live timer in the arbiter.
-        switch(match.state()){
-            case COUNTDOWN:
-                signal(a,"classic",20,"CLASSIC | Inicio en "+match.countdown()+"s",match.countdown()/12.0,0);
-                break;
-            case LIVE: {
-                int remaining=Math.max(0,match.duration()-match.seconds());
-                signal(a,"classic",10,"CLASSIC | "+ExperienceService.formatTime(remaining)+" restantes",(double)remaining/match.duration(),0);
-                break;}
-            case FINISHED:
-                signal(a,"classic",90,match.winner()<0?"CLASSIC | Empate":"CLASSIC | Victoria del equipo "+(match.winner()+1),1,0);
-                break;
-            default:
-                experience.arbiterFor(a.id).clearAll();
-        }
+        io.recodex.bedwars.platform.hud.BossBarArbiter.Entry entry=ExperienceService.classicBossBar(a.match);
+        if(entry!=null)signal(a,entry.channel,entry.priority,entry.title,entry.progress,0);
+        else experience.arbiterFor(a.id).clearAll();
         renderBossBar(a);
     }
     private void signal(Arena a,String channel,int priority,String title,double progress,long ttlMillis){
@@ -1828,7 +1814,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         void update(Player p,Arena a,Match.Member m,io.recodex.bedwars.platform.hud.HudDirector director){
             Match g=a.match;
             String generators=a.economy==null?null:a.economy.summary(m.team);
-            List<String> desired=ExperienceService.sidebar(g,m,a.spawn.length,a.id,generators);
+            List<String> desired=ExperienceService.sidebar(g,m,a.spawn.length,a.id,generators,a.incursion==null?null:a.incursion.phase());
             render(director,desired);
             flushNotifications(p);
         }

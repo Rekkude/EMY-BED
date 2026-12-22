@@ -141,6 +141,45 @@ public final class ExperienceServiceTest {
         eight.start();
         check(ExperienceService.sidebar(eight, eight.member(e1), 8, "demo_classic_8").size() <= SidebarRenderer.MAX_LINES,
             "eight teams fit client rows");
+
+        // 8. V2 CLASSIC Endgame BossBar reflects real Match.ClassicPhase
+        Match eg = new Match(2, 1, Match.Mode.CLASSIC, 19L);
+        UUID egA = UUID.randomUUID(), egB = UUID.randomUUID();
+        eg.join(egA); eg.join(egB);
+        BossBarArbiter.Entry cdBar = ExperienceService.classicBossBar(eg);
+        check(cdBar != null && cdBar.priority == 20 && cdBar.title.contains("Inicio"), "V2 COUNTDOWN bar");
+        eg.start();
+        BossBarArbiter.Entry liveBar = ExperienceService.classicBossBar(eg);
+        check(liveBar != null && liveBar.priority == 10 && liveBar.title.contains("restantes"), "V2 NORMAL bar");
+        int noRespawnAt = eg.duration() - 120;
+        for (int s = 0; s < noRespawnAt; s++) eg.tick(Collections.<UUID>emptySet(), -1);
+        BossBarArbiter.Entry nrBar = ExperienceService.classicBossBar(eg);
+        check(nrBar != null && nrBar.priority == 30 && nrBar.title.contains("Sin reaparicion"), "V2 NO_RESPAWN bar");
+        while (eg.classicPhase() != Match.ClassicPhase.SHRINKING && eg.state() == Match.State.LIVE) {
+            eg.tick(Collections.<UUID>emptySet(), -1);
+        }
+        BossBarArbiter.Entry shBar = ExperienceService.classicBossBar(eg);
+        check(shBar != null && shBar.priority == 40 && shBar.title.contains("Borde cerrando"), "V2 SHRINKING bar");
+        while (eg.classicPhase() != Match.ClassicPhase.FINAL && eg.state() == Match.State.LIVE) {
+            eg.tick(Collections.<UUID>emptySet(), -1);
+        }
+        BossBarArbiter.Entry fnBar = ExperienceService.classicBossBar(eg);
+        check(fnBar != null && fnBar.priority == 50 && fnBar.title.contains("Fase final"), "V2 FINAL bar");
+
+        // 9. V3 BLITZ sidebar shows real Incursion phase only when active/warning/retreat
+        List<String> blitzWarn = ExperienceService.sidebar(blitz, blitz.member(b1), 2, "demo_blitz_2", null, io.recodex.bedwars.core.Incursion.Phase.WARNING);
+        check(blitzWarn.stream().anyMatch(l -> l.contains("Incursion!")), "V3 WARNING row");
+        List<String> blitzActive = ExperienceService.sidebar(blitz, blitz.member(b1), 2, "demo_blitz_2", null, io.recodex.bedwars.core.Incursion.Phase.ACTIVE);
+        check(blitzActive.stream().anyMatch(l -> l.contains("Evento") && l.contains("Incursion")), "V3 ACTIVE row");
+        List<String> blitzRetreat = ExperienceService.sidebar(blitz, blitz.member(b1), 2, "demo_blitz_2", null, io.recodex.bedwars.core.Incursion.Phase.RETREAT);
+        check(blitzRetreat.stream().anyMatch(l -> l.contains("Retirada")), "V3 RETREAT row");
+        List<String> blitzIdle = ExperienceService.sidebar(blitz, blitz.member(b1), 2, "demo_blitz_2", null, io.recodex.bedwars.core.Incursion.Phase.WAITING);
+        check(blitzIdle.stream().noneMatch(l -> l.contains("Evento")), "V3 WAITING hides event row");
+
+        // 10. V4 FRACTURE friendly phase name and V5 spectator/finished return hints
+        check(fractureLines.stream().anyMatch(l -> l.contains("Inicial")), "V4 FRACTURE localized phase name");
+        check(spectator.stream().anyMatch(l -> l.contains("/bed salir")), "V5 spectator return hint");
+        check(finished.stream().anyMatch(l -> l.contains("/bed salir")), "V5 finished return hint");
         System.out.println("PASS ExperienceServiceTest " + assertions + " assertions");
     }
 }
