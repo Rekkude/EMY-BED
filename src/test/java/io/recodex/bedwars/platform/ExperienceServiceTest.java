@@ -93,9 +93,9 @@ public final class ExperienceServiceTest {
         classic.start();
         check(classic.state() == Match.State.LIVE, "classic live");
         List<String> classicLive = ExperienceService.sidebar(classic, viewer, 2, "demo_classic_2");
-        check(classicLive.stream().anyMatch(l -> l.contains("Tiempo")), "classic timer");
+        check(classicLive.stream().anyMatch(l -> l.contains("CLASSIC")), "classic identity");
         check(classicLive.stream().anyMatch(l -> l.contains("E1")) && classicLive.stream().anyMatch(l -> l.contains("E2")), "classic team board");
-        check(classicLive.stream().anyMatch(l -> l.contains("Tus bajas")), "classic private stats");
+        check(classicLive.stream().anyMatch(l -> l.contains("Bajas")), "classic private stats");
         check(classicLive.size() <= SidebarRenderer.MAX_LINES, "classic fits client rows");
 
         Match blitz = new Match(2, 2, Match.Mode.BLITZ, 7L);
@@ -131,7 +131,7 @@ public final class ExperienceServiceTest {
         duel.destroy(w, 1); duel.defeat(loser, w);
         check(duel.state() == Match.State.FINISHED, "duel finished");
         List<String> finished = ExperienceService.sidebar(duel, duel.member(w), 2, "demo_classic_2");
-        check(finished.stream().anyMatch(l -> l.contains("Gana el equipo 1")), "finished winner sidebar");
+        check(finished.stream().anyMatch(l -> l.contains("Gana Equipo 1")), "finished winner sidebar");
         check(finished.stream().anyMatch(l -> l.contains("finalizada")), "finished clean status");
         check(finished.stream().noneMatch(l -> l.contains("/bed")), "finished has no raw commands");
 
