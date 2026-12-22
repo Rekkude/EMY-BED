@@ -24,6 +24,30 @@ public final class Probe extends JavaPlugin implements Listener {
     public boolean onCommand(CommandSender sender,Command c,String label,String[] args){
         if(!(sender instanceof ConsoleCommandSender))return true;
         try{
+            if(args[0].equals("inccontrol")){
+                Field arenas=plugin().getClass().getDeclaredField("arenas");
+                arenas.setAccessible(true);
+                Object a=((java.util.Map<?,?>)arenas.get(plugin())).get("breathqa");
+                Field wave=a.getClass().getDeclaredField("incursion");
+                wave.setAccessible(true);
+                wave.set(a,null);
+                getLogger().info("QA_INC_CONTROL");
+                return true;
+            }
+            if(args[0].equals("incsample")){
+                World world=Bukkit.getWorld("rx_breathqa"), other=Bukkit.getWorld("rx_endgame2");
+                long creatures=world.getEntitiesByClass(org.bukkit.entity.Creature.class).size();
+                long alien=other.getEntitiesByClass(org.bukkit.entity.Creature.class).size();
+                Object server=Bukkit.getServer();
+                double mspt=((Number)server.getClass().getMethod("getAverageTickTime").invoke(server)).doubleValue();
+                double tps=((double[])server.getClass().getMethod("getTPS").invoke(server))[0];
+                String sample=String.format(java.util.Locale.ROOT,"QA_INC_SAMPLE mobs=%d other=%d mspt=%.3f tps=%.3f",
+                        creatures,alien,mspt,tps);
+                getLogger().info(sample);
+                Player target=Bukkit.getPlayerExact(args[1]);
+                if(target!=null)target.sendMessage(sample);
+                return true;
+            }
             if(args[0].equals("loadsample")){
                 Object server=Bukkit.getServer();
                 double[] tps=(double[])server.getClass().getMethod("getTPS").invoke(server);
@@ -64,6 +88,62 @@ public final class Probe extends JavaPlugin implements Listener {
             }
             Player p=Bukkit.getPlayerExact(args[1]);Match m=match(p);Match.Member member=m.member(p.getUniqueId());int team=member.team,sign=team==0?1:-1;
             switch(args[0]){
+                case "incursion":{
+                    if(!p.getWorld().getName().equals("rx_breathqa")||m.mode()!=Match.Mode.BLITZ)
+                        throw new IllegalArgumentException("Incursion fixture only");
+                    String action=args[2];
+                    if("center".equals(action)){
+                        tp(p,new Location(p.getWorld(),.5,121,.5));
+                        reply(p,"INC_CENTER");
+                        break;
+                    }
+                    if("credits".equals(action)){
+                        reply(p,"INC_CREDITS_"+member.credits());
+                        break;
+                    }
+                    java.util.List<org.bukkit.entity.Creature> mobs=new java.util.ArrayList<>(
+                            p.getWorld().getEntitiesByClass(org.bukkit.entity.Creature.class));
+                    org.bukkit.entity.Creature riftling=null,revenant=null;
+                    for(org.bukkit.entity.Creature creature:mobs){
+                        if("Riftling".equals(creature.getCustomName()))riftling=creature;
+                        if("Revenant".equals(creature.getCustomName()))revenant=creature;
+                    }
+                    if(riftling==null||revenant==null)throw new AssertionError("Expected Riftling and Revenant");
+                    switch(action){
+                        case "hit":
+                            p.setNoDamageTicks(0);
+                            revenant.attack(p);
+                            if(p.hasPotionEffect(org.bukkit.potion.PotionEffectType.WITHER))
+                                throw new AssertionError("Native wither applied");
+                            break;
+                        case "guard":{
+                            Player foreign=Bukkit.getPlayerExact(args[3]);
+                            Player base=Bukkit.getPlayerExact(args[4]);
+                            for(Player victim:new Player[]{p,foreign,base}){
+                                EntityDamageByEntityEvent hit=new EntityDamageByEntityEvent(riftling,victim,
+                                        EntityDamageEvent.DamageCause.ENTITY_ATTACK,
+                                        org.bukkit.damage.DamageSource.builder(org.bukkit.damage.DamageType.MOB_ATTACK)
+                                                .withCausingEntity(riftling).withDirectEntity(riftling).build(),2);
+                                Bukkit.getPluginManager().callEvent(hit);
+                                if(!hit.isCancelled())throw new AssertionError("Protected victim was hit");
+                            }
+                            Block block=p.getLocation().getBlock();
+                            EntityChangeBlockEvent edit=new EntityChangeBlockEvent(riftling,block,
+                                    Bukkit.createBlockData(Material.INFESTED_STONE));
+                            Bukkit.getPluginManager().callEvent(edit);
+                            if(!edit.isCancelled())throw new AssertionError("Riftling can edit blocks");
+                            reply(p,"INC_GUARDED");
+                            break;}
+                        case "kill":
+                            for(org.bukkit.entity.Creature mob:mobs){
+                                mob.setNoDamageTicks(0);
+                                mob.damage(100,p);
+                            }
+                            reply(p,"INC_KILLED");
+                            break;
+                        default: throw new IllegalArgumentException("Unknown Incursion action");
+                    }
+                    break;}
                 case "shop":{
                     if(!java.util.Arrays.asList("rx_endgame2","rx_breathqa").contains(p.getWorld().getName())
                             ||m.state()!=Match.State.LIVE)throw new IllegalArgumentException("SmartShop fixture only");

@@ -147,3 +147,11 @@ Captura final del JAR bf9d88a en el laboratorio: QA_PASS_RESCUE_REGEN_OVERLAP, Q
 Purpur 1.21.4 build 2416 con clientes de protocolo y Probe. CLASSIC verificó compra directa, lote x4, reabastecimiento, indicadores de fondos, entrega en pila existente y reutilización del hueco que libera el pago. Inventario sin espacio y fondos insuficientes no cobraron ni entregaron. Un doble clic de inventario no compró; cinco intentos en el mismo tick con 24 lingotes solo entregaron un lote y cobraron 4. La ventana siguió abierta al cambiar de categoría.
 
 Tras reiniciar Purpur en BLITZ, reaparecieron Favoritos y el producto marcado. Una compra debitó exactamente 6 créditos y entregó 32 bloques. Al reconectar se descartó el stock de partida y no reapareció la ventana. Reproducción en [tools/qa/README.md](../tools/qa/README.md). Pasaron las 11 suites y compilación 1.8.8/1.21.4. El runtime 1.8.8 y la prueba humana quedan pendientes.
+
+### Incursion BLITZ (cf2c042)
+
+Purpur 1.21.4 build 2416, cinco clientes distribuidos entre BLITZ y CLASSIC. La oleada generó Riftling y Revenant respetando el límite global de dos, con cero criaturas en CLASSIC. Probe confirmó daño de Revenant sin efecto wither, interrupción de Inner Regen, bloqueo de daño contra derribados, bases y otra arena, y rechazo de cambios de bloque. La prueba cobró cuatro créditos de recompensa como máximo, observó retirada sin criaturas restantes y restauró el inventario al salir.
+
+Muestra corta con la misma población y posiciones, ocho lecturas de MSPT medio móvil por condición: mediana 1.387 ms sin incursión y 1.640 ms con dos criaturas, diferencia +0.253 ms. TPS mediana 20.0 en ambas al redondear. Los clientes se mantuvieron fuera de persecución durante las muestras. El dato describe este laboratorio y no estima carga sostenida de combate.
+
+Pasaron las 11 suites (133 aserciones en CoreTest) y los JAR 1.8.8/1.21.4. La incursión requiere API de entidades no persistentes y no se activa en 1.8.8. [Configuración y reproducción](../tools/qa/README.md).

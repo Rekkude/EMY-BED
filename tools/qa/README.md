@@ -32,3 +32,9 @@ Para probar el reinicio ordenado con un jugador todavía derribado, ejecutar el 
 Entrar a la base y ejecutar `/bed tienda`. Clic izquierdo compra un lote, Mayús + clic izquierdo compra cuatro, y clic derecho marca o retira el favorito. Las categorías y favoritos se guardan por UUID. El cofre de reabastecimiento repite el último producto comprado en la partida. Los lotes se cobran y entregan completos o se rechazan.
 
 Para repetir la prueba, usar Purpur 1.21.4 build 2416 en el laboratorio de recuperación localhost:25579, con `endgame2` en CLASSIC físico y `breathqa` en BLITZ. Instalar Probe y el JAR actualizados, copiar `smart_shop.cjs` a `build/client-qa` y ejecutar `python tools/qa/run_smart_shop.py`. Reinicia el laboratorio entre modos para comprobar persistencia. `--mode classic` o `--mode blitz` ejecuta solo uno.
+
+### Incursion experimental
+
+Activar solo en una arena BLITZ preparada. En su YAML, bajo `incursion`, configurar `enabled: true`, `zones: [[0.5, 121, 0.5]]` con coordenadas de suelo neutral del mapa, y opcionalmente `start`, `duration`, `entities`, `rewards`, `radius`, `riftling-damage` y `revenant-damage`. El límite global `incursion-global-limit` está en config.yml. Se requiere la API de entidades no persistentes para evitar restos tras un cierre. El JAR 1.8.8 compila con la incursión desactivada.
+
+QA local: usar `breathqa` y `endgame2` del laboratorio con Probe e instalar `incursion.cjs` en `build/client-qa`. En breathqa habilitar Last Breath e Inner Regen, establecer inicio 5 s, duración 35 s, presupuesto de 4 entidades y 4 créditos, radio 10 y ambos daños en 2. Fijar el límite global en 2. Ejecutar `python tools/qa/run_incursion.py`. El runner mide control e incursión y reinicia el servidor aislado con la oleada activa para comprobar la recuperación.
