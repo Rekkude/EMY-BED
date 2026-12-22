@@ -88,11 +88,16 @@ public final class ExperienceService {
         return lines;
     }
 
+    public static List<String> sidebar(Match match, Match.Member viewer, int teams, String arenaId) {
+        return sidebar(match, viewer, teams, arenaId, null);
+    }
+
     /**
      * Unified sidebar with a common EMY-BED identity and a per-mode body.
      * Only public team survival plus the viewer's own private data is shown.
+     * generatorLine is an optional, already bounded summary of the viewer's base.
      */
-    public static List<String> sidebar(Match match, Match.Member viewer, int teams, String arenaId) {
+    public static List<String> sidebar(Match match, Match.Member viewer, int teams, String arenaId, String generatorLine) {
         List<String> lines = new ArrayList<>();
         lines.add("\u00a78> \u00a77" + modeName(match.mode()) + " \u00a78| \u00a77" + arenaId);
         Match.State state = match.state();
@@ -114,7 +119,7 @@ public final class ExperienceService {
             lines.add(row("Vivos", aliveSummary(match, teams)));
         } else {
             switch (match.mode()) {
-                case CLASSIC: classicBody(lines, match, viewer, teams); break;
+                case CLASSIC: classicBody(lines, match, viewer, teams, generatorLine); break;
                 case BLITZ: blitzBody(lines, match, viewer); break;
                 case FRACTURE: fractureBody(lines, match, viewer); break;
                 default: evolutionBody(lines, match, viewer); break;
@@ -124,10 +129,11 @@ public final class ExperienceService {
         return lines;
     }
 
-    private static void classicBody(List<String> lines, Match match, Match.Member viewer, int teams) {
+    private static void classicBody(List<String> lines, Match match, Match.Member viewer, int teams, String generatorLine) {
         lines.add(row("Tiempo", formatTime(match.seconds())));
         lines.add(row("Fase", classicPhase(match.classicPhase())));
         lines.add(row("Tu equipo", "E" + (viewer.team + 1) + " " + anchor(match.team(viewer.team).anchor())));
+        if (generatorLine != null && !generatorLine.isEmpty()) lines.add(row("Gen", generatorLine));
         int shown = Math.min(8, teams);
         for (int i = 0; i < shown; i++) {
             int alive = 0;

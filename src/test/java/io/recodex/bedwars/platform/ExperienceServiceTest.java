@@ -60,6 +60,14 @@ public final class ExperienceServiceTest {
         svc.removeArena("classic_demo");
         check(svc.activePlayerCount() == 0 && svc.activeArenaCount() == 0, "zero leaked state");
 
+        // 4b. Per-arena arbitrers stay isolated
+        BossBarArbiter arenaA = svc.arbiterFor("arena_a");
+        BossBarArbiter arenaB = svc.arbiterFor("arena_b");
+        arenaA.put(new BossBarArbiter.Entry("timer", 10, "A", 0.5));
+        check(arenaA.active().channel.equals("timer") && arenaB.active() == null, "per-arena bossbar isolation");
+        svc.removeArena("arena_a");
+        check(arenaB.active() == null && svc.activeArenaCount() == 1, "arena removal does not leak");
+
         for(int teams:new int[]{2,4,8}){
             Match match=new Match(teams,2,Match.Mode.CLASSIC,1L);
             for(int i=0;i<teams*2;i++)match.join(UUID.randomUUID());

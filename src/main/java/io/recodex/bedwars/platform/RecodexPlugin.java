@@ -112,7 +112,14 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private Arena arena(Player p){return players.get(p.getUniqueId());}
     private boolean editor(Player p,Arena a){return p!=null&&a!=null&&!a.published&&!a.resetting&&a.match.members().isEmpty()&&p.hasPermission("recodex.bedwars.admin")&&(studioSessions==null||!studioSessions.isLockedByOther(p.getUniqueId(),a.id));}
     @Override public boolean onCommand(CommandSender s,Command c,String label,String[] args){
-        if(args.length==0||args[0].equalsIgnoreCase("help")||args[0].equalsIgnoreCase("ayuda")){msg(s,"/bed lista | jugar <arena> | salir | tienda | defensa | poder [1-3] | estado | stats | studio");return true;}
+        if(args.length==0||args[0].equalsIgnoreCase("help")||args[0].equalsIgnoreCase("ayuda")){
+            msg(s,ChatColor.AQUA+""+ChatColor.BOLD+"EMY-BED "+ChatColor.GRAY+"comandos");
+            msg(s,ChatColor.GRAY+"Jugar: "+ChatColor.WHITE+"/bed lista | /bed jugar <arena> | /bed salir");
+            msg(s,ChatColor.GRAY+"Partida: "+ChatColor.WHITE+"/bed tienda | /bed defensa [menu] | /bed poder [1-3] | /bed estado");
+            msg(s,ChatColor.GRAY+"Perfil: "+ChatColor.WHITE+"/bed stats | /bed camara");
+            if(s.hasPermission("recodex.bedwars.admin"))msg(s,ChatColor.GRAY+"Admin: "+ChatColor.WHITE+"/bed studio (crear, editar, validar, publicar)");
+            return true;
+        }
         String sub=args[0].toLowerCase(Locale.ROOT);
         try{
             if(sub.equals("list")||sub.equals("lista")){for(Arena a:arenas.values())if(a.published)msg(s,a.id+" · "+a.mode+" · "+a.match.state()+" · "+a.match.members().size()+"/"+(a.capacity*a.spawn.length));return true;}
@@ -311,7 +318,9 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     @Override public List<String> onTabComplete(CommandSender s,Command cmd,String alias,String[] a){
         Collection<String> options=Collections.emptyList();
         if(a.length==1)options=s.hasPermission("recodex.bedwars.admin")?Arrays.asList("help","list","join","leave","shop","draft","status","stats","studio"):Arrays.asList("help","list","join","leave","shop","draft","status","stats");
-        else if(a.length==2&&a[0].equalsIgnoreCase("join")){List<String> p=new ArrayList<>();for(Arena ar:arenas.values())if(ar.published)p.add(ar.id);options=p;}
+        else if(a.length==2&&(a[0].equalsIgnoreCase("join")||a[0].equalsIgnoreCase("jugar"))){List<String> p=new ArrayList<>();for(Arena ar:arenas.values())if(ar.published)p.add(ar.id);options=p;}
+        else if(a.length==2&&(a[0].equalsIgnoreCase("defensa")||a[0].equalsIgnoreCase("defense")))options=Arrays.asList("menu");
+        else if(a.length==2&&a[0].equalsIgnoreCase("poder"))options=Arrays.asList("1","2","3");
         else if(s.hasPermission("recodex.bedwars.admin")&&a[0].equalsIgnoreCase("studio")){
             if(a.length==2)options=Arrays.asList("fracture","classic","quick","create","import","edit","exit","wizard","tour","mark","options","validate","publish","unpublish","start");
             else if(a.length==3)options=arenas.keySet();
@@ -332,7 +341,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private void leave(Player p){
         stopTour(p,false);
         Arena a=players.remove(p.getUniqueId());if(a!=null){a.shopLastPurchase.remove(p.getUniqueId());a.regenSessions.remove(p.getUniqueId());a.classicBorderView.detach(p);a.reconnectUntil.remove(p.getUniqueId());a.match.leave(p.getUniqueId());if(a.mode==Match.Mode.FRACTURE&&a.match.state()!=Match.State.WAITING)syncGeometry(a);CarrierFeedback.clear(a);}
-        huds.remove(p.getUniqueId());experience.removePlayer(p.getUniqueId());soundDirectors.remove(p.getUniqueId());recover(p);
+        Hud hud=huds.remove(p.getUniqueId());if(hud!=null)hud.notifications.clearAll();experience.removePlayer(p.getUniqueId());soundDirectors.remove(p.getUniqueId());recover(p);
     }
     private void recover(Player p){
         if(!sessions.pending(p))return;
@@ -527,7 +536,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             if(holder instanceof Shop&&validShop(p,(Shop)holder))renderShop(p,(Shop)holder);
             Hud h=huds.get(m.id);if(h!=null){
                 io.recodex.bedwars.platform.hud.HudDirector director=experience.directorFor(m.id,io.recodex.bedwars.platform.ClassicBed.supported()?40:16);
-                director.setProfile(visualProfile);h.update(a,m,director);
+                director.setProfile(visualProfile);h.update(p,a,m,director);
             }
             if(live(p,a)){
                 if(a.geometry==null&&a.match.team(m.team).path()==Match.Path.SURGE)p.addPotionEffect(new PotionEffect(PotionEffectType.SPEED,50,0),true);
@@ -544,11 +553,13 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 case NO_RESPAWN:
                     for(ClassicBed bed:a.beds)if(bed!=null)bed.remove();
                     broadcast(a,"Colapso: todas las camas quedan destruidas.");
+                    notifyHud(a,-1,"phase",io.recodex.bedwars.platform.hud.NotificationQueue.Priority.ALERT,"Colapso: camas destruidas",4000);
                     break;
-                case SHRINKING: broadcast(a,"El borde de la arena se cierra hacia el centro.");break;
-                case FINAL: broadcast(a,"Fase final: quedan 30 segundos.");break;
+                case SHRINKING: broadcast(a,"El borde de la arena se cierra hacia el centro.");notifyHud(a,-1,"phase",io.recodex.bedwars.platform.hud.NotificationQueue.Priority.ALERT,"Borde cerr\u00e1ndose",4000);break;
+                case FINAL: broadcast(a,"Fase final: quedan 30 segundos.");notifyHud(a,-1,"phase",io.recodex.bedwars.platform.hud.NotificationQueue.Priority.CRITICAL,"Fase final: 30 s",5000);break;
                 default: break;
             }
+            for(Match.Member member:match.members()){Player player=Bukkit.getPlayer(member.id);if(player!=null)playCue(player,io.recodex.bedwars.platform.audio.SoundCue.PHASE_CHANGE);}
         }
         if(phase!=Match.ClassicPhase.SHRINKING&&phase!=Match.ClassicPhase.FINAL)return;
         a.classicBorderView.update(a,2*a.radius*match.classicBorderScale());
@@ -585,6 +596,19 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         io.recodex.bedwars.platform.hud.BossBarArbiter.Entry top=experience.arbiterFor(a.id).active(System.currentTimeMillis());
         if(top!=null)CarrierFeedback.update(a,top.title,top.progress);
         else CarrierFeedback.clear(a);
+    }
+    private void notifyHud(Arena a,int team,String channel,io.recodex.bedwars.platform.hud.NotificationQueue.Priority priority,String text,long ttlMillis){
+        for(Match.Member member:a.match.members()){
+            if(team>=0&&member.team!=team)continue;
+            Player player=Bukkit.getPlayer(member.id);
+            if(player==null)continue;
+            Hud hud=huds.get(member.id);
+            if(hud!=null)hud.notify(channel,priority,text,ttlMillis);
+        }
+    }
+    private void pressDefense(Arena a,int team){
+        a.lastDefenseAttack.put(team,ticks);
+        notifyHud(a,team,"defense",io.recodex.bedwars.platform.hud.NotificationQueue.Priority.ALERT,"Defensa bajo ataque",2500);
     }
     private static String fluxInfo(Match.Flux f){switch(f){case FOUNDRY:return "mas creditos en bases";case RELAY:return "doble resonancia en el centro";case ASCENSION:return "descuento de bloques";default:return "economia normal";}}
     private void broadcast(Arena a,String s){for(Match.Member m:a.match.members()){Player p=Bukkit.getPlayer(m.id);if(p!=null)msg(p,s);}}
@@ -814,7 +838,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             e.setDamage(e.getDamage()*(1-Math.min(.25,reduction))*(1+Math.min(.15,bonus)));
         }else if(a.match.team(victim.team).path()==Match.Path.AEGIS)e.setDamage(e.getDamage()*.85);
         if(k!=null&&e.getFinalDamage()>0&&a.anchor[victim.team]!=null&&p.getLocation().distanceSquared(a.anchor[victim.team])<=144)
-            a.lastDefenseAttack.put(victim.team,ticks);
+            pressDefense(a,victim.team);
         if(a.mode==Match.Mode.CLASSIC&&k!=null){
             long until=ticks+COMBAT_RECONNECT_LOCK_SECONDS;
             a.combatUntil.put(p.getUniqueId(),until);
@@ -841,20 +865,20 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         Arena a=arena(e.getPlayer());if(a==null||!live(e.getPlayer(),a)||!e.getBlock().getWorld().equals(a.world))return;
         int team=a.match.member(e.getPlayer().getUniqueId()).team;
         for(int i=0;i<a.anchor.length;i++)if(i!=team&&a.anchor[i]!=null&&e.getBlock().getLocation().distanceSquared(a.anchor[i])<=25)
-            a.lastDefenseAttack.put(i,ticks);
+            pressDefense(a,i);
     }
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true) public void blockBreak(BlockBreakEvent e){
         Arena a=worlds.get(e.getBlock().getWorld());if(a==null||editor(e.getPlayer(),a))return;
         e.setCancelled(true);Player p=e.getPlayer();if(!live(p,a))return;
         if(a.geometry!=null&&a.match.fracture()!=null){int socket=a.geometry.socket(new Arena.Cell(e.getBlock()));if(socket>=0){attackCore(p,a,socket);return;}}
-        int t=a.anchorAt(e.getBlock());if(t>=0){if(a.match.destroy(p.getUniqueId(),t)){if(a.usesBeds()&&a.beds[t]!=null)a.beds[t].remove();for(Match.Member m:a.match.members()){Player pl=Bukkit.getPlayer(m.id);if(pl!=null)playCue(pl,io.recodex.bedwars.platform.audio.SoundCue.BED_DESTROYED);}broadcast(a,"Nexo del equipo "+(t+1)+" destruido por "+p.getName());}else msg(p,"Nexo propio, inactivo o ya destruido");return;}
+        int t=a.anchorAt(e.getBlock());if(t>=0){if(a.match.destroy(p.getUniqueId(),t)){if(a.usesBeds()&&a.beds[t]!=null)a.beds[t].remove();for(Match.Member m:a.match.members()){Player pl=Bukkit.getPlayer(m.id);if(pl!=null)playCue(pl,io.recodex.bedwars.platform.audio.SoundCue.BED_DESTROYED);}broadcast(a,"Nexo del equipo "+(t+1)+" destruido por "+p.getName());notifyHud(a,-1,"bed",io.recodex.bedwars.platform.hud.NotificationQueue.Priority.ALERT,"Nexo E"+(t+1)+" destruido",4000);}else msg(p,"Nexo propio, inactivo o ya destruido");return;}
         Arena.Cell cell=new Arena.Cell(e.getBlock());
         if(a.placed.contains(cell)&&(buildMaterial(e.getBlock().getType())||a.temporary.containsKey(cell))){
             Match.Member breaker=a.match.member(p.getUniqueId());
             if(breaker!=null){
                 for(int i=0;i<a.anchor.length;i++){
                     if(i!=breaker.team&&a.anchor[i]!=null&&e.getBlock().getLocation().distanceSquared(a.anchor[i])<=25){
-                        a.lastDefenseAttack.put(i,ticks);
+                        pressDefense(a,i);
                     }
                 }
             }
@@ -1026,7 +1050,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         a.classicBorderView.detach(p);
         if(a.mode==Match.Mode.CLASSIC&&live(p,a)&&safeReconnectPosition(p,a)
                 &&a.combatUntil.getOrDefault(id,0L)<=ticks&&a.reconnectUsed.add(id)){
-            p.closeInventory();huds.remove(id);CarrierFeedback.clear(a);
+            p.closeInventory();Hud hud=huds.remove(id);if(hud!=null)hud.notifications.clearAll();CarrierFeedback.clear(a);
             a.reconnectUntil.put(id,ticks+CLASSIC_RECONNECT_SECONDS);
         }else leave(p);
     }
@@ -1481,10 +1505,16 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     @EventHandler(ignoreCancelled=true) public void inventoryOpen(InventoryOpenEvent e){if(e.getPlayer() instanceof Player&&arena((Player)e.getPlayer())!=null&&!(e.getInventory().getHolder() instanceof Shop)&&!(e.getInventory().getHolder() instanceof DraftMenu)&&!(e.getInventory().getHolder() instanceof DefenseMenu))e.setCancelled(true);}
     private static final class Hud {
         final Scoreboard board;final Objective obj;final String[] old=new String[15];
+        final io.recodex.bedwars.platform.hud.NotificationQueue notifications=new io.recodex.bedwars.platform.hud.NotificationQueue();
+        String lastNotification;
         Hud(Player p){board=Bukkit.getScoreboardManager().getNewScoreboard();obj=board.registerNewObjective("nexo","dummy");obj.setDisplayName(ChatColor.AQUA+""+ChatColor.BOLD+"EMY "+ChatColor.WHITE+""+ChatColor.BOLD+"BEDWARS");obj.setDisplaySlot(DisplaySlot.SIDEBAR);p.setScoreboard(board);}
-        void update(Arena a,Match.Member m,io.recodex.bedwars.platform.hud.HudDirector director){
+        void notify(String channel,io.recodex.bedwars.platform.hud.NotificationQueue.Priority priority,String text,long ttlMillis){
+            notifications.offer(channel,priority,text,ttlMillis);
+        }
+        void update(Player p,Arena a,Match.Member m,io.recodex.bedwars.platform.hud.HudDirector director){
             Match g=a.match;
-            List<String> desired=ExperienceService.sidebar(g,m,a.spawn.length,a.id);
+            String generators=a.economy==null?null:a.economy.summary(m.team);
+            List<String> desired=ExperienceService.sidebar(g,m,a.spawn.length,a.id,generators);
             io.recodex.bedwars.platform.hud.SidebarRenderer.Diff diff=director.updateSidebar(desired);
             if(diff.changedCount==0)return;
             List<String> lines=diff.lines;
@@ -1498,6 +1528,9 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 if(line!=null)obj.getScore(line).setScore(lines.size()-i);
                 old[i]=line;
             }
+            io.recodex.bedwars.platform.hud.NotificationQueue.Message note=notifications.active(System.currentTimeMillis());
+            if(note!=null&&!note.text.equals(lastNotification)){MatchFeedback.action(p,note.text);lastNotification=note.text;}
+            else if(note==null)lastNotification=null;
         }
     }
 }

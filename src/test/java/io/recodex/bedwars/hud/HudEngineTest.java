@@ -64,6 +64,31 @@ public final class HudEngineTest {
         director.setProfile(VisualProfile.FULL);
         check(director.updateSidebar(many).lines.size() == 8, "FULL allows all 8 lines");
 
+        // 5. NotificationQueue: priorities, TTL, restoration and dedup
+        NotificationQueue notes = new NotificationQueue();
+        long t0 = 1_000_000L;
+        check(notes.offer("info", NotificationQueue.Priority.INFO, "Base segura", 0, t0), "info accepted");
+        check(notes.offer("alert", NotificationQueue.Priority.ALERT, "Bajo ataque", 1000, t0), "alert accepted");
+        check(notes.active(t0 + 1).text.equals("Bajo ataque"), "alert outranks info");
+        check(!notes.offer("alert", NotificationQueue.Priority.ALERT, "Bajo ataque", 1000, t0 + 10), "duplicate suppressed");
+        check(notes.active(t0 + 1500).text.equals("Base segura"), "expired alert restores info");
+        check(notes.offer("alert", NotificationQueue.Priority.ALERT, "Bajo ataque", 1000, t0 + 1600), "same text re-arms after expiry");
+        notes.clearAll();
+        check(notes.active(t0 + 1700) == null, "clearAll empties notifications");
+
+        // 6. GeneratorHud: pure progress math and bounded summary
+        check(GeneratorHud.secondsToNext(0, 2) == 0, "drop due at scheduled second");
+        check(GeneratorHud.secondsToNext(1, 2) == 1, "one second to iron");
+        check(GeneratorHud.secondsToNext(7, 8) == 1, "one second to gold");
+        check(GeneratorHud.percent(16, 32) == 50, "half full");
+        check(GeneratorHud.percent(40, 32) == 100, "clamped to cap");
+        check(GeneratorHud.percent(5, 0) == 0, "invalid cap");
+        check(GeneratorHud.meter(50, 4).equals("[##..]"), "ascii meter");
+        check(GeneratorHud.compact(Arrays.asList("H12", "O3", "D1", "E0")).equals("H12 O3 D1 E0"), "compact summary");
+        List<String> longTokens = new ArrayList<>();
+        for (int i = 0; i < 12; i++) longTokens.add("H123456789");
+        check(GeneratorHud.compact(longTokens).length() <= GeneratorHud.MAX_SUMMARY, "summary bounded");;
+
         System.out.println("PASS HudEngineTest " + assertions + " assertions");
     }
 }

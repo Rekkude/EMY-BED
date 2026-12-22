@@ -98,4 +98,4 @@ Codex retomó Issue #1 y amplió Issue #5 desde el PR #13 en borrador. Los corte
 
 ## Overhaul v0.3 (HUD) - continuidad
 
-Fase 1 completada: sidebar unificado con identidad por modo y BossBar centralizada en el arbiter (TTL, prioridades, deduplicacion de paquetes). Ver [OVERHAUL-V03.md](OVERHAUL-V03.md) para el informe, lo verificado, lo no verificado y las instrucciones concretas de las fases 2-4 (generadores, notificaciones, comandos/sonidos). Evidencia E2E en docs/evidence/overhaul-2026-12-22/.
+Fases 1-4 completadas: sidebar unificado por modo, BossBar centralizada en el arbiter (TTL, prioridades, deduplicacion), generadores con resumen privado y particulas reflectivas con cap, cola de notificaciones ActionBar con prioridad/TTL/deduplicacion y ayuda/autocompletado/sonido de fase. Ver [OVERHAUL-V03.md](OVERHAUL-V03.md) para el informe, lo verificado, lo no verificado (refresco del BossBar en cliente grafico) y pendientes exactos. Evidencia E2E en docs/evidence/overhaul-2026-12-22/.

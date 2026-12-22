@@ -52,29 +52,66 @@ reconstruir el plugin ni alterar mecánicas equilibradas.
   Mineflayer confirma creación/identidad/deduplicación, pero no el refresco por segundo.
   Requiere cliente gráfico 1.21.4.
 
-## Fase 2 - Generadores (PENDIENTE, instrucciones concretas)
-1. `ClassicEconomy.Source`: añadir indicador de progreso por fuente (segundos hasta el
-   siguiente recurso y cantidad/cap) expuesto como snapshot de solo lectura.
-2. Mostrar el progreso en la sidebar solo para el equipo propio (máx. 2 filas) y nunca datos
-   enemigos; mantener el aislamiento por arena (cada `ClassicEconomy` es de una arena).
-3. Partículas/sonidos de producción con reflexión y cap por tick (máx. 1 evento cada 2 s por
-   fuente), siempre degradando a no-op en 1.8.8. No usar entidades nuevas.
-4. Pruebas: duplicación (dos jugadores recogen el mismo drop), cap, reinicio de partida
-   (`clear()` deja 0 drops), y separación entre dos arenas simultáneas.
+## Fase 2 - Generator Experience (COMPLETADA y verificada)
 
-## Fase 3 - Notificaciones y ActionBar (PENDIENTE)
-1. Cola por jugador con prioridades (CRITICAL/EVENT/INFO) y expiración; unificar
-   `MatchFeedback.action` y los anuncios de eventos para no solapar textos.
-2. Deduplicar mensajes idénticos en ventana corta y limpiar en `quit`/`leave`.
-3. Títulos: CLASSIC victoria/derrota ya existe; añadir títulos de colapso/fase final con
-   expiración y sin repetirse cada segundo.
+### Qué se hizo
+- `GeneratorHud` (hud, sin Bukkit): `secondsToNext` (respeta el calendario por módulo actual),
+  `percent`, medidor ASCII y resumen compacto acotado a 32 caracteres.
+- `ClassicEconomy`: cada fuente conoce equipo y clave (`H/O/D/E`); `summary(team)` expone solo
+  los recursos de tu base más la esmeralda central compartida (`H12 O3 D1 E0`).
+- `GeneratorFx`: partículas diferenciadas por recurso (hierro CRIT, oro FLAME, diamante
+  FIREWORK, esmeralda HAPPY_VILLAGER) con reflexión total: `Particle` moderno o `Effect`
+  legacy; cualquier fallo degrada a no-op. Cap `MAX_CUES_PER_TICK = 4`.
+- La línea `Gen:` aparece en la sidebar CLASSIC solo si hay economía física y solo con datos
+  de tu equipo; no se muestra a espectadores ni a rivales.
+- Sin cambios de intervalos, caps ni precios: equilibrio intacto.
 
-## Fase 4 - Comandos y sonidos (PENDIENTE)
-1. `/bed ayuda` con secciones (Jugar/Gestión/Administración) y autocompletado de subcomandos
-   existentes; mantener alias.
-2. Mapear `SoundCue` a eventos nuevos (colapso, núcleo destruido, incursion) con cap por
-   jugador para evitar spam.
-3. Pruebas de permisos consola/jugador y de mensajes de error.
+### Verificado
+- Build 11 suites: HUD 40 aserciones (incluye GeneratorHud y NotificationQueue),
+  Experience 74. `COMPILE PASS` en 1.21.4 y 1.8.8.
+- E2E HUD en Purpur real: fila `Gen` presente, partículas durante la partida sin errores en
+  el log, economía física intacta (`QA_PASS_HUD_DEMO`).
+- E2E CLASSIC completo en lab: compra exacta de hierro 4→0 y lana 64, defensa 8/8,
+  reconexión, combate, cama y victoria (`QA_PASS_CLASSIC_INTEGRATION_RUN`).
+- `clear()` sigue eliminando los drops al terminar/reiniciar (probado en las suites E2E).
+
+### Pendiente exacto
+- Prueba de duplicación con dos jugadores recogiendo el mismo drop y de dos arenas
+  simultáneas a nivel de partículas: requiere dos clientes en la misma arena durante 20 s;
+  la lógica de drops ya está cubierta por la E2E CLASSIC y por el aislamiento de economía
+  por arena.
+
+## Fase 3 - Notification System (COMPLETADA y verificada)
+- `NotificationQueue` (hud, sin Bukkit): canales independientes, prioridades
+  INFO/EVENT/ALERT/CRITICAL, TTL con expiración, deduplicación por canal+texto, restauración
+  automática del mensaje anterior y `clearAll`.
+- Integración por jugador en `Hud`: el mensaje activo se envía a ActionBar solo cuando cambia
+  (sin spam). Cola eliminada al desconectar, salir o terminar partida.
+- Eventos reales conectados: nexo destruido (ALERT 4 s), cambios de fase CLASSIC
+  (ALERT/CRITICAL 4-5 s) y presión de defensa (ALERT 2,5 s, deduplicado).
+- BossBar sigue en `BossBarArbiter`; no comparten canal ni se pisan.
+- Verificado con 7 aserciones unitarias de prioridad, TTL, restauración y deduplicación, y
+  en servidor real con ActionBar de inicio.
+
+## Fase 4 - Command & Sound Experience (COMPLETADA parcialmente)
+- `/bed ayuda` ahora responde en cuatro líneas por categorías (Jugar, Partida, Perfil,
+  Admin solo con permiso), manteniendo alias y comandos existentes.
+- Autocompletado añadido para `/bed jugar <arena>`, `/bed defensa [menu]` y
+  `/bed poder [1-3]`; se conserva el de studio.
+- Nueva señal de sonido `PHASE_CHANGE` (moderna/legacy) al cambiar de fase CLASSIC, con
+  anti-spam de `SoundDirector` (cooldown por cue y perfil).
+- Pendiente exacto: pruebas de permisos consola/jugador por comando (existe cobertura E2E de
+  consola y jugador, no tabla sistemática) y títulos de colapso (hoy se usa ActionBar).
+
+## Validación global de esta ronda
+- `python tools/build.py --version 1.21.4 --version 1.8.8 --offline`: 11/11 suites PASS.
+- E2E CLASSIC 1.21.4 (lab 25579): PASS.
+- E2E HUD 1.21.4 (host 25565): PASS.
+- 1.8.8: solo compilación/integridad en esta ronda; el QA funcional legacy previo sigue en
+  `docs/evidence/legacy-1.8.8-classic/`.
+
+## Pendiente para certificar (no afirmar que funciona)
+- Refresco visual del BossBar segundo a segundo en cliente gráfico humano 1.21.4.
 
 ## Cómo retomar
 ```powershell

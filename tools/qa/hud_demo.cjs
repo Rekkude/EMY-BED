@@ -58,6 +58,7 @@ async function main() {
   assert.ok(scoreText(a).includes('CLASSIC'), 'sidebar shows CLASSIC identity')
   assert.ok(scoreText(a).includes('Tiempo'), 'sidebar shows match clock')
   assert.ok(scoreText(a).includes('E1') && scoreText(a).includes('E2'), 'sidebar shows team board')
+  assert.ok(scoreText(a).includes('Gen'), 'sidebar shows generator progress')
   assert.ok(a.bossBars.length > 0, 'CLASSIC BossBar packets present')
   assert.ok(a.bossBars.some(packet => JSON.stringify(packet).includes('CLASSIC')), 'BossBar carries CLASSIC label')
   assert.ok(a.actionBars.length > 0, 'ActionBar packet on match start')
@@ -85,6 +86,7 @@ main().catch(error => { console.error(error); process.exitCode = 1 }).finally(()
   clearTimeout(watchdog)
   for (const bot of bots) { try { bot.quit() } catch (ignored) {} }
 })
+
 
 
 
