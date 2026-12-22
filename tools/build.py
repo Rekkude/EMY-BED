@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Reproducible RECODEX build. Requires Python 3 and Java 21+ (no Maven)."""
-import argparse, hashlib, json, pathlib, shutil, subprocess, sys, urllib.request, zipfile
+import argparse, hashlib, json, pathlib, re, shutil, subprocess, sys, urllib.request, zipfile
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 DEPS=ROOT/".deps"; BUILD=ROOT/"build"; DIST=ROOT/"dist"
+VERSION=re.search(r"^version: ([a-zA-Z0-9.+-]+)$", (ROOT/"src/main/resources/plugin.yml").read_text(), re.M).group(1)
 LOCK=json.loads((ROOT/"tools/dependencies.lock.json").read_text())
 def hashfile(p):
     h=hashlib.sha256()
@@ -36,7 +37,7 @@ def jar(out,classes,api_version):
     files={p.relative_to(classes).as_posix():p.read_bytes() for p in classes.rglob("*.class")}
     files.update({p.relative_to(resources).as_posix():p.read_bytes() for p in resources.rglob("*") if p.is_file()})
     if api_version:files["plugin.yml"]+=f"api-version: '{api_version}'\n".encode()
-    files["META-INF/MANIFEST.MF"]=b"Manifest-Version: 1.0\r\nImplementation-Title: RECODEX NEXO\r\nImplementation-Version: 0.2.0-alpha\r\n\r\n"
+    files["META-INF/MANIFEST.MF"]=f"Manifest-Version: 1.0\r\nImplementation-Title: EMY-BED\r\nImplementation-Version: {VERSION}\r\n\r\n".encode()
     with zipfile.ZipFile(out,"w",zipfile.ZIP_DEFLATED,compresslevel=9) as z:
         for name,data in sorted(files.items()):
             i=zipfile.ZipInfo(name,(2026,12,20,0,0,0));i.compress_type=zipfile.ZIP_DEFLATED;z.writestr(i,data)
@@ -66,9 +67,9 @@ def main():
     for version in versions:
         meta=LOCK["apis"][version];api=obtain(version+".jar",meta,a.offline);classes=BUILD/("classes-"+version)
         compile_java(compiler,classes,list((ROOT/"src/main/java").rglob("*.java")),api,BUILD/("compile-"+version+".log"))
-        output=DIST/("RECODEX-BedWars-0.2.0-alpha-MC-"+version+".jar");jar(output,classes,meta["api_version"])
+        output=DIST/("EMY-BED-"+VERSION+"-MC-"+version+".jar");jar(output,classes,meta["api_version"])
         msg=f"{version}: COMPILE PASS; jar integrity PASS; {output.stat().st_size} bytes"
         metrics.append(msg);print(msg,flush=True);hashes.append(hashfile(output)+"  "+output.name)
     (DIST/"SHA256SUMS.txt").write_text("\n".join(hashes)+"\n")
-    (DIST/"BUILD-RESULTS.txt").write_text("\n".join(metrics)+"\n\nCompile/core/pack tests only; runtime evidence is documented separately in docs/QA-V02.md.\n")
+    (DIST/"BUILD-RESULTS.txt").write_text("\n".join(metrics)+"\n\nCompile/core/pack tests only; runtime evidence is documented separately in docs/QA-V03-CLASSIC.md.\n")
 if __name__=="__main__":main()
