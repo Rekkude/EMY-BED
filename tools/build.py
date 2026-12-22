@@ -10,6 +10,11 @@ def hashfile(p):
     with p.open("rb") as f:
         for c in iter(lambda:f.read(1024*1024),b""):h.update(c)
     return h.hexdigest()
+def source_digest():
+    files=sorted((ROOT/"src/main").rglob("*"))+[ROOT/"tools/build.py",ROOT/"tools/dependencies.lock.json"]
+    entries={p.relative_to(ROOT).as_posix():hashfile(p) for p in files if p.is_file()}
+    return hashlib.sha256(json.dumps(entries,sort_keys=True).encode()).hexdigest()
+
 def obtain(name,meta,offline):
     p=DEPS/name
     if not p.exists():
@@ -70,6 +75,8 @@ def main():
         output=DIST/("EMY-BED-"+VERSION+"-MC-"+version+".jar");jar(output,classes,meta["api_version"])
         msg=f"{version}: COMPILE PASS; jar integrity PASS; {output.stat().st_size} bytes"
         metrics.append(msg);print(msg,flush=True);hashes.append(hashfile(output)+"  "+output.name)
+    (DIST/"BUILD-MANIFEST.json").write_text(json.dumps({"version":VERSION,"source_digest":source_digest(),
+        "artifacts":{name:digest for digest,name in (line.split("  ",1) for line in hashes)}},indent=2)+"\n")
     (DIST/"SHA256SUMS.txt").write_text("\n".join(hashes)+"\n")
     (DIST/"BUILD-RESULTS.txt").write_text("\n".join(metrics)+"\n\nCompile/core/pack tests only; runtime evidence is documented separately in docs/QA-V03-CLASSIC.md.\n")
 if __name__=="__main__":main()

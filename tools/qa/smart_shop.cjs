@@ -5,7 +5,7 @@ const bots = []
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms))
 const mode = process.argv[2]
 const arena = mode === 'classic' ? 'endgame2' : 'breathqa'
-const windowSize = 27
+const windowSize = 54
 
 async function until(check, label, ms = 18000) {
   const deadline = Date.now() + ms

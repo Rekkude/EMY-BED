@@ -58,13 +58,19 @@ public final class Probe extends JavaPlugin implements Listener {
                 for(java.lang.management.GarbageCollectorMXBean gc:java.lang.management.ManagementFactory.getGarbageCollectorMXBeans()){
                     gcCount+=Math.max(0,gc.getCollectionCount());gcMs+=Math.max(0,gc.getCollectionTime());
                 }
-                int entities=0,players=0;
-                for(World w:Bukkit.getWorlds())if(w.getName().matches("rx_load[1-8]")){
-                    entities+=w.getEntities().size();players+=w.getPlayers().size();
+                int entities=0,players=0,chunks=0;
+                for(World w:Bukkit.getWorlds()){
+                    chunks+=w.getLoadedChunks().length;
+                    if(w.getName().matches("rx_load[1-8]")){entities+=w.getEntities().size();players+=w.getPlayers().size();}
                 }
+                long[] times=(long[])server.getClass().getMethod("getTickTimes").invoke(server);
+                java.util.Arrays.sort(times);
+                int length=times.length;
+                double p50=times[(int)Math.ceil(length*.50)-1]/1e6,p95=times[(int)Math.ceil(length*.95)-1]/1e6,p99=times[(int)Math.ceil(length*.99)-1]/1e6;
                 Runtime jvm=Runtime.getRuntime();
-                getLogger().info(String.format(java.util.Locale.ROOT,"QA_LOAD players=%d entities=%d tps1m=%.3f mspt=%.3f heapMiB=%.1f cpuNs=%d gcCount=%d gcMs=%d",
-                        players,entities,tps[0],mspt,(jvm.totalMemory()-jvm.freeMemory())/1048576.0,cpu,gcCount,gcMs));
+                int tasks=Bukkit.getScheduler().getPendingTasks().size();
+                getLogger().info(String.format(java.util.Locale.ROOT,"QA_LOAD players=%d entities=%d chunks=%d tasks=%d tps1m=%.3f mspt=%.3f tickP50=%.3f tickP95=%.3f tickP99=%.3f heapMiB=%.1f cpuNs=%d gcCount=%d gcMs=%d",
+                        players,entities,chunks,tasks,tps[0],mspt,p50,p95,p99,(jvm.totalMemory()-jvm.freeMemory())/1048576.0,cpu,gcCount,gcMs));
                 return true;
             }
             if(args[0].equals("recoverycheck")){
@@ -88,6 +94,7 @@ public final class Probe extends JavaPlugin implements Listener {
             }
             Player p=Bukkit.getPlayerExact(args[1]);Match m=match(p);Match.Member member=m.member(p.getUniqueId());int team=member.team,sign=team==0?1:-1;
             switch(args[0]){
+                case "preview": PreviewChecks.run(this,p,args);break;
                 case "incursion":{
                     if(!p.getWorld().getName().equals("rx_breathqa")||m.mode()!=Match.Mode.BLITZ)
                         throw new IllegalArgumentException("Incursion fixture only");
@@ -151,7 +158,7 @@ public final class Probe extends JavaPlugin implements Listener {
                     String action=args[2];
                     if("spam".equals(action)||"double".equals(action)){
                         InventoryView view=p.getOpenInventory();
-                        if(view.getTopInventory().getHolder()==null||view.getTopInventory().getSize()!=27)
+                        if(view.getTopInventory().getHolder()==null||view.getTopInventory().getSize()!=54)
                             throw new IllegalStateException("Open the SmartShop first");
                         for(int i=0;i<("spam".equals(action)?5:1);i++){
                             ClickType click="spam".equals(action)?ClickType.LEFT:ClickType.DOUBLE_CLICK;
