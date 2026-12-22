@@ -8,6 +8,10 @@ final class Results {
     private final File file;
     private final Map<UUID,Stat> stats=new HashMap<>();
     private static final class Stat {long matches,wins,kills;}
+    static final class Entry {
+        final UUID id;final long matches,wins,kills;
+        Entry(UUID id,long matches,long wins,long kills){this.id=id;this.matches=matches;this.wins=wins;this.kills=kills;}
+    }
     Results(File file)throws IOException{
         this.file=file;if(!file.exists())return;
         try(BufferedReader r=new BufferedReader(new FileReader(file))){String line;while((line=r.readLine())!=null){if(!line.isEmpty())apply(line);}}
@@ -25,6 +29,17 @@ final class Results {
         String data=line.toString();if(data.isEmpty())return;
         try(BufferedWriter w=new BufferedWriter(new FileWriter(file,true))){w.write(data);w.newLine();}
         apply(data);
+    }
+    List<Entry> topEntries(int limit){
+        int cap=Math.max(1,Math.min(20,limit));
+        List<Entry> list=new ArrayList<>(stats.size());
+        for(Map.Entry<UUID,Stat> e:stats.entrySet()){Stat s=e.getValue();list.add(new Entry(e.getKey(),s.matches,s.wins,s.kills));}
+        list.sort((a,b)->{
+            int c=Long.compare(b.wins,a.wins);if(c!=0)return c;
+            c=Long.compare(b.kills,a.kills);if(c!=0)return c;
+            return Long.compare(b.matches,a.matches);
+        });
+        return list.size()>cap?list.subList(0,cap):list;
     }
     String describe(UUID id){Stat s=stats.get(id);return s==null?"Partidas: 0 · Victorias: 0 · Bajas: 0":"Partidas: "+s.matches+" · Victorias: "+s.wins+" · Bajas: "+s.kills;}
 }

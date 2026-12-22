@@ -44,6 +44,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private StudioTemplates studioTemplates;
     private final Map<UUID,io.recodex.bedwars.platform.audio.SoundDirector> soundDirectors=new HashMap<>();
     private final ExperienceService experience=new ExperienceService();
+    private LobbyNpc lobbyNpcs;
     private VisualProfile visualProfile=VisualProfile.FULL;
     private io.recodex.bedwars.platform.audio.SoundDirector.Profile soundProfile=io.recodex.bedwars.platform.audio.SoundDirector.Profile.NORMAL;
     private final Map<UUID,VisualProfile> playerVisual=new HashMap<>();
@@ -87,6 +88,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             studioRouter=new io.recodex.bedwars.platform.studio.StudioCommandRouter(studioSessions,templates);
             studioTemplates=new StudioTemplates(templates);
         }catch(IOException e){getLogger().warning("Studio 2.0 desactivado: "+e.getMessage());}
+        lobbyNpcs=new LobbyNpc(new File(getDataFolder(),"lobby-npcs.properties"));lobbyNpcs.restoreMissing();
         try{results=new Results(new File(getDataFolder(),"results.tsv"));}catch(IOException e){getLogger().warning("Resultados desactivados: "+e.getMessage());}
         File[] fs=arenaDir.listFiles((d,n)->n.endsWith(".yml"));
         if(fs!=null)for(File f:fs){
@@ -152,6 +154,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 permissionsCommand(s,args);
                 return true;
             }
+            if(sub.equals("top")||sub.equals("rankings")){showTop(s);return true;}
             if(sub.equals("list")||sub.equals("lista")||sub.equals("arenas")){for(Arena a:arenas.values())if(a.published)msg(s,a.id+" · "+a.mode+" · "+a.match.state()+" · "+a.match.members().size()+"/"+(a.capacity*a.spawn.length)+(a.match.test()?" TEST":""));return true;}
             if(sub.equals("studio")){if(!permissions.has(s,PermissionService.SETUP))throw new IllegalArgumentException("Sin permiso");studio(s,args);return true;}
             if(sub.equals("studio2")){
@@ -181,6 +184,19 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                     break;
                 }
                 case "stats": msg(p,results==null?"Resultados no disponibles":results.describe(p.getUniqueId()));break;
+                case "top": case "rankings": showTop(p);break;
+                case "npc":{
+                    if(!permissions.has(p,PermissionService.ADMIN))throw new IllegalArgumentException("Sin permiso");
+                    if(args.length>=3&&args[1].equalsIgnoreCase("spawn")){
+                        LobbyNpc.Role role=LobbyNpc.Role.parse(args[2]);
+                        if(role==null)throw new IllegalArgumentException("Roles validos: modes | arenas | top");
+                        lobbyNpcs.spawn(role,p.getLocation());
+                        msg(p,"NPC persistente creado: "+role.name());
+                    }else if(args.length>=2&&args[1].equalsIgnoreCase("clear")){
+                        int n=lobbyNpcs.clearAll(Bukkit.getWorlds());
+                        msg(p,"NPCs eliminados: "+n);
+                    }else throw new IllegalArgumentException("/bed npc spawn <modes|arenas|top> | clear");
+                    break;}
                 case "defensa": case "defense": {Arena a=arena(p);if(args.length>1&&args[1].equalsIgnoreCase("menu"))defenseMenu(p,a);else autoDefend(p,a);break;}
                 case "status": case "estado": {Arena a=arena(p);if(a==null)msg(p,"Sin partida");else{msg(p,a.id+" · "+a.match.state()+" · "+a.match.flux()+" · "+a.match.seconds()+"s");if(a.match.fracture()!=null){Match.Member m=a.match.member(p.getUniqueId());LivingCore core=a.match.fracture().core(m.team);msg(p,"Fase "+a.match.fracture().phase()+" · Nexo "+core.state()+" "+core.integrity()+"/"+core.maxIntegrity()+" · Socket "+(core.socket()+1)+" · Nivel "+a.match.fracture().level(m.team));}}break;}
                 default: throw new IllegalArgumentException("Comando desconocido. /rx help");
@@ -1105,6 +1121,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     }
     private Player attacker(Entity e){if(e instanceof Player)return (Player)e;if(e instanceof Projectile&&((Projectile)e).getShooter() instanceof Player)return (Player)((Projectile)e).getShooter();return null;}
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true) public void damage(EntityDamageEvent e){
+        if(lobbyNpcs!=null&&lobbyNpcs.isNpc(e.getEntity())){e.setCancelled(true);return;}
         Entity source=e instanceof EntityDamageByEntityEvent?((EntityDamageByEntityEvent)e).getDamager():null;
         Player k=source==null?null:attacker(source);
         if(k!=null)cancelRegen(k,arena(k));
@@ -1278,6 +1295,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(!live(p,a))e.setCancelled(true);
     }
     @EventHandler(ignoreCancelled=true) public void entityInteract(PlayerInteractEntityEvent e){
+        if(lobbyNpcs!=null){LobbyNpc.Role role=lobbyNpcs.roleOf(e.getRightClicked());if(role!=null){e.setCancelled(true);Player clicker=e.getPlayer();if(role==LobbyNpc.Role.MODES)openMenu(clicker,Menu.Kind.MODES,null);else if(role==LobbyNpc.Role.ARENAS)openMenu(clicker,Menu.Kind.ARENAS,null);else showTop(clicker);return;}}
         Player helper=e.getPlayer();
         Arena a=worlds.get(helper.getWorld());
         if(a==null||editor(helper,a))return;
@@ -1562,6 +1580,20 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             this.icon=icon;this.label=label;this.amount=amount;this.credits=credits;this.price=price;
         }
         ItemStack stack(){return icon==Material.BLAZE_ROD?phaseItem():new ItemStack(icon,amount);}
+    }
+    private void showTop(CommandSender s){
+        if(results==null){msg(s,"Rankings no disponibles");return;}
+        List<Results.Entry> top=results.topEntries(5);
+        msg(s,ChatColor.GOLD+"=== EMY-BED RANKINGS ===");
+        if(top.isEmpty()){msg(s,"Sin partidas registradas todavia (las pruebas TEST no puntuan).");return;}
+        int rank=1;
+        for(Results.Entry entry:top){
+            OfflinePlayer op=Bukkit.getOfflinePlayer(entry.id);
+            String name=op!=null&&op.getName()!=null?op.getName():entry.id.toString().substring(0,8);
+            String color=rank==1?ChatColor.GOLD+"":(rank==2?ChatColor.GRAY+"":(rank==3?ChatColor.YELLOW+"":ChatColor.WHITE+""));
+            msg(s,color+"#"+rank+" "+name+ChatColor.DARK_GRAY+" | "+ChatColor.GREEN+entry.wins+"V "+ChatColor.RED+entry.kills+"B "+ChatColor.GRAY+entry.matches+"P");
+            rank++;
+        }
     }
     private static boolean isLobbyItem(ItemStack i){return i!=null&&i.hasItemMeta()&&i.getItemMeta().hasDisplayName()&&i.getItemMeta().getDisplayName().startsWith(ChatColor.AQUA+"EMY | ");}
     private static void giveLobbyHotbar(Player p){
