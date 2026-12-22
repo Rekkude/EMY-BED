@@ -14,3 +14,25 @@ permissions:
     default: true
   recodex.bedwars.admin:
     default: op
+    description: Superusuario de gestion de EMY-BED
+  recodex.bedwars.setup:
+    default: op
+    description: Studio y edicion de arenas
+  recodex.bedwars.arena:
+    default: op
+    description: Gestion de arenas en ejecucion
+  recodex.bedwars.test:
+    default: op
+    description: Partidas TEST de desarrollo
+  recodex.bedwars.bypass:
+    default: op
+    description: Saltar restricciones de laboratorio
+  recodex.bedwars.stats:
+    default: true
+    description: Consultar estadisticas propias
+  recodex.bedwars.top:
+    default: true
+    description: Consultar rankings
+  recodex.bedwars.reload:
+    default: op
+    description: Recargar configuracion

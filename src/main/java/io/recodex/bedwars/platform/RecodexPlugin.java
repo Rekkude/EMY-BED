@@ -50,6 +50,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private final Map<UUID,io.recodex.bedwars.platform.audio.SoundDirector.Profile> playerSound=new HashMap<>();
     private final Map<UUID,Long> menuActions=new HashMap<>();
     private io.recodex.bedwars.platform.hud.PreferenceStore preferences;
+    private PermissionService permissions;
     private float soundVolume=1.0f;
     private static final java.lang.reflect.Method INTERACTABLE=interactableMethod();
     private static java.lang.reflect.Method interactableMethod(){
@@ -79,6 +80,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         incursions.configure(getConfig().getInt("incursion-global-limit",24));
         arenaDir=new File(getDataFolder(),"arenas");arenaDir.mkdirs();sessions=new Sessions(new File(getDataFolder(),"sessions"));
         preferences=new io.recodex.bedwars.platform.hud.PreferenceStore(new File(getDataFolder(),"preferences"));
+        permissions=new PermissionService(new File(getDataFolder(),"native-permissions.properties"));
         studioSessions=new io.recodex.bedwars.platform.studio.EditorSession.Registry();
         try{
             io.recodex.bedwars.platform.studio.TemplateRepository templates=new io.recodex.bedwars.platform.studio.TemplateRepository(new File(getDataFolder(),"templates").toPath());
@@ -115,7 +117,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     }
     private static void msg(CommandSender s,String m){s.sendMessage(PREFIX+m);}
     private Arena arena(Player p){return players.get(p.getUniqueId());}
-    private boolean editor(Player p,Arena a){return p!=null&&a!=null&&!a.published&&!a.resetting&&a.match.members().isEmpty()&&p.hasPermission("recodex.bedwars.admin")&&(studioSessions==null||!studioSessions.isLockedByOther(p.getUniqueId(),a.id));}
+    private boolean editor(Player p,Arena a){return p!=null&&a!=null&&!a.published&&!a.resetting&&a.match.members().isEmpty()&&permissions.has(p,PermissionService.SETUP)&&(studioSessions==null||!studioSessions.isLockedByOther(p.getUniqueId(),a.id));}
     @Override public boolean onCommand(CommandSender s,Command c,String label,String[] args){
         if(args.length==0){
             if(s instanceof Player)openMenu((Player)s,Menu.Kind.MAIN);
@@ -127,28 +129,33 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             msg(s,ChatColor.GRAY+"Jugar: "+ChatColor.WHITE+"/bed lista | /bed jugar <arena> | /bed salir");
             msg(s,ChatColor.GRAY+"Partida: "+ChatColor.WHITE+"/bed tienda | /bed defensa [menu] | /bed poder [1-3] | /bed estado");
             msg(s,ChatColor.GRAY+"Perfil: "+ChatColor.WHITE+"/bed stats | /bed camara");
-            if(s.hasPermission("recodex.bedwars.admin"))msg(s,ChatColor.GRAY+"Admin: "+ChatColor.WHITE+"/bed studio (crear, editar, validar, publicar)");
+            if(permissions.has(s,PermissionService.ADMIN))msg(s,ChatColor.GRAY+"Admin: "+ChatColor.WHITE+"/bed studio (crear, editar, validar, publicar)");
             return true;
         }
         String sub=args[0].toLowerCase(Locale.ROOT);
         try{
             if(sub.equals("menu")){if(!(s instanceof Player))throw new IllegalArgumentException("Solo jugadores");openMenu((Player)s,Menu.Kind.MAIN);return true;}
             if(sub.equals("admin")){
-                if(!s.hasPermission("recodex.bedwars.admin"))throw new IllegalArgumentException("Sin permiso");
+                if(!permissions.has(s,PermissionService.ADMIN))throw new IllegalArgumentException("Sin permiso");
                 if(!(s instanceof Player))throw new IllegalArgumentException("Solo jugadores");
                 openMenu((Player)s,Menu.Kind.ADMIN);return true;
             }
             if(sub.equals("test")){
-                if(!s.hasPermission("recodex.bedwars.admin"))throw new IllegalArgumentException("Sin permiso");
+                if(!permissions.has(s,PermissionService.TEST))throw new IllegalArgumentException("Sin permiso");
                 if(args.length!=3||!(args[1].equalsIgnoreCase("iniciar")||args[1].equalsIgnoreCase("fin")))throw new IllegalArgumentException("/bed test iniciar|fin <arena>");
                 Arena target=required(args[2]);
                 if(args[1].equalsIgnoreCase("iniciar"))startTest(target);else finishTest(target);
                 return true;
             }
+            if(sub.equals("permisos")||sub.equals("permissions")){
+                if(!permissions.has(s,PermissionService.ADMIN))throw new IllegalArgumentException("Sin permiso");
+                permissionsCommand(s,args);
+                return true;
+            }
             if(sub.equals("list")||sub.equals("lista")||sub.equals("arenas")){for(Arena a:arenas.values())if(a.published)msg(s,a.id+" · "+a.mode+" · "+a.match.state()+" · "+a.match.members().size()+"/"+(a.capacity*a.spawn.length)+(a.match.test()?" TEST":""));return true;}
-            if(sub.equals("studio")){if(!s.hasPermission("recodex.bedwars.admin"))throw new IllegalArgumentException("Sin permiso");studio(s,args);return true;}
+            if(sub.equals("studio")){if(!permissions.has(s,PermissionService.SETUP))throw new IllegalArgumentException("Sin permiso");studio(s,args);return true;}
             if(sub.equals("studio2")){
-                if(!s.hasPermission("recodex.bedwars.admin"))throw new IllegalArgumentException("Sin permiso");
+                if(!permissions.has(s,PermissionService.ADMIN))throw new IllegalArgumentException("Sin permiso");
                 if(!(s instanceof Player))throw new IllegalArgumentException("Solo jugadores");
                 if(studioRouter==null)throw new IllegalArgumentException("Studio 2.0 no disponible");
                 Player admin=(Player)s;Location loc=admin.getLocation();
@@ -340,15 +347,22 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     }
     @Override public List<String> onTabComplete(CommandSender s,Command cmd,String alias,String[] a){
         Collection<String> options=Collections.emptyList();
-        if(a.length==1)options=s.hasPermission("recodex.bedwars.admin")?Arrays.asList("help","list","menu","join","leave","shop","draft","status","stats","studio","test","admin"):Arrays.asList("help","list","menu","join","leave","shop","draft","status","stats");
+        if(a.length==1)options=permissions.has(s,PermissionService.ADMIN)?Arrays.asList("help","list","menu","join","leave","shop","draft","status","stats","studio","test","admin","permisos"):Arrays.asList("help","list","menu","join","leave","shop","draft","status","stats");
         else if(a.length==2&&(a[0].equalsIgnoreCase("join")||a[0].equalsIgnoreCase("jugar"))){List<String> p=new ArrayList<>();for(Arena ar:arenas.values())if(ar.published)p.add(ar.id);options=p;}
         else if(a.length==2&&(a[0].equalsIgnoreCase("defensa")||a[0].equalsIgnoreCase("defense")))options=Arrays.asList("menu");
         else if(a.length==2&&a[0].equalsIgnoreCase("poder"))options=Arrays.asList("1","2","3");
-        else if(s.hasPermission("recodex.bedwars.admin")&&a[0].equalsIgnoreCase("test")){
+        else if(a[0].equalsIgnoreCase("permisos")&&permissions.has(s,PermissionService.ADMIN)){
+            if(a.length==2)options=Arrays.asList("info","proveedor","diagnostico","grant","revoke");
+            else if(a.length==3&&(a[1].equalsIgnoreCase("grant")||a[1].equalsIgnoreCase("revoke"))){
+                List<String> names=new ArrayList<>();for(Player online:Bukkit.getOnlinePlayers())names.add(online.getName());options=names;
+            }
+            else if(a.length==4&&(a[1].equalsIgnoreCase("grant")||a[1].equalsIgnoreCase("revoke")))options=PermissionService.KNOWN;
+        }
+        else if(permissions.has(s,PermissionService.ADMIN)&&a[0].equalsIgnoreCase("test")){
             if(a.length==2)options=Arrays.asList("iniciar","fin");
             else if(a.length==3)options=arenas.keySet();
         }
-        else if(s.hasPermission("recodex.bedwars.admin")&&a[0].equalsIgnoreCase("studio")){
+        else if(permissions.has(s,PermissionService.ADMIN)&&a[0].equalsIgnoreCase("studio")){
             if(a.length==2)options=Arrays.asList("fracture","classic","quick","create","import","edit","exit","wizard","tour","mark","options","validate","publish","unpublish","start");
             else if(a.length==3)options=arenas.keySet();
             else if(a.length==4&&a[1].equalsIgnoreCase("mark"))options=Arrays.asList("spawn","anchor","generator","diamonds","relay");
@@ -358,7 +372,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     }
     private void join(Player p,Arena a)throws IOException{
         if(!p.hasPermission("recodex.bedwars.play"))throw new IllegalArgumentException("Sin permiso");
-        if(a.match.test()&&!p.hasPermission("recodex.bedwars.admin"))throw new IllegalArgumentException("Arena en modo TEST: solo administradores");
+        if(a.match.test()&&!permissions.has(p,PermissionService.TEST))throw new IllegalArgumentException("Arena en modo TEST: solo administradores");
         if(a.match.state()==Match.State.LIVE||a.match.state()==Match.State.FINISHED)throw new IllegalArgumentException("Arena en partida");
         if(players.containsKey(p.getUniqueId())||worlds.containsKey(p.getWorld())||sessions.pending(p))throw new IllegalArgumentException("Sal del studio/partida o recupera tu sesion");
         if(a.resetting||!a.published||!a.match.join(p.getUniqueId()))throw new IllegalArgumentException("Arena cerrada, llena o en partida");
@@ -659,6 +673,34 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         abort(a);
         getLogger().info("TEST finalizado en "+a.id);
     }
+    private void permissionsCommand(CommandSender s,String[] args){
+        if(args.length==1||args[1].equalsIgnoreCase("info")){
+            msg(s,"Proveedor: "+permissions.provider()+(permissions.external()?" (externo, via Bukkit)":" (respaldo nativo)"));
+            msg(s,"Nodos: play/admin/setup/arena/test/bypass/stats/top/reload");
+            msg(s,"Concesiones nativas: "+permissions.grantCount());
+            return;
+        }
+        String action=args[1].toLowerCase(Locale.ROOT);
+        if(action.equals("proveedor")){msg(s,"Proveedor activo: "+permissions.provider());return;}
+        if(action.equals("diagnostico")){
+            msg(s,"Proveedor: "+permissions.provider()+(permissions.external()?" (efectivo via Bukkit)":" (respaldo nativo)"));
+            if(s instanceof Player){
+                for(String node:PermissionService.KNOWN)msg(s,"- "+node+": "+(permissions.has(s,node)?"si":"no"));
+                msg(s,"Nativas: "+(permissions.granted(((Player)s).getUniqueId()).isEmpty()?"ninguna":String.join(", ",permissions.granted(((Player)s).getUniqueId()))));
+            }else msg(s,"Consola: acceso total");
+            return;
+        }
+        if(action.equals("grant")||action.equals("revoke")||action.equals("conceder")||action.equals("revocar")){
+            if(args.length!=4)throw new IllegalArgumentException("/bed permisos grant|revoke <jugador> <permiso>");
+            Player target=Bukkit.getPlayerExact(args[2]);
+            if(target==null)throw new IllegalArgumentException("Jugador no conectado");
+            boolean granting=action.equals("grant")||action.equals("conceder");
+            if(granting){permissions.grant(target,args[3]);msg(s,"Concedido "+args[3]+" a "+target.getName());}
+            else msg(s,permissions.revoke(target,args[3])?"Revocado "+args[3]+" de "+target.getName():"No tenia ese permiso");
+            return;
+        }
+        throw new IllegalArgumentException("/bed permisos [info|proveedor|diagnostico|grant|revoke]");
+    }
     private static final class Menu implements InventoryHolder {
         enum Kind { MAIN, MODES, ARENAS, ADMIN, PREFS, HELP }
         final Kind kind;
@@ -672,7 +714,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private io.recodex.bedwars.platform.audio.SoundDirector.Profile sound(Player p){return playerSound.getOrDefault(p.getUniqueId(),soundProfile);}
     private void openMenu(Player p,Menu.Kind kind){openMenu(p,kind,null);}
     private void openMenu(Player p,Menu.Kind kind,Match.Mode mode){
-        if(kind==Menu.Kind.ADMIN&&!p.hasPermission("recodex.bedwars.admin")){msg(p,ChatColor.RED+"Sin permiso");return;}
+        if(kind==Menu.Kind.ADMIN&&!permissions.has(p,PermissionService.ADMIN)){msg(p,ChatColor.RED+"Sin permiso");return;}
         Menu menu=new Menu(kind);menu.mode=mode;
         int size=kind==Menu.Kind.ARENAS?54:27;
         String title;
@@ -691,7 +733,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 menu.inv.setItem(12,item(Studio.material("GRASS_BLOCK","GRASS"),"Arenas","Todas las arenas publicadas"));
                 menu.inv.setItem(14,item(Material.REDSTONE,"Preferencias","HUD y sonido"));
                 menu.inv.setItem(16,item(Material.BOOK,"Ayuda","Comandos y guia rapida"));
-                menu.inv.setItem(22,p.hasPermission("recodex.bedwars.admin")
+                menu.inv.setItem(22,permissions.has(p,PermissionService.ADMIN)
                         ?item(Material.NETHER_STAR,"Administracion","Arenas y modo TEST")
                         :item(Material.BARRIER,"Cerrar",""));
                 break;
@@ -737,7 +779,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             case HELP:
                 menu.inv.setItem(10,item(Material.BOOK,"Comandos","Lista completa"));
                 menu.inv.setItem(12,item(Material.COMPASS,"Guia rapida","Como empezar"));
-                if(p.hasPermission("recodex.bedwars.admin"))menu.inv.setItem(14,item(Material.NETHER_STAR,"Administracion","Studio y modo TEST"));
+                if(permissions.has(p,PermissionService.ADMIN))menu.inv.setItem(14,item(Material.NETHER_STAR,"Administracion","Studio y modo TEST"));
                 menu.inv.setItem(26,item(Material.ARROW,"Volver","Al menu principal"));
                 break;
         }
@@ -763,7 +805,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 else if(slot==12)openMenu(p,Menu.Kind.ARENAS);
                 else if(slot==14)openMenu(p,Menu.Kind.PREFS);
                 else if(slot==16)openMenu(p,Menu.Kind.HELP);
-                else if(slot==22&&p.hasPermission("recodex.bedwars.admin"))openMenu(p,Menu.Kind.ADMIN);
+                else if(slot==22&&permissions.has(p,PermissionService.ADMIN))openMenu(p,Menu.Kind.ADMIN);
                 else if(slot==22||slot==26)p.closeInventory();
                 break;
             case MODES:
@@ -827,7 +869,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                     msg(p,"1) /bed arenas y clic en una arena para entrar.");
                     msg(p,"2) Dentro: /bed tienda, /bed defensa y /bed estado.");
                     msg(p,"3) Al salir: /bed salir devuelve tu inventario.");
-                }else if(slot==14&&p.hasPermission("recodex.bedwars.admin")){
+                }else if(slot==14&&permissions.has(p,PermissionService.ADMIN)){
                     p.closeInventory();
                     msg(p,"Admin: /bed admin abre el panel; /bed test iniciar <arena> prueba solo o con pocos.");
                     msg(p,"Studio: /bed studio classic <id> <n> crea una arena jugable.");

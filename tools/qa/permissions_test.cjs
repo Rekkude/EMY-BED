@@ -39,6 +39,17 @@ async function expectMessage(bot, text, label) {
   await waitFor(() => seen(bot, text) > before, label, 8000)
 }
 
+async function joinArena(bot) {
+  const deadline = Date.now() + 25000
+  while (Date.now() < deadline) {
+    bot.messages.length = 0
+    bot.chat('/bed jugar ' + ARENA)
+    await sleep(1200)
+    if (has(bot, 'Esperando jugadores') || has(bot, 'Protege tu nexo')) return
+  }
+  throw new Error('No se pudo entrar a ' + ARENA)
+}
+
 async function main() {
   const a = await connect('PermQA_A')
 
@@ -65,6 +76,24 @@ async function main() {
   console.log('QA_CMD bed test fin ' + ARENA)
   await expectMessage(a, 'Inventario original recuperado', 'test finished')
 
+  // Native fallback: no external provider installed.
+  a.chat('/bed permisos info')
+  await expectMessage(a, 'EMY-BED nativo', 'native provider reported')
+  a.chat('/bed permisos grant PermQA_A recodex.bedwars.test')
+  await expectMessage(a, 'Concedido', 'native grant')
+  console.log('QA_CMD rxqa perm PermQA_A recodex.bedwars.admin false')
+  await sleep(1200)
+  await joinArena(a)
+  a.chat('/bed test iniciar ' + ARENA)
+  await expectMessage(a, 'Partida TEST iniciada', 'native permission start')
+  console.log('QA_PASS_PERMISSION_NATIVE')
+  console.log('QA_CMD bed test fin ' + ARENA)
+  await expectMessage(a, 'Inventario original recuperado', 'native test finished')
+
+  console.log('QA_CMD rxqa perm PermQA_A recodex.bedwars.admin true')
+  await sleep(1200)
+  a.chat('/bed permisos revoke PermQA_A recodex.bedwars.test')
+  await expectMessage(a, 'Revocado', 'native revoke')
   console.log('QA_CMD rxqa perm PermQA_A recodex.bedwars.admin false')
   await sleep(1200)
   a.chat('/bed test iniciar ' + ARENA)
@@ -80,3 +109,4 @@ main().catch(error => { console.error(error); process.exitCode = 1 }).finally(()
   for (const bot of bots) { try { bot.quit() } catch (ignored) {} }
   setTimeout(() => process.exit(), 2000)
 })
+

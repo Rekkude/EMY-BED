@@ -111,3 +111,7 @@ Preferencias persistentes (`PreferenceStore`, Properties atomico), anti doble cl
 ## Fase 8 TEST multiarena y permisos
 
 Nuevos E2E: `run_multiarena_test.py` (dos TEST simultaneos, aislamiento, timers, eventos, finalizacion independiente, reconexion, stats intactas) y `run_permissions_test.py` (grant/revoke dinamico). Probe moderno: accion `perm` y `state` segura en modos sin FRACTURE. Pendiente: cliente grafico humano y LuckPerms real.
+
+## Fase 9 permisos hibridos
+
+`PermissionService` (platform): proveedor detectado por presencia de plugin; resolucion via Bukkit + superusuario admin + concesiones nativas persistentes solo sin proveedor. Comandos `/bed permisos`. Nodos setup/arena/test/bypass/stats/top/reload en plugin.yml. E2E `tools/qa/run_permissions_test.py` con proveedor dinamico. Pendiente: LuckPerms real, BossBar contextual de lobby/prelobby y scoreboard de lobby; ver docs/OVERHAUL-V03.md Fase 9.

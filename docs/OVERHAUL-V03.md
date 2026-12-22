@@ -178,3 +178,27 @@ reconexión CLASSIC.
 ### Limitaciones reales
 - Cliente grafico humano: no disponible en este entorno (sin launcher configurado); la UX de menus se valida a nivel de protocolo (apertura, slots, clicks, navegacion).
 - LuckPerms no esta instalado; la prueba dinamica usa el attachment de permisos del probe QA como sustituto equivalente.
+
+## Fase 9 - Permisos hibridos (COMPLETADA y verificada)
+
+### Que se hizo
+- `PermissionService`: deteccion de proveedor (LuckPerms/PEX/GroupManager/zPermissions/UltraPermissions/Vault o nativo),
+  resolucion efectiva via Bukkit, superusuario `admin`, concesiones nativas persistentes solo sin proveedor.
+- Nodos nuevos en `plugin.yml`: setup, arena, test, bypass, stats, top, reload.
+- Comandos `/bed permisos [info|proveedor|diagnostico|grant|revoke]` y autocompletado.
+- Studio usa `setup`; TEST usa `test`; panel admin usa `admin`; ingresar a una arena TEST exige `test`.
+
+### Verificado
+- Build 1.21.4 + 1.8.8: 11 suites PASS; `COMPILE PASS; jar integrity PASS`.
+- E2E de permisos (Purpur 1.21.4, proveedor dinamico de prueba): sin admin rechazado en menu y comando;
+  concesion/revocacion dinamica; `/bed permisos info` reporta `EMY-BED nativo`; grant nativo de `test`
+  permite iniciar TEST sin admin; revoke nativo vuelve a `Sin permiso` (`QA_PASS_PERMISSIONS_RUN`).
+
+### Limitacion real
+- LuckPerms no esta instalado en el laboratorio: integracion efectiva probada via API Bukkit con un
+  proveedor dinamico equivalente, no contra LuckPerms real.
+
+### Pendiente exacto de las fases 2-4 del handoff
+- BossBar contextual de lobby/prelobby/espectador y eventos por modalidad (existe estado/prioridades/TTL y clases por modo).
+- Scoreboard de lobby/prelobby para jugadores fuera de arena y finalizacion con transicion al lobby.
+- Validacion visual con cliente grafico 1.21.4.

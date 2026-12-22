@@ -38,3 +38,31 @@ Notas verificadas:
 - Revocacion: ambos vuelven a `Sin permiso`.
 - Consola: puede iniciar/finalizar TEST sin restriccion de jugador.
 - LuckPerms no esta instalado en el laboratorio; no se valido contra el. La comprobacion usa `hasPermission` de Bukkit, que cualquier proveedor externo alimenta.
+
+## Arquitectura hibrida implementada (PermissionService)
+
+- **Deteccion**: por presencia de plugin en Bukkit: `LuckPerms`, `PermissionsEx`, `GroupManager`,
+  `zPermissions`, `UltraPermissions` o `Vault`; si ninguno esta activo: `EMY-BED nativo`.
+- **Resolucion efectiva** (`PermissionService.has`):
+  1. `Player#hasPermission(nodo)`: cubre LuckPerms u otro proveedor Bukkit, operadores y defaults de `plugin.yml`.
+  2. Nodo `recodex.bedwars.admin` como superusuario de gestion documentado.
+  3. Solo si **no hay proveedor externo**: concesiones nativas persistentes.
+- **No duplicacion**: con proveedor externo activo, `grant`/`revoke` nativos se rechazan con
+  `Proveedor externo activo (<nombre>): gestiona permisos alli`.
+- **Nodos**: `play` (todos), `admin`/`setup`/`arena`/`test`/`bypass`/`reload` (op), `stats`/`top` (todos).
+  `stats`/`top` no conceden privilegios administrativos.
+- **Persistencia nativa**: `plugins/RECODEX_BedWars/native-permissions.properties`
+  (Properties, escritura atomica, entradas invalidas ignoradas).
+- **Comandos**: `/bed permisos [info|proveedor|diagnostico|grant|revoke <jugador> <permiso>]`.
+- **Limitacion**: LuckPerms no esta instalado en el laboratorio; su integracion efectiva es la API
+  estandar de Bukkit (cualquier proveedor que la implemente), validada con un proveedor dinamico
+  de prueba (PermissionAttachment), no con LuckPerms real.
+
+## Matriz ampliada
+
+| Comando | Jugador autorizado | Administrador | Consola | Resultado / rechazo |
+| --- | --- | --- | --- | --- |
+| `/bed permisos info` | No | Si (`admin`) | Si | Proveedor, nodos y concesiones nativas. Sin permiso: `Sin permiso`. |
+| `/bed permisos proveedor` | No | Si | Si | `Proveedor activo: <nombre>`. |
+| `/bed permisos diagnostico` | No | Si | Si | Lista de nodos efectivos del emisor. |
+| `/bed permisos grant/revoke` | No | Si | No | Solo sin proveedor externo; requiere jugador conectado y nodo conocido. |
