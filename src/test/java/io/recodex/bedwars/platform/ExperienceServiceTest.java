@@ -180,6 +180,14 @@ public final class ExperienceServiceTest {
         check(fractureLines.stream().anyMatch(l -> l.contains("Inicial")), "V4 FRACTURE localized phase name");
         check(spectator.stream().anyMatch(l -> l.contains("/bed salir")), "V5 spectator return hint");
         check(finished.stream().anyMatch(l -> l.contains("/bed salir")), "V5 finished return hint");
+
+        // 11. Lobby scoreboard polish & title rotation
+        List<String> lobbyLines = ExperienceService.lobbySidebar(3, 1, 1, 1);
+        check(lobbyLines.size() <= SidebarRenderer.MAX_LINES, "lobby sidebar fits row limit");
+        check(lobbyLines.stream().anyMatch(l -> l.contains("CLASSIC") && l.contains("1")), "lobby CLASSIC count");
+        check(lobbyLines.stream().anyMatch(l -> l.contains("Arenas") && l.contains("3")), "lobby total arenas");
+        check(!ExperienceService.lobbyTitle(0).equals(ExperienceService.lobbyTitle(1)), "lobby title animates");
+        check(ExperienceService.lobbyTitle(0).equals(ExperienceService.lobbyTitle(4)), "lobby title loops");
         System.out.println("PASS ExperienceServiceTest " + assertions + " assertions");
     }
 }

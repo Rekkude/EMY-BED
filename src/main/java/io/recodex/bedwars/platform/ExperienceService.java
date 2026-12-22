@@ -310,16 +310,34 @@ public final class ExperienceService {
         }
     }
 
+    private static final String[] LOBBY_TITLES = {
+        "\u00a7b\u00a7lEMY \u00a7f\u00a7lBEDWARS",
+        "\u00a73\u00a7lEMY \u00a7b\u00a7lBEDWARS",
+        "\u00a7f\u00a7lEMY \u00a7b\u00a7lBEDWARS",
+        "\u00a7b\u00a7lEMY \u00a73\u00a7lBEDWARS"
+    };
+
+    /** Subtle zero-allocation title animation frame driven by the shared 1s scheduler. */
+    public static String lobbyTitle(long tick) {
+        int idx = (int) (Math.abs(tick) % LOBBY_TITLES.length);
+        return LOBBY_TITLES[idx];
+    }
+
     /** Lobby identity sidebar built only from real counts (no invented stats). */
     public static List<String> lobbySidebar(int online, int classic, int blitz, int fracture) {
+        int total = classic + blitz + fracture;
         List<String> lines = new ArrayList<>();
-        lines.add("\u00a78> \u00a77Jugadores: \u00a7f" + online);
-        lines.add("\u00a78> \u00a77Arenas: \u00a7a" + classic + " \u00a7b" + blitz + " \u00a7d" + fracture);
-        lines.add("\u00a78> \u00a77Comandos:");
-        lines.add("\u00a78  \u00a7f/bed \u00a77menu");
-        lines.add("\u00a78  \u00a7f/bed jugar <arena>");
-        lines.add("\u00a78  \u00a7f/bed tienda");
-        lines.add("\u00a78EMY NETWORK");
+        lines.add("\u00a78\u00a7m----------------");
+        lines.add("\u00a77Estado: \u00a7aLOBBY");
+        lines.add("\u00a77Jugadores: \u00a7f" + online);
+        lines.add("\u00a78\u25aa \u00a77Arenas: \u00a7f" + total);
+        lines.add("  \u00a7a\u25cf \u00a77CLASSIC: \u00a7f" + classic);
+        lines.add("  \u00a7e\u25cf \u00a77BLITZ: \u00a7f" + blitz);
+        lines.add("  \u00a7d\u25cf \u00a77FRACTURE: \u00a7f" + fracture);
+        lines.add("\u00a78\u00a7m---------------- ");
+        lines.add("\u00a7f/bed \u00a77menu principal");
+        lines.add("\u00a7f/bed jugar \u00a77<arena>");
+        lines.add("\u00a7bEMY NETWORK");
         return lines;
     }
 

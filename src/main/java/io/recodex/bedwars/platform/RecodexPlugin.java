@@ -1820,6 +1820,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         }
         void updateLobby(Player p,io.recodex.bedwars.platform.hud.HudDirector director,List<String> desired,String barLabel,double barFraction){
             render(director,desired);
+            String title=ExperienceService.lobbyTitle(System.currentTimeMillis()/1000L);if(!title.equals(obj.getDisplayName()))obj.setDisplayName(title);
             if(!barLabel.equals(lobbyBarLabel)||Math.abs(barFraction-lobbyBarFraction)>1e-6){
                 CarrierFeedback.update(p,barLabel,barFraction);lobbyBarLabel=barLabel;lobbyBarFraction=barFraction;
             }
