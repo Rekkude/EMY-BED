@@ -267,6 +267,21 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private void studio(CommandSender s,String[] args)throws Exception{
         if(args.length<2){msg(s,"Studio: fracture <id> | classic/quick/create/import <id> <2-8 equipos>, edit/exit/wizard/tour/validate/publish/unpublish <id>, mark <id> <spawn|anchor|generator|diamonds|relay> [equipo], options <id> <modo> <capacidad> <radio> <suelo>, start <id>");return;}
         String op=args[1].toLowerCase(Locale.ROOT);
+        if(op.equals("bootstrap")){
+            String[] names={"demo_classic","demo_blitz","demo_fracture"};
+            int created=0,skipped=0;
+            for(String name:names){
+                if(arenas.containsKey(name)){skipped++;continue;}
+                if(name.equals("demo_classic"))studio(s,new String[]{"studio","classic",name,"2"});
+                else if(name.equals("demo_blitz"))studio(s,new String[]{"studio","quick",name,"2"});
+                else studio(s,new String[]{"studio","fracture",name});
+                Arena createdArena=arenas.get(name);
+                if(createdArena!=null&&name.equals("demo_blitz")&&createdArena.mode!=Match.Mode.BLITZ){createdArena.mode=Match.Mode.BLITZ;createdArena.resetMatch();createdArena.save();}
+                created++;
+            }
+            msg(s,"Bootstrap completado: "+created+" creadas, "+skipped+" ya existian.");
+            return;
+        }
         if(args.length<3)throw new IllegalArgumentException("Indica ID");
         String id=args[2].toLowerCase(Locale.ROOT);
         if(op.equals("create")||op.equals("quick")||op.equals("import")||op.equals("fracture")||op.equals("classic")){
@@ -1206,7 +1221,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     @EventHandler(ignoreCancelled=true) public void blockSpread(BlockSpreadEvent e){Arena a=worlds.get(e.getBlock().getWorld());if(a!=null&&a.published)e.setCancelled(true);}
     @EventHandler public void redstone(BlockRedstoneEvent e){Arena a=worlds.get(e.getBlock().getWorld());if(a!=null&&a.published)e.setNewCurrent(e.getOldCurrent());}
     @EventHandler(ignoreCancelled=true) public void food(FoodLevelChangeEvent e){if(e.getEntity() instanceof Player&&arena((Player)e.getEntity())!=null)e.setCancelled(true);}
-    @EventHandler(ignoreCancelled=true) public void drop(PlayerDropItemEvent e){if(arena(e.getPlayer())!=null)e.setCancelled(true);}
+    @EventHandler(ignoreCancelled=true) public void drop(PlayerDropItemEvent e){if(arena(e.getPlayer())!=null||isLobbyItem(e.getItemDrop().getItemStack()))e.setCancelled(true);}
     @EventHandler(ignoreCancelled=true) public void pickup(PlayerPickupItemEvent e){
         Arena a=worlds.get(e.getPlayer().getWorld());if(a==null)return;
         if(a.economy==null){if(arena(e.getPlayer())!=null)e.setCancelled(true);return;}
@@ -1221,7 +1236,19 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(a!=null&&a.economy!=null&&a.economy.owns(e.getItem()))e.setCancelled(true);
     }
     @EventHandler public void interact(PlayerInteractEvent e){
-        Player p=e.getPlayer();Arena a=worlds.get(p.getWorld());if(a==null||editor(p,a))return;
+        Player p=e.getPlayer();Arena a=worlds.get(p.getWorld());
+        if(a==null&&(e.getAction()==Action.RIGHT_CLICK_AIR||e.getAction()==Action.RIGHT_CLICK_BLOCK)){
+            ItemStack hand=p.getItemInHand();
+            if(isLobbyItem(hand)){
+                e.setCancelled(true);
+                String name=hand.getItemMeta().getDisplayName();
+                if(name.contains("Jugar"))openMenu(p,Menu.Kind.MODES,null);
+                else if(name.contains("Arenas"))openMenu(p,Menu.Kind.ARENAS,null);
+                else if(name.contains("Preferencias"))openMenu(p,Menu.Kind.PREFS,null);
+                return;
+            }
+        }
+        if(a==null||editor(p,a))return;
         if(e.getAction()==Action.PHYSICAL){e.setCancelled(true);return;}
         if(e.isCancelled()&&e.getAction()!=Action.RIGHT_CLICK_AIR)return;
         if(live(p,a)&&a.match.fracture()!=null){
@@ -1346,7 +1373,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 msg(p,"Partida recuperada");return;
             }
             leave(p);
-        }else recover(p);
+        }else{recover(p);if(!worlds.containsKey(p.getWorld()))giveLobbyHotbar(p);}
         if(!sessions.pending(p)&&worlds.containsKey(p.getWorld())&&!editor(p,worlds.get(p.getWorld())))teleport(p,Bukkit.getWorlds().get(0).getSpawnLocation());
         if(arena(p)==null&&!worlds.containsKey(p.getWorld()))updateLobbyHud(p);
     }
@@ -1535,6 +1562,14 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             this.icon=icon;this.label=label;this.amount=amount;this.credits=credits;this.price=price;
         }
         ItemStack stack(){return icon==Material.BLAZE_ROD?phaseItem():new ItemStack(icon,amount);}
+    }
+    private static boolean isLobbyItem(ItemStack i){return i!=null&&i.hasItemMeta()&&i.getItemMeta().hasDisplayName()&&i.getItemMeta().getDisplayName().startsWith(ChatColor.AQUA+"EMY | ");}
+    private static void giveLobbyHotbar(Player p){
+        if(p==null)return;
+        PlayerInventory inv=p.getInventory();
+        inv.setItem(0,item(Material.COMPASS,"EMY | Jugar","Clic derecho: elegir modalidad"));
+        inv.setItem(4,item(Material.EMERALD,"EMY | Arenas","Clic derecho: ver arenas"));
+        inv.setItem(8,item(Material.REDSTONE,"EMY | Preferencias","Clic derecho: HUD y sonido"));
     }
     private static ItemStack item(Material m,String name,String... lore){ItemStack i=new ItemStack(m);ItemMeta meta=i.getItemMeta();meta.setDisplayName(ChatColor.AQUA+name);List<String> lines=new ArrayList<>();for(String entry:lore)for(String line:entry.split("\n"))lines.add(ChatColor.GRAY+line);meta.setLore(lines);try{meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);}catch(Throwable ignored){}i.setItemMeta(meta);return i;}
     private Offer defaultOffer(Player player,Arena a,ShopProfile.Product product){
