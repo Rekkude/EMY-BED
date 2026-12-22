@@ -48,6 +48,7 @@ public final class Match {
     private Flux flux = Flux.CALM;
     private int seconds, countdown, winner = -1;
     private boolean anchorsExpired;
+    private boolean test;
     private static final int RESCUE_TICKS=60;
     private static final int DOWNED_TICKS=300;
     public Match(int teams, int capacity, Mode mode, long seed) {
@@ -103,6 +104,16 @@ public final class Match {
         for(Member p:members.values()){if(!teams[p.team].anchor&&fracture!=null)fracture.activate(p.team);teams[p.team].anchor=true;p.credits=12;roster.put(p.id,p);}
         state=State.LIVE; seconds=0; return true;
     }
+    /** QA/dev start: bypasses the two-player minimum but never creates fake members. */
+    public boolean startTest(){
+        if(state==State.LIVE || state==State.FINISHED || members.isEmpty()) return false;
+        test = true;
+        for(Member p:members.values()){if(!teams[p.team].anchor&&fracture!=null)fracture.activate(p.team);p.credits=12;roster.put(p.id,p);}
+        // Empty teams keep an interactive nexus/bed so admins can exercise every marker.
+        for(Team t:teams) t.anchor=true;
+        state=State.LIVE; seconds=0; return true;
+    }
+    public boolean test(){return test;}
     public void leave(UUID id){
         removeMember(id);
         if(state==State.LIVE)evaluate();

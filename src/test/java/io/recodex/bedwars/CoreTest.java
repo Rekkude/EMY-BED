@@ -181,6 +181,13 @@ public final class CoreTest {
         check(cap.member(id(1)).credits()<=500&&cap.team(0).resonance()<=20,"caps");check(!cap.evolve(id(2),Match.Path.FORGE),"enemy resonance unavailable");
         for(int cycle=0;cycle<1000;cycle++){Match m=two(Match.Mode.EVOLUTION,cycle);m.start();m.destroy(id(1),1);m.defeat(id(2),id(1));if(m.winner()!=0||m.state()!=Match.State.FINISHED)throw new AssertionError("lifecycle "+cycle);}
         check(true,"1000 lifecycles");
+        Match solo=new Match(2,2,Match.Mode.CLASSIC,9);solo.join(id(1));
+        check(!solo.start()&&solo.state()==Match.State.WAITING,"normal start still needs two players");
+        check(!solo.test(),"normal match is not TEST");
+        check(solo.startTest()&&solo.state()==Match.State.LIVE&&solo.test(),"TEST start allows one player");
+        check(solo.team(0).anchor()&&solo.team(1).anchor(),"TEST keeps every nexus interactive");
+        check(!solo.startTest(),"TEST cannot restart a live match");
+        check(!new Match(2,2,Match.Mode.CLASSIC,9).startTest(),"TEST start needs a member");
         System.out.println("PASS "+tests+" assertions; 1000 match lifecycles");
         // Isolated core: 8 arenas x 32 members; 20,000 simulated seconds.
         Match[] matches=new Match[8];List<Set<UUID>> occupants=new ArrayList<>();

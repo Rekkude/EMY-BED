@@ -32,3 +32,7 @@ Principio: desarrollar sistemas originales, conservar el combate por islas y evi
 ## Corte jugable v0.3 CLASSIC
 
 El [PR #13](https://github.com/Rekkude/EMY-BED/pull/13) entrega un candidato con camas, economía física y defensa híbrida, con [evidencia de laboratorio](QA-V03-CLASSIC.md). Para cerrar v0.3 siguen abiertos el endurecimiento de reconexión y recuperación ([#1](https://github.com/Rekkude/EMY-BED/issues/1)), el flujo completo de plantillas de Arena Studio ([#5](https://github.com/Rekkude/EMY-BED/issues/5)) y la validación humana y de carga. Las fases posteriores siguen fuera de este corte.
+
+## UX y Test Mode v0.3
+
+Completado en la rama de desarrollo: menus GUI, modo TEST para QA con pocos jugadores y preferencias por jugador. Pendiente: validacion con cliente grafico humano, persistencia de preferencias entre reinicios y tabla sistematica de permisos por comando.

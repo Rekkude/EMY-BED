@@ -1,0 +1,381 @@
+Starting org.bukkit.craftbukkit.Main
+[15:23:10 INFO]: [bootstrap] Running Java 21 (OpenJDK 64-Bit Server VM 21.0.13.1+2-LTS; Eclipse Adoptium Temurin-21.0.13.1+2) on Windows 11 10.0 (amd64)
+[15:23:10 INFO]: [bootstrap] Loading Purpur 1.21.4-2416-HEAD@51aafbc (2025-04-12T23:37:33Z) for Minecraft 1.21.4
+[15:23:11 INFO]: [PluginInitializerManager] Initializing plugins...
+[15:23:11 INFO]: [PluginInitializerManager] Initialized 2 plugins
+[15:23:11 INFO]: [PluginInitializerManager] Bukkit plugins (2):
+ - RECODEX_BedWars (0.3.0-preview-dev), RECODEX_QA_Local (0.1)
+[15:23:15 INFO]: Environment: Environment[sessionHost=https://sessionserver.mojang.com, servicesHost=https://api.minecraftservices.com, name=PROD]
+[15:23:16 INFO]: Loaded 1370 recipes
+[15:23:16 INFO]: Loaded 1481 advancements
+[15:23:16 INFO]: [MCTypeRegistry] Initialising converters for DataConverter...
+[15:23:16 INFO]: [MCTypeRegistry] Finished initialising converters for DataConverter in 189.6ms
+[15:23:16 INFO]: Starting minecraft server version 1.21.4
+[15:23:16 INFO]: Loading properties
+[15:23:16 INFO]: This server is running Purpur version 1.21.4-2416-HEAD@51aafbc (2025-04-12T23:37:33Z) (Implementing API version 1.21.4-R0.1-SNAPSHOT)
+[15:23:16 INFO]: [spark] This server bundles the spark profiler. For more information please visit https://docs.papermc.io/paper/profiling
+[15:23:16 INFO]: Server Ping Player Sample Count: 12
+[15:23:16 INFO]: Using 4 threads for Netty based IO
+[15:23:17 INFO]: [MoonriseCommon] Paper is using 3 worker threads, 1 I/O threads
+[15:23:17 INFO]: [ChunkTaskScheduler] Chunk system is using population gen parallelism: true
+> 
+  
+[15:23:17 INFO]: Default game type: SURVIVAL
+> 
+  
+[15:23:17 INFO]: Generating keypair
+> 
+  
+[15:23:17 INFO]: Starting Minecraft server on 127.0.0.1:25579
+> 
+  
+[15:23:17 INFO]: Using default channel type
+> 
+  
+[15:23:17 INFO]: Paper: Using Java compression from Velocity.
+> 
+  
+[15:23:17 INFO]: Paper: Using Java cipher from Velocity.
+> 
+  
+[15:23:18 INFO]: [RECODEX_BedWars] Loading server plugin RECODEX_BedWars v0.3.0-preview-dev
+> 
+  
+[15:23:18 INFO]: [RECODEX_QA_Local] Loading server plugin RECODEX_QA_Local v0.1
+> 
+  
+[15:23:18 INFO]: Server permissions file permissions.yml is empty, ignoring it
+> 
+  
+[33;1m[15:23:18 WARN]: **** SERVER IS RUNNING IN OFFLINE/INSECURE MODE!
+[m> 
+  
+[33;1m[15:23:18 WARN]: The server will make no attempt to authenticate usernames. Beware.
+[m> 
+  
+[33;1m[15:23:18 WARN]: While this makes the game possible to play without internet access, it also opens up the ability for hackers to connect with any username they choose.
+[m> 
+  
+[33;1m[15:23:18 WARN]: To change this, set "online-mode" to "true" in the server.properties file.
+[m> 
+  
+[15:23:18 INFO]: Preparing level "world"
+> 
+  
+[15:23:18 INFO]: Preparing start region for dimension minecraft:overworld
+> 
+  
+[15:23:18 INFO]: Preparing spawn area: 0%
+> 
+  
+[15:23:19 INFO]: Preparing spawn area: 2%
+> 
+  
+[15:23:19 INFO]: Time elapsed: 643 ms
+> 
+  
+[15:23:19 INFO]: Preparing start region for dimension minecraft:the_end
+> 
+  
+[15:23:19 INFO]: Preparing spawn area: 0%
+> 
+  
+[15:23:19 INFO]: Time elapsed: 135 ms
+> 
+  
+[15:23:19 INFO]: [RECODEX_BedWars] Enabling RECODEX_BedWars v0.3.0-preview-dev
+> 
+  
+[15:23:19 INFO]: Preparing start region for dimension minecraft:rx_breathqa
+> 
+  
+[15:23:19 INFO]: Time elapsed: 3 ms
+> 
+  
+[15:23:19 INFO]: Preparing start region for dimension minecraft:rx_endgame2
+> 
+  
+[15:23:19 INFO]: Time elapsed: 2 ms
+> 
+  
+[15:23:19 INFO]: Preparing start region for dimension minecraft:rx_recovery
+> 
+  
+[15:23:19 INFO]: Time elapsed: 2 ms
+> 
+  
+[15:23:20 INFO]: [RECODEX_BedWars] EMY-BED 0.3.0-preview-dev; 3 arenas. API base 1.8.8; compatibilidad runtime no certificada.
+> 
+  
+[15:23:20 INFO]: [RECODEX_QA_Local] Enabling RECODEX_QA_Local v0.1
+> 
+  
+[15:23:20 INFO]: [spark] Starting background profiler...
+> 
+  
+[15:23:20 INFO]: [spark] The async-profiler engine is not supported for your os/arch (windows11/amd64), so the built-in Java engine will be used instead.
+> 
+  
+[15:23:20 INFO]: Done preparing level "world" (2.049s)
+> 
+  
+[15:23:20 INFO]: Running delayed init tasks
+> 
+  
+[15:23:20 INFO]: Done (10.455s)! For help, type "help"
+> 
+  
+[15:23:20 INFO]: UUID of player MenuQA_A is c56e45b7-15b2-3028-b321-ef7891e72d6a
+> 
+  
+[15:23:21 INFO]: [93mMenuQA_A joined the game[0m
+> 
+  
+[15:23:21 INFO]: MenuQA_A[/127.0.0.1:61058] logged in with entity id 72 at ([world]9.5, 71.0, -2.5)
+> 
+  
+[15:23:21 INFO]: MenuQA_A issued server command: /bed
+> 
+  
+[15:23:23 INFO]: MenuQA_A issued server command: /bed jugar endgame2
+> 
+  
+[15:23:26 INFO]: MenuQA_A issued server command: /bed test iniciar endgame2
+> > 
+  
+[15:23:26 INFO]: [RECODEX_BedWars] Inicio endgame2 modo CLASSIC seed -5957690763571560251
+> 
+  
+[15:23:26 INFO]: [RECODEX_BedWars] TEST iniciado en endgame2 con 1 jugador(es)
+> 
+  
+[33;1m[15:23:26 WARN]: MenuQA_A moved too quickly! -43.0,0.0,4.0
+[m> 
+  
+[33;1m[15:23:26 WARN]: MenuQA_A moved too quickly! -43.0,0.0,4.0
+[m> 
+  
+[33;1m[15:23:26 WARN]: MenuQA_A moved too quickly! -43.0,0.0,4.0
+[m> 
+  
+[33;1m[15:23:26 WARN]: MenuQA_A moved too quickly! -43.0,0.0,4.0
+[m> > 
+  
+[15:23:26 INFO]: [RECODEX_BedWars] TEST finalizado en endgame2
+> 
+  
+[33;1m[15:23:26 WARN]: A manual (plugin-induced) save has been detected while server is configured to auto-save. This may affect performance.
+[m> 
+  
+[15:23:26 INFO]: MenuQA_A lost connection: Disconnected
+> > 
+  
+[15:23:27 INFO]: [93mMenuQA_A left the game[0m
+> 
+  
+[15:23:27 INFO]: [36m[EMY-BED] [0mbreathqa · BLITZ · WAITING · 0/4
+> 
+  
+[15:23:27 INFO]: [36m[EMY-BED] [0mendgame2 · CLASSIC · WAITING · 0/4
+> 
+  
+[15:23:27 INFO]: [36m[EMY-BED] [0mrecovery · CLASSIC · WAITING · 0/4
+> > 
+  
+[15:23:28 INFO]: [36m[EMY-BED] [0mbreathqa · BLITZ · WAITING · 0/4
+> 
+  
+[15:23:28 INFO]: [36m[EMY-BED] [0mendgame2 · CLASSIC · WAITING · 0/4
+> 
+  
+[15:23:28 INFO]: [36m[EMY-BED] [0mrecovery · CLASSIC · WAITING · 0/4
+> > 
+  
+[15:23:29 INFO]: [36m[EMY-BED] [0mbreathqa · BLITZ · WAITING · 0/4
+> 
+  
+[15:23:29 INFO]: [36m[EMY-BED] [0mendgame2 · CLASSIC · WAITING · 0/4
+> 
+  
+[15:23:29 INFO]: [36m[EMY-BED] [0mrecovery · CLASSIC · WAITING · 0/4
+> > 
+  
+[15:23:30 INFO]: [36m[EMY-BED] [0mbreathqa · BLITZ · WAITING · 0/4
+> 
+  
+[15:23:30 INFO]: [36m[EMY-BED] [0mendgame2 · CLASSIC · WAITING · 0/4
+> 
+  
+[15:23:30 INFO]: [36m[EMY-BED] [0mrecovery · CLASSIC · WAITING · 0/4
+> > 
+  
+[15:23:31 INFO]: [36m[EMY-BED] [0mbreathqa · BLITZ · WAITING · 0/4
+> 
+  
+[15:23:31 INFO]: [36m[EMY-BED] [0mendgame2 · CLASSIC · WAITING · 0/4
+> 
+  
+[15:23:31 INFO]: [36m[EMY-BED] [0mrecovery · CLASSIC · WAITING · 0/4
+> > > 
+  
+[15:23:32 INFO]: [36m[EMY-BED] [0mbreathqa · BLITZ · WAITING · 0/4
+> 
+  
+[15:23:32 INFO]: [36m[EMY-BED] [0mendgame2 · CLASSIC · WAITING · 0/4
+> 
+  
+[15:23:32 INFO]: [36m[EMY-BED] [0mrecovery · CLASSIC · WAITING · 0/4
+> 
+  
+[15:23:32 INFO]: Stopping the server
+> 
+  
+[15:23:32 INFO]: Stopping server
+> 
+  
+[15:23:32 INFO]: [RECODEX_QA_Local] Disabling RECODEX_QA_Local v0.1
+> 
+  
+[15:23:32 INFO]: [RECODEX_BedWars] Disabling RECODEX_BedWars v0.3.0-preview-dev
+> 
+  
+[15:23:32 INFO]: Saving players
+> 
+  
+[15:23:32 INFO]: Saving worlds
+> 
+  
+[15:23:32 INFO]: Saving chunks for level 'ServerLevel[world]'/minecraft:overworld
+> 
+  
+[15:23:32 INFO]: [ChunkHolderManager] Waiting 60s for chunk system to halt for world 'world'
+> 
+  
+[15:23:32 INFO]: [ChunkHolderManager] Halted chunk system for world 'world'
+> 
+  
+[15:23:32 INFO]: [ChunkHolderManager] Saving all chunkholders for world 'world'
+> 
+  
+[15:23:32 INFO]: [ChunkHolderManager] Saved 121 block chunks, 121 entity chunks, 0 poi chunks in world 'world' in 0.14s
+> 
+  
+[15:23:32 INFO]: [ChunkHolderManager] Waiting 60s for chunk I/O to halt for world 'world'
+> 
+  
+[15:23:32 INFO]: [ChunkHolderManager] Halted I/O scheduler for world 'world'
+> 
+  
+[15:23:32 INFO]: Saving chunks for level 'ServerLevel[world_the_end]'/minecraft:the_end
+> 
+  
+[15:23:32 INFO]: [ChunkHolderManager] Waiting 60s for chunk system to halt for world 'world_the_end'
+> 
+  
+[15:23:32 INFO]: [ChunkHolderManager] Halted chunk system for world 'world_the_end'
+> 
+  
+[15:23:32 INFO]: [ChunkHolderManager] Saving all chunkholders for world 'world_the_end'
+> 
+  
+[15:23:32 INFO]: [ChunkHolderManager] Saved 49 block chunks, 49 entity chunks, 0 poi chunks in world 'world_the_end' in 0.02s
+> 
+  
+[15:23:32 INFO]: [ChunkHolderManager] Waiting 60s for chunk I/O to halt for world 'world_the_end'
+> 
+  
+[15:23:32 INFO]: [ChunkHolderManager] Halted I/O scheduler for world 'world_the_end'
+> 
+  
+[15:23:32 INFO]: Saving chunks for level 'ServerLevel[rx_breathqa]'/minecraft:rx_breathqa
+> 
+  
+[15:23:32 INFO]: [ChunkHolderManager] Waiting 60s for chunk system to halt for world 'rx_breathqa'
+> 
+  
+[15:23:32 INFO]: [ChunkHolderManager] Halted chunk system for world 'rx_breathqa'
+> 
+  
+[15:23:32 INFO]: [ChunkHolderManager] Saving all chunkholders for world 'rx_breathqa'
+> 
+  
+[15:23:32 INFO]: [ChunkHolderManager] Saved 3 block chunks, 3 entity chunks, 0 poi chunks in world 'rx_breathqa' in 0.00s
+> 
+  
+[15:23:32 INFO]: [ChunkHolderManager] Waiting 60s for chunk I/O to halt for world 'rx_breathqa'
+> 
+  
+[15:23:32 INFO]: [ChunkHolderManager] Halted I/O scheduler for world 'rx_breathqa'
+> 
+  
+[15:23:32 INFO]: Saving chunks for level 'ServerLevel[rx_endgame2]'/minecraft:rx_endgame2
+> 
+  
+[15:23:32 INFO]: [ChunkHolderManager] Waiting 60s for chunk system to halt for world 'rx_endgame2'
+> 
+  
+[15:23:32 INFO]: [ChunkHolderManager] Halted chunk system for world 'rx_endgame2'
+> 
+  
+[15:23:32 INFO]: [ChunkHolderManager] Saving all chunkholders for world 'rx_endgame2'
+> 
+  
+[15:23:32 INFO]: [ChunkHolderManager] Saved 0 block chunks, 0 entity chunks, 0 poi chunks in world 'rx_endgame2' in 0.00s
+> 
+  
+[15:23:32 INFO]: [ChunkHolderManager] Waiting 60s for chunk I/O to halt for world 'rx_endgame2'
+> 
+  
+[15:23:32 INFO]: [ChunkHolderManager] Halted I/O scheduler for world 'rx_endgame2'
+> 
+  
+[15:23:32 INFO]: Saving chunks for level 'ServerLevel[rx_recovery]'/minecraft:rx_recovery
+> 
+  
+[15:23:32 INFO]: [ChunkHolderManager] Waiting 60s for chunk system to halt for world 'rx_recovery'
+> 
+  
+[15:23:32 INFO]: [ChunkHolderManager] Halted chunk system for world 'rx_recovery'
+> 
+  
+[15:23:32 INFO]: [ChunkHolderManager] Saving all chunkholders for world 'rx_recovery'
+> 
+  
+[15:23:32 INFO]: [ChunkHolderManager] Saved 5 block chunks, 5 entity chunks, 0 poi chunks in world 'rx_recovery' in 0.01s
+> 
+  
+[15:23:32 INFO]: [ChunkHolderManager] Waiting 60s for chunk I/O to halt for world 'rx_recovery'
+> 
+  
+[15:23:32 INFO]: [ChunkHolderManager] Halted I/O scheduler for world 'rx_recovery'
+> 
+  
+[15:23:32 INFO]: ThreadedAnvilChunkStorage (world): All chunks are saved
+> 
+  
+[15:23:32 INFO]: ThreadedAnvilChunkStorage (DIM1): All chunks are saved
+> 
+  
+[15:23:32 INFO]: ThreadedAnvilChunkStorage (rx_breathqa): All chunks are saved
+> 
+  
+[15:23:32 INFO]: ThreadedAnvilChunkStorage (rx_endgame2): All chunks are saved
+> 
+  
+[15:23:32 INFO]: ThreadedAnvilChunkStorage (rx_recovery): All chunks are saved
+> 
+  
+[15:23:32 INFO]: ThreadedAnvilChunkStorage: All dimensions are saved
+> 
+  
+[15:23:32 INFO]: Waiting for I/O tasks to complete...
+> 
+  
+[15:23:32 INFO]: All I/O tasks to complete
+> 
+  
+[15:23:32 INFO]: [MoonriseCommon] Awaiting termination of worker pool for up to 60s...
+> 
+  
+[15:23:32 INFO]: [MoonriseCommon] Awaiting termination of I/O pool for up to 60s...
+> 

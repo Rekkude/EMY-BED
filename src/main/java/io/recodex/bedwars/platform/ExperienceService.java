@@ -99,7 +99,7 @@ public final class ExperienceService {
      */
     public static List<String> sidebar(Match match, Match.Member viewer, int teams, String arenaId, String generatorLine) {
         List<String> lines = new ArrayList<>();
-        lines.add("\u00a78> \u00a77" + modeName(match.mode()) + " \u00a78| \u00a77" + arenaId);
+        lines.add("\u00a78> \u00a77" + modeName(match.mode()) + " \u00a78| \u00a77" + arenaId + (match.test() ? " \u00a7cTEST" : ""));
         Match.State state = match.state();
         if (state == Match.State.WAITING) {
             lines.add(row("Estado", "Esperando"));

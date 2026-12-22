@@ -99,3 +99,7 @@ Codex retomó Issue #1 y amplió Issue #5 desde el PR #13 en borrador. Los corte
 ## Overhaul v0.3 (HUD) - continuidad
 
 Fases 1-4 completadas: sidebar unificado por modo, BossBar centralizada en el arbiter (TTL, prioridades, deduplicacion), generadores con resumen privado y particulas reflectivas con cap, cola de notificaciones ActionBar con prioridad/TTL/deduplicacion y ayuda/autocompletado/sonido de fase. Ver [OVERHAUL-V03.md](OVERHAUL-V03.md) para el informe, lo verificado, lo no verificado (refresco del BossBar en cliente grafico) y pendientes exactos. Evidencia E2E en docs/evidence/overhaul-2026-12-22/.
+
+## Fase 6 UX y Test Mode
+
+Menus GUI en RecodexPlugin (Menu/Menu.Kind), modo TEST en Match.startTest con `/bed test iniciar|fin <arena>` y panel `/bed admin`, preferencias por jugador en memoria. E2E en tools/qa/run_menu_demo.py (lab 25579). Pendientes: cliente grafico humano, persistencia de preferencias y prueba de dos arenas TEST simultaneas.

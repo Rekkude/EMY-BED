@@ -33,3 +33,10 @@ El PR #13 agrega camas fisicas, economia por objetos, HUD/BossBar/sonidos y un r
 ### Corte de estabilidad y Studio
 
 Sobre c6db753 se añadió la reconexión limitada de CLASSIC y se verificaron restauración y journal tras cierre forzado. Studio ya conecta una paleta decorativa con menú, vista previa, aplicación y deshacer. El formato y el alcance de los ensayos se registran en [QA CLASSIC](QA-V03-CLASSIC.md). El PR #13 permanece en borrador. La revisión humana y los ensayos de interrupción adicionales siguen pendientes.
+
+## Fase 6 UX y Test Mode (v0.3)
+
+- Menus GUI: principal (Jugar, Arenas, Preferencias, Ayuda), modalidad (CLASSIC/BLITZ/FRACTURE), lista de arenas con estado, panel de administracion y preferencias por jugador (HUD y sonido).
+- Modo TEST administrativo (`/bed test iniciar|fin <arena>` y boton del panel): inicia con 1 jugador o grupos pequenos, marca la partida como TEST, no registra estadisticas y restaura arena e inventarios al finalizar.
+- Comandos simplificados (`/bed` abre menu, `/bed arenas`, `/bed menu`, `/bed admin`) conservando alias anteriores y autocompletado contextual.
+- Verificado en Purpur 1.21.4 con E2E de menus y TEST de un jugador; compila para 1.21.4 y 1.8.8. Detalles en OVERHAUL-V03.md.

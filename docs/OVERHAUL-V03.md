@@ -123,3 +123,28 @@ cd build/client-qa; $env:EMY_HOST_PORT=25565; $env:EMY_QA_SUFFIX='<n>'; node hud
 ```
 Evitar repetir nombres de bots: usa un sufijo nuevo o espera 35 s a que expire la ventana de
 reconexión CLASSIC.
+
+## Fase 6 - UX, menus, comandos y Test Mode (COMPLETADA y verificada)
+
+### Que se hizo
+- Menus GUI con `Menu`/`Menu.Kind`: principal (Jugar, Arenas, Preferencias, Ayuda), modalidades, arenas con disponibilidad, panel admin y preferencias.
+- Navegacion consistente: volver, cerrar, actualizar; cada boton valida estado antes de actuar (arena ocupada, permiso, partida TEST).
+- Preferencias por jugador (en memoria): perfil visual FULL/REDUCED/COMPETITIVE y sonido NORMAL/REDUCED/MUTED aplicados al HUD y a `SoundDirector`.
+- Comandos: `/bed` abre menu (consola mantiene ayuda), `/bed arenas`, `/bed menu`, `/bed admin`, `/bed test iniciar|fin <arena>`; alias previos conservados.
+- Test Mode: `Match.startTest()` exige 1+ miembros reales, sin jugadores ficticios, activa todos los nexos para poder probar cada marcador, marca `TEST` en sidebar, omite `results.tsv` y rechaza ingresos de no administradores. `finishTest` usa el abort/restauracion existente.
+- Autocompletado contextual para `jugar <arena>`, `defensa [menu]`, `poder [1-3]` y `test <iniciar|fin> <arena>`.
+
+### Archivos
+- `core/Match.java`, `platform/RecodexPlugin.java`, `platform/ExperienceService.java`
+- `src/test/java/io/recodex/bedwars/CoreTest.java`
+- `tools/qa/menu_demo.cjs`, `tools/qa/run_menu_demo.py`
+- Evidencia: `docs/evidence/overhaul-2026-12-22/menu-demo-2-{server,client}.log`
+
+### Verificado
+- Build 1.21.4 + 1.8.8: 11 suites PASS (Core 139 con TEST, HUD 40, Experience 74), `COMPILE PASS; jar integrity PASS`.
+- E2E Purpur 1.21.4: navegacion completa de menus, preferencia ciclada y cierre; con 1 jugador la partida normal NO inicia; `/bed test iniciar` de jugador sin permiso rechazado; consola inicia TEST con 1 jugador (kit entregado); `bed test fin` restaura inventario y la arena vuelve a WAITING (`QA_PASS_MENU_DEMO_RUN`).
+
+### Pendiente exacto
+- Cliente grafico humano 1.21.4 (no certificado).
+- Persistencia de preferencias entre reinicios.
+- Dos arenas TEST simultaneas y tabla sistematica de permisos por comando.
