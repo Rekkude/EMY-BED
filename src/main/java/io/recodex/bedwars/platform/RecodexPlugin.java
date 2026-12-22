@@ -531,7 +531,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         int online=Bukkit.getOnlinePlayers().size();
         io.recodex.bedwars.platform.hud.HudDirector director=experience.directorFor(p.getUniqueId(),io.recodex.bedwars.platform.ClassicBed.supported()?40:16);
         director.setProfile(visual(p));
-        String bar="EMY-BED | "+online+" jugadores | /bed para jugar";
+        String bar="EMY-BED | "+online+(online==1?" jugador":" jugadores")+" | /bed para jugar";
         double fraction=Math.min(1.0,(double)online/Math.max(1,getServer().getMaxPlayers()));
         hud.updateLobby(p,director,ExperienceService.lobbySidebar(online,classic,blitz,fracture,ticks),bar,fraction);
     }
@@ -724,12 +724,12 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         switch(kind){
             case MODES: title="Elegir modalidad";break;
             case ARENAS: title="Arenas"+(mode==null?"":" "+mode);break;
-            case ADMIN: title="Administracion";break;
+            case ADMIN: title="Administraci\u00f3n";break;
             case PREFS: title="Preferencias";break;
             case HELP: title="Ayuda";break;
-            default: title="Menu";break;
+            default: title="Men\u00fa";break;
         }
-        menu.inv=Bukkit.createInventory(menu,size,ChatColor.DARK_AQUA+"EMY-BED | "+title);
+        menu.inv=Bukkit.createInventory(menu,size,ChatColor.DARK_AQUA+"EMY-BED | "+title);if(size==27){ItemStack pane=item(Studio.material("GRAY_STAINED_GLASS_PANE","STAINED_GLASS_PANE")," ");for(int s=0;s<27;s++)if(s<9||s>=18||s%9==0||s%9==8)menu.inv.setItem(s,pane);}
         switch(kind){
             case MAIN:
                 menu.inv.setItem(10,item(Material.COMPASS,"Jugar","Elige modalidad y arena"));
@@ -741,9 +741,9 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                         :item(Material.BARRIER,"Cerrar",""));
                 break;
             case MODES:
-                menu.inv.setItem(10,item(Material.DIAMOND_SWORD,"CLASSIC","Camas reales, economia fisica"));
-                menu.inv.setItem(13,item(Material.BLAZE_ROD,"BLITZ","Ritmo rapido, incursiones"));
-                menu.inv.setItem(16,item(Material.SEA_LANTERN,"FRACTURE","Nucleo movil, tres fases"));
+                menu.inv.setItem(10,item(Material.DIAMOND_SWORD,"CLASSIC","Camas reales, econom\u00eda f\u00edsica"));
+                menu.inv.setItem(13,item(Material.BLAZE_ROD,"BLITZ","Ritmo r\u00e1pido, incursiones"));
+                menu.inv.setItem(16,item(Material.SEA_LANTERN,"FRACTURE","N\u00facleo m\u00f3vil, tres fases"));
                 menu.inv.setItem(22,item(Material.ARROW,"Volver","Al menu principal"));
                 break;
             case ARENAS:
@@ -758,7 +758,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                             a.match.members().size()+"/"+(a.capacity*a.spawn.length)+" jugadores",
                             "Clic: entrar"));
                 }
-                if(menu.arenaIds.isEmpty())menu.inv.setItem(22,item(Material.BARRIER,"Sin arenas publicadas","Crea una con /bed studio classic <id> <n>"));
+                if(menu.arenaIds.isEmpty())menu.inv.setItem(22,item(Material.BARRIER,"Sin arenas publicadas",permissions.has(p,PermissionService.ADMIN)?"Crea una con /bed studio classic <id> <n>":"Vuelve en unos minutos"));
                 menu.inv.setItem(45,item(Material.COMPASS,"Actualizar","Recargar la lista"));
                 menu.inv.setItem(49,item(Material.ARROW,"Volver",mode==null?"Al menu principal":"A modalidades"));
                 menu.inv.setItem(53,item(Material.BARRIER,"Cerrar",""));
@@ -1536,7 +1536,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         }
         ItemStack stack(){return icon==Material.BLAZE_ROD?phaseItem():new ItemStack(icon,amount);}
     }
-    private static ItemStack item(Material m,String name,String... lore){ItemStack i=new ItemStack(m);ItemMeta meta=i.getItemMeta();meta.setDisplayName(ChatColor.AQUA+name);List<String> lines=new ArrayList<>();for(String entry:lore)for(String line:entry.split("\n"))lines.add(ChatColor.GRAY+line);meta.setLore(lines);i.setItemMeta(meta);return i;}
+    private static ItemStack item(Material m,String name,String... lore){ItemStack i=new ItemStack(m);ItemMeta meta=i.getItemMeta();meta.setDisplayName(ChatColor.AQUA+name);List<String> lines=new ArrayList<>();for(String entry:lore)for(String line:entry.split("\n"))lines.add(ChatColor.GRAY+line);meta.setLore(lines);try{meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);}catch(Throwable ignored){}i.setItemMeta(meta);return i;}
     private Offer defaultOffer(Player player,Arena a,ShopProfile.Product product){
         switch(product){
             case PHASE: return a.mode==Match.Mode.CLASSIC?null:new Offer(Material.BLAZE_ROD,"Puente Fase",1,16,null);
