@@ -71,10 +71,19 @@ PATH solo por sesión: `C:\RECODEX\03_TOOLS\jdk21\bin`, Python en `C:\RECODEX\03
 
 Logs: `purpur_smoke.log`, `paper_smoke.log`, `purpur_bot.log`; guiones: `drive_server.py`, `run_bot_smoke.py`, `bot_smoke.cjs`.
 
+### QA completa de preview (Purpur 2416, `build/classic-recovery-lab:25579`)
+
+Probe reconstruido con `tools/qa/Probe.java` + `tools/qa/PreviewChecks.java` contra el JAR 1.21.4; `python tools/qa/run_preview.py --server-jar purpur.jar`:
+
+- `QA_PASS_PREVIEW_CATALOG_10`: compras x1, invalid config oculta ofertas, valid las recupera, rollback de inventario ante fallo inyectado.
+- `QA_PASS_PREVIEW_DEFENSE_20`: 4 orientaciones × 5 materiales (lana, madera, piedra del End, vidrio, obsidiana).
+- Menú contextual (`generic_9x9`), arco nativo con daño real (salud 13.17), limpieza, paquetes `boss_bar`, `sound_effect` y `scoreboard_score`, `QA_PREVIEW_COMPLETE`.
+- Server log: 0 líneas `Exception`/`ERROR`. Logs en `docs/evidence/reconciliation-2026-12-22/preview-purpur-*.log`.
+
 ## Límites y pendientes conocidos
 
 - **1.8.8**: solo compilación. No hay JRE 8 en el equipo para ejecutar Spigot 1.8.8.
-- **QA de preview completa** (`tools/qa/run_preview.py` / `preview.cjs`): requiere reconstruir Probe (con `PreviewChecks.java`) y actualizar el plugin en `build/classic-recovery-lab` (25579). No ejecutada en esta ronda.
-- `tools/package_preview.py` referencia `docs/PREVIEW-TEST.md` y `docs/PREVIEW-GATE.md`, ausentes en la rama; el empaquetado fallará hasta redactarlos.
-- La matriz de 22 APIs y la carga multiarena prolongada quedan para CI / sesión dedicada (RAM libre ~2.9 GB).
-- No se abrió PR ni se publicó la rama: pendiente de autorización.
+- **Cliente gráfico humano**: pendiente de inicializar el launcher Minecraft (sin `.minecraft` en el equipo).
+- **Carga multiarena prolongada**: evidencia histórica en `docs/QA-V03-CLASSIC.md`; no repetida aquí (RAM libre ~3 GB).
+- La matriz de 22 APIs se ejecuta en CI, no en local.
+- `tools/package_preview.py` verificado en esta ronda (ver abajo).
