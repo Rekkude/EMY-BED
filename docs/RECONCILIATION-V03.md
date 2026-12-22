@@ -86,4 +86,5 @@ Probe reconstruido con `tools/qa/Probe.java` + `tools/qa/PreviewChecks.java` con
 - **Cliente gráfico humano**: pendiente de inicializar el launcher Minecraft (sin `.minecraft` en el equipo).
 - **Carga multiarena prolongada**: evidencia histórica en `docs/QA-V03-CLASSIC.md`; no repetida aquí (RAM libre ~3 GB).
 - La matriz de 22 APIs se ejecuta en CI, no en local.
-- `tools/package_preview.py` verificado en esta ronda (ver abajo).
+- `tools/package_preview.py --output dist/EMY-BED-0.3.0-preview-dev-windows.zip` → OK: 13 archivos, 406.196 bytes, SHA-256 `1706b6e3f3262276b2e51cc0b78fea1bdd60218b31814b845228adc5b30759af`, commit de empaquetado `b3a5786`; incluye `QUICKSTART.md`, `evidence/GATE.md`, `evidence/QA.md`, `examples/config.yml` y los JAR 1.21.4/1.8.8. El ZIP no se versiona (`dist/` está ignorado); se reproduce con el comando anterior.
+- Los logs de `docs/evidence/` se versionan con `git add -f` porque `*.log` está en `.gitignore`.

@@ -1,0 +1,41 @@
+QA_CMD rxqa preview PreviewQA_A fund 
+QA_CMD rxqa preview PreviewQA_A fund 
+QA_CMD rxqa preview PreviewQA_A fund 
+QA_CMD rxqa preview PreviewQA_A fund 
+QA_CMD rxqa preview PreviewQA_A fund 
+QA_CMD rxqa preview PreviewQA_A fund 
+QA_CMD rxqa preview PreviewQA_A fund 
+QA_CMD rxqa preview PreviewQA_A fund 
+QA_CMD rxqa preview PreviewQA_A fund 
+QA_CMD rxqa preview PreviewQA_A fund 
+QA_CMD rxqa preview PreviewQA_A fund 
+QA_CMD rxqa preview PreviewQA_A invalid 
+QA_CMD rxqa preview PreviewQA_A valid 
+QA_CMD rxqa preview PreviewQA_A rollback 
+QA_PASS_PREVIEW_CATALOG_10
+QA_CMD rxqa preview PreviewQA_A defense WHITE_WOOL NORTH
+QA_CMD rxqa preview PreviewQA_A defense OAK_PLANKS NORTH
+QA_CMD rxqa preview PreviewQA_A defense END_STONE NORTH
+QA_CMD rxqa preview PreviewQA_A defense GLASS NORTH
+QA_CMD rxqa preview PreviewQA_A defense OBSIDIAN NORTH
+QA_CMD rxqa preview PreviewQA_A defense WHITE_WOOL SOUTH
+QA_CMD rxqa preview PreviewQA_A defense OAK_PLANKS SOUTH
+QA_CMD rxqa preview PreviewQA_A defense END_STONE SOUTH
+QA_CMD rxqa preview PreviewQA_A defense GLASS SOUTH
+QA_CMD rxqa preview PreviewQA_A defense OBSIDIAN SOUTH
+QA_CMD rxqa preview PreviewQA_A defense WHITE_WOOL EAST
+QA_CMD rxqa preview PreviewQA_A defense OAK_PLANKS EAST
+QA_CMD rxqa preview PreviewQA_A defense END_STONE EAST
+QA_CMD rxqa preview PreviewQA_A defense GLASS EAST
+QA_CMD rxqa preview PreviewQA_A defense OBSIDIAN EAST
+QA_CMD rxqa preview PreviewQA_A defense WHITE_WOOL WEST
+QA_CMD rxqa preview PreviewQA_A defense OAK_PLANKS WEST
+QA_CMD rxqa preview PreviewQA_A defense END_STONE WEST
+QA_CMD rxqa preview PreviewQA_A defense GLASS WEST
+QA_CMD rxqa preview PreviewQA_A defense OBSIDIAN WEST
+QA_PASS_PREVIEW_DEFENSE_20
+QA_CMD rxqa preview PreviewQA_A context 
+QA_CMD rxqa preview PreviewQA_A bow PreviewQA_B
+QA_PASS_PREVIEW_NATIVE_BOW health=13.167999267578125
+QA_CMD rxqa preview PreviewQA_A cleanup 
+QA_PREVIEW_COMPLETE
