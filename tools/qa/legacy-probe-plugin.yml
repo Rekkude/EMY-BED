@@ -1,0 +1,7 @@
+name: RECODEX_QA_Legacy
+main: qa.LegacyProbe
+version: '0.1'
+depend: [RECODEX_BedWars]
+commands:
+  rxqal:
+    description: Isolated console only legacy test harness

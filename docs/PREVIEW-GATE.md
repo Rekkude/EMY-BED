@@ -27,7 +27,7 @@ pendiente debe presentarse como aprobado.
 
 | Gate | Estado |
 | --- | --- |
-| Runtime real 1.8.8 (Paper 1.8.8 build 445 + Temurin JRE 8u514) | Smoke test PASS: arranque, carga del plugin/listeners, `/bed help`, `bed lista` y `stop` limpio (`docs/evidence/legacy-1.8.8-smoke/`). Partidas completas en 1.8.8 no certificadas. |
+| Runtime real 1.8.8 (Paper 1.8.8 build 445 + Temurin JRE 8u514) | Smoke test PASS (`docs/evidence/legacy-1.8.8-smoke/`) y QA funcional CLASSIC completo PASS (`docs/evidence/legacy-1.8.8-classic/`): equipos, generadores, SmartShop con creditos, reconexion, bloqueo de combate, nexo BEACON, eliminacion/victoria, restauracion y limpieza en 1.8.8. Camas reales, Smart Defense, economia fisica, titulos y BossBar no disponibles en esta API (degradacion intencional; ver README de evidencia). |
 | Cliente gráfico humano (Java 1.21.4) | Pendiente: requiere inicializar el launcher y descargar recursos. |
 | Carga multiarena prolongada (16 clientes / 8 arenas) | Evidencia histórica en `docs/QA-V03-CLASSIC.md`; no repetida en esta ronda por RAM libre (~3 GB). |
 | Mapas con estados de bloque/marcadores en plantillas Studio | No implementado. |

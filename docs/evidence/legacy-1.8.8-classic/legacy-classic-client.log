@@ -1,0 +1,120 @@
+LegQA_A LegQA_A joined the game
+LegQA_B LegQA_B joined the game
+LegQA_A LegQA_B joined the game
+LegQA_C LegQA_C joined the game
+QA_CMD clear LegQA_A
+QA_CMD clear LegQA_B
+QA_CMD clear LegQA_C
+QA_CMD give LegQA_A diamond 3
+QA_CMD give LegQA_B diamond 5
+QA_CMD give LegQA_C diamond 2
+LegQA_A LegQA_C joined the game
+LegQA_B LegQA_C joined the game
+LegQA_A [EMY-BED] Equipo 1 · Esperando jugadores
+LegQA_B [EMY-BED] Equipo 2 · Esperando jugadores
+LegQA_C [EMY-BED] Equipo 1 · Esperando jugadores
+LegQA_A [EMY-BED] Protege tu nexo, conquista el relevo y elige tu evolucion. /bed tienda
+LegQA_B [EMY-BED] Protege tu nexo, conquista el relevo y elige tu evolucion. /bed tienda
+LegQA_C [EMY-BED] Protege tu nexo, conquista el relevo y elige tu evolucion. /bed tienda
+QA_LEGACY_STARTED
+QA_CMD rxqal state LegQA_A
+LegQA_A QA_STATE_LIVE_0_12_0_true_true
+QA_LEGACY_GENERATOR credits=12 seconds=0
+QA_CMD rxqal credits LegQA_A
+LegQA_A QA_CREDITS_12
+QA_LEGACY_SHOP_WINDOW slots=90 credits=12
+LegQA_A [EMY-BED] Compra realizada: Fibra de puente x32
+QA_CMD rxqal credits LegQA_A
+LegQA_A QA_CREDITS_6
+QA_LEGACY_SHOP_BUY credits=12->6 wool=32->64
+QA_CMD rxqal credits LegQA_A
+LegQA_A QA_CREDITS_6
+LegQA_A [EMY-BED] Recursos insuficientes
+QA_LEGACY_SHOP_DENIED credits=6
+QA_CMD rxqal credits LegQA_A
+LegQA_A QA_CREDITS_6
+LegQA_A [EMY-BED] Recursos insuficientes
+QA_CMD rxqal credits LegQA_A
+LegQA_A QA_CREDITS_6
+QA_LEGACY_SHOP_BULK_DENIED credits=6
+QA_CMD rxqal credits LegQA_A
+LegQA_A QA_CREDITS_6
+QA_CMD rxqal credits LegQA_A
+LegQA_A QA_CREDITS_6
+QA_CMD rxqal credits LegQA_A
+LegQA_A QA_CREDITS_8
+QA_CMD rxqal credits LegQA_A
+LegQA_A QA_CREDITS_8
+QA_CMD rxqal credits LegQA_A
+LegQA_A QA_CREDITS_8
+QA_CMD rxqal credits LegQA_A
+LegQA_A QA_CREDITS_8
+QA_CMD rxqal credits LegQA_A
+LegQA_A QA_CREDITS_8
+QA_CMD rxqal credits LegQA_A
+LegQA_A QA_CREDITS_8
+QA_CMD rxqal credits LegQA_A
+LegQA_A QA_CREDITS_10
+QA_CMD rxqal credits LegQA_A
+LegQA_A QA_CREDITS_10
+QA_CMD rxqal credits LegQA_A
+LegQA_A QA_CREDITS_10
+QA_CMD rxqal credits LegQA_A
+LegQA_A QA_CREDITS_10
+QA_CMD rxqal credits LegQA_A
+LegQA_A QA_CREDITS_10
+QA_CMD rxqal credits LegQA_A
+LegQA_A QA_CREDITS_10
+QA_CMD rxqal credits LegQA_A
+LegQA_A QA_CREDITS_12
+QA_CMD rxqal state LegQA_A
+LegQA_A QA_STATE_LIVE_9_12_0_true_true
+LegQA_A [EMY-BED] Compra realizada: Fibra de puente x32
+QA_CMD rxqal state LegQA_A
+LegQA_A QA_STATE_LIVE_10_6_0_true_true
+QA_LEGACY_SHOP_RAPID clicks=1 woolDelta=32 credits=12->6 seconds=9->10
+LegQA_A [EMY-BED] Defensa disponible cerca de tu cama en CLASSIC.
+LegQA_A [EMY-BED] Acercate a tu cama activa en CLASSIC para abrir la defensa.
+QA_LEGACY_DEFENSE_UNAVAILABLE
+QA_CMD rxqal tp LegQA_A -40.5 121 3.5
+LegQA_A QA_TP
+QA_CMD rxqal state LegQA_A
+LegQA_A QA_STATE_LIVE_12_8_1_true_true
+QA_LEGACY_PLACED placed=1
+LegQA_C LegQA_A left the game.
+LegQA_B LegQA_A left the game.
+LegQA_A [EMY-BED] Partida recuperada
+LegQA_A LegQA_A joined the game
+LegQA_B LegQA_A joined the game
+LegQA_C LegQA_A joined the game
+QA_LEGACY_RECONNECT
+QA_CMD rxqal strike LegQA_A LegQA_C 2
+LegQA_A QA_STRIKE
+QA_LEGACY_FRIENDLY_FIRE
+QA_CMD rxqal strike LegQA_C LegQA_B 2
+LegQA_C QA_STRIKE
+LegQA_B LegQA_C left the game.
+LegQA_A LegQA_C left the game.
+LegQA_C LegQA_C joined the game
+LegQA_A LegQA_C joined the game
+LegQA_B LegQA_C joined the game
+QA_LEGACY_COMBAT_LOCK
+LegQA_A LegQA_C left the game.
+LegQA_B LegQA_C left the game.
+QA_CMD rxqal tp LegQA_A 46.5 121 -1.5
+LegQA_A QA_TP
+LegQA_B [EMY-BED] Nexo del equipo 2 destruido por LegQA_A
+LegQA_A [EMY-BED] Nexo del equipo 2 destruido por LegQA_A
+QA_CMD rxqal state LegQA_A
+LegQA_A QA_STATE_LIVE_39_18_1_true_false
+QA_LEGACY_NEXUS_DESTROYED anchor1=false
+QA_CMD rxqal strike LegQA_A LegQA_B 100
+LegQA_B [EMY-BED] Eliminado. /rx leave
+LegQA_A QA_STRIKE
+LegQA_B [EMY-BED] Victoria del equipo 1
+LegQA_A [EMY-BED] Victoria del equipo 1
+LegQA_A [EMY-BED] Inventario original recuperado
+LegQA_B [EMY-BED] Inventario original recuperado
+QA_LEGACY_TITLES []
+QA_LEGACY_VICTORY
+QA_PASS_LEGACY_CLASSIC

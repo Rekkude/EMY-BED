@@ -1,0 +1,305 @@
+Loading libraries, please wait...
+[10:21:36 INFO]: Starting minecraft server version 1.8.8
+[10:21:36 INFO]: Loading properties
+[10:21:36 INFO]: Default game type: SURVIVAL
+[10:21:36 INFO]: This server is running CraftBukkit version git-PaperSpigot-445 (MC: 1.8.8) (Implementing API version 1.8.8-R0.1-SNAPSHOT)
+[10:21:36 INFO]: Debug logging is disabled
+[10:21:36 INFO]: Spigot Timings: true - Verbose: true - Interval: 5m - Length: 60m
+[10:21:36 INFO]: Using 4 threads for Netty based IO
+[10:21:36 INFO]: Server Ping Player Sample Count: 12
+[10:21:36 INFO]: Data value allowed items: 
+[10:21:36 INFO]: Generating keypair
+[10:21:36 INFO]: Starting Minecraft server on 127.0.0.1:25583
+[10:21:36 INFO]: Using default channel type
+[10:21:36 INFO]: Set PluginClassLoader as parallel capable
+[10:21:36 INFO]: [RECODEX_BedWars] Loading RECODEX_BedWars v0.3.0-preview-dev
+[10:21:36 INFO]: [RECODEX_QA_Legacy] Loading RECODEX_QA_Legacy v0.1
+[10:21:36 WARN]: **** SERVER IS RUNNING IN OFFLINE/INSECURE MODE!
+[10:21:36 WARN]: The server will make no attempt to authenticate usernames. Beware.
+[10:21:36 WARN]: While this makes the game possible to play without internet access, it also opens up the ability for hackers to connect with any username they choose.
+[10:21:36 WARN]: To change this, set "online-mode" to "true" in the server.properties file.
+[10:21:36 INFO]: **** Beginning UUID conversion, this may take A LONG time ****
+[10:21:36 INFO]: Preparing level "world"
+[10:21:36 INFO]: -------- World Settings For [world] --------
+[10:21:36 INFO]: View Distance: 4
+[10:21:36 INFO]: Arrow Despawn Rate: 1200
+[10:21:36 INFO]: Item Despawn Rate: 6000
+[10:21:36 INFO]: Item Merge Radius: 2.5
+[10:21:36 INFO]: Custom Map Seeds:  Village: 10387312 Feature: 14357617
+[10:21:36 INFO]: Max Entity Collisions: 8
+[10:21:36 INFO]: Mob Spawn Range: 4
+[10:21:36 INFO]: Anti X-Ray: true
+[10:21:36 INFO]: 	Engine Mode: 1
+[10:21:36 INFO]: 	Hidden Blocks: [14, 15, 16, 21, 48, 49, 54, 56, 73, 74, 82, 129, 130]
+[10:21:36 INFO]: 	Replace Blocks: [1, 5]
+[10:21:36 INFO]: Random Lighting Updates: false
+[10:21:36 INFO]: Max TNT Explosions: 100
+[10:21:36 INFO]: Hopper Transfer: 8 Hopper Check: 8 Hopper Amount: 1
+[10:21:36 INFO]: Cactus Growth Modifier: 100%
+[10:21:36 INFO]: Cane Growth Modifier: 100%
+[10:21:36 INFO]: Melon Growth Modifier: 100%
+[10:21:36 INFO]: Mushroom Growth Modifier: 100%
+[10:21:36 INFO]: Pumpkin Growth Modifier: 100%
+[10:21:36 INFO]: Sapling Growth Modifier: 100%
+[10:21:36 INFO]: Wheat Growth Modifier: 100%
+[10:21:36 INFO]: NetherWart Growth Modifier: 100%
+[10:21:36 INFO]: Entity Activation Range: An 32 / Mo 32 / Mi 16
+[10:21:36 INFO]: Sending up to 10 chunks per packet
+[10:21:36 INFO]: Tile Max Tick Time: 50ms Entity max Tick Time: 50ms
+[10:21:36 INFO]: Nerfing mobs spawned from spawners: false
+[10:21:36 INFO]: Structure Info Saving: true
+[10:21:36 INFO]: Entity Tracking Range: Pl 48 / An 48 / Mo 48 / Mi 32 / Other 64
+[10:21:36 INFO]: Chunks to Grow per Tick: 650
+[10:21:36 INFO]: Clear tick list: false
+[10:21:36 INFO]: Experience Merge Radius: 3.0
+[10:21:36 INFO]: Allow Zombie Pigmen to spawn from portal blocks: true
+[10:21:36 INFO]: Zombie Aggressive Towards Villager: true
+[10:21:36 INFO]: -------- World Settings For [world] --------
+[10:21:36 INFO]: Fix TNT cannons: false
+[10:21:36 INFO]: Water over lava flow speed: 5
+[10:21:36 INFO]: World async lighting: false
+[10:21:36 INFO]: WorldServer TickNextTick cap set at 10000
+[10:21:36 INFO]: WorldServer TickNextTickList cap always processes redstone: false
+[10:21:36 INFO]: Allow undead horse types to be leashed: false
+[10:21:36 INFO]: Keep spawn chunk loaded: true
+[10:21:36 INFO]: Living Entity Despawn Ranges:  Soft: 32 Hard: 128
+[10:21:36 INFO]: Squids will spawn between Y: 45.0 and Y: 63.0
+[10:21:36 INFO]: Remove invalid mob spawner tile entities: true
+[10:21:36 INFO]: Player blocking damage multiplier set to 0.5
+[10:21:36 INFO]: Max height for cactus growth 3. Max height for reed growth 3
+[10:21:36 INFO]: -------- World Settings For [world_nether] --------
+[10:21:36 INFO]: View Distance: 4
+[10:21:36 INFO]: Arrow Despawn Rate: 1200
+[10:21:36 INFO]: Item Despawn Rate: 6000
+[10:21:36 INFO]: Item Merge Radius: 2.5
+[10:21:36 INFO]: Custom Map Seeds:  Village: 10387312 Feature: 14357617
+[10:21:36 INFO]: Max Entity Collisions: 8
+[10:21:36 INFO]: Mob Spawn Range: 4
+[10:21:36 INFO]: Anti X-Ray: true
+[10:21:36 INFO]: 	Engine Mode: 1
+[10:21:36 INFO]: 	Hidden Blocks: [14, 15, 16, 21, 48, 49, 54, 56, 73, 74, 82, 129, 130]
+[10:21:36 INFO]: 	Replace Blocks: [1, 5]
+[10:21:36 INFO]: Random Lighting Updates: false
+[10:21:36 INFO]: Max TNT Explosions: 100
+[10:21:36 INFO]: Hopper Transfer: 8 Hopper Check: 8 Hopper Amount: 1
+[10:21:36 INFO]: Cactus Growth Modifier: 100%
+[10:21:36 INFO]: Cane Growth Modifier: 100%
+[10:21:36 INFO]: Melon Growth Modifier: 100%
+[10:21:36 INFO]: Mushroom Growth Modifier: 100%
+[10:21:36 INFO]: Pumpkin Growth Modifier: 100%
+[10:21:36 INFO]: Sapling Growth Modifier: 100%
+[10:21:36 INFO]: Wheat Growth Modifier: 100%
+[10:21:36 INFO]: NetherWart Growth Modifier: 100%
+[10:21:36 INFO]: Entity Activation Range: An 32 / Mo 32 / Mi 16
+[10:21:36 INFO]: Sending up to 10 chunks per packet
+[10:21:36 INFO]: Tile Max Tick Time: 50ms Entity max Tick Time: 50ms
+[10:21:36 INFO]: Nerfing mobs spawned from spawners: false
+[10:21:36 INFO]: Structure Info Saving: true
+[10:21:36 INFO]: Entity Tracking Range: Pl 48 / An 48 / Mo 48 / Mi 32 / Other 64
+[10:21:36 INFO]: Chunks to Grow per Tick: 650
+[10:21:36 INFO]: Clear tick list: false
+[10:21:36 INFO]: Experience Merge Radius: 3.0
+[10:21:36 INFO]: Allow Zombie Pigmen to spawn from portal blocks: true
+[10:21:36 INFO]: Zombie Aggressive Towards Villager: true
+[10:21:36 INFO]: -------- World Settings For [world_nether] --------
+[10:21:36 INFO]: Fix TNT cannons: false
+[10:21:36 INFO]: Water over lava flow speed: 5
+[10:21:36 INFO]: World async lighting: false
+[10:21:36 INFO]: WorldServer TickNextTick cap set at 10000
+[10:21:36 INFO]: WorldServer TickNextTickList cap always processes redstone: false
+[10:21:36 INFO]: Allow undead horse types to be leashed: false
+[10:21:36 INFO]: Keep spawn chunk loaded: true
+[10:21:36 INFO]: Living Entity Despawn Ranges:  Soft: 32 Hard: 128
+[10:21:36 INFO]: Squids will spawn between Y: 45.0 and Y: 63.0
+[10:21:36 INFO]: Remove invalid mob spawner tile entities: true
+[10:21:36 INFO]: Player blocking damage multiplier set to 0.5
+[10:21:36 INFO]: Max height for cactus growth 3. Max height for reed growth 3
+[10:21:36 INFO]: -------- World Settings For [world_the_end] --------
+[10:21:36 INFO]: View Distance: 4
+[10:21:36 INFO]: Arrow Despawn Rate: 1200
+[10:21:36 INFO]: Item Despawn Rate: 6000
+[10:21:36 INFO]: Item Merge Radius: 2.5
+[10:21:36 INFO]: Custom Map Seeds:  Village: 10387312 Feature: 14357617
+[10:21:36 INFO]: Max Entity Collisions: 8
+[10:21:36 INFO]: Mob Spawn Range: 4
+[10:21:36 INFO]: Anti X-Ray: true
+[10:21:36 INFO]: 	Engine Mode: 1
+[10:21:36 INFO]: 	Hidden Blocks: [14, 15, 16, 21, 48, 49, 54, 56, 73, 74, 82, 129, 130]
+[10:21:36 INFO]: 	Replace Blocks: [1, 5]
+[10:21:36 INFO]: Random Lighting Updates: false
+[10:21:36 INFO]: Max TNT Explosions: 100
+[10:21:36 INFO]: Hopper Transfer: 8 Hopper Check: 8 Hopper Amount: 1
+[10:21:36 INFO]: Cactus Growth Modifier: 100%
+[10:21:36 INFO]: Cane Growth Modifier: 100%
+[10:21:36 INFO]: Melon Growth Modifier: 100%
+[10:21:36 INFO]: Mushroom Growth Modifier: 100%
+[10:21:36 INFO]: Pumpkin Growth Modifier: 100%
+[10:21:36 INFO]: Sapling Growth Modifier: 100%
+[10:21:36 INFO]: Wheat Growth Modifier: 100%
+[10:21:36 INFO]: NetherWart Growth Modifier: 100%
+[10:21:36 INFO]: Entity Activation Range: An 32 / Mo 32 / Mi 16
+[10:21:36 INFO]: Sending up to 10 chunks per packet
+[10:21:36 INFO]: Tile Max Tick Time: 50ms Entity max Tick Time: 50ms
+[10:21:36 INFO]: Nerfing mobs spawned from spawners: false
+[10:21:36 INFO]: Structure Info Saving: true
+[10:21:36 INFO]: Entity Tracking Range: Pl 48 / An 48 / Mo 48 / Mi 32 / Other 64
+[10:21:36 INFO]: Chunks to Grow per Tick: 650
+[10:21:36 INFO]: Clear tick list: false
+[10:21:36 INFO]: Experience Merge Radius: 3.0
+[10:21:36 INFO]: Allow Zombie Pigmen to spawn from portal blocks: true
+[10:21:36 INFO]: Zombie Aggressive Towards Villager: true
+[10:21:36 INFO]: -------- World Settings For [world_the_end] --------
+[10:21:36 INFO]: Fix TNT cannons: false
+[10:21:36 INFO]: Water over lava flow speed: 5
+[10:21:36 INFO]: World async lighting: false
+[10:21:36 INFO]: WorldServer TickNextTick cap set at 10000
+[10:21:36 INFO]: WorldServer TickNextTickList cap always processes redstone: false
+[10:21:36 INFO]: Allow undead horse types to be leashed: false
+[10:21:36 INFO]: Keep spawn chunk loaded: true
+[10:21:36 INFO]: Living Entity Despawn Ranges:  Soft: 32 Hard: 128
+[10:21:36 INFO]: Squids will spawn between Y: 45.0 and Y: 63.0
+[10:21:36 INFO]: Remove invalid mob spawner tile entities: true
+[10:21:36 INFO]: Player blocking damage multiplier set to 0.5
+[10:21:36 INFO]: Max height for cactus growth 3. Max height for reed growth 3
+[10:21:36 INFO]: Preparing start region for level 0 (Seed: 219547565131572305)
+[10:21:36 INFO]: Preparing start region for level 1 (Seed: 219547565131572305)
+[10:21:36 INFO]: Preparing start region for level 2 (Seed: 219547565131572305)
+[10:21:37 INFO]: [RECODEX_BedWars] Enabling RECODEX_BedWars v0.3.0-preview-dev
+[10:21:37 INFO]: [RECODEX_BedWars] EMY-BED 0.3.0-preview-dev; 0 arenas. API base 1.8.8; compatibilidad runtime no certificada.
+[10:21:37 INFO]: [RECODEX_QA_Legacy] Enabling RECODEX_QA_Legacy v0.1
+[10:21:37 INFO]: Server permissions file permissions.yml is empty, ignoring it
+[10:21:37 INFO]: Done (0.789s)! For help, type "help" or "?"
+[10:21:37 INFO]: Timings Reset
+[10:21:37 INFO]: -------- World Settings For [rx_legacyqa] --------
+[10:21:37 INFO]: View Distance: 4
+[10:21:37 INFO]: Arrow Despawn Rate: 1200
+[10:21:37 INFO]: Item Despawn Rate: 6000
+[10:21:37 INFO]: Item Merge Radius: 2.5
+[10:21:37 INFO]: Custom Map Seeds:  Village: 10387312 Feature: 14357617
+[10:21:37 INFO]: Max Entity Collisions: 8
+[10:21:37 INFO]: Mob Spawn Range: 4
+[10:21:37 INFO]: Anti X-Ray: true
+[10:21:37 INFO]: 	Engine Mode: 1
+[10:21:37 INFO]: 	Hidden Blocks: [14, 15, 16, 21, 48, 49, 54, 56, 73, 74, 82, 129, 130]
+[10:21:37 INFO]: 	Replace Blocks: [1, 5]
+[10:21:37 INFO]: Random Lighting Updates: false
+[10:21:37 INFO]: Max TNT Explosions: 100
+[10:21:37 INFO]: Hopper Transfer: 8 Hopper Check: 8 Hopper Amount: 1
+[10:21:37 INFO]: Cactus Growth Modifier: 100%
+[10:21:37 INFO]: Cane Growth Modifier: 100%
+[10:21:37 INFO]: Melon Growth Modifier: 100%
+[10:21:37 INFO]: Mushroom Growth Modifier: 100%
+[10:21:37 INFO]: Pumpkin Growth Modifier: 100%
+[10:21:37 INFO]: Sapling Growth Modifier: 100%
+[10:21:37 INFO]: Wheat Growth Modifier: 100%
+[10:21:37 INFO]: NetherWart Growth Modifier: 100%
+[10:21:37 INFO]: Entity Activation Range: An 32 / Mo 32 / Mi 16
+[10:21:37 INFO]: Sending up to 10 chunks per packet
+[10:21:37 INFO]: Tile Max Tick Time: 50ms Entity max Tick Time: 50ms
+[10:21:37 INFO]: Nerfing mobs spawned from spawners: false
+[10:21:37 INFO]: Structure Info Saving: true
+[10:21:37 INFO]: Entity Tracking Range: Pl 48 / An 48 / Mo 48 / Mi 32 / Other 64
+[10:21:37 INFO]: Chunks to Grow per Tick: 650
+[10:21:37 INFO]: Clear tick list: false
+[10:21:37 INFO]: Experience Merge Radius: 3.0
+[10:21:37 INFO]: Allow Zombie Pigmen to spawn from portal blocks: true
+[10:21:37 INFO]: Zombie Aggressive Towards Villager: true
+[10:21:37 INFO]: -------- World Settings For [rx_legacyqa] --------
+[10:21:37 INFO]: Fix TNT cannons: false
+[10:21:37 INFO]: Water over lava flow speed: 5
+[10:21:37 INFO]: World async lighting: false
+[10:21:37 INFO]: WorldServer TickNextTick cap set at 10000
+[10:21:37 INFO]: WorldServer TickNextTickList cap always processes redstone: false
+[10:21:37 INFO]: Allow undead horse types to be leashed: false
+[10:21:37 INFO]: Keep spawn chunk loaded: true
+[10:21:37 INFO]: Living Entity Despawn Ranges:  Soft: 32 Hard: 128
+[10:21:37 INFO]: Squids will spawn between Y: 45.0 and Y: 63.0
+[10:21:37 INFO]: Remove invalid mob spawner tile entities: true
+[10:21:37 INFO]: Player blocking damage multiplier set to 0.5
+[10:21:37 INFO]: Max height for cactus growth 3. Max height for reed growth 3
+[10:21:37 INFO]: Preparing start region for level 3 (Seed: 3269890591236767111)
+[10:21:37 INFO]: [EMY-BED] Arena lista: /rx join legacyqa
+[10:21:37 INFO]: [EMY-BED] Borrador editable
+[10:21:37 INFO]: [EMY-BED] Opciones guardadas
+[10:21:37 INFO]: [EMY-BED] Aviso: arena CLASSIC con nexo BEACON heredado (sin camas reales ni economia fisica). Para la experiencia completa usa /rx studio classic legacyqa <2-8>.
+[10:21:37 INFO]: [EMY-BED] Validacion correcta.
+[10:21:37 INFO]: [EMY-BED] Publicada: /rx join legacyqa
+[10:21:37 INFO]: [EMY-BED] Camas reales requieren Bukkit con BlockData
+[10:21:38 INFO]: UUID of player LegQA_A is 655a8907-626e-304e-87fd-1e20fbe63699
+[10:21:38 INFO]: LegQA_A[/127.0.0.1:65528] logged in with entity id 21 at ([world]-231.0, 4.0, -20.0)
+[10:21:38 INFO]: UUID of player LegQA_B is ddf5d379-c871-3ba2-8510-9fcec48221d0
+[10:21:38 INFO]: LegQA_B[/127.0.0.1:65529] logged in with entity id 82 at ([world]-231.0, 4.0, -20.0)
+[10:21:38 INFO]: UUID of player LegQA_C is daf1fcf4-fb8c-3c6d-8f17-8718fa5b3f83
+[10:21:38 INFO]: LegQA_C[/127.0.0.1:65530] logged in with entity id 140 at ([world]-231.0, 4.0, -20.0)
+[10:21:38 INFO]: Cleared the inventory of LegQA_A, removing 34 items
+[10:21:38 INFO]: Cleared the inventory of LegQA_B, removing 34 items
+[10:21:38 INFO]: Cleared the inventory of LegQA_C, removing 34 items
+[10:21:38 INFO]: Given [Diamond] * 3 to LegQA_A
+[10:21:38 INFO]: Given [Diamond] * 5 to LegQA_B
+[10:21:38 INFO]: Given [Diamond] * 2 to LegQA_C
+[10:21:38 INFO]: LegQA_A issued server command: /bed join legacyqa
+[10:21:38 INFO]: LegQA_B issued server command: /bed join legacyqa
+[10:21:38 INFO]: LegQA_C issued server command: /bed join legacyqa
+[10:21:50 INFO]: [RECODEX_BedWars] Inicio legacyqa modo CLASSIC seed -6973229823061373109
+[10:21:50 INFO]: [RECODEX_QA_Legacy] QA_STATE_LIVE_0_12_0_true_true
+[10:21:50 INFO]: LegQA_A issued server command: /bed tienda
+[10:21:50 INFO]: [RECODEX_QA_Legacy] QA_CREDITS_12
+[10:21:50 INFO]: [RECODEX_QA_Legacy] QA_CREDITS_6
+[10:21:51 INFO]: [RECODEX_QA_Legacy] QA_CREDITS_6
+[10:21:51 INFO]: [RECODEX_QA_Legacy] QA_CREDITS_6
+[10:21:52 INFO]: [RECODEX_QA_Legacy] QA_CREDITS_6
+[10:21:52 INFO]: [RECODEX_QA_Legacy] QA_CREDITS_6
+[10:21:52 INFO]: [RECODEX_QA_Legacy] QA_CREDITS_6
+[10:21:53 INFO]: [RECODEX_QA_Legacy] QA_CREDITS_8
+[10:21:53 INFO]: [RECODEX_QA_Legacy] QA_CREDITS_8
+[10:21:54 INFO]: [RECODEX_QA_Legacy] QA_CREDITS_8
+[10:21:54 INFO]: [RECODEX_QA_Legacy] QA_CREDITS_8
+[10:21:55 INFO]: [RECODEX_QA_Legacy] QA_CREDITS_8
+[10:21:55 INFO]: [RECODEX_QA_Legacy] QA_CREDITS_8
+[10:21:56 INFO]: [RECODEX_QA_Legacy] QA_CREDITS_10
+[10:21:56 INFO]: [RECODEX_QA_Legacy] QA_CREDITS_10
+[10:21:57 INFO]: [RECODEX_QA_Legacy] QA_CREDITS_10
+[10:21:57 INFO]: [RECODEX_QA_Legacy] QA_CREDITS_10
+[10:21:58 INFO]: [RECODEX_QA_Legacy] QA_CREDITS_10
+[10:21:58 INFO]: [RECODEX_QA_Legacy] QA_CREDITS_10
+[10:21:59 INFO]: [RECODEX_QA_Legacy] QA_CREDITS_12
+[10:21:59 INFO]: [RECODEX_QA_Legacy] QA_STATE_LIVE_9_12_0_true_true
+[10:22:00 INFO]: [RECODEX_QA_Legacy] QA_STATE_LIVE_10_6_0_true_true
+[10:22:00 INFO]: LegQA_A issued server command: /bed defensa
+[10:22:00 INFO]: LegQA_A issued server command: /bed defensa menu
+[10:22:00 INFO]: [RECODEX_QA_Legacy] QA_TP
+[10:22:02 INFO]: [RECODEX_QA_Legacy] QA_STATE_LIVE_12_8_1_true_true
+[10:22:02 INFO]: LegQA_A lost connection: Disconnected
+[10:22:02 INFO]: LegQA_A left the game.
+[10:22:02 INFO]: UUID of player LegQA_A is 655a8907-626e-304e-87fd-1e20fbe63699
+[10:22:02 INFO]: LegQA_A[/127.0.0.1:57641] logged in with entity id 448 at ([rx_legacyqa]-40.5, 121.0, 3.5)
+[10:22:02 INFO]: [RECODEX_QA_Legacy] QA_STRIKE
+[10:22:03 INFO]: [RECODEX_QA_Legacy] QA_STRIKE
+[10:22:03 INFO]: LegQA_C lost connection: Disconnected
+[10:22:03 INFO]: LegQA_C left the game.
+[10:22:04 INFO]: UUID of player LegQA_C is daf1fcf4-fb8c-3c6d-8f17-8718fa5b3f83
+[10:22:04 INFO]: LegQA_C[/127.0.0.1:54727] logged in with entity id 449 at ([world]-231.0, 4.0, -20.0)
+[10:22:05 INFO]: LegQA_C lost connection: Disconnected
+[10:22:05 INFO]: LegQA_C left the game.
+[10:22:06 INFO]: [RECODEX_QA_Legacy] QA_TP
+[10:22:29 INFO]: [RECODEX_QA_Legacy] QA_STATE_LIVE_39_18_1_true_false
+[10:22:29 INFO]: [RECODEX_QA_Legacy] QA_STRIKE
+[10:22:37 WARN]: A manual (plugin-induced) save has been detected while server is configured to auto-save. This may affect performance.
+[10:22:37 INFO]: LegQA_B lost connection: Disconnected
+[10:22:37 INFO]: LegQA_B left the game.
+[10:22:37 INFO]: LegQA_A lost connection: Disconnected
+[10:22:37 INFO]: LegQA_A left the game.
+[10:22:39 INFO]: [RECODEX_QA_Legacy] QA_BLOCK_OK AIR
+[10:22:39 INFO]: [RECODEX_QA_Legacy] QA_BLOCK_OK BEACON
+[10:22:39 INFO]: [RECODEX_QA_Legacy] QA_BLOCK_OK BEACON
+[10:22:39 INFO]: [EMY-BED] legacyqa � CLASSIC � WAITING � 0/4
+[10:22:39 INFO]: Stopping the server
+[10:22:39 INFO]: Stopping server
+[10:22:39 INFO]: [RECODEX_QA_Legacy] Disabling RECODEX_QA_Legacy v0.1
+[10:22:39 INFO]: [RECODEX_BedWars] Disabling RECODEX_BedWars v0.3.0-preview-dev
+[10:22:39 INFO]: Saving players
+[10:22:39 INFO]: Saving worlds
+[10:22:39 INFO]: Saving chunks for level 'world'/Overworld
+[10:22:39 INFO]: Saving chunks for level 'world_nether'/Nether
+[10:22:39 INFO]: Saving chunks for level 'world_the_end'/The End
+[10:22:39 INFO]: Saving chunks for level 'rx_legacyqa'/Overworld

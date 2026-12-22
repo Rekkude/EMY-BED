@@ -1,0 +1,29 @@
+{
+  "result": "PASS",
+  "markers": [
+    "STARTUP",
+    "rx studio quick legacyqa 2",
+    "rx studio unpublish legacyqa",
+    "rx studio options legacyqa CLASSIC 2 64 98",
+    "rx studio validate legacyqa",
+    "rx studio publish legacyqa",
+    "rx studio classic tryclassic 2",
+    "QA_PASS_LEGACY_CLASSIC",
+    "RESET_BLOCK_AIR",
+    "NO_JOURNAL_NO_SESSIONS",
+    "[10:22:39 INFO]: [RECODEX_QA_Legacy] QA_BLOCK_OK BEACON",
+    "[10:22:39 INFO]: [RECODEX_QA_Legacy] QA_BLOCK_OK BEACON",
+    "[10:22:39 INFO]: [EMY-BED] legacyqa \ufffd CLASSIC \ufffd WAITING \ufffd 0/4",
+    "CLEAN_STOP"
+  ],
+  "error_lines": [],
+  "elapsed_seconds": 65.6,
+  "java": "Temurin JRE 8u514-b01 (jdk8u514-b01)",
+  "paper_jar": "paper-1.8.8-445.jar",
+  "paper_sha256": "7ff6d2cec671ef0d95b3723b5c92890118fb882d73b7f8fa0a2cd31d97c55f86",
+  "plugin_jar": "EMY-BED-0.3.0-preview-dev-MC-1.8.8.jar",
+  "plugin_sha256": "fc80cd30a7902c78e65a579f33ce7f0eacb791ba468b144bbde2721ebf3134a0",
+  "probe_sha256": "93359e8638b313e89f2e856868a261c07bbdc3726d59b2d76e9c1a60cd4c71e0",
+  "arena": "legacyqa.yml",
+  "note": "CLASSIC legacy: BEACON nexus + virtual credits; no BlockData beds, Smart Defense or physical economy on 1.8.8."
+}
