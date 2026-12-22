@@ -1,0 +1,32 @@
+# Matriz de permisos y comandos v0.3
+
+Permisos base:
+- `recodex.bedwars.play` (por defecto: todos) - jugar y usar comandos de partida.
+- `recodex.bedwars.admin` (por defecto: operadores) - Studio, panel de administracion y modo TEST.
+
+La consola de servidor actua como operador (tiene ambos permisos).
+
+| Comando | Jugador autorizado | Administrador | Consola | Resultado esperado / rechazo |
+| --- | --- | --- | --- | --- |
+| `/bed` | Sí | Sí | Ayuda de texto | Jugador: abre menú principal. Consola: lista de comandos. |
+| `/bed menu` | Sí | Sí | No | Jugador: menú. Consola: `Solo jugadores`. |
+| `/bed jugar <arena>` (`join`) | Sí (necesita `play`) | Sí | No | Entra a la arena. Sin `play`: `Sin permiso`. En TEST ajeno: `Arena en modo TEST: solo administradores`. En partida: `Arena en partida`. |
+| `/bed salir` (`leave`) | Sí | Sí | No | Sale y restaura inventario. Consola: `Solo jugadores`. |
+| `/bed arenas` (`lista`, `list`) | Sí | Sí | Sí | Lista arenas publicadas con estado, plazas y marca `TEST`. |
+| `/bed ayuda` (`help`) | Sí | Sí | Sí | Ayuda por categorías. |
+| `/bed estado` (`status`) | Sí | Sí | No | Estado de tu partida. Consola: `Solo jugadores`. |
+| `/bed tienda` (`shop`) | Sí | Sí | No | Abre SmartShop en tu base. Fuera de base: `Tienda disponible en tu base durante la partida`. |
+| `/bed defensa [menu]` | Sí | Sí | No | Defensa cerca de tu cama (CLASSIC con camas). |
+| `/bed poder [1-3]` (`draft`) | Sí | Sí | No | Solo FRACTURE; si no: `Draft solo en FRACTURE`. |
+| `/bed stats` | Sí | Sí | No | Consulta resultados locales (no TEST). Consola: `Solo jugadores`. |
+| `/bed camara` | Sí | Sí | No | Espectador tras la partida. |
+| `/bed admin` | No | Sí | No | Panel administrativo. Sin permiso: `Sin permiso`. Consola: `Solo jugadores`. |
+| `/bed test iniciar <arena>` | No | Sí | Sí | Inicia partida TEST con 1+ jugadores reales. Sin permiso: `Sin permiso`. Arena ocupada: `Arena ocupada o en partida`. Sin jugadores: `Entra primero a la arena (/bed jugar <arena>)`. |
+| `/bed test fin <arena>` | No | Sí | Sí | Finaliza una partida TEST y restaura todo. Si no es TEST: `Solo se finalizan partidas TEST`. Sin partida: `No hay partida en <arena>`. |
+| `/bed studio ...` | No | Sí | Sí | Studio de arenas. Sin permiso: `Sin permiso`. |
+
+Notas verificadas:
+- Un jugador sin `recodex.bedwars.admin` recibe `Sin permiso` al ejecutar `/bed test iniciar` (probado en E2E).
+- Una partida normal **no** se inicia con un solo jugador (`Match.start` exige 2; probado en E2E y CoreTest).
+- El modo TEST solo se inicia desde consola/administrador y no escribe `results.tsv` (probado en E2E).
+- Las partidas TEST no admiten jugadores sin permiso de administrador.

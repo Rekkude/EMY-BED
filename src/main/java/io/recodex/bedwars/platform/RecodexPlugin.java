@@ -48,6 +48,8 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private io.recodex.bedwars.platform.audio.SoundDirector.Profile soundProfile=io.recodex.bedwars.platform.audio.SoundDirector.Profile.NORMAL;
     private final Map<UUID,VisualProfile> playerVisual=new HashMap<>();
     private final Map<UUID,io.recodex.bedwars.platform.audio.SoundDirector.Profile> playerSound=new HashMap<>();
+    private final Map<UUID,Long> menuActions=new HashMap<>();
+    private io.recodex.bedwars.platform.hud.PreferenceStore preferences;
     private float soundVolume=1.0f;
     private static final java.lang.reflect.Method INTERACTABLE=interactableMethod();
     private static java.lang.reflect.Method interactableMethod(){
@@ -76,6 +78,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         soundVolume=(float)Math.max(0,Math.min(1,getConfig().getDouble("experience.sound-volume",1)));
         incursions.configure(getConfig().getInt("incursion-global-limit",24));
         arenaDir=new File(getDataFolder(),"arenas");arenaDir.mkdirs();sessions=new Sessions(new File(getDataFolder(),"sessions"));
+        preferences=new io.recodex.bedwars.platform.hud.PreferenceStore(new File(getDataFolder(),"preferences"));
         studioSessions=new io.recodex.bedwars.platform.studio.EditorSession.Registry();
         try{
             io.recodex.bedwars.platform.studio.TemplateRepository templates=new io.recodex.bedwars.platform.studio.TemplateRepository(new File(getDataFolder(),"templates").toPath());
@@ -142,7 +145,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 if(args[1].equalsIgnoreCase("iniciar"))startTest(target);else finishTest(target);
                 return true;
             }
-            if(sub.equals("list")||sub.equals("lista")||sub.equals("arenas")){for(Arena a:arenas.values())if(a.published)msg(s,a.id+" · "+a.mode+" · "+a.match.state()+" · "+a.match.members().size()+"/"+(a.capacity*a.spawn.length));return true;}
+            if(sub.equals("list")||sub.equals("lista")||sub.equals("arenas")){for(Arena a:arenas.values())if(a.published)msg(s,a.id+" · "+a.mode+" · "+a.match.state()+" · "+a.match.members().size()+"/"+(a.capacity*a.spawn.length)+(a.match.test()?" TEST":""));return true;}
             if(sub.equals("studio")){if(!s.hasPermission("recodex.bedwars.admin"))throw new IllegalArgumentException("Sin permiso");studio(s,args);return true;}
             if(sub.equals("studio2")){
                 if(!s.hasPermission("recodex.bedwars.admin"))throw new IllegalArgumentException("Sin permiso");
@@ -354,7 +357,9 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         List<String> res=new ArrayList<>();String prefix=a[a.length-1].toLowerCase(Locale.ROOT);for(String opt:options)if(opt.toLowerCase(Locale.ROOT).startsWith(prefix))res.add(opt);return res;
     }
     private void join(Player p,Arena a)throws IOException{
+        if(!p.hasPermission("recodex.bedwars.play"))throw new IllegalArgumentException("Sin permiso");
         if(a.match.test()&&!p.hasPermission("recodex.bedwars.admin"))throw new IllegalArgumentException("Arena en modo TEST: solo administradores");
+        if(a.match.state()==Match.State.LIVE||a.match.state()==Match.State.FINISHED)throw new IllegalArgumentException("Arena en partida");
         if(players.containsKey(p.getUniqueId())||worlds.containsKey(p.getWorld())||sessions.pending(p))throw new IllegalArgumentException("Sal del studio/partida o recupera tu sesion");
         if(a.resetting||!a.published||!a.match.join(p.getUniqueId()))throw new IllegalArgumentException("Arena cerrada, llena o en partida");
         try{sessions.capture(p);}catch(IOException e){a.match.leave(p.getUniqueId());throw e;}
@@ -512,6 +517,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         }
         if(!expiredReconnects.isEmpty())a.match.leaveTogether(expiredReconnects);
         if(a.resetting||a.match.members().isEmpty()&&a.match.state()==Match.State.WAITING)return;
+        if(a.match.test()&&a.match.members().isEmpty()){abort(a);return;}
         Match.State old=a.match.state();Match.Flux oldFlux=a.match.flux();boolean expired=a.match.anchorsExpired();
         Match.ClassicPhase oldClassicPhase=a.match.classicPhase();
         Fracture.Phase oldPhase=a.match.fracture()==null?null:a.match.fracture().phase();
@@ -647,6 +653,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         getLogger().info("TEST iniciado en "+a.id+" con "+a.match.members().size()+" jugador(es)");
     }
     private void finishTest(Arena a){
+        if(a.resetting)throw new IllegalArgumentException("Arena en reinicio");
         if(a.match.state()==Match.State.WAITING)throw new IllegalArgumentException("No hay partida en "+a.id);
         if(!a.match.test())throw new IllegalArgumentException("Solo se finalizan partidas TEST");
         abort(a);
@@ -745,6 +752,11 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         }
     }
     private void menuClick(Player p,Menu menu,int slot,ClickType click){
+        // Ignore double-click/shift variants and debounce repeated clicks.
+        if(click!=ClickType.LEFT&&click!=ClickType.RIGHT)return;
+        long now=System.nanoTime();Long last=menuActions.get(p.getUniqueId());
+        if(last!=null&&now-last<200_000_000L)return;
+        menuActions.put(p.getUniqueId(),now);
         switch(menu.kind){
             case MAIN:
                 if(slot==10)openMenu(p,Menu.Kind.MODES);
@@ -793,12 +805,14 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                     VisualProfile[] all=VisualProfile.values();
                     VisualProfile next=all[(visual(p).ordinal()+1)%all.length];
                     playerVisual.put(p.getUniqueId(),next);
+                    preferences.save(p.getUniqueId(),visual(p),sound(p));
                     experience.directorFor(p.getUniqueId(),40).setProfile(next);
                     openMenu(p,Menu.Kind.PREFS);
                 }else if(slot==12){
                     io.recodex.bedwars.platform.audio.SoundDirector.Profile[] all=io.recodex.bedwars.platform.audio.SoundDirector.Profile.values();
                     io.recodex.bedwars.platform.audio.SoundDirector.Profile next=all[(sound(p).ordinal()+1)%all.length];
                     playerSound.put(p.getUniqueId(),next);
+                    preferences.save(p.getUniqueId(),visual(p),sound(p));
                     io.recodex.bedwars.platform.audio.SoundDirector director=soundDirectors.get(p.getUniqueId());
                     if(director!=null)director.setProfile(next);
                     openMenu(p,Menu.Kind.PREFS);
@@ -1254,7 +1268,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     }
     @EventHandler public void quit(PlayerQuitEvent e){
         Player p=e.getPlayer();UUID id=p.getUniqueId();Arena a=arena(p);
-        playerVisual.remove(id);playerSound.remove(id);
+        playerVisual.remove(id);playerSound.remove(id);menuActions.remove(id);
         stopTour(p,true);soundDirectors.remove(id);experience.removePlayer(id);
         if(studioSessions!=null)studioSessions.release(id);
         if(studioTemplates!=null)studioTemplates.release(id);
@@ -1273,6 +1287,8 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     }
     @EventHandler public void join(PlayerJoinEvent e){
         Player p=e.getPlayer();UUID id=p.getUniqueId();Arena a=arena(p);
+        io.recodex.bedwars.platform.hud.PreferenceStore.Settings saved=preferences.load(id);
+        playerVisual.put(id,saved.visual);playerSound.put(id,saved.sound);
         if(a!=null){
             Long until=a.reconnectUntil.remove(id);
             if(until!=null&&ticks<until&&sessions.pending(p)&&live(p,a)&&safeReconnectPosition(p,a)){

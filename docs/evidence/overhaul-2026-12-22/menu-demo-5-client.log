@@ -1,0 +1,37 @@
+MenuQA_A MenuQA_A joined the game
+QA_PASS_MENU_NAV
+MenuQA_A [EMY-BED] Equipo 1 · Esperando jugadores
+MenuQA_A [EMY-BED] Sin permiso
+QA_CMD bed test iniciar endgame2
+MenuQA_A [EMY-BED] Protege tu nexo, conquista el relevo y elige tu evolucion. /bed tienda
+MenuQA_A [EMY-BED] Partida TEST iniciada: sin estadisticas ni recompensas.
+QA_PASS_TEST_START
+QA_CMD bed test fin endgame2
+MenuQA_A [EMY-BED] Inventario original recuperado
+QA_PASS_TEST_FINISH
+MenuQA_A MenuQA_B joined the game
+MenuQA_B MenuQA_B joined the game
+MenuQA_A [EMY-BED] Equipo 1 · Esperando jugadores
+MenuQA_B [EMY-BED] Equipo 2 · Esperando jugadores
+QA_CMD bed test iniciar endgame2
+MenuQA_A [EMY-BED] Protege tu nexo, conquista el relevo y elige tu evolucion. /bed tienda
+MenuQA_A [EMY-BED] Partida TEST iniciada: sin estadisticas ni recompensas.
+MenuQA_B [EMY-BED] Protege tu nexo, conquista el relevo y elige tu evolucion. /bed tienda
+MenuQA_B [EMY-BED] Partida TEST iniciada: sin estadisticas ni recompensas.
+QA_PASS_TEST_TWO_START
+MenuQA_A MenuQA_B left the game
+MenuQA_B [EMY-BED] Partida recuperada
+MenuQA_A MenuQA_B joined the game
+MenuQA_B MenuQA_B joined the game
+QA_PASS_TEST_RECONNECT
+QA_CMD bed test fin endgame2
+MenuQA_A [EMY-BED] Inventario original recuperado
+MenuQA_B [EMY-BED] Inventario original recuperado
+QA_PASS_TEST_TWO_FINISH
+MenuQA_A [EMY-BED] Equipo 1 · Esperando jugadores
+QA_CMD bed test iniciar endgame2
+MenuQA_A [EMY-BED] Protege tu nexo, conquista el relevo y elige tu evolucion. /bed tienda
+MenuQA_A [EMY-BED] Partida TEST iniciada: sin estadisticas ni recompensas.
+MenuQA_A [EMY-BED] Inventario original recuperado
+QA_PASS_TEST_NATURAL
+QA_PASS_MENU_DEMO

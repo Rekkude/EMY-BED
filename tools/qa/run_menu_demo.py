@@ -27,17 +27,23 @@ def main():
         evidence = ROOT / evidence
     evidence.mkdir(parents=True, exist_ok=True)
     shutil.copy2(ROOT / "tools" / "qa" / "menu_demo.cjs", CLIENT / "menu_demo.cjs")
+    results = LAB / "plugins" / "RECODEX_BedWars" / "results.tsv"
+    stats_before = results.read_bytes() if results.is_file() else b""
     server = Process(["java", "-Xms384m", "-Xmx1400m", "-jar", "purpur.jar", "--nogui"],
                      LAB, args.label + "-server", log_dir=evidence)
     try:
         server.until("Done (", 120)
         client = Process(["node", "menu_demo.cjs"], CLIENT, args.label + "-client", log_dir=evidence)
         try:
-            client.until("QA_PASS_MENU_DEMO", 180, server)
+            client.until("QA_PASS_MENU_DEMO", 260, server)
             if client.proc.wait(timeout=20) != 0:
                 raise RuntimeError("Menu demo client failed")
         finally:
             client.close()
+        stats_after = results.read_bytes() if results.is_file() else b""
+        if stats_after != stats_before:
+            raise RuntimeError("results.tsv changed during TEST matches")
+        print("Stats untouched during TEST: OK", flush=True)
         # The TEST arena must reset to WAITING after finishing.
         deadline = time.time() + 30
         while time.time() < deadline:
@@ -59,3 +65,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

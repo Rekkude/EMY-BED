@@ -81,12 +81,58 @@ async function main() {
   console.log('QA_CMD bed test fin ' + ARENA)
   await waitFor(() => has(a, 'Inventario original recuperado'), 'inventory restored', 30000)
   console.log('QA_PASS_TEST_FINISH')
+  await sleep(4000)
+
+  // Two-player TEST with reconnect.
+  const b = await connect('MenuQA_B')
+  const reset = (...list) => list.forEach(bot => { bot.messages.length = 0 })
+  const joinArena = async bot => {
+    const deadline = Date.now() + 25000
+    while (Date.now() < deadline) {
+      bot.messages.length = 0
+      bot.chat('/bed jugar ' + ARENA)
+      await sleep(1200)
+      if (has(bot, 'Esperando jugadores') || has(bot, 'Protege tu nexo')) return
+    }
+    throw new Error('No se pudo entrar a ' + ARENA)
+  }
+  reset(a, b)
+  await joinArena(a)
+  await joinArena(b)
+  console.log('QA_CMD bed test iniciar ' + ARENA)
+  await waitFor(() => [a, b].every(bot => has(bot, 'Partida TEST iniciada')), 'two-player TEST', 30000)
+  await waitFor(() => [a, b].every(bot => has(bot, 'Protege tu nexo')), 'two-player TEST kit', 10000)
+  console.log('QA_PASS_TEST_TWO_START')
+  const quitPosition = b.entity.position.clone()
+  const ended = once(b, 'end')
+  b.quit()
+  await ended
+  await sleep(500)
+  const b2 = await connect('MenuQA_B')
+  await waitFor(() => has(b2, 'Partida recuperada'), 'TEST reconnect', 15000)
+  await waitFor(() => b2.entity.position.distanceTo(quitPosition) < 0.5, 'TEST reconnect position', 5000)
+  console.log('QA_PASS_TEST_RECONNECT')
+  reset(a, b2)
+  console.log('QA_CMD bed test fin ' + ARENA)
+  await waitFor(() => [a, b2].every(bot => has(bot, 'Inventario original recuperado')), 'two-player restore', 30000)
+  console.log('QA_PASS_TEST_TWO_FINISH')
+  await sleep(4000)
+
+  // Natural FINISHED path during TEST: the last member leaves; stats must stay untouched.
+  reset(a)
+  await joinArena(a)
+  console.log('QA_CMD bed test iniciar ' + ARENA)
+  await waitFor(() => has(a, 'Partida TEST iniciada'), 'natural TEST start', 30000)
+  a.chat('/bed salir')
+  await waitFor(() => has(a, 'Inventario original recuperado'), 'natural finish restore', 20000)
+  console.log('QA_PASS_TEST_NATURAL')
   console.log('QA_PASS_MENU_DEMO')
 }
 
-const watchdog = setTimeout(() => { console.error('Menu demo watchdog'); process.exit(1) }, 170000)
+const watchdog = setTimeout(() => { console.error('Menu demo watchdog'); process.exit(1) }, 280000)
 main().catch(error => { console.error(error); process.exitCode = 1 }).finally(() => {
   clearTimeout(watchdog)
   for (const bot of bots) { try { bot.quit() } catch (ignored) {} }
+  setTimeout(() => process.exit(), 2000)
 })
 

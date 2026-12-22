@@ -103,3 +103,7 @@ Fases 1-4 completadas: sidebar unificado por modo, BossBar centralizada en el ar
 ## Fase 6 UX y Test Mode
 
 Menus GUI en RecodexPlugin (Menu/Menu.Kind), modo TEST en Match.startTest con `/bed test iniciar|fin <arena>` y panel `/bed admin`, preferencias por jugador en memoria. E2E en tools/qa/run_menu_demo.py (lab 25579). Pendientes: cliente grafico humano, persistencia de preferencias y prueba de dos arenas TEST simultaneas.
+
+## Fase 7 UX y TEST hardening
+
+Preferencias persistentes (`PreferenceStore`, Properties atomico), anti doble clic en menus, guardas de estado en `/bed jugar`, limpieza automatica de TEST sin miembros y matriz de permisos en docs/PERMISSIONS.md. E2E `tools/qa/run_menu_demo.py`: TEST 1/2 jugadores, reconexion, finalizacion natural y stats intactas; CLASSIC normal reejecutado. Pendiente: dos arenas TEST simultaneas y cliente grafico humano.

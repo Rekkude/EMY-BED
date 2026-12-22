@@ -148,3 +148,22 @@ reconexión CLASSIC.
 - Cliente grafico humano 1.21.4 (no certificado).
 - Persistencia de preferencias entre reinicios.
 - Dos arenas TEST simultaneas y tabla sistematica de permisos por comando.
+
+## Fase 7 - UX polish, TEST hardening y QA (COMPLETADA)
+
+### Que se hizo
+- TEST: guardas de estado en `/bed jugar` (arena LIVE/FINISHED), limpieza automatica si una partida TEST queda sin miembros, `finishTest` rechaza arenas en reinicio y `/bed arenas` marca las partidas `TEST`.
+- Menus: anti doble clic (debounce 200 ms, solo LEFT/RIGHT), guard de inventario y limpieza del debounce al desconectar.
+- Preferencias HUD/sonido persistentes por jugador con `PreferenceStore` (Properties, escritura atomica, valores invalidos o ausentes -> defaults); carga al entrar y guardado al cambiar.
+- Permiso `recodex.bedwars.play` aplicado tambien al entrar desde el menu.
+- Matriz de permisos en docs/PERMISSIONS.md.
+
+### Verificado
+- Build 1.21.4 + 1.8.8: 11 suites PASS (HUD 47, Core 139); `COMPILE PASS; jar integrity PASS`.
+- E2E `run_menu_demo.py` (Purpur 1.21.4, JAR final): navegacion de menus, TEST con 1 jugador, TEST con 2 jugadores, reconexion durante TEST, restauracion, finalizacion natural durante TEST con `results.tsv` sin cambios, arena de vuelta a WAITING (`QA_PASS_MENU_DEMO_RUN`).
+- Regresion CLASSIC normal: `QA_PASS_CLASSIC_INTEGRATION_RUN`.
+
+### Pendiente exacto
+- Dos arenas TEST simultaneas: el aislamiento multiarena esta cubierto por las suites de Incursion/Carga, pero no hay un E2E TEST especifico con dos arenas a la vez.
+- Validacion con cliente grafico humano.
+- Matriz de permisos probada solo con los defaults de plugin.yml (sin plugin de permisos externo).

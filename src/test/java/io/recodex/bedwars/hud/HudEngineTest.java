@@ -12,7 +12,7 @@ public final class HudEngineTest {
         if (!cond) throw new AssertionError("FAIL: " + msg);
     }
 
-    public static void main(String[] args) {
+    public static void main(String[] args) throws Exception {
         // 1. AudiencePolicy prevents team info leakage
         check(AudiencePolicy.canView(AudiencePolicy.Scope.PUBLIC, 0, 1, false, false), "public visible");
         check(AudiencePolicy.canView(AudiencePolicy.Scope.TEAM_ONLY, 0, 0, false, false), "same team visible");
@@ -87,7 +87,27 @@ public final class HudEngineTest {
         check(GeneratorHud.compact(Arrays.asList("H12", "O3", "D1", "E0")).equals("H12 O3 D1 E0"), "compact summary");
         List<String> longTokens = new ArrayList<>();
         for (int i = 0; i < 12; i++) longTokens.add("H123456789");
-        check(GeneratorHud.compact(longTokens).length() <= GeneratorHud.MAX_SUMMARY, "summary bounded");;
+        check(GeneratorHud.compact(longTokens).length() <= GeneratorHud.MAX_SUMMARY, "summary bounded");
+
+        // 7. PreferenceStore: round-trip, defaults and invalid data recovery
+        java.nio.file.Path temp = java.nio.file.Files.createTempDirectory("emy-prefs");
+        java.util.UUID player = java.util.UUID.randomUUID();
+        try {
+            io.recodex.bedwars.platform.hud.PreferenceStore store =
+                new io.recodex.bedwars.platform.hud.PreferenceStore(temp.toFile());
+            check(store.load(player).visual == VisualProfile.FULL, "default visual");
+            check(store.load(player).sound == io.recodex.bedwars.platform.audio.SoundDirector.Profile.NORMAL, "default sound");
+            check(store.save(player, VisualProfile.COMPETITIVE, io.recodex.bedwars.platform.audio.SoundDirector.Profile.MUTED), "preferences saved");
+            check(store.load(player).visual == VisualProfile.COMPETITIVE, "visual round-trip");
+            check(store.load(player).sound == io.recodex.bedwars.platform.audio.SoundDirector.Profile.MUTED, "sound round-trip");
+            java.nio.file.Files.write(temp.resolve(player + ".properties"),
+                "visual=BROKEN\nsound=ALSO_BROKEN\n".getBytes(java.nio.charset.StandardCharsets.ISO_8859_1));
+            check(store.load(player).visual == VisualProfile.FULL, "invalid visual falls back");
+            check(store.load(player).sound == io.recodex.bedwars.platform.audio.SoundDirector.Profile.NORMAL, "invalid sound falls back");
+        } finally {
+            java.nio.file.Files.deleteIfExists(temp.resolve(player + ".properties"));
+            java.nio.file.Files.deleteIfExists(temp);
+        }
 
         System.out.println("PASS HudEngineTest " + assertions + " assertions");
     }
