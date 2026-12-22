@@ -132,7 +132,8 @@ public final class ExperienceServiceTest {
         check(duel.state() == Match.State.FINISHED, "duel finished");
         List<String> finished = ExperienceService.sidebar(duel, duel.member(w), 2, "demo_classic_2");
         check(finished.stream().anyMatch(l -> l.contains("Gana el equipo 1")), "finished winner sidebar");
-        check(finished.stream().anyMatch(l -> l.contains("/bed salir")), "finished exit hint");
+        check(finished.stream().anyMatch(l -> l.contains("finalizada")), "finished clean status");
+        check(finished.stream().noneMatch(l -> l.contains("/bed")), "finished has no raw commands");
 
         // 7. Eight-team classic stays within the client row limit
         Match eight = new Match(8, 1, Match.Mode.CLASSIC, 5L);
@@ -176,22 +177,23 @@ public final class ExperienceServiceTest {
         List<String> blitzIdle = ExperienceService.sidebar(blitz, blitz.member(b1), 2, "demo_blitz_2", null, io.recodex.bedwars.core.Incursion.Phase.WAITING);
         check(blitzIdle.stream().noneMatch(l -> l.contains("Evento")), "V3 WAITING hides event row");
 
-        // 10. V4 FRACTURE friendly phase name and V5 spectator/finished return hints
+        // 10. V4 FRACTURE friendly phase name and V5 spectator/finished clean status (no raw commands)
         check(fractureLines.stream().anyMatch(l -> l.contains("Inicial")), "V4 FRACTURE localized phase name");
-        check(spectator.stream().anyMatch(l -> l.contains("/bed salir")), "V5 spectator return hint");
-        check(finished.stream().anyMatch(l -> l.contains("/bed salir")), "V5 finished return hint");
+        check(spectator.stream().noneMatch(l -> l.contains("/bed")), "V5 spectator has no raw commands");
+        check(finished.stream().noneMatch(l -> l.contains("/bed")), "V5 finished has no raw commands");
 
-        // 11. Lobby scoreboard polish & title rotation
+        // 11. Scoreboard V2 lobby: no commands, no technical mode words, coordinated 4-frame loop
         List<String> lobbyLines = ExperienceService.lobbySidebar(3, 1, 1, 1);
         check(lobbyLines.size() <= SidebarRenderer.MAX_LINES, "lobby sidebar fits row limit");
-        check(lobbyLines.stream().anyMatch(l -> l.contains("CLASSIC") && l.contains("1")), "lobby CLASSIC count");
-        check(lobbyLines.stream().anyMatch(l -> l.contains("Arenas") && l.contains("3")), "lobby total arenas");
-        check(lobbyLines.stream().anyMatch(l -> l.contains("DISPONIBLE")), "lobby available state when arenas > 0");
+        check(lobbyLines.stream().noneMatch(l -> l.contains("/bed")), "lobby V2 hides raw commands");
+        check(lobbyLines.stream().noneMatch(l -> l.contains("CLASSIC") || l.contains("BLITZ") || l.contains("FRACTURE")), "lobby V2 hides technical mode names");
+        check(lobbyLines.stream().anyMatch(l -> l.contains("Salas") && l.contains("3")), "lobby V2 total rooms count");
+        check(lobbyLines.stream().anyMatch(l -> l.contains("Activo")), "lobby V2 active state when rooms > 0");
         List<String> emptyLobby = ExperienceService.lobbySidebar(1, 0, 0, 0);
-        check(emptyLobby.stream().anyMatch(l -> l.contains("PREPARANDO")), "lobby preparing state when arenas == 0");
-        check(!ExperienceService.lobbyTitle(0).equals(ExperienceService.lobbyTitle(1)), "lobby title animates");
-        check(ExperienceService.lobbyTitle(0).equals(ExperienceService.lobbyTitle(6)), "lobby title loops across 6 frames");
-        check(!ExperienceService.activityPulse(0).equals(ExperienceService.activityPulse(1)), "lobby pulse animates");
+        check(emptyLobby.stream().anyMatch(l -> l.contains("Preparando")), "lobby V2 preparing state when rooms == 0");
+        check(!ExperienceService.lobbyTitle(0).equals(ExperienceService.lobbyTitle(1)), "lobby V2 title animates");
+        check(ExperienceService.lobbyTitle(0).equals(ExperienceService.lobbyTitle(4)), "lobby V2 title loops across 4 frames");
+        check(!ExperienceService.activityPulse(0).equals(ExperienceService.activityPulse(1)), "lobby V2 pulse synchronized");
         System.out.println("PASS ExperienceServiceTest " + assertions + " assertions");
     }
 }

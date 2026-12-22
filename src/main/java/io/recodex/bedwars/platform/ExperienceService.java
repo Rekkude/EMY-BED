@@ -116,19 +116,19 @@ public final class ExperienceService {
             lines.add(row("Estado", "Esperando"));
             lines.add(row("Equipos", String.valueOf(teams)));
             lines.add(row("En sala", String.valueOf(match.members().size())));
-            lines.add("\u00a78> \u00a77Entra con \u00a7f/bed jugar " + arenaId);
+            lines.add("\u00a7b\u25c6 \u00a77Sala de espera");
         } else if (state == Match.State.COUNTDOWN) {
             lines.add(row("Inicio", match.countdown() + "s"));
             lines.add(row("Equipo", "E" + (viewer.team + 1)));
         } else if (state == Match.State.FINISHED) {
             lines.add("\u00a78> " + (match.winner() < 0 ? "\u00a7eEmpate" : "\u00a7aGana el equipo " + (match.winner() + 1)));
             lines.add(row("Tus bajas", String.valueOf(viewer.kills())));
-            lines.add("\u00a78> \u00a77Regresa con \u00a7f/bed salir");
+            lines.add("\u00a7b\u25c6 \u00a77Partida finalizada");
         } else if (!viewer.alive()) {
             lines.add("\u00a78> \u00a7cESPECTADOR");
             lines.add(row("Tiempo", formatTime(match.seconds())));
             lines.add(row("Vivos", aliveSummary(match, teams)));
-            lines.add("\u00a78> \u00a77Salir: \u00a7f/bed salir");
+            lines.add("\u00a77Observando la partida");
         } else {
             switch (match.mode()) {
                 case CLASSIC: classicBody(lines, match, viewer, teams, generatorLine); break;
@@ -311,54 +311,58 @@ public final class ExperienceService {
     }
 
     private static final String[] LOBBY_TITLES = {
-        "\u00a7b\u00a7lE\u00a7f\u00a7lMY \u00a73\u00a7lBEDWARS",
-        "\u00a7f\u00a7lE\u00a7b\u00a7lM\u00a7f\u00a7lY \u00a7b\u00a7lBEDWARS",
-        "\u00a73\u00a7lEM\u00a7b\u00a7lY \u00a7f\u00a7lB\u00a7b\u00a7lEDWARS",
-        "\u00a7b\u00a7lEMY \u00a7f\u00a7lBE\u00a7b\u00a7lDWARS",
-        "\u00a7b\u00a7lEMY \u00a73\u00a7lBED\u00a7f\u00a7lWARS",
-        "\u00a73\u00a7lEMY \u00a7b\u00a7lBEDWARS"
+        "\u00a7b\u00a7lEMY \u00a7f\u00a7lBED",
+        "\u00a73\u00a7lEMY \u00a7b\u00a7lBED",
+        "\u00a7f\u00a7lEMY \u00a7b\u00a7lBED",
+        "\u00a7b\u00a7lEMY \u00a73\u00a7lBED"
     };
 
     private static final String[] PULSE_FRAMES = {
-        "\u00a7a\u25cf",
-        "\u00a72\u25cf",
-        "\u00a7a\u25cb",
-        "\u00a7b\u25cf"
+        "\u00a7b\u25c6",
+        "\u00a73\u25c7",
+        "\u00a7b\u25c6",
+        "\u00a73\u25c7"
     };
 
-    /** Subtle zero-allocation wave title animation driven by the shared 1s scheduler. */
+    private static final String[] DIVIDER_FRAMES = {
+        "\u00a78\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500",
+        "\u00a78\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500",
+        "\u00a73\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500",
+        "\u00a78\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500"
+    };
+
+    /** Subtle zero-allocation coordinated EMY title wave driven by the shared 1s scheduler. */
     public static String lobbyTitle(long tick) {
         int idx = (int) (Math.abs(tick) % LOBBY_TITLES.length);
         return LOBBY_TITLES[idx];
     }
 
-    /** Subtle activity indicator symbol driven by the shared 1s scheduler. */
+    /** Subtle diamond accent synchronized with the title wave. */
     public static String activityPulse(long tick) {
         int idx = (int) (Math.abs(tick) % PULSE_FRAMES.length);
         return PULSE_FRAMES[idx];
     }
 
-    /** Lobby identity sidebar built only from real counts (no invented stats). */
+    /** Lobby identity sidebar built only from real counts (no commands, no technical mode lists). */
     public static List<String> lobbySidebar(int online, int classic, int blitz, int fracture) {
         return lobbySidebar(online, classic, blitz, fracture, 0L);
     }
 
-    /** Lobby identity sidebar with optional centralized pulse frame (zero extra tasks). */
+    /** Coordinated EMY Scoreboard V2 lobby layout (zero extra tasks, zero commands). */
     public static List<String> lobbySidebar(int online, int classic, int blitz, int fracture, long tick) {
         int total = classic + blitz + fracture;
-        String pulse = activityPulse(tick);
+        int frame = (int) (Math.abs(tick) % LOBBY_TITLES.length);
+        String accent = PULSE_FRAMES[frame];
+        String div = DIVIDER_FRAMES[frame];
         List<String> lines = new ArrayList<>();
-        lines.add("\u00a78\u00a7m\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500");
-        lines.add(pulse + " \u00a77Estado: \u00a7a" + (total > 0 ? "DISPONIBLE" : "PREPARANDO"));
-        lines.add("\u00a78\u25aa \u00a77Jugadores: \u00a7f" + online);
-        lines.add("\u00a78\u25aa \u00a77Arenas: \u00a7f" + total);
-        lines.add("  \u00a7a\u25cf \u00a77CLASSIC: \u00a7f" + classic);
-        lines.add("  \u00a7e\u25cf \u00a77BLITZ: \u00a7f" + blitz);
-        lines.add("  \u00a7d\u25cf \u00a77FRACTURE: \u00a7f" + fracture);
-        lines.add("\u00a78\u00a7m\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500 ");
-        lines.add("\u00a7f/bed \u00a77menu principal");
-        lines.add("\u00a7f/bed jugar \u00a77<arena>");
-        lines.add("\u00a7b\u00a7lEMY NETWORK");
+        lines.add(div);
+        lines.add(accent + " \u00a77Estado: " + (total > 0 ? "\u00a7aActivo" : "\u00a7ePreparando"));
+        lines.add("\u00a78\u25aa \u00a77En l\u00ednea: \u00a7f" + online);
+        lines.add("\u00a78\u25aa \u00a77Salas: \u00a7f" + total);
+        lines.add(div + "\u00a7r");
+        lines.add("\u00a7b\u25c6 \u00a7fElige tu partida");
+        lines.add("\u00a77  con los NPCs");
+        lines.add("\u00a73emy \u00a78\u00b7 \u00a77v0.3");
         return lines;
     }
 
