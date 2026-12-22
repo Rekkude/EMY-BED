@@ -8,7 +8,7 @@ Motor de partidas de combate por islas: protege tu nexo, disputa el relevo y eli
 
 ## EMY-BED v0.3 en desarrollo
 
-En Paper o Purpur 1.21.4, `/bed studio classic demo 2` genera una arena original con camas reales, recursos físicos y Smart Defense. Los jugadores entran con `/bed jugar demo`. Sigue la [guía de CLASSIC](docs/QUICKSTART-PLAYABLE.md) para iniciar una partida y el [registro de QA](docs/QA-V03-CLASSIC.md) para ver qué se verificó en servidor.
+En Paper o Purpur 1.21.4, `/bed studio classic demo 2` genera una arena original con camas reales, recursos físicos y Smart Defense. Los jugadores entran con `/bed jugar demo`. Sigue la [guía de CLASSIC](docs/QUICKSTART-PLAYABLE.md) para iniciar una partida y el [registro de QA](docs/QA-V03-CLASSIC.md) para ver qué se verificó en servidor. El HUD (sidebar por modo y BossBar centralizada) se documenta en [OVERHAUL-V03.md](docs/OVERHAUL-V03.md).
 
 ## FRACTURE: prueba rápida v0.2
 1. Recomendada: Purpur 1.21.4 + Java 21 y JAR `MC-1.21.4` de la v0.2, **solo uno**.

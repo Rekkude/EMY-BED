@@ -88,6 +88,129 @@ public final class ExperienceService {
         return lines;
     }
 
+    /**
+     * Unified sidebar with a common EMY-BED identity and a per-mode body.
+     * Only public team survival plus the viewer's own private data is shown.
+     */
+    public static List<String> sidebar(Match match, Match.Member viewer, int teams, String arenaId) {
+        List<String> lines = new ArrayList<>();
+        lines.add("\u00a78> \u00a77" + modeName(match.mode()) + " \u00a78| \u00a77" + arenaId);
+        Match.State state = match.state();
+        if (state == Match.State.WAITING) {
+            lines.add(row("Estado", "Esperando"));
+            lines.add(row("Equipos", String.valueOf(teams)));
+            lines.add(row("En sala", String.valueOf(match.members().size())));
+            lines.add("\u00a78> \u00a77Entra con \u00a7f/bed jugar " + arenaId);
+        } else if (state == Match.State.COUNTDOWN) {
+            lines.add(row("Inicio", match.countdown() + "s"));
+            lines.add(row("Equipo", "E" + (viewer.team + 1)));
+        } else if (state == Match.State.FINISHED) {
+            lines.add("\u00a78> " + (match.winner() < 0 ? "\u00a7eEmpate" : "\u00a7aGana el equipo " + (match.winner() + 1)));
+            lines.add(row("Tus bajas", String.valueOf(viewer.kills())));
+            lines.add("\u00a78> \u00a77Sal con \u00a7f/bed salir");
+        } else if (!viewer.alive()) {
+            lines.add("\u00a78> \u00a7cESPECTADOR");
+            lines.add(row("Tiempo", formatTime(match.seconds())));
+            lines.add(row("Vivos", aliveSummary(match, teams)));
+        } else {
+            switch (match.mode()) {
+                case CLASSIC: classicBody(lines, match, viewer, teams); break;
+                case BLITZ: blitzBody(lines, match, viewer); break;
+                case FRACTURE: fractureBody(lines, match, viewer); break;
+                default: evolutionBody(lines, match, viewer); break;
+            }
+        }
+        lines.add("\u00a78EMY NETWORK");
+        return lines;
+    }
+
+    private static void classicBody(List<String> lines, Match match, Match.Member viewer, int teams) {
+        lines.add(row("Tiempo", formatTime(match.seconds())));
+        lines.add(row("Fase", classicPhase(match.classicPhase())));
+        lines.add(row("Tu equipo", "E" + (viewer.team + 1) + " " + anchor(match.team(viewer.team).anchor())));
+        int shown = Math.min(8, teams);
+        for (int i = 0; i < shown; i++) {
+            int alive = 0;
+            for (Match.Member member : match.members()) if (member.alive() && member.team == i) alive++;
+            lines.add("\u00a7" + (i == viewer.team ? "f" : "7") + "E" + (i + 1) + " "
+                    + anchor(match.team(i).anchor()) + " \u00a77" + alive);
+        }
+        lines.add(row("Tus bajas", viewer.kills() + " \u00a78| \u00a77Creditos \u00a7f" + viewer.credits()));
+    }
+
+    private static void blitzBody(List<String> lines, Match match, Match.Member viewer) {
+        lines.add(row("Tiempo", formatTime(match.seconds())));
+        lines.add(row("Flujo", fluxName(match.flux())));
+        lines.add(row("Tu nexo", anchor(match.team(viewer.team).anchor())));
+        lines.add(row("Tus bajas", viewer.kills() + " \u00a78| \u00a77Creditos \u00a7f" + viewer.credits()));
+    }
+
+    private static void fractureBody(List<String> lines, Match match, Match.Member viewer) {
+        lines.add(row("Tiempo", formatTime(match.seconds())));
+        io.recodex.bedwars.core.Fracture fracture = match.fracture();
+        if (fracture != null) {
+            io.recodex.bedwars.core.LivingCore core = fracture.core(viewer.team);
+            lines.add(row("Fase", fracture.phase().name()));
+            lines.add(row("Nucleo", core.integrity() + "/" + core.maxIntegrity() + " " + core.state()));
+            lines.add(row("Socket", String.valueOf(core.socket() + 1)));
+            lines.add(row("Nivel", String.valueOf(fracture.level(viewer.team))));
+        }
+        lines.add(row("Tus bajas", viewer.kills() + " \u00a78| \u00a77Creditos \u00a7f" + viewer.credits()));
+    }
+
+    private static void evolutionBody(List<String> lines, Match match, Match.Member viewer) {
+        lines.add(row("Tiempo", formatTime(match.seconds())));
+        lines.add(row("Tu nexo", anchor(match.team(viewer.team).anchor())));
+        lines.add(row("Flujo", fluxName(match.flux())));
+        lines.add(row("Tus bajas", viewer.kills() + " \u00a78| \u00a77Creditos \u00a7f" + viewer.credits()));
+    }
+
+    private static String aliveSummary(Match match, int teams) {
+        StringBuilder summary = new StringBuilder();
+        for (int i = 0; i < Math.min(8, teams); i++) {
+            int alive = 0;
+            for (Match.Member member : match.members()) if (member.alive() && member.team == i) alive++;
+            if (summary.length() > 0) summary.append(" \u00a78| ");
+            summary.append("\u00a77E").append(i + 1).append(' ').append(alive);
+        }
+        return summary.toString();
+    }
+
+    private static String row(String label, String value) {
+        return "\u00a78> \u00a77" + label + ": \u00a7f" + value;
+    }
+
+    private static String anchor(boolean active) {
+        return active ? "\u00a7aACTIVO" : "\u00a7cCAIDO";
+    }
+
+    private static String modeName(Match.Mode mode) {
+        switch (mode) {
+            case CLASSIC: return "CLASSIC";
+            case BLITZ: return "BLITZ";
+            case FRACTURE: return "FRACTURE";
+            default: return "EVOLUTION";
+        }
+    }
+
+    private static String fluxName(Match.Flux flux) {
+        switch (flux) {
+            case FOUNDRY: return "Fundicion";
+            case RELAY: return "Relevo";
+            case ASCENSION: return "Ascension";
+            default: return "Calma";
+        }
+    }
+
+    private static String classicPhase(Match.ClassicPhase phase) {
+        switch (phase) {
+            case NO_RESPAWN: return "Sin reaparicion";
+            case SHRINKING: return "Borde cerrando";
+            case FINAL: return "Final";
+            default: return "Normal";
+        }
+    }
+
     public static String formatTime(int totalSeconds) {
         int s = Math.max(0, totalSeconds);
         return String.format(Locale.ROOT, "%02d:%02d", s / 60, s % 60);

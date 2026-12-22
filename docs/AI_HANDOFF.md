@@ -95,3 +95,7 @@ Codex retomó Issue #1 y amplió Issue #5 desde el PR #13 en borrador. Los corte
 ## Señal experimental de Incursion
 
 `IncursionPhaseEvent` publica arena, fase y número de criaturas al cambiar de estado. HUD y audio pueden consumir WARNING, ACTIVE, RETREAT y FINISHED sin tocar entidades, recompensas ni la lógica del combate. Las zonas no forman parte de la señal.
+
+## Overhaul v0.3 (HUD) - continuidad
+
+Fase 1 completada: sidebar unificado con identidad por modo y BossBar centralizada en el arbiter (TTL, prioridades, deduplicacion de paquetes). Ver [OVERHAUL-V03.md](OVERHAUL-V03.md) para el informe, lo verificado, lo no verificado y las instrucciones concretas de las fases 2-4 (generadores, notificaciones, comandos/sonidos). Evidencia E2E en docs/evidence/overhaul-2026-12-22/.

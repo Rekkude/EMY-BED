@@ -519,17 +519,14 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             if(ticks>=a.finishAt){abort(a);return;}
         }
         if(a.mode==Match.Mode.CLASSIC)classicBar(a);
-        else{
-            io.recodex.bedwars.platform.hud.BossBarArbiter.Entry top=experience.arbiterFor(a.id).active();
-            if(top!=null)CarrierFeedback.update(a,top.title,top.progress);
-        }
+        else renderBossBar(a);
         for(Match.Member m:a.match.members()){
             Player p=Bukkit.getPlayer(m.id);if(p==null)continue;
             if(old==Match.State.COUNTDOWN&&!a.inside(p.getLocation()))teleport(p,a.relay);
             InventoryHolder holder=p.getOpenInventory().getTopInventory().getHolder();
             if(holder instanceof Shop&&validShop(p,(Shop)holder))renderShop(p,(Shop)holder);
             Hud h=huds.get(m.id);if(h!=null){
-                io.recodex.bedwars.platform.hud.HudDirector director=experience.directorFor(m.id,16);
+                io.recodex.bedwars.platform.hud.HudDirector director=experience.directorFor(m.id,io.recodex.bedwars.platform.ClassicBed.supported()?40:16);
                 director.setProfile(visualProfile);h.update(a,m,director);
             }
             if(live(p,a)){
@@ -563,20 +560,31 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     }
     private void classicBar(Arena a){
         Match match=a.match;
+        // Single channel: each state replaces the previous one, so a stale
+        // countdown can never outrank the live timer in the arbiter.
         switch(match.state()){
             case COUNTDOWN:
-                CarrierFeedback.update(a,"CLASSIC | Inicio en "+match.countdown()+"s",match.countdown()/12.0);
+                signal(a,"classic",20,"CLASSIC | Inicio en "+match.countdown()+"s",match.countdown()/12.0,0);
                 break;
-            case LIVE:
+            case LIVE: {
                 int remaining=Math.max(0,match.duration()-match.seconds());
-                CarrierFeedback.update(a,"CLASSIC | "+ExperienceService.formatTime(remaining)+" restantes",(double)remaining/match.duration());
-                break;
+                signal(a,"classic",10,"CLASSIC | "+ExperienceService.formatTime(remaining)+" restantes",(double)remaining/match.duration(),0);
+                break;}
             case FINISHED:
-                CarrierFeedback.update(a,match.winner()<0?"CLASSIC | Empate":"CLASSIC | Victoria del equipo "+(match.winner()+1),1);
+                signal(a,"classic",90,match.winner()<0?"CLASSIC | Empate":"CLASSIC | Victoria del equipo "+(match.winner()+1),1,0);
                 break;
             default:
-                CarrierFeedback.clear(a);
+                experience.arbiterFor(a.id).clearAll();
         }
+        renderBossBar(a);
+    }
+    private void signal(Arena a,String channel,int priority,String title,double progress,long ttlMillis){
+        experience.arbiterFor(a.id).put(channel,priority,title,progress,ttlMillis);
+    }
+    private void renderBossBar(Arena a){
+        io.recodex.bedwars.platform.hud.BossBarArbiter.Entry top=experience.arbiterFor(a.id).active(System.currentTimeMillis());
+        if(top!=null)CarrierFeedback.update(a,top.title,top.progress);
+        else CarrierFeedback.clear(a);
     }
     private static String fluxInfo(Match.Flux f){switch(f){case FOUNDRY:return "mas creditos en bases";case RELAY:return "doble resonancia en el centro";case ASCENSION:return "descuento de bloques";default:return "economia normal";}}
     private void broadcast(Arena a,String s){for(Match.Member m:a.match.members()){Player p=Bukkit.getPlayer(m.id);if(p!=null)msg(p,s);}}
@@ -878,17 +886,17 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         io.recodex.bedwars.platform.hud.BossBarArbiter bar=experience.arbiterFor(e.arenaId());
         switch(e.phase()){
             case WARNING:
-                bar.put(new io.recodex.bedwars.platform.hud.BossBarArbiter.Entry("incursion",70,"Incursion inminente",1.0));
+                signal(a,"incursion",70,"Incursion inminente",1.0,8000);
                 for(Match.Member m:a.match.members()){Player pl=Bukkit.getPlayer(m.id);if(pl!=null)playCue(pl,io.recodex.bedwars.platform.audio.SoundCue.COUNTDOWN_TICK);}
                 broadcast(a,"Incursion inminente en zona neutral.");
                 break;
             case ACTIVE:
-                bar.put(new io.recodex.bedwars.platform.hud.BossBarArbiter.Entry("incursion",70,"Incursion activa ("+e.entities()+")",1.0));
+                signal(a,"incursion",70,"Incursion activa ("+e.entities()+")",1.0,0);
                 for(Match.Member m:a.match.members()){Player pl=Bukkit.getPlayer(m.id);if(pl!=null)playCue(pl,io.recodex.bedwars.platform.audio.SoundCue.BED_BREACH);}
                 broadcast(a,"Incursion activa: "+e.entities()+" criaturas.");
                 break;
             case RETREAT:
-                bar.put(new io.recodex.bedwars.platform.hud.BossBarArbiter.Entry("incursion",70,"Incursion en retirada",0.35));
+                signal(a,"incursion",70,"Incursion en retirada",0.35,6000);
                 for(Match.Member m:a.match.members()){Player pl=Bukkit.getPlayer(m.id);if(pl!=null)playCue(pl,io.recodex.bedwars.platform.audio.SoundCue.DEFENSE_COMPLETE);}
                 broadcast(a,"Incursion en retirada.");
                 break;
@@ -897,9 +905,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 break;
             default: break;
         }
-        io.recodex.bedwars.platform.hud.BossBarArbiter.Entry top=bar.active();
-        if(top!=null&&"incursion".equals(top.channel))CarrierFeedback.update(a,top.title,top.progress);
-        else if(top==null)CarrierFeedback.clear(a);
+        renderBossBar(a);
     }
     @EventHandler(ignoreCancelled=true) public void blockFade(BlockFadeEvent e){Arena a=worlds.get(e.getBlock().getWorld());if(a!=null&&a.published)e.setCancelled(true);}
     @EventHandler(ignoreCancelled=true) public void blockForm(BlockFormEvent e){Arena a=worlds.get(e.getBlock().getWorld());if(a!=null&&a.published)e.setCancelled(true);}
@@ -1103,7 +1109,10 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             if(carriers.length()>0)carriers.append(" | ");carriers.append("E").append(i+1).append(": ").append(p.getName());
             remaining=Math.min(remaining,Math.max(0,c.carryUntil()-now));
         }
-        syncGeometry(a);if(carriers.length()>0)CarrierFeedback.update(a,"Nucleo en traslado · "+carriers+" · "+remaining+"s",remaining/35.0);else CarrierFeedback.clear(a);
+        syncGeometry(a);
+        if(carriers.length()>0)signal(a,"fracture-carry",60,"Nucleo en traslado · "+carriers+" · "+remaining+"s",remaining/35.0,2500);
+        else experience.arbiterFor(a.id).clear("fracture-carry");
+        renderBossBar(a);
     }
     private static PotionEffectType effectType(String modern,String legacy){
         PotionEffectType type=PotionEffectType.getByName(modern);
@@ -1472,12 +1481,10 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     @EventHandler(ignoreCancelled=true) public void inventoryOpen(InventoryOpenEvent e){if(e.getPlayer() instanceof Player&&arena((Player)e.getPlayer())!=null&&!(e.getInventory().getHolder() instanceof Shop)&&!(e.getInventory().getHolder() instanceof DraftMenu)&&!(e.getInventory().getHolder() instanceof DefenseMenu))e.setCancelled(true);}
     private static final class Hud {
         final Scoreboard board;final Objective obj;final String[] old=new String[15];
-        Hud(Player p){board=Bukkit.getScoreboardManager().getNewScoreboard();obj=board.registerNewObjective("nexo","dummy");obj.setDisplayName(ChatColor.AQUA+"EMY BED");obj.setDisplaySlot(DisplaySlot.SIDEBAR);p.setScoreboard(board);}
+        Hud(Player p){board=Bukkit.getScoreboardManager().getNewScoreboard();obj=board.registerNewObjective("nexo","dummy");obj.setDisplayName(ChatColor.AQUA+""+ChatColor.BOLD+"EMY "+ChatColor.WHITE+""+ChatColor.BOLD+"BEDWARS");obj.setDisplaySlot(DisplaySlot.SIDEBAR);p.setScoreboard(board);}
         void update(Arena a,Match.Member m,io.recodex.bedwars.platform.hud.HudDirector director){
-            Match g=a.match;Match.Team t=g.team(m.team);
-            List<String> desired=ExperienceService.buildSidebarLines(
-                    g.mode(),g.state(),g.seconds(),g.countdown(),m.team,t.anchor(),!m.alive(),m.kills(),m.credits(),g.winner());
-            if(a.mode==Match.Mode.CLASSIC&&g.state()==Match.State.LIVE)desired=ExperienceService.classicSidebar(g,m,a.anchor.length);
+            Match g=a.match;
+            List<String> desired=ExperienceService.sidebar(g,m,a.spawn.length,a.id);
             io.recodex.bedwars.platform.hud.SidebarRenderer.Diff diff=director.updateSidebar(desired);
             if(diff.changedCount==0)return;
             List<String> lines=diff.lines;

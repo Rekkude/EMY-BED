@@ -34,6 +34,18 @@ public final class HudEngineTest {
         arbiter.clearAll();
         check(arbiter.active() == null, "clearAll empties arbiter");
 
+        // 2b. TTL expiry restores the previous channel deterministically
+        BossBarArbiter timed = new BossBarArbiter();
+        long now = 1_000_000L;
+        timed.put(new BossBarArbiter.Entry("timer", 10, "Tiempo", 0.5));
+        timed.put(new BossBarArbiter.Entry("alert", 90, "Alerta", 1.0, now + 500));
+        check("alert".equals(timed.active(now).channel), "fresh alert wins");
+        check("timer".equals(timed.active(now + 600).channel), "expired alert restores timer");
+        check(timed.channelCount() == 1, "expired channel removed");
+        timed.put("flash", 99, "Aviso", 1.0, 50);
+        check("flash".equals(timed.active(System.currentTimeMillis()).channel), "ttl overload enqueues entry");
+        check(timed.active(System.currentTimeMillis() + 10_000).channel.equals("timer"), "ttl overload expires");
+
         // 3. SidebarRenderer deduplication, safe truncation, and differential count
         SidebarRenderer renderer = new SidebarRenderer(16);
         List<String> lines = Arrays.asList("Dup", "Dup", "123456789012345\u00a7aExtra");

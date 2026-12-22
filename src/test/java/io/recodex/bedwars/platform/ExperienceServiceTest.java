@@ -69,6 +69,70 @@ public final class ExperienceServiceTest {
             check(publicLines.size()==teams+5,"all public teams are present");
             for(String line:publicLines)check(!line.contains("Creditos")&&!line.contains("Defensa"),"no enemy private data");
         }
+
+        // 5. Unified sidebar identity: header, mode, map and state-specific body
+        Match classic = new Match(2, 2, Match.Mode.CLASSIC, 7L);
+        UUID id1 = UUID.randomUUID(), id2 = UUID.randomUUID();
+        classic.join(id1);
+        Match.Member viewer = classic.member(id1);
+        List<String> waitingUnified = ExperienceService.sidebar(classic, viewer, 2, "demo_classic_2");
+        check(waitingUnified.get(0).contains("CLASSIC") && waitingUnified.get(0).contains("demo_classic_2"), "unified mode and map");
+        check(waitingUnified.stream().anyMatch(l -> l.contains("Esperando")), "unified WAITING body");
+        classic.join(id2);
+        check(classic.state() == Match.State.COUNTDOWN, "classic countdown");
+        List<String> countdownUnified = ExperienceService.sidebar(classic, viewer, 2, "demo_classic_2");
+        check(countdownUnified.stream().anyMatch(l -> l.contains("Inicio")), "unified COUNTDOWN body");
+        classic.start();
+        check(classic.state() == Match.State.LIVE, "classic live");
+        List<String> classicLive = ExperienceService.sidebar(classic, viewer, 2, "demo_classic_2");
+        check(classicLive.stream().anyMatch(l -> l.contains("Tiempo")), "classic timer");
+        check(classicLive.stream().anyMatch(l -> l.contains("E1")) && classicLive.stream().anyMatch(l -> l.contains("E2")), "classic team board");
+        check(classicLive.stream().anyMatch(l -> l.contains("Tus bajas")), "classic private stats");
+        check(classicLive.size() <= SidebarRenderer.MAX_LINES, "classic fits client rows");
+
+        Match blitz = new Match(2, 2, Match.Mode.BLITZ, 7L);
+        UUID b1 = UUID.randomUUID(); blitz.join(b1); blitz.join(UUID.randomUUID()); blitz.start();
+        List<String> blitzLines = ExperienceService.sidebar(blitz, blitz.member(b1), 2, "demo_blitz_2");
+        check(blitzLines.stream().anyMatch(l -> l.contains("BLITZ")), "blitz identity");
+        check(blitzLines.stream().anyMatch(l -> l.contains("Flujo")), "blitz flux body");
+        check(blitzLines.stream().anyMatch(l -> l.contains("Tu nexo")), "blitz anchor body");
+
+        Match fracture = new Match(2, 2, Match.Mode.FRACTURE, 7L);
+        UUID f1 = UUID.randomUUID(); fracture.join(f1); fracture.join(UUID.randomUUID()); fracture.start();
+        check(fracture.fracture() != null, "fracture core initialized");
+        List<String> fractureLines = ExperienceService.sidebar(fracture, fracture.member(f1), 2, "demo_fracture");
+        check(fractureLines.stream().anyMatch(l -> l.contains("FRACTURE")), "fracture identity");
+        check(fractureLines.stream().anyMatch(l -> l.contains("Nucleo")), "fracture core body");
+        check(fractureLines.stream().anyMatch(l -> l.contains("Socket")), "fracture socket body");
+
+        // 6. Spectator and finished presentations
+        Match four = new Match(4, 1, Match.Mode.CLASSIC, 3L);
+        UUID[] ids = new UUID[4];
+        for (int i = 0; i < 4; i++) { ids[i] = UUID.randomUUID(); four.join(ids[i]); }
+        four.start();
+        check(four.destroy(ids[0], 1), "enemy anchor destroyed");
+        four.defeat(ids[1], ids[0]);
+        Match.Member dead = four.member(ids[1]);
+        check(!dead.alive(), "victim eliminated");
+        List<String> spectator = ExperienceService.sidebar(four, dead, 4, "demo_classic_4");
+        check(spectator.stream().anyMatch(l -> l.contains("ESPECTADOR")), "spectator sidebar");
+
+        Match duel = new Match(2, 2, Match.Mode.CLASSIC, 11L);
+        UUID w = UUID.randomUUID(), loser = UUID.randomUUID();
+        duel.join(w); duel.join(loser); duel.start();
+        duel.destroy(w, 1); duel.defeat(loser, w);
+        check(duel.state() == Match.State.FINISHED, "duel finished");
+        List<String> finished = ExperienceService.sidebar(duel, duel.member(w), 2, "demo_classic_2");
+        check(finished.stream().anyMatch(l -> l.contains("Gana el equipo 1")), "finished winner sidebar");
+        check(finished.stream().anyMatch(l -> l.contains("/bed salir")), "finished exit hint");
+
+        // 7. Eight-team classic stays within the client row limit
+        Match eight = new Match(8, 1, Match.Mode.CLASSIC, 5L);
+        UUID e1 = UUID.randomUUID(); eight.join(e1);
+        for (int i = 1; i < 8; i++) eight.join(UUID.randomUUID());
+        eight.start();
+        check(ExperienceService.sidebar(eight, eight.member(e1), 8, "demo_classic_8").size() <= SidebarRenderer.MAX_LINES,
+            "eight teams fit client rows");
         System.out.println("PASS ExperienceServiceTest " + assertions + " assertions");
     }
 }

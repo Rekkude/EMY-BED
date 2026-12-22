@@ -1,0 +1,20 @@
+PASS 133 assertions; 1000 match lifecycles
+Core only 256 simulated members / 8 arenas | p50 0.002 ms, p95 0.010 ms, p99 0.017 ms (includes occasional match reconstruction)
+PASS FRACTURE 463 assertions; 12 card pool; deterministic drafts; three phases; core atomic owner and fallback cases
+PASS ArenaStudio2Test 37 assertions
+PASS ArenaSecurityFuzzTest 32 assertions
+PASS StudioInteractiveTest 107 assertions
+PASS HudEngineTest 24 assertions
+PASS LensEngineTest 94 assertions
+PASS SmartDefenseTest 3086 assertions
+PASS SoundEngineTest 8 assertions
+PASS ExperienceServiceTest 72 assertions
+......
+----------------------------------------------------------------------
+Ran 6 tests in 0.074s
+
+OK
+1.21.4: COMPILE PASS; jar integrity PASS; 208838 bytes
+1.8.8: COMPILE PASS; jar integrity PASS; 208829 bytes
+
+Compile/core/pack tests only; runtime evidence is documented separately in docs/QA-V03-CLASSIC.md.
