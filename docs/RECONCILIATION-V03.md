@@ -2,6 +2,8 @@
 
 Fecha: 2026-12-22. Base: PR #13 (`cf2c042`) como referencia funcional.
 
+Issue de seguimiento: **#17** (aceptación parcial; este PR la referencia con `Refs #17`, sin cierre automático). Publicación: **PR #18** (borrador).
+
 ## Linaje resultante
 
 ```
