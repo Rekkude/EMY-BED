@@ -2,7 +2,7 @@ const mineflayer=require('mineflayer'), assert=require('node:assert/strict')
 const sleep=ms=>new Promise(r=>setTimeout(r,ms))
 const once=(b,e,ms=25000)=>new Promise((ok,fail)=>{const t=setTimeout(()=>{b.removeListener(e,f);fail(Error('timeout '+e))},ms);function f(...x){clearTimeout(t);ok(x)}b.once(e,f)})
 const wait=async(fn,ms=25000)=>{const start=Date.now();while(Date.now()-start<ms){if(fn())return;await sleep(100)}throw Error('wait condition timeout')}
-const make=username=>{let b=mineflayer.createBot({host:'127.0.0.1',port:25577,version:'1.21.4',username,auth:'offline'});b.logs=[];b.on('messagestr',m=>{b.logs.push(m);console.log(username,m)});b.on('error',e=>console.log(username,'error',e.message));b.on('kicked',e=>console.log(username,'kicked',JSON.stringify(e)));return b}
+const make=username=>{let b=mineflayer.createBot({host:'127.0.0.1',port:Number(process.env.EMY_LAB_PORT||25577),version:'1.21.4',username,auth:'offline'});b.logs=[];b.on('messagestr',m=>{b.logs.push(m);console.log(username,m)});b.on('error',e=>console.log(username,'error',e.message));b.on('kicked',e=>console.log(username,'kicked',JSON.stringify(e)));return b}
 const issue=cmd=>console.log('QA_CMD '+cmd)
 const ask=async(b,cmd,expected,ms=7000)=>{const n=b.logs.length;issue('rxqa '+cmd+' '+b.username);await wait(()=>b.logs.slice(n).some(x=>x.includes('QA_'+expected)),ms)}
 let a,b

@@ -12,11 +12,11 @@ CLIENT = ROOT / "build" / "client-qa"
 
 
 class Process:
-    def __init__(self, args, cwd, name, log_dir=LAB):
+    def __init__(self, args, cwd, name, log_dir=LAB, env=None):
         self.lines = queue.Queue()
         self.proc = subprocess.Popen(
             args, cwd=cwd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace"
+            stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace", env=env
         )
         threading.Thread(target=self.read, args=(log_dir / (name + '.log'),), daemon=True).start()
 

@@ -95,6 +95,18 @@ public final class Probe extends JavaPlugin implements Listener {
             Player p=Bukkit.getPlayerExact(args[1]);Match m=match(p);Match.Member member=m.member(p.getUniqueId());int team=member.team,sign=team==0?1:-1;
             switch(args[0]){
                 case "preview": PreviewChecks.run(this,p,args);break;
+                case "tp":{
+                    if(args.length!=5)throw new IllegalArgumentException("tp <player> <x> <y> <z>");
+                    tp(p,new Location(p.getWorld(),Double.parseDouble(args[2]),Double.parseDouble(args[3]),Double.parseDouble(args[4])));
+                    reply(p,"TP");break;}
+                case "strike":{
+                    if(args.length!=4)throw new IllegalArgumentException("strike <attacker> <victim> <amount>");
+                    Player victim=Bukkit.getPlayerExact(args[2]);
+                    if(victim==null||victim.equals(p)||arena(victim)!=arena(p))
+                        throw new IllegalArgumentException("Victim missing or in another arena");
+                    victim.setNoDamageTicks(0);
+                    victim.damage(Double.parseDouble(args[3]),p);
+                    reply(p,"STRIKE");break;}
                 case "incursion":{
                     if(!p.getWorld().getName().equals("rx_breathqa")||m.mode()!=Match.Mode.BLITZ)
                         throw new IllegalArgumentException("Incursion fixture only");
