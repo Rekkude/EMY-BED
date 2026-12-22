@@ -1,5 +1,6 @@
 const mineflayer=require('mineflayer')
 const assert=require('node:assert/strict')
+const classicDefense=process.argv.includes('--classic-defense')
 const sleep=ms=>new Promise(r=>setTimeout(r,ms))
 const once=(b,e,ms=20000)=>new Promise((ok,fail)=>{const t=setTimeout(()=>{b.removeListener(e,f);fail(Error('timeout '+e))},ms);function f(...x){clearTimeout(t);ok(x)}b.once(e,f)})
 const wait=async(fn,ms=25000)=>{const start=Date.now();while(Date.now()-start<ms){if(fn())return;await sleep(250)}throw Error('wait condition timeout')}
@@ -17,6 +18,22 @@ let a,b
  let wool=()=>a.inventory.items().filter(i=>i.name==='white_wool').reduce((s,i)=>s+i.count,0);
  const old=wool();await a.clickWindow(10,0,0);await wait(()=>a.logs.some(x=>x.includes('Compra realizada')));a.closeWindow(a.currentWindow);await wait(()=>wool()>=old+32)
  console.log('PASS virtual shop purchase',old,wool())
+ if(classicDefense){
+  const beforeDefense=wool()
+  a.chat('/bed defensa')
+  await wait(()=>a.logs.some(x=>x.includes('Defensa completa: 8 colocados (8/8)')))
+  await wait(()=>wool()===beforeDefense-8)
+  const journal=require('node:fs').readFileSync('../emy-dev-lab/plugins/RECODEX_BedWars/arenas/baseline.journal','utf8').trim().split(/\r?\n/);
+  const {Vec3}=require('vec3')
+  assert.equal(journal.length,8)
+  assert.equal(new Set(journal).size,8)
+  const cells=journal.map(line=>new Vec3(...line.split(',').map(Number)))
+  await wait(()=>cells.every(pos=>a.blockAt(pos)?.name==='white_wool'))
+  a.chat('/bed defensa')
+  await wait(()=>a.logs.some(x=>x.includes('Defensa completa (8/8)')))
+  assert.equal(wool(),beforeDefense-8)
+  console.log('PASS CLASSIC defense: 8 journaled wool blocks, exact debit, repeat free')
+ }
  // Place on the top of a solid block beside spawn.
  const {Vec3}=require('vec3');const pos=a.entity.position.floored();const ref=a.blockAt(pos.offset(1,-1,0));const target=ref?.position.offset(0,1,0)
  await a.equip(a.inventory.items().find(i=>i.name==='white_wool'),'hand'); console.log('PLACE PROBE',ref.name,target.toString(),a.blockAt(target)?.name,a.heldItem?.name);await sleep(250)

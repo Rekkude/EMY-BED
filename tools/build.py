@@ -1,14 +1,20 @@
 #!/usr/bin/env python3
 """Reproducible RECODEX build. Requires Python 3 and Java 21+ (no Maven)."""
-import argparse, hashlib, json, pathlib, shutil, subprocess, sys, urllib.request, zipfile
+import argparse, hashlib, json, pathlib, re, shutil, subprocess, sys, urllib.request, zipfile
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 DEPS=ROOT/".deps"; BUILD=ROOT/"build"; DIST=ROOT/"dist"
+VERSION=re.search(r"^version: ([a-zA-Z0-9.+-]+)$", (ROOT/"src/main/resources/plugin.yml").read_text(), re.M).group(1)
 LOCK=json.loads((ROOT/"tools/dependencies.lock.json").read_text())
 def hashfile(p):
     h=hashlib.sha256()
     with p.open("rb") as f:
         for c in iter(lambda:f.read(1024*1024),b""):h.update(c)
     return h.hexdigest()
+def source_digest():
+    files=sorted((ROOT/"src/main").rglob("*"))+[ROOT/"tools/build.py",ROOT/"tools/dependencies.lock.json"]
+    entries={p.relative_to(ROOT).as_posix():hashfile(p) for p in files if p.is_file()}
+    return hashlib.sha256(json.dumps(entries,sort_keys=True).encode()).hexdigest()
+
 def obtain(name,meta,offline):
     p=DEPS/name
     if not p.exists():
@@ -36,7 +42,7 @@ def jar(out,classes,api_version):
     files={p.relative_to(classes).as_posix():p.read_bytes() for p in classes.rglob("*.class")}
     files.update({p.relative_to(resources).as_posix():p.read_bytes() for p in resources.rglob("*") if p.is_file()})
     if api_version:files["plugin.yml"]+=f"api-version: '{api_version}'\n".encode()
-    files["META-INF/MANIFEST.MF"]=b"Manifest-Version: 1.0\r\nImplementation-Title: RECODEX NEXO\r\nImplementation-Version: 0.2.0-alpha\r\n\r\n"
+    files["META-INF/MANIFEST.MF"]=f"Manifest-Version: 1.0\r\nImplementation-Title: EMY-BED\r\nImplementation-Version: {VERSION}\r\n\r\n".encode()
     with zipfile.ZipFile(out,"w",zipfile.ZIP_DEFLATED,compresslevel=9) as z:
         for name,data in sorted(files.items()):
             i=zipfile.ZipInfo(name,(2026,12,20,0,0,0));i.compress_type=zipfile.ZIP_DEFLATED;z.writestr(i,data)
@@ -48,7 +54,7 @@ def main():
     ap=argparse.ArgumentParser(description=__doc__);ap.add_argument("--version",action="append",choices=LOCK["apis"]);ap.add_argument("--offline",action="store_true");a=ap.parse_args()
     for d in (DEPS,BUILD,DIST):d.mkdir(exist_ok=True)
     compiler=obtain("ecj.jar",LOCK["compiler"],a.offline)
-    classes=BUILD/"test-classes";compile_java(compiler,classes,list((ROOT/"src/main/java/io/recodex/bedwars/core").glob("*.java"))+list((ROOT/"src/main/java/io/recodex/bedwars/platform/studio").glob("*.java"))+list((ROOT/"src/main/java/io/recodex/bedwars/platform/hud").glob("*.java"))+list((ROOT/"src/main/java/io/recodex/bedwars/platform/lens").glob("*.java"))+list((ROOT/"src/main/java/io/recodex/bedwars/platform/defense").glob("*.java"))+list((ROOT/"src/main/java/io/recodex/bedwars/platform/audio").glob("*.java"))+list((ROOT/"src/test/java").rglob("*.java")))
+    classes=BUILD/"test-classes";compile_java(compiler,classes,list((ROOT/"src/main/java/io/recodex/bedwars/core").glob("*.java"))+list((ROOT/"src/main/java/io/recodex/bedwars/platform/studio").glob("*.java"))+list((ROOT/"src/main/java/io/recodex/bedwars/platform/hud").glob("*.java"))+list((ROOT/"src/main/java/io/recodex/bedwars/platform/lens").glob("*.java"))+list((ROOT/"src/main/java/io/recodex/bedwars/platform/defense").glob("*.java"))+list((ROOT/"src/main/java/io/recodex/bedwars/platform/audio").glob("*.java"))+[ROOT/"src/main/java/io/recodex/bedwars/platform/ExperienceService.java"]+list((ROOT/"src/test/java").rglob("*.java")))
     proc=subprocess.run(["java","-cp",str(classes),"io.recodex.bedwars.CoreTest"],capture_output=True,text=True,check=True);print(proc.stdout,end="")
     packtest=subprocess.run([sys.executable,str(ROOT/"tools/test_arena_pack.py")],capture_output=True,text=True,check=True);print(packtest.stderr,end="")
     fracture=subprocess.run(["java","-cp",str(classes),"io.recodex.bedwars.core.FractureTest"],capture_output=True,text=True,check=True);print(fracture.stdout,end="")
@@ -59,15 +65,18 @@ def main():
     lens=subprocess.run(["java","-cp",str(classes),"io.recodex.bedwars.lens.LensEngineTest"],capture_output=True,text=True,check=True);print(lens.stdout,end="")
     defense=subprocess.run(["java","-cp",str(classes),"io.recodex.bedwars.defense.SmartDefenseTest"],capture_output=True,text=True,check=True);print(defense.stdout,end="")
     sound=subprocess.run(["java","-cp",str(classes),"io.recodex.bedwars.audio.SoundEngineTest"],capture_output=True,text=True,check=True);print(sound.stdout,end="")
-    metrics=[proc.stdout.strip(),fracture.stdout.strip(),studio.stdout.strip(),secfuzz.stdout.strip(),interactive.stdout.strip(),hud.stdout.strip(),lens.stdout.strip(),defense.stdout.strip(),sound.stdout.strip(),packtest.stderr.strip()]
+    exp=subprocess.run(["java","-cp",str(classes),"io.recodex.bedwars.platform.ExperienceServiceTest"],capture_output=True,text=True,check=True);print(exp.stdout,end="")
+    metrics=[proc.stdout.strip(),fracture.stdout.strip(),studio.stdout.strip(),secfuzz.stdout.strip(),interactive.stdout.strip(),hud.stdout.strip(),lens.stdout.strip(),defense.stdout.strip(),sound.stdout.strip(),exp.stdout.strip(),packtest.stderr.strip()]
     versions=a.version or sorted(LOCK["apis"],key=lambda v:tuple(map(int,v.split("."))))
     hashes=[]
     for version in versions:
         meta=LOCK["apis"][version];api=obtain(version+".jar",meta,a.offline);classes=BUILD/("classes-"+version)
         compile_java(compiler,classes,list((ROOT/"src/main/java").rglob("*.java")),api,BUILD/("compile-"+version+".log"))
-        output=DIST/("RECODEX-BedWars-0.2.0-alpha-MC-"+version+".jar");jar(output,classes,meta["api_version"])
+        output=DIST/("EMY-BED-"+VERSION+"-MC-"+version+".jar");jar(output,classes,meta["api_version"])
         msg=f"{version}: COMPILE PASS; jar integrity PASS; {output.stat().st_size} bytes"
         metrics.append(msg);print(msg,flush=True);hashes.append(hashfile(output)+"  "+output.name)
+    (DIST/"BUILD-MANIFEST.json").write_text(json.dumps({"version":VERSION,"source_digest":source_digest(),
+        "artifacts":{name:digest for digest,name in (line.split("  ",1) for line in hashes)}},indent=2)+"\n")
     (DIST/"SHA256SUMS.txt").write_text("\n".join(hashes)+"\n")
-    (DIST/"BUILD-RESULTS.txt").write_text("\n".join(metrics)+"\n\nCompile/core/pack tests only; runtime evidence is documented separately in docs/QA-V02.md.\n")
+    (DIST/"BUILD-RESULTS.txt").write_text("\n".join(metrics)+"\n\nCompile/core/pack tests only; runtime evidence is documented separately in docs/QA-V03-CLASSIC.md.\n")
 if __name__=="__main__":main()

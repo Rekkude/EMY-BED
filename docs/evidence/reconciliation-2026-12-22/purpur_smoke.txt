@@ -1,0 +1,10 @@
+WAIT Done \(
+SEND plugins
+WAIT RECODEX_BedWars
+SEND bed help
+WAIT (?i)/bed|Comandos|ayuda
+SEND bed studio classic preview2 2
+WAIT (?i)preview2|Arena lista|creada
+SLEEP 2
+SEND bed studio validate preview2
+SLEEP 2

@@ -1,0 +1,8 @@
+WAIT Done \(
+SEND plugins
+WAIT RECODEX_BedWars
+SEND bed help
+WAIT (?i)/bed|Comandos|ayuda
+SEND bed lista
+WAIT (?i)currency|Arenas|lista
+SLEEP 1

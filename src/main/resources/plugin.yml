@@ -1,14 +1,14 @@
 name: RECODEX_BedWars
 main: io.recodex.bedwars.platform.RecodexPlugin
-version: 0.2.0-alpha
-description: RECODEX NEXO - FRACTURE, nucleos vivos y arena dinamica
+version: 0.3.0-preview-dev
+description: EMY-BED - CLASSIC and experimental arena modes
 author: RECODEX
 softdepend: [floodgate]
 commands:
   rx:
-    description: RECODEX NEXO - FRACTURE, nucleos vivos y arena dinamica
-    usage: /rx help
-    aliases: [recodexbw, rxbw]
+    description: EMY-BED - CLASSIC and experimental arena modes
+    usage: /bed help
+    aliases: [recodexbw, rxbw, bed]
 permissions:
   recodex.bedwars.play:
     default: true
