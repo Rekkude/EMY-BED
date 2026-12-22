@@ -1,0 +1,15 @@
+PermQA_A PermQA_A joined the game
+PermQA_A [EMY-BED] Sin permiso
+PermQA_A [EMY-BED] Equipo 1 · Esperando jugadores
+PermQA_A [EMY-BED] Sin permiso
+QA_CMD rxqa perm PermQA_A recodex.bedwars.admin true
+QA_PASS_PERMISSION_MENU
+PermQA_A [EMY-BED] Protege tu nexo, conquista el relevo y elige tu evolucion. /bed tienda
+PermQA_A [EMY-BED] Partida TEST iniciada: sin estadisticas ni recompensas.
+QA_PASS_PERMISSION_TEST_START
+QA_CMD bed test fin endgame2
+PermQA_A [EMY-BED] Inventario original recuperado
+QA_CMD rxqa perm PermQA_A recodex.bedwars.admin false
+PermQA_A [EMY-BED] Sin permiso
+PermQA_A [EMY-BED] Sin permiso
+QA_PASS_PERMISSIONS

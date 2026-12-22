@@ -107,3 +107,7 @@ Menus GUI en RecodexPlugin (Menu/Menu.Kind), modo TEST en Match.startTest con `/
 ## Fase 7 UX y TEST hardening
 
 Preferencias persistentes (`PreferenceStore`, Properties atomico), anti doble clic en menus, guardas de estado en `/bed jugar`, limpieza automatica de TEST sin miembros y matriz de permisos en docs/PERMISSIONS.md. E2E `tools/qa/run_menu_demo.py`: TEST 1/2 jugadores, reconexion, finalizacion natural y stats intactas; CLASSIC normal reejecutado. Pendiente: dos arenas TEST simultaneas y cliente grafico humano.
+
+## Fase 8 TEST multiarena y permisos
+
+Nuevos E2E: `run_multiarena_test.py` (dos TEST simultaneos, aislamiento, timers, eventos, finalizacion independiente, reconexion, stats intactas) y `run_permissions_test.py` (grant/revoke dinamico). Probe moderno: accion `perm` y `state` segura en modos sin FRACTURE. Pendiente: cliente grafico humano y LuckPerms real.

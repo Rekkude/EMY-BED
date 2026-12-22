@@ -167,3 +167,14 @@ reconexión CLASSIC.
 - Dos arenas TEST simultaneas: el aislamiento multiarena esta cubierto por las suites de Incursion/Carga, pero no hay un E2E TEST especifico con dos arenas a la vez.
 - Validacion con cliente grafico humano.
 - Matriz de permisos probada solo con los defaults de plugin.yml (sin plugin de permisos externo).
+
+## Fase 8 - TEST multiarena y permisos (COMPLETADA)
+
+### Verificado
+- E2E multiarena (`tools/qa/run_multiarena_test.py`, Purpur 1.21.4): dos TEST simultaneos (endgame2 y recovery), timers independientes (4s vs 2s), sidebars aisladas, destruccion de nexo solo en su arena, finalizacion de una arena sin afectar la otra, reconexion durante TEST, restauracion total, `results.tsv` intacto y ambas arenas de vuelta a WAITING (`QA_PASS_MULTIARENA_TEST_RUN`).
+- E2E de permisos (`tools/qa/run_permissions_test.py`): jugador sin admin rechazado en menu y comando; concesion/revocacion dinamica via PermissionAttachment (equivalente funcional a un proveedor externo) permite y luego retira el acceso; consola opera como admin (`QA_PASS_PERMISSIONS_RUN`).
+- Build 1.21.4 + 1.8.8: 11 suites PASS (Core 139, HUD 47); `COMPILE PASS; jar integrity PASS`.
+
+### Limitaciones reales
+- Cliente grafico humano: no disponible en este entorno (sin launcher configurado); la UX de menus se valida a nivel de protocolo (apertura, slots, clicks, navegacion).
+- LuckPerms no esta instalado; la prueba dinamica usa el attachment de permisos del probe QA como sustituto equivalente.

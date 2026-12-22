@@ -30,3 +30,11 @@ Notas verificadas:
 - Una partida normal **no** se inicia con un solo jugador (`Match.start` exige 2; probado en E2E y CoreTest).
 - El modo TEST solo se inicia desde consola/administrador y no escribe `results.tsv` (probado en E2E).
 - Las partidas TEST no admiten jugadores sin permiso de administrador.
+
+## Validacion dinamica (2026-12-22)
+
+- Sin admin: `/bed admin` y `/bed test iniciar` -> `Sin permiso` (E2E).
+- Concesion dinamica de `recodex.bedwars.admin` (PermissionAttachment del probe QA, equivalente a un proveedor externo): el menu admin abre y `/bed test iniciar` funciona.
+- Revocacion: ambos vuelven a `Sin permiso`.
+- Consola: puede iniciar/finalizar TEST sin restriccion de jugador.
+- LuckPerms no esta instalado en el laboratorio; no se valido contra el. La comprobacion usa `hasPermission` de Bukkit, que cualquier proveedor externo alimenta.

@@ -1,0 +1,52 @@
+MultiQA_A MultiQA_A joined the game
+MultiQA_B MultiQA_B joined the game
+MultiQA_A MultiQA_B joined the game
+MultiQA_C [EMY-BED] Inventario original recuperado
+MultiQA_B MultiQA_C joined the game
+MultiQA_A MultiQA_C joined the game
+MultiQA_C MultiQA_C joined the game
+MultiQA_D [EMY-BED] Inventario original recuperado
+MultiQA_D MultiQA_D joined the game
+MultiQA_B MultiQA_D joined the game
+MultiQA_C MultiQA_D joined the game
+MultiQA_A MultiQA_D joined the game
+MultiQA_A [EMY-BED] Equipo 1 · Esperando jugadores
+MultiQA_B [EMY-BED] Equipo 2 · Esperando jugadores
+MultiQA_C [EMY-BED] Equipo 1 · Esperando jugadores
+MultiQA_D [EMY-BED] Equipo 2 · Esperando jugadores
+QA_CMD bed test iniciar endgame2
+MultiQA_A [EMY-BED] Protege tu nexo, conquista el relevo y elige tu evolucion. /bed tienda
+MultiQA_A [EMY-BED] Partida TEST iniciada: sin estadisticas ni recompensas.
+MultiQA_B [EMY-BED] Protege tu nexo, conquista el relevo y elige tu evolucion. /bed tienda
+MultiQA_B [EMY-BED] Partida TEST iniciada: sin estadisticas ni recompensas.
+QA_CMD bed test iniciar recovery
+MultiQA_D [EMY-BED] Protege tu nexo, conquista el relevo y elige tu evolucion. /bed tienda
+MultiQA_D [EMY-BED] Partida TEST iniciada: sin estadisticas ni recompensas.
+MultiQA_C [EMY-BED] Protege tu nexo, conquista el relevo y elige tu evolucion. /bed tienda
+MultiQA_C [EMY-BED] Partida TEST iniciada: sin estadisticas ni recompensas.
+QA_MULTI_TIMERS endgame2=4 recovery=2
+QA_PASS_MULTI_ISOLATION
+QA_CMD rxqa tp MultiQA_A 46.5 121 -2.5
+MultiQA_A QA_TP
+MultiQA_B [EMY-BED] Nexo del equipo 2 destruido por MultiQA_A
+MultiQA_A [EMY-BED] Nexo del equipo 2 destruido por MultiQA_A
+QA_PASS_MULTI_EVENTS
+QA_CMD bed test fin endgame2
+MultiQA_A [EMY-BED] Inventario original recuperado
+MultiQA_B [EMY-BED] Inventario original recuperado
+QA_CMD rxqa state MultiQA_C
+MultiQA_C QA_STATE_LIVE_5
+QA_PASS_MULTI_INDEPENDENT_FINISH
+MultiQA_B MultiQA_C left the game
+MultiQA_A MultiQA_C left the game
+MultiQA_D MultiQA_C left the game
+MultiQA_C [EMY-BED] Partida recuperada
+MultiQA_C MultiQA_C joined the game
+MultiQA_D MultiQA_C joined the game
+MultiQA_A MultiQA_C joined the game
+MultiQA_B MultiQA_C joined the game
+QA_PASS_MULTI_RECONNECT
+QA_CMD bed test fin recovery
+MultiQA_C [EMY-BED] Inventario original recuperado
+MultiQA_D [EMY-BED] Inventario original recuperado
+QA_PASS_MULTIARENA_TEST

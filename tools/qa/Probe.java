@@ -13,6 +13,7 @@ import org.bukkit.inventory.*;
 import org.bukkit.plugin.java.JavaPlugin;
 import java.lang.reflect.*;
 public final class Probe extends JavaPlugin implements Listener {
+    private final java.util.Map<String,org.bukkit.permissions.PermissionAttachment> attachments=new java.util.HashMap<>();
     public void onEnable(){getServer().getPluginManager().registerEvents(this,this);}
     @EventHandler(priority=EventPriority.MONITOR) public void interact(PlayerInteractEvent e){if(e.getPlayer().getName().startsWith("FQA"))getLogger().info("INTERACT "+e.getAction()+" block="+e.useInteractedBlock()+" item="+e.useItemInHand()+" cancelled="+e.isCancelled());}
     @EventHandler(priority=EventPriority.MONITOR) public void place(BlockPlaceEvent e){if(e.getPlayer().getName().startsWith("FQA"))getLogger().info("PLACE "+e.getBlock().getLocation()+" cancelled="+e.isCancelled());}
@@ -24,6 +25,17 @@ public final class Probe extends JavaPlugin implements Listener {
     public boolean onCommand(CommandSender sender,Command c,String label,String[] args){
         if(!(sender instanceof ConsoleCommandSender))return true;
         try{
+            if(args[0].equals("perm")){
+                if(args.length!=4)throw new IllegalArgumentException("perm <player> <permission> <true|false>");
+                Player target=Bukkit.getPlayerExact(args[1]);
+                if(target==null)throw new IllegalArgumentException("missing player");
+                String key=target.getUniqueId()+":"+args[2];
+                org.bukkit.permissions.PermissionAttachment old=attachments.remove(key);
+                if(old!=null)target.removeAttachment(old);
+                attachments.put(key,target.addAttachment(this,args[2],Boolean.parseBoolean(args[3])));
+                getLogger().info("QA_PERM "+args[1]+" "+args[2]+"="+args[3]);
+                return true;
+            }
             if(args[0].equals("inccontrol")){
                 Field arenas=plugin().getClass().getDeclaredField("arenas");
                 arenas.setAccessible(true);
@@ -310,7 +322,10 @@ public final class Probe extends JavaPlugin implements Listener {
                     Bukkit.getPluginManager().callEvent(new PlayerInteractEvent(p,Action.RIGHT_CLICK_BLOCK,p.getInventory().getItemInMainHand(),b,BlockFace.UP,EquipmentSlot.HAND));
                     p.setSneaking(false);LivingCore core=m.fracture().core(team);reply(p,"TOUCH_"+core.state().name());break;}
                 case "phase":reply(p,"PHASE_"+m.fracture().phase());break;
-                case "state":{LivingCore core=m.fracture().core(team);reply(p,"STATE_"+core.state()+"_"+core.socket());break;}
+                case "state":{
+                    if(m.fracture()!=null){LivingCore core=m.fracture().core(team);reply(p,"STATE_"+core.state()+"_"+core.socket());}
+                    else reply(p,"STATE_"+m.state()+"_"+m.seconds());
+                    break;}
                 case "place":{
                     Location l=new Location(p.getWorld(),sign*42,121,2);Block b=l.getBlock(),against=l.clone().add(0,-1,0).getBlock();BlockState old=b.getState();
                     b.setType(Material.WHITE_WOOL,false);BlockPlaceEvent e=new BlockPlaceEvent(b,old,against,new ItemStack(Material.WHITE_WOOL),p,true,EquipmentSlot.HAND);
