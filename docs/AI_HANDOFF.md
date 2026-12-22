@@ -115,3 +115,7 @@ Nuevos E2E: `run_multiarena_test.py` (dos TEST simultaneos, aislamiento, timers,
 ## Fase 9 permisos hibridos
 
 `PermissionService` (platform): proveedor detectado por presencia de plugin; resolucion via Bukkit + superusuario admin + concesiones nativas persistentes solo sin proveedor. Comandos `/bed permisos`. Nodos setup/arena/test/bypass/stats/top/reload en plugin.yml. E2E `tools/qa/run_permissions_test.py` con proveedor dinamico. Pendiente: LuckPerms real, BossBar contextual de lobby/prelobby y scoreboard de lobby; ver docs/OVERHAUL-V03.md Fase 9.
+
+## Fase 10 Visual Engine V1
+
+`Hud` ahora existe para todo jugador conectado: sidebar de lobby (jugadores, arenas por modalidad, comandos), BossBar de lobby por jugador, prelobby con arena/modalidad/cuenta atras y restauracion al salir; reutiliza el mismo scoreboard al entrar/salir de arenas. Nuevo E2E `tools/qa/run_lobby_demo.py`. Regresiones de menus/TEST y CLASSIC en verde. Arquitectura y pendientes V2-V5 en docs/VISUAL-ENGINE.md.

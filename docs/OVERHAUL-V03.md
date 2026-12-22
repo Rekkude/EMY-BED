@@ -202,3 +202,27 @@ reconexión CLASSIC.
 - BossBar contextual de lobby/prelobby/espectador y eventos por modalidad (existe estado/prioridades/TTL y clases por modo).
 - Scoreboard de lobby/prelobby para jugadores fuera de arena y finalizacion con transicion al lobby.
 - Validacion visual con cliente grafico 1.21.4.
+
+## Fase 10 - Visual Engine V1: lobby y prelobby (COMPLETADA y verificada)
+
+### Que se hizo
+- `Hud` pasa a existir para todos los jugadores conectados: lobby y arena comparten un unico scoreboard por jugador, reutilizado al entrar/salir (sin recrearlo por actualizacion).
+- Sidebar de lobby (`ExperienceService.lobbySidebar`): identidad EMY-BED, jugadores en linea, arenas publicadas por modalidad y atajos de comando.
+- BossBar de lobby por jugador con `CarrierFeedback` (independiente de la barra de arena); se retira al entrar a una arena y se restaura al salir.
+- Prelobby: arena, modalidad, equipos, capacidad y cuenta atras (sidebar) + BossBar CLASSIC de cuenta atras.
+- Correccion: las notificaciones ActionBar ya se procesan aunque la sidebar no cambie.
+- Limpieza: Hud y BossBar de lobby se eliminan al desconectar; la arena conserva su propio arbiter.
+
+### Verificado
+- Build 1.21.4 + 1.8.8: 11 suites PASS; `COMPILE PASS; jar integrity PASS`.
+- E2E lobby (`tools/qa/run_lobby_demo.py`, Purpur 1.21.4): `QA_PASS_LOBBY_HUD` (sidebar+BossBar al entrar), `QA_PASS_PRELOBBY_HUD` (cambio a arena y barra CLASSIC), `QA_PASS_LOBBY_DEMO` (restauracion al salir).
+- Regresiones: `QA_PASS_MENU_DEMO_RUN` (menus/TEST) y `QA_PASS_CLASSIC_INTEGRATION_RUN`.
+
+### Pendiente exacto (V2-V5)
+- CLASSIC: alertas Endgame en BossBar (el arbiter ya soporta TTL/prioridad).
+- BLITZ: indicador de evento/Incursion en sidebar.
+- FRACTURE: pulido de identidad visual y eventos de colapso.
+- Espectador/finalizacion: transicion y scoreboard de cierre.
+- Validacion con cliente grafico 1.21.4.
+
+Arquitectura y tabla V1-V5: docs/VISUAL-ENGINE.md.

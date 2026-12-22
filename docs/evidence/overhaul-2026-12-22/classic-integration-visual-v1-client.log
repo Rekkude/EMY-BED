@@ -1,0 +1,64 @@
+IntQA_A IntQA_A joined the game
+IntQA_B IntQA_B joined the game
+IntQA_A IntQA_B joined the game
+IntQA_A IntQA_C joined the game
+IntQA_B IntQA_C joined the game
+IntQA_C IntQA_C joined the game
+QA_CMD clear IntQA_A
+QA_CMD clear IntQA_B
+QA_CMD clear IntQA_C
+QA_CMD give IntQA_A diamond 3
+QA_CMD give IntQA_B diamond 5
+QA_CMD give IntQA_C diamond 2
+IntQA_A [EMY-BED] Equipo 1 · Esperando jugadores
+IntQA_B [EMY-BED] Equipo 2 · Esperando jugadores
+IntQA_C [EMY-BED] Equipo 1 · Esperando jugadores
+IntQA_A [EMY-BED] Protege tu nexo, conquista el relevo y elige tu evolucion. /bed tienda
+IntQA_C [EMY-BED] Protege tu nexo, conquista el relevo y elige tu evolucion. /bed tienda
+IntQA_B [EMY-BED] Protege tu nexo, conquista el relevo y elige tu evolucion. /bed tienda
+QA_INTEGRATION_STARTED
+QA_INTEGRATION_BEDS
+QA_CMD rxqa tp IntQA_C -38.5 121 4.5
+IntQA_C QA_TP
+QA_CMD rxqa tp IntQA_A -37.5 121 8.5
+IntQA_A QA_TP
+IntQA_A [EMY-BED] Compra realizada: Fibra de puente x32
+QA_INTEGRATION_SHOP iron=4->0 wool=64
+IntQA_A [EMY-BED] Defensa 8/8: 8 colocados; coste exacto.
+IntQA_A [EMY-BED] Defensa completa (8/8)
+QA_INTEGRATION_DEFENSE
+IntQA_B IntQA_A left the game
+IntQA_C IntQA_A left the game
+IntQA_A [EMY-BED] Partida recuperada
+IntQA_C IntQA_A joined the game
+IntQA_A IntQA_A joined the game
+IntQA_B IntQA_A joined the game
+IntQA_A [EMY-BED] Defensa completa (8/8)
+QA_INTEGRATION_RECONNECT
+QA_CMD rxqa strike IntQA_A IntQA_C 2
+IntQA_A QA_STRIKE
+QA_INTEGRATION_FRIENDLY_FIRE
+QA_CMD rxqa strike IntQA_C IntQA_B 2
+IntQA_C QA_STRIKE
+IntQA_B IntQA_C left the game
+IntQA_A IntQA_C left the game
+IntQA_C IntQA_C joined the game
+IntQA_A IntQA_C joined the game
+IntQA_B IntQA_C joined the game
+QA_INTEGRATION_COMBAT_LOCK
+IntQA_B IntQA_C left the game
+IntQA_A IntQA_C left the game
+QA_CMD rxqa tp IntQA_A 46.5 121 -2.5
+IntQA_A QA_TP
+IntQA_A [EMY-BED] Nexo del equipo 2 destruido por IntQA_A
+IntQA_B [EMY-BED] Nexo del equipo 2 destruido por IntQA_A
+QA_INTEGRATION_BED_BREAK
+QA_CMD rxqa strike IntQA_A IntQA_B 100
+IntQA_A QA_STRIKE
+IntQA_B [EMY-BED] Eliminado. /rx leave
+IntQA_B [EMY-BED] Victoria del equipo 1
+IntQA_A [EMY-BED] Victoria del equipo 1
+IntQA_A [EMY-BED] Inventario original recuperado
+IntQA_B [EMY-BED] Inventario original recuperado
+QA_INTEGRATION_VICTORY
+QA_PASS_CLASSIC_INTEGRATION

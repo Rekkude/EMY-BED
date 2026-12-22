@@ -217,8 +217,20 @@ public final class ExperienceService {
         }
     }
 
-    public static String formatTime(int totalSeconds) {
-        int s = Math.max(0, totalSeconds);
+    /** Lobby identity sidebar built only from real counts (no invented stats). */
+    public static List<String> lobbySidebar(int online, int classic, int blitz, int fracture) {
+        List<String> lines = new ArrayList<>();
+        lines.add("\u00a78> \u00a77Jugadores: \u00a7f" + online);
+        lines.add("\u00a78> \u00a77Arenas: \u00a7a" + classic + " \u00a7b" + blitz + " \u00a7d" + fracture);
+        lines.add("\u00a78> \u00a77Comandos:");
+        lines.add("\u00a78  \u00a7f/bed \u00a77menu");
+        lines.add("\u00a78  \u00a7f/bed jugar <arena>");
+        lines.add("\u00a78  \u00a7f/bed tienda");
+        lines.add("\u00a78EMY NETWORK");
+        return lines;
+    }
+
+    public static String formatTime(int totalSeconds) {        int s = Math.max(0, totalSeconds);
         return String.format(Locale.ROOT, "%02d:%02d", s / 60, s % 60);
     }
 }
