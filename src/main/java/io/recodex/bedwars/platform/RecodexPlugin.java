@@ -246,7 +246,9 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             if(op.equals("quick")||op.equals("fracture")||op.equals("classic")){
                 String err=a.validate();if(err!=null)throw new IllegalArgumentException(err);a.published=true;
             }
-            a.save();msg(s,a.published?"Arena lista: /rx join "+id:"Borrador "+id+" creado. /rx studio edit "+id+" y wizard "+id);return;
+            a.save();msg(s,a.published?"Arena lista: /rx join "+id:"Borrador "+id+" creado. /rx studio edit "+id+" y wizard "+id);
+            if(a.mode==Match.Mode.CLASSIC&&!a.physicalEconomy)msg(s,"Aviso: arena CLASSIC con nexo BEACON heredado (sin camas reales ni economia fisica). Para la experiencia completa usa /rx studio classic "+id+" <2-8>.");
+            return;
         }
         Arena a=required(id);
         if(op.equals("validate")){String err=a.validate();msg(s,err==null?"Validacion correcta.":"Pendiente: "+err);return;}
@@ -300,7 +302,9 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 Match.Mode mode=Match.Mode.valueOf(args[3].toUpperCase(Locale.ROOT));int cap=Integer.parseInt(args[4]),r=Integer.parseInt(args[5]),floor=Integer.parseInt(args[6]);
                 if(mode==Match.Mode.FRACTURE&&a.geometry==null)throw new IllegalArgumentException("Crea mapa FRACTURE con /rx studio fracture <id>");
                 if(cap<1||cap>4||r<16||r>256||floor<-64||floor>=a.world.getMaxHeight()-5)throw new IllegalArgumentException("Opciones invalidas");
-                a.capacity=cap;a.mode=mode;a.radius=r;a.floor=floor;a.resetMatch();a.save();msg(s,"Opciones guardadas");break;}
+                a.capacity=cap;a.mode=mode;a.radius=r;a.floor=floor;a.resetMatch();a.save();msg(s,"Opciones guardadas");
+                if(mode==Match.Mode.CLASSIC&&!a.physicalEconomy)msg(s,"Aviso: arena CLASSIC con nexo BEACON heredado (sin camas reales ni economia fisica). Para la experiencia completa usa /rx studio classic "+a.id+" <2-8>.");
+                break;}
             default:throw new IllegalArgumentException("Studio desconocido");
         }
     }

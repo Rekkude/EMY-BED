@@ -12,6 +12,10 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/"tools"))
 from build import source_digest
 
+PROBE_PATTERN = re.compile(r'(^|/)classic-probe(\.jar)?$|probe(\.jar)?$', re.IGNORECASE)
+def is_probe(name):
+    return bool(PROBE_PATTERN.search(name.replace('\\','/')))
+
 def assemble(output):
     version = re.search(r'^version: (.+)$', (ROOT/'src/main/resources/plugin.yml').read_text(), re.M)[1]
     commit = subprocess.check_output(['git','rev-parse','HEAD'], cwd=ROOT, text=True).strip()
@@ -28,13 +32,13 @@ def assemble(output):
         if hashlib.sha256(data).hexdigest() != build['artifacts'].get(path.name):
             raise RuntimeError('Artifact does not match build manifest')
         with zipfile.ZipFile(path) as jar:
-            if jar.testzip() or any(name.startswith(('qa/','org/bukkit/')) for name in jar.namelist()):
+            if jar.testzip() or any(name.startswith(('qa/','org/bukkit/')) or is_probe(name) for name in jar.namelist()):
                 raise RuntimeError('Invalid distributable JAR')
         name = f'EMY-BED-dev-{commit[:7]}-MC-{api}.jar'
         files['artifacts/'+name] = data
         hashes[name] = hashlib.sha256(data).hexdigest()
     for path in sorted((ROOT/'tools/preview').iterdir()):
-        if path.is_file(): files[path.name] = path.read_bytes()
+        if path.is_file() and not is_probe(path.name): files[path.name] = path.read_bytes()
     for source, target in [('LICENSE','LICENSE'), ('docs/PREVIEW-TEST.md','QUICKSTART.md'),
                            ('docs/QA-V03-CLASSIC.md','evidence/QA.md'), ('docs/PREVIEW-GATE.md','evidence/GATE.md'),
                            ('src/main/resources/config.yml','examples/config.yml')]:
