@@ -60,6 +60,16 @@ public final class ExperienceServiceTest {
         svc.removeArena("classic_demo");
         check(svc.activePlayerCount() == 0 && svc.activeArenaCount() == 0, "zero leaked state");
 
+        for(int teams:new int[]{2,4,8}){
+            Match match=new Match(teams,2,Match.Mode.CLASSIC,1L);
+            for(int i=0;i<teams*2;i++)match.join(UUID.randomUUID());
+            Match.Member viewer=match.members().iterator().next();
+            List<String> publicLines=ExperienceService.classicSidebar(match,viewer,teams);
+            check(publicLines.size()<=15,"client row limit");
+            check(publicLines.size()==teams+5,"all public teams are present");
+            for(String line:publicLines)check(!line.contains("Creditos")&&!line.contains("Defensa"),"no enemy private data");
+        }
         System.out.println("PASS ExperienceServiceTest " + assertions + " assertions");
     }
 }
+

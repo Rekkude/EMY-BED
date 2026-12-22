@@ -34,6 +34,7 @@ final class Arena {
     io.recodex.bedwars.core.Incursion incursion;
     FractureMap geometry;
     Object carrierBar;
+    final Map<org.bukkit.entity.Projectile,Long> projectiles=new HashMap<>();
     final Set<Cell> journaled=new HashSet<>();
     final Set<Cell> placed=new HashSet<>();
     final Map<UUID,Long> reconnectUntil=new HashMap<>();

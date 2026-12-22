@@ -6,3 +6,29 @@ max-placed-blocks: 10000
 
 # Shared cap across opted-in BLITZ arenas (1-24).
 incursion-global-limit: 24
+
+# Restart after editing. Invalid prices/quantities hide the corresponding offer.
+# Each product accepts enabled, amount, credits, currency and cost.
+# Currency: IRON_INGOT, GOLD_INGOT, DIAMOND or EMERALD. Credits apply to virtual modes.
+shop:
+  wool: {enabled: true, amount: 32, credits: 6, currency: IRON_INGOT, cost: 4}
+  sword: {enabled: true, amount: 1, credits: 18, currency: GOLD_INGOT, cost: 4}
+  armor: {enabled: true, amount: 1, credits: 25, currency: DIAMOND, cost: 2}
+  apple: {enabled: true, amount: 1, credits: 12, currency: EMERALD, cost: 1}
+  wood: {enabled: true, amount: 16, credits: 10, currency: GOLD_INGOT, cost: 4}
+  end_stone: {enabled: true, amount: 12, credits: 12, currency: IRON_INGOT, cost: 24}
+  glass: {enabled: true, amount: 4, credits: 12, currency: IRON_INGOT, cost: 12}
+  obsidian: {enabled: true, amount: 4, credits: 40, currency: EMERALD, cost: 4}
+  ladder: {enabled: true, amount: 8, credits: 4, currency: IRON_INGOT, cost: 4}
+  pickaxe: {enabled: true, amount: 1, credits: 12, currency: IRON_INGOT, cost: 16}
+  axe: {enabled: true, amount: 1, credits: 12, currency: IRON_INGOT, cost: 16}
+  shears: {enabled: true, amount: 1, credits: 10, currency: IRON_INGOT, cost: 20}
+  bow: {enabled: true, amount: 1, credits: 24, currency: GOLD_INGOT, cost: 12}
+  arrows: {enabled: true, amount: 8, credits: 5, currency: GOLD_INGOT, cost: 2}
+defense:
+  pressure-seconds: 10
+  blocks-per-tick: 64
+experience:
+  visual-profile: FULL # FULL, REDUCED, COMPETITIVE
+  sound-profile: NORMAL # NORMAL, REDUCED, MUTED
+  sound-volume: 1.0 # 0..1

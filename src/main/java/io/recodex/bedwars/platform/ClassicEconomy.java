@@ -66,22 +66,18 @@ final class ClassicEconomy {
         }
     }
 
-    enum Price {
-        WOOL(Material.IRON_INGOT, 4, "hierro"),
-        SWORD(Material.GOLD_INGOT, 4, "oro"),
-        ARMOR(Material.DIAMOND, 2, "diamantes"),
-        APPLE(Material.EMERALD, 1, "esmeralda");
-
+    static final class Price {
+        static final Price WOOL = new Price(Material.IRON_INGOT, 4, "hierro");
+        static final Price SWORD = new Price(Material.GOLD_INGOT, 4, "oro");
+        static final Price ARMOR = new Price(Material.DIAMOND, 2, "diamantes");
+        static final Price APPLE = new Price(Material.EMERALD, 1, "esmeralda");
         final Material material;
         final int amount;
         final String label;
-
         Price(Material material, int amount, String label) {
-            this.material = material;
-            this.amount = amount;
-            this.label = label;
+            if (material == null || amount < 1 || amount > 4096) throw new IllegalArgumentException("Invalid price");
+            this.material = material; this.amount = amount; this.label = label;
         }
-
         String text() { return amount + " " + label; }
     }
 

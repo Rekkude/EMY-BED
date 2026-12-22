@@ -9,10 +9,14 @@ import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
 
 final class ShopProfile {
-    enum Category { ALL, GEAR, SUPPLIES, FAVORITES }
+    enum Category { ALL, GEAR, SUPPLIES, FAVORITES, BLOCKS, TOOLS, TEAM }
     enum Product {
-        PHASE(4, Category.SUPPLIES), WOOL(10, Category.SUPPLIES), SWORD(12, Category.GEAR),
-        ARMOR(14, Category.GEAR), APPLE(16, Category.SUPPLIES);
+        PHASE(34, Category.SUPPLIES), WOOL(10, Category.SUPPLIES), SWORD(12, Category.GEAR),
+        ARMOR(14, Category.GEAR), APPLE(16, Category.SUPPLIES),
+        WOOD(27, Category.BLOCKS), END_STONE(28, Category.BLOCKS), GLASS(29, Category.BLOCKS),
+        OBSIDIAN(30, Category.BLOCKS), LADDER(31, Category.BLOCKS),
+        PICKAXE(36, Category.TOOLS), AXE(37, Category.TOOLS), SHEARS(38, Category.TOOLS),
+        BOW(39, Category.GEAR), ARROWS(40, Category.GEAR);
         final int slot;
         final Category category;
         Product(int slot, Category category) { this.slot=slot; this.category=category; }

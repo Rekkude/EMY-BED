@@ -74,6 +74,20 @@ public final class ExperienceService {
         return lines;
     }
 
+    /** Public survival information only. No enemy location, resources or defense details. */
+    public static List<String> classicSidebar(Match match,Match.Member viewer,int teams){
+        List<String> lines=new ArrayList<>();
+        lines.add("CLASSIC "+formatTime(match.seconds()));
+        lines.add(viewer.alive()?"Tu equipo: "+(viewer.team+1):"ESPECTADOR");
+        int[] alive=new int[Math.min(8,teams)];
+        for(Match.Member member:match.members())if(member.alive()&&member.team<alive.length)alive[member.team]++;
+        for(int i=0;i<alive.length;i++)lines.add("E"+(i+1)+" "+(match.team(i).anchor()?"\u2713":"\u2717")+" "+alive[i]+(viewer.team==i?" Tu":""));
+        lines.add("Bajas: "+viewer.kills());
+        lines.add("Fin: "+formatTime(Math.max(0,match.duration()-match.seconds())));
+        lines.add("EMY NETWORK");
+        return lines;
+    }
+
     public static String formatTime(int totalSeconds) {
         int s = Math.max(0, totalSeconds);
         return String.format(Locale.ROOT, "%02d:%02d", s / 60, s % 60);
