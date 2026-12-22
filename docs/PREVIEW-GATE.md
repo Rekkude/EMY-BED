@@ -27,7 +27,7 @@ pendiente debe presentarse como aprobado.
 
 | Gate | Estado |
 | --- | --- |
-| Runtime real 1.8.8 (Spigot 1.8.8) | No ejecutado: no hay JRE 8 en el equipo de pruebas; solo compilación. |
+| Runtime real 1.8.8 (Paper 1.8.8 build 445 + Temurin JRE 8u514) | Smoke test PASS: arranque, carga del plugin/listeners, `/bed help`, `bed lista` y `stop` limpio (`docs/evidence/legacy-1.8.8-smoke/`). Partidas completas en 1.8.8 no certificadas. |
 | Cliente gráfico humano (Java 1.21.4) | Pendiente: requiere inicializar el launcher y descargar recursos. |
 | Carga multiarena prolongada (16 clientes / 8 arenas) | Evidencia histórica en `docs/QA-V03-CLASSIC.md`; no repetida en esta ronda por RAM libre (~3 GB). |
 | Mapas con estados de bloque/marcadores en plantillas Studio | No implementado. |
