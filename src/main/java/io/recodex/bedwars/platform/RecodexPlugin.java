@@ -2840,10 +2840,40 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             if(pl!=null&&pl.isOnline())pl.sendMessage(line);
         }
     }
+    private void setPlayerVisible(Player viewer,Player target,boolean visible){
+        if(viewer==null||target==null||viewer.equals(target))return;
+        try{
+            String mName=visible?"showPlayer":"hidePlayer";
+            try{Player.class.getMethod(mName,org.bukkit.plugin.Plugin.class,Player.class).invoke(viewer,this,target);}
+            catch(NoSuchMethodException legacy){Player.class.getMethod(mName,Player.class).invoke(viewer,target);}
+        }catch(Throwable ignored){}
+    }
+    private String visibilityScope(Player p){
+        Arena a=arena(p);
+        return a==null?"LOBBY":a.id;
+    }
+    private void syncVisibilityFor(Player p){
+        if(p==null||!p.isOnline())return;
+        String pScope=visibilityScope(p);
+        boolean pSpec=p.getGameMode()==GameMode.SPECTATOR;
+        boolean pInvis=invisHidden.contains(p.getUniqueId());
+        for(Player o:Bukkit.getOnlinePlayers()){
+            if(o.equals(p))continue;
+            String oScope=visibilityScope(o);
+            boolean oSpec=o.getGameMode()==GameMode.SPECTATOR;
+            boolean oInvis=invisHidden.contains(o.getUniqueId());
+            setPlayerVisible(p,o,io.recodex.bedwars.platform.shop.ClassicMechanics.ArenaVisibilityService.canSee(pScope,oScope,oInvis,oSpec,pSpec));
+            setPlayerVisible(o,p,io.recodex.bedwars.platform.shop.ClassicMechanics.ArenaVisibilityService.canSee(oScope,pScope,pInvis,pSpec,oSpec));
+        }
+    }
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true)
     public void teamChat(org.bukkit.event.player.AsyncPlayerChatEvent e){
         Player p=e.getPlayer();Arena a=arena(p);
-        if(a==null||a.mode!=Match.Mode.CLASSIC||a.match.state()!=Match.State.LIVE)return;
+        String senderScope=a==null?"LOBBY":a.id;
+        if(a==null||a.mode!=Match.Mode.CLASSIC||a.match.state()!=Match.State.LIVE){
+            e.getRecipients().removeIf(r->!io.recodex.bedwars.platform.shop.ClassicMechanics.ArenaVisibilityService.canReceiveChat(senderScope,visibilityScope(r)));
+            return;
+        }
         String msgText=e.getMessage();
         boolean isShout=io.recodex.bedwars.platform.shop.ClassicMechanics.ClassicChat.isBangShout(msgText);
         if(!io.recodex.bedwars.platform.shop.ClassicMechanics.ClassicChat.shouldRouteToTeam(a.capacity,isShout)){
@@ -3220,7 +3250,16 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                     }
                 }
             }
+            ItemStack dropStack=null;
+            if(a.mode==Match.Mode.CLASSIC){
+                Collection<ItemStack> drops=e.getBlock().getDrops();
+                if(drops!=null&&!drops.isEmpty())dropStack=drops.iterator().next().clone();
+                if(dropStack==null)dropStack=new ItemStack(e.getBlock().getType(),1);
+            }
             e.getBlock().setType(Material.AIR,false);a.temporary.remove(cell);a.placed.remove(cell);
+            if(dropStack!=null&&dropStack.getType()!=Material.AIR){
+                e.getBlock().getWorld().dropItemNaturally(e.getBlock().getLocation().add(0.5,0.5,0.5),dropStack);
+            }
             if(a.mode==Match.Mode.CLASSIC){
                 Location bl=e.getBlock().getLocation();
                 for(int i=0;i<a.anchor.length;i++){
@@ -3810,6 +3849,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         }else{recover(p);if(!worlds.containsKey(p.getWorld()))giveLobbyHotbar(p);}
         if(!sessions.pending(p)&&worlds.containsKey(p.getWorld())&&!editor(p,worlds.get(p.getWorld())))teleport(p,Bukkit.getWorlds().get(0).getSpawnLocation());
         if(arena(p)==null&&!worlds.containsKey(p.getWorld()))updateLobbyHud(p);
+        syncVisibilityFor(p);
     }
     @EventHandler public void death(PlayerDeathEvent e){
         Player p=e.getEntity();Arena a=arena(p);if(a==null)return;cancelRegen(p,a);e.getDrops().clear();e.setDroppedExp(0);e.setKeepInventory(true);

@@ -291,6 +291,25 @@ public final class ClassicMechanicsTest {
         bal.clearAll();
         check(!bal.isAbuseBlocked(tp1), "UnderdogBalancePolicy cleared on abort/onDisable");
 
+        // ArenaVisibilityService: Lobby <-> Arena A <-> Arena B + 4/4 invis + spectator
+        check(ClassicMechanics.ArenaVisibilityService.canSee("LOBBY", "LOBBY", false, false, false), "Lobby sees Lobby");
+        check(!ClassicMechanics.ArenaVisibilityService.canSee("LOBBY", "demo_classic", false, false, false), "Lobby does not see Arena A");
+        check(!ClassicMechanics.ArenaVisibilityService.canSee("demo_classic", "demo_blitz", false, false, false), "Arena A does not see Arena B");
+        check(!ClassicMechanics.ArenaVisibilityService.canSee("demo_classic", "demo_classic", true, false, false), "Living player does not see 4/4 invisible");
+        check(ClassicMechanics.ArenaVisibilityService.canSee("demo_classic", "demo_classic", true, false, true), "Spectator sees 4/4 invisible");
+        check(ClassicMechanics.ArenaVisibilityService.canReceiveChat("demo_classic", "demo_classic")
+                && !ClassicMechanics.ArenaVisibilityService.canReceiveChat("LOBBY", "demo_classic")
+                && !ClassicMechanics.ArenaVisibilityService.canReceiveChat("demo_classic", "demo_blitz"), "Chat strictly isolated per scope");
+
+        // Motivational generator upgrade messages (no [EMY-BED])
+        String d2 = epic.generatorUpgrade("diamond_2");
+        String e2 = epic.generatorUpgrade("emerald_2");
+        String d3 = epic.generatorUpgrade("diamond_3");
+        String e3 = epic.generatorUpgrade("emerald_3");
+        check(d2.contains("Diamante") && d2.contains("Nivel II") && !d2.contains("[EMY-BED]"), "Diamante II clean motivational message");
+        check(e2.contains("Esmeralda") && e2.contains("Nivel II") && !e2.contains("[EMY-BED]"), "Esmeralda II clean motivational message");
+        check(d3.contains("Diamante Nivel III") && e3.contains("Esmeralda Nivel III"), "Nivel III motivational messages");
+
         System.out.println("PASS ClassicMechanicsTest " + assertions + " assertions");
     }
 }

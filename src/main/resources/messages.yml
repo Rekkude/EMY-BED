@@ -66,3 +66,9 @@ bed_destroy:
 bed_destroy_own:
   - "§c§l✖ §c¡Tu cama ha sido destruida! §7Ya no reaparecerás."
   - "§c§l✖ §c¡Te quedaste sin cama! §7Cada vida cuenta ahora."
+
+generators:
+  diamond_2: "§b✦ §f¡Los generadores de §bDiamante §fsuben a §bNivel II§f! §7Sal a pelear por las mejoras."
+  emerald_2: "§a✦ §f¡Los generadores de §aEsmeralda §fsuben a §aNivel II§f! §7El centro está pagando más."
+  diamond_3: "§b✦ §f¡§bDiamante Nivel III §factivo! §7Es hora de equipar al equipo."
+  emerald_3: "§a✦ §f¡§aEsmeralda Nivel III §factivo! §7El control de Mid decide la partida."

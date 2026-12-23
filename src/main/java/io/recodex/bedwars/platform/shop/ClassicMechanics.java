@@ -717,6 +717,31 @@ public final class ClassicMechanics {
             lastPvp = nextIdx(lastPvp, PVP_TEMPLATES.length);
             return PVP_TEMPLATES[lastPvp].replace("<victim>", victimDisplay).replace("<killer>", killerDisplay);
         }
+        public String generatorUpgrade(String tierKey) {
+            if ("diamond_2".equals(tierKey)) return "\u00a7b\u2726 \u00a7f\u00a1Los generadores de \u00a7bDiamante \u00a7fsuben a \u00a7bNivel II\u00a7f! \u00a77Sal a pelear por las mejoras.";
+            if ("emerald_2".equals(tierKey)) return "\u00a7a\u2726 \u00a7f\u00a1Los generadores de \u00a7aEsmeralda \u00a7fsuben a \u00a7aNivel II\u00a7f! \u00a77El centro est\u00e1 pagando m\u00e1s.";
+            if ("diamond_3".equals(tierKey)) return "\u00a7b\u2726 \u00a7f\u00a1\u00a7bDiamante Nivel III \u00a7factivo! \u00a77Es hora de equipar al equipo.";
+            if ("emerald_3".equals(tierKey)) return "\u00a7a\u2726 \u00a7f\u00a1\u00a7aEsmeralda Nivel III \u00a7factivo! \u00a77El control de Mid decide la partida.";
+            return "";
+        }
+    }
+
+    /**
+     * Multi-arena visibility and chat isolation policy (Lobby <-> Arena A <-> Arena B).
+     * Respects 4/4 invisibility and spectator state inside the same arena.
+     */
+    public static final class ArenaVisibilityService {
+        public static boolean canSee(String viewerScope, String targetScope,
+                                     boolean targetInvisible, boolean targetSpectator, boolean viewerSpectator) {
+            if (viewerScope == null || targetScope == null || !viewerScope.equals(targetScope)) return false;
+            if (targetInvisible && !viewerSpectator) return false;
+            if (targetSpectator && !viewerSpectator) return false;
+            return true;
+        }
+
+        public static boolean canReceiveChat(String senderScope, String recipientScope) {
+            return senderScope != null && senderScope.equals(recipientScope);
+        }
     }
 
     /**
