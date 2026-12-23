@@ -159,7 +159,8 @@ public final class ExperienceService {
         } else if (!viewer.alive()) {
             lines.add("\u00a7cESPECTADOR \u00a78\u2022 \u00a7f" + formatTime(match.seconds()));
             lines.add("\u00a71");
-            lines.add("\u00a77Vivos: " + aliveSummary(match, teams));
+            String alive = aliveSummary(match, teams);
+            lines.add((teams <= 4 ? "\u00a77Vivos: \u00a7f" : "\u00a7f") + alive);
             lines.add("\u00a72");
             lines.add("\u00a77Observando la partida");
             lines.add("\u00a73");
@@ -377,8 +378,8 @@ public final class ExperienceService {
         for (int i = 0; i < Math.min(8, teams); i++) {
             int alive = 0;
             for (Match.Member member : match.members()) if (member.alive() && member.team == i) alive++;
-            if (summary.length() > 0) summary.append(" \u00a78| ");
-            summary.append("\u00a77E").append(i + 1).append(' ').append(alive);
+            if (summary.length() > 0) summary.append(' ');
+            summary.append('E').append(i + 1).append(':').append(alive);
         }
         return summary.toString();
     }

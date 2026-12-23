@@ -4,8 +4,11 @@ import io.recodex.bedwars.platform.hud.GeneratorHud;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Location;
@@ -28,14 +31,17 @@ final class ClassicEconomy {
     private final Method setMarker;
     private final List<Source> sources = new ArrayList<>();
     private final List<ArmorStand> holograms = new ArrayList<>();
+    private final Set<UUID> trackedEntityIds = new HashSet<>();
     private final Map<Location, Material> restoredBlocks = new HashMap<>();
 
     ClassicEconomy(Arena arena) {
+        Method persistent = null;
         try {
-            setPersistent = Entity.class.getMethod("setPersistent", boolean.class);
-        } catch (NoSuchMethodException e) {
-            throw new IllegalStateException("La API no permite generadores descartables", e);
+            persistent = Entity.class.getMethod("setPersistent", boolean.class);
+        } catch (NoSuchMethodException ignored) {
+            // 1.8.8 fallback: track spawned entity UUIDs explicitly and remove in clear().
         }
+        setPersistent = persistent;
         Method marker = null;
         try { marker = ArmorStand.class.getMethod("setMarker", boolean.class); } catch (Throwable ignored) {}
         setMarker = marker;
@@ -89,9 +95,10 @@ final class ClassicEconomy {
             stand.setGravity(false);
             stand.setSmall(true);
             stand.setHelmet(new ItemStack(mat));
-            try { setPersistent.invoke(stand, false); } catch (Throwable ignored) {}
+            if (setPersistent != null) try { setPersistent.invoke(stand, false); } catch (Throwable ignored) {}
             if (setMarker != null) try { setMarker.invoke(stand, true); } catch (Throwable ignored) {}
             holograms.add(stand);
+            trackedEntityIds.add(stand.getUniqueId());
             return stand;
         } catch (Throwable ex) {
             return null;
@@ -105,9 +112,10 @@ final class ClassicEconomy {
             stand.setGravity(false);
             stand.setCustomNameVisible(true);
             stand.setCustomName(text);
-            try { setPersistent.invoke(stand, false); } catch (Throwable ignored) {}
+            if (setPersistent != null) try { setPersistent.invoke(stand, false); } catch (Throwable ignored) {}
             if (setMarker != null) try { setMarker.invoke(stand, true); } catch (Throwable ignored) {}
             holograms.add(stand);
+            trackedEntityIds.add(stand.getUniqueId());
             return stand;
         } catch (Throwable ex) {
             Bukkit.getLogger().warning("[EMY-BED] No se pudo crear holograma de generador: " + ex.getMessage());
@@ -150,12 +158,10 @@ final class ClassicEconomy {
                 }
             } else {
                 source.drop = source.position.getWorld().dropItem(source.position, new ItemStack(source.material));
-                try {
-                    setPersistent.invoke(source.drop, false);
-                } catch (ReflectiveOperationException e) {
-                    source.drop.remove();
-                    throw new IllegalStateException("No se pudo aislar el recurso del guardado del mundo", e);
+                if (setPersistent != null) {
+                    try { setPersistent.invoke(source.drop, false); } catch (Throwable ignored) {}
                 }
+                trackedEntityIds.add(source.drop.getUniqueId());
                 source.drop.setVelocity(new org.bukkit.util.Vector());
                 source.drop.setPickupDelay(10);
                 produced = true;
@@ -200,6 +206,14 @@ final class ClassicEconomy {
         }
         for (ArmorStand stand : holograms) if (stand != null && stand.isValid()) stand.remove();
         holograms.clear();
+        if (!trackedEntityIds.isEmpty()) {
+            Set<org.bukkit.World> worlds = new HashSet<>();
+            for (Source source : sources) if (source.position != null && source.position.getWorld() != null) worlds.add(source.position.getWorld());
+            for (org.bukkit.World w : worlds) {
+                for (Entity e : w.getEntities()) if (trackedEntityIds.contains(e.getUniqueId())) e.remove();
+            }
+            trackedEntityIds.clear();
+        }
         for (Map.Entry<Location, Material> entry : restoredBlocks.entrySet()) {
             Block b = entry.getKey().getBlock();
             if (b.getWorld() != null) b.setType(entry.getValue(), false);

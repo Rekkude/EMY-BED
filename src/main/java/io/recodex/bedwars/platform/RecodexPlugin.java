@@ -852,7 +852,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(!canDefend(p,a)){playCue(p,io.recodex.bedwars.platform.audio.SoundCue.SHOP_DENY);MatchFeedback.action(p,ChatColor.RED+"\u2717 Ac\u00e9rcate a tu cama activa en CLASSIC");return;}
         List<Material> materials=Arrays.asList(bridge(),Material.GLASS,Studio.material("OAK_PLANKS","WOOD"),Studio.material("END_STONE","ENDER_STONE"),Material.OBSIDIAN);
         DefenseMenu menu=new DefenseMenu(a,p.getUniqueId(),materials);
-        menu.inv=Bukkit.createInventory(menu,36,"\u00a78EMY \u00a77\u25b8 \u00a7a\u00a7lDEFENSA AUTOM\u00c1TICA");
+        menu.inv=Bukkit.createInventory(menu,36,"\u00a78EMY \u00a77\u25b8 \u00a7a\u00a7lDEFENSA SMART");
         ItemStack border=glassPane(false);
         for(int i=0;i<36;i++)menu.inv.setItem(i,border);
         boolean large=isLargeTeams(a);
@@ -1759,7 +1759,9 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         boolean allowedClassic=a.mode==Match.Mode.CLASSIC&&(e.getEntity() instanceof EnderPearl||e.getEntity() instanceof Egg||e.getEntity() instanceof Fireball);
         if(shooter==null||!live(shooter,a)||(!(e.getEntity() instanceof Arrow)&&!allowedClassic)||a.projectiles.size()>=32){e.setCancelled(true);return;}
         try{Entity.class.getMethod("setPersistent",boolean.class).invoke(e.getEntity(),false);}
-        catch(ReflectiveOperationException unavailable){if(!allowedClassic){e.setCancelled(true);return;}}
+        catch(ReflectiveOperationException unavailable){
+            // 1.8.8 fallback: keep arrow/projectile tracked in a.projectiles for cleanup in abort()/onDisable().
+        }
         if(e.getEntity() instanceof Egg&&a.mode==Match.Mode.CLASSIC){
             startBridgeEgg(shooter,a,(Egg)e.getEntity());
         }
@@ -3083,11 +3085,15 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             // Remove old keys first: a row moved to an earlier slot must not be deleted later.
             for(int i=0;i<old.length;i++){
                 String line=i<lines.size()?lines.get(i):null;
+                if(line!=null&&line.length()>40)line=line.substring(0,40);
                 if(!Objects.equals(line,old[i])&&old[i]!=null)board.resetScores(old[i]);
             }
             for(int i=0;i<old.length;i++){
                 String line=i<lines.size()?lines.get(i):null;
-                if(line!=null)obj.getScore(line).setScore(lines.size()-i);
+                if(line!=null){
+                    if(line.length()>40)line=line.substring(0,40);
+                    obj.getScore(line).setScore(lines.size()-i);
+                }
                 old[i]=line;
             }
         }
