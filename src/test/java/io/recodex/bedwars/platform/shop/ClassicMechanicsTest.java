@@ -357,6 +357,25 @@ public final class ClassicMechanicsTest {
         check(ct.pollDue(10.0, 10.0, true).contains(ClassicMechanics.ArenaCameraService.IntroCue.SPAWN), "SPAWN fires once");
         check(ct.pollDue(10.0, 10.0, true).isEmpty(), "SPAWN does not repeat");
 
+        // ArenaResetPolicy + 3 consecutive match cycles with zero residual state
+        check(ClassicMechanics.ArenaResetPolicy.shouldSweepEntity("DROPPED_ITEM", false), "sweep removes dropped items");
+        check(ClassicMechanics.ArenaResetPolicy.shouldSweepEntity("IRON_GOLEM", false), "sweep removes spawned golems");
+        check(ClassicMechanics.ArenaResetPolicy.shouldSweepEntity("PRIMED_TNT", false), "sweep removes primed tnt");
+        check(!ClassicMechanics.ArenaResetPolicy.shouldSweepEntity("VILLAGER", true), "sweep preserves shop/upgrades NPCs");
+        check(!ClassicMechanics.ArenaResetPolicy.shouldSweepEntity("ARMOR_STAND", true), "sweep preserves NPC holograms");
+        check(ClassicMechanics.ArenaResetPolicy.formatResetLog("demo_classic", 12, 45, 7)
+                .equals("[EMY-BED] Arena demo_classic reseteada en 12 ms (bloques=45, entidades=7)"), "reset log format matches spec");
+        for (int cycle = 0; cycle < 3; cycle++) {
+            pings.triggerManual(tp1, 0, ClassicMechanics.TeamPingService.PingType.ATTACK, 1, 64, 1, 1000L + cycle * 10_000L);
+            bal.evaluateTeamBoost("demo_classic", 0, 1, 2, false, false, false, 20);
+            clutch.checkTrigger(tp1, 3.0, 16.0, 1000L + cycle * 10_000L);
+            pings.clearAll();
+            bal.clearArena("demo_classic");
+            clutch.clearAll();
+            check(pings.activeForTeam(0, 2000L + cycle * 10_000L).isEmpty() && !bal.isTeamBoosted("demo_classic", 0),
+                    "cycle " + cycle + " leaves zero residual state");
+        }
+
         System.out.println("PASS ClassicMechanicsTest " + assertions + " assertions");
     }
 }

@@ -1484,7 +1484,22 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             }
         }
     }
+    private int sweepTemporaryEntities(Arena a){
+        if(a==null||a.world==null)return 0;
+        int removed=0;
+        for(org.bukkit.entity.Entity en:new ArrayList<>(a.world.getEntities())){
+            if(en==null||en instanceof Player)continue;
+            UUID uid=en.getUniqueId();
+            boolean protectedEnt=arenaNpcs.containsKey(uid)||arenaNpcHolos.contains(uid)||(lobbyNpcs!=null&&lobbyNpcs.isNpc(en));
+            if(io.recodex.bedwars.platform.shop.ClassicMechanics.ArenaResetPolicy.shouldSweepEntity(en.getType().name(),protectedEnt)){
+                en.remove();
+                removed++;
+            }
+        }
+        return removed;
+    }
     private void startPlayers(Arena a){
+        sweepTemporaryEntities(a);
         if(a.mode==Match.Mode.CLASSIC){
             io.recodex.bedwars.platform.shop.PrelobbyState pre=prelobbies.get(a.id);
             if(pre!=null){
@@ -2744,7 +2759,17 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             Map.Entry<Arena,Iterator<Arena.Cell>> job=jobs.next();Arena a=job.getKey();Iterator<Arena.Cell> blocks=job.getValue();
             try{
                 while(blocks.hasNext()&&budget-->0&&System.nanoTime()<deadline)blocks.next().block(a.world).setType(Material.AIR,false);
-                if(!blocks.hasNext()){a.restoreBeds();if(a.mode==Match.Mode.FRACTURE&&a.geometry!=null)a.geometry.restore(a);Journal.finish(a);a.resetMatch();jobs.remove();break;}
+                if(!blocks.hasNext()){
+                    long t0=System.currentTimeMillis();
+                    int blockCount=a.placed.size();
+                    int entCount=sweepTemporaryEntities(a);
+                    a.restoreBeds();
+                    if(a.mode==Match.Mode.FRACTURE&&a.geometry!=null)a.geometry.restore(a);
+                    Journal.finish(a);
+                    a.resetMatch();
+                    getLogger().info(io.recodex.bedwars.platform.shop.ClassicMechanics.ArenaResetPolicy.formatResetLog(a.id,System.currentTimeMillis()-t0,blockCount,entCount));
+                    jobs.remove();break;
+                }
             }catch(Exception e){a.published=false;getLogger().severe("Bloqueo por restauracion: "+a.id+" "+e.getMessage());jobs.remove();break;}
         }
         if(resets.isEmpty()){resetTask.cancel();resetTask=null;}

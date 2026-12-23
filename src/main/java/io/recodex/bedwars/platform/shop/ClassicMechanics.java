@@ -1192,5 +1192,28 @@ public final class ClassicMechanics {
         }
     }
 
+    /**
+     * Policy for clean deterministic arena resets between consecutive matches.
+     */
+    public static final class ArenaResetPolicy {
+        private static final Set<String> TEMP_ENTITIES = new HashSet<>(Arrays.asList(
+            "ITEM", "DROPPED_ITEM",
+            "ARROW", "SPECTRAL_ARROW", "FIREBALL", "SMALL_FIREBALL",
+            "SNOWBALL", "EGG", "ENDER_PEARL",
+            "TNT", "PRIMED_TNT",
+            "IRON_GOLEM", "SILVERFISH"
+        ));
+
+        public static boolean shouldSweepEntity(String entityTypeName, boolean isProtectedNpcOrHolo) {
+            if (isProtectedNpcOrHolo || entityTypeName == null) return false;
+            return TEMP_ENTITIES.contains(entityTypeName.toUpperCase());
+        }
+
+        public static String formatResetLog(String arenaId, long elapsedMs, int blocksRestored, int entitiesRemoved) {
+            return "[EMY-BED] Arena " + arenaId + " reseteada en " + Math.max(0L, elapsedMs)
+                    + " ms (bloques=" + Math.max(0, blocksRestored) + ", entidades=" + Math.max(0, entitiesRemoved) + ")";
+        }
+    }
+
     private ClassicMechanics() {}
 }
