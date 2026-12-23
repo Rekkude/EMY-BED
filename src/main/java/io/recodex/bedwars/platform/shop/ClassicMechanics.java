@@ -318,6 +318,54 @@ public final class ClassicMechanics {
         public void clearAll() { lastThrowMs.clear(); }
     }
 
+    /** Team chat routing (!<msg> or /shout <msg> goes global in team matches). */
+    public static final class ClassicChat {
+        public static boolean shouldRouteToTeam(int teamSize, boolean isShout) {
+            return teamSize >= 2 && !isShout;
+        }
+
+        public static boolean isBangShout(String message) {
+            return message != null && message.startsWith("!") && message.trim().length() > 1;
+        }
+
+        public static String stripBangShout(String message) {
+            if (!isBangShout(message)) return message == null ? "" : message;
+            return message.substring(1).trim();
+        }
+    }
+
+    /** Clean dragon-free CLASSIC endgame ladder (MIT Clean-Room). */
+    public static final class ClassicEndgame {
+        public static final boolean DRAGONS_ENABLED = false;
+        public static final int REJOIN_SECONDS = 60;
+        public static final int BED_DESTRUCTION_SEC = 780; // min 13
+        public static final int UAV_INTERVAL_SEC = 25;
+        public static final int UAV_DURATION_SEC = 4;
+        public static final int BASE_FATIGUE_SEC = 25;
+        public static final int DRAW_LIMIT_SEC = 900; // min 15
+
+        public enum Stage { NORMAL, BED_DESTRUCTION, FINAL_DUEL, DRAW }
+
+        public static Stage stageAt(int elapsedSeconds, int aliveTeams) {
+            if (elapsedSeconds >= DRAW_LIMIT_SEC && aliveTeams > 1) return Stage.DRAW;
+            if (aliveTeams == 2 && elapsedSeconds >= BED_DESTRUCTION_SEC) return Stage.FINAL_DUEL;
+            if (elapsedSeconds >= BED_DESTRUCTION_SEC) return Stage.BED_DESTRUCTION;
+            return Stage.NORMAL;
+        }
+
+        /** True during each 4-second Radar UAV pulse every 25s once beds are destroyed. */
+        public static boolean isUavActive(int elapsedSeconds) {
+            if (elapsedSeconds < BED_DESTRUCTION_SEC) return false;
+            int offset = (elapsedSeconds - BED_DESTRUCTION_SEC) % UAV_INTERVAL_SEC;
+            return offset < UAV_DURATION_SEC;
+        }
+
+        /** True if a player should enter Spectator Social on rejoin (bed broken while offline). */
+        public static boolean rejoinAsSpectator(boolean bedAlive) {
+            return !bedAlive;
+        }
+    }
+
     /** Idea 4: Clutch Pad temporary glass offsets (5-block cross beneath feet). */
     public static int[][] clutchPadOffsets() {
         return new int[][] { {0, -1, 0}, {1, -1, 0}, {-1, -1, 0}, {0, -1, 1}, {0, -1, -1} };

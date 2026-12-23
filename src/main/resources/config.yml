@@ -58,3 +58,10 @@ classic:
     trap-web:
       max-per-team: 4
       cooldown-seconds: 4
+  endgame:
+    dragons: false
+    bed-destruction-seconds: 780
+    uav-interval-seconds: 25
+    uav-duration-seconds: 4
+    base-fatigue-seconds: 25
+    draw-limit-seconds: 900

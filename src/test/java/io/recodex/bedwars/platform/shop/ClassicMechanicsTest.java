@@ -126,6 +126,30 @@ public final class ClassicMechanicsTest {
         tw.clearAll();
         check(tw.canThrow(w1, 0, 5001L), "trap_web cleared on abort/reset");
 
+        // ClassicChat (! / /shout) routing
+        check(ClassicMechanics.ClassicChat.shouldRouteToTeam(2, false), "team chat routes to team in 2s+");
+        check(!ClassicMechanics.ClassicChat.shouldRouteToTeam(1, false), "solo match chat is global");
+        check(!ClassicMechanics.ClassicChat.shouldRouteToTeam(2, true), "shout bypasses team chat");
+        check(ClassicMechanics.ClassicChat.isBangShout("!hola"), "detects !shout");
+        check(!ClassicMechanics.ClassicChat.isBangShout("!"), "ignores lone !");
+        check(ClassicMechanics.ClassicChat.stripBangShout("!hola equipo").equals("hola equipo"), "strips ! prefix");
+
+        // Rejoin 60s policy
+        check(ClassicMechanics.ClassicEndgame.REJOIN_SECONDS == 60, "rejoin window is 60s");
+        check(!ClassicMechanics.ClassicEndgame.rejoinAsSpectator(true), "bed alive -> rejoin team");
+        check(ClassicMechanics.ClassicEndgame.rejoinAsSpectator(false), "bed broken -> rejoin as spectator social");
+
+        // Dragon-free CLASSIC Endgame ladder + Radar UAV pulse (25s interval / 4s duration)
+        check(!ClassicMechanics.ClassicEndgame.DRAGONS_ENABLED, "dragons disabled in CLASSIC endgame");
+        check(ClassicMechanics.ClassicEndgame.stageAt(100, 4) == ClassicMechanics.ClassicEndgame.Stage.NORMAL, "normal before min 13");
+        check(ClassicMechanics.ClassicEndgame.stageAt(780, 4) == ClassicMechanics.ClassicEndgame.Stage.BED_DESTRUCTION, "bed destruction at min 13");
+        check(ClassicMechanics.ClassicEndgame.stageAt(780, 2) == ClassicMechanics.ClassicEndgame.Stage.FINAL_DUEL, "final duel 1v1 at min 13+");
+        check(ClassicMechanics.ClassicEndgame.stageAt(900, 2) == ClassicMechanics.ClassicEndgame.Stage.DRAW, "draw at min 15 if > 1 team");
+        check(ClassicMechanics.ClassicEndgame.isUavActive(780), "UAV active at t=780");
+        check(ClassicMechanics.ClassicEndgame.isUavActive(783), "UAV active at t=783 (4s pulse)");
+        check(!ClassicMechanics.ClassicEndgame.isUavActive(784), "UAV off at t=784");
+        check(ClassicMechanics.ClassicEndgame.isUavActive(805), "UAV repeats every 25s");
+
         System.out.println("PASS ClassicMechanicsTest " + assertions + " assertions");
     }
 }

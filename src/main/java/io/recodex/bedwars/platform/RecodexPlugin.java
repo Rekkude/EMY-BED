@@ -438,7 +438,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private final Incursions incursions=new Incursions();
     private long abilityTick;
     private boolean modernRegenInput;
-    private static final int CLASSIC_RECONNECT_SECONDS=30;
+    private static final int CLASSIC_RECONNECT_SECONDS=io.recodex.bedwars.platform.shop.ClassicMechanics.ClassicEndgame.REJOIN_SECONDS;
     private static final int COMBAT_RECONNECT_LOCK_SECONDS=8;
     private static final String PREFIX=ChatColor.DARK_AQUA+"[EMY-BED] "+ChatColor.RESET;
     @Override public void onEnable(){
@@ -682,6 +682,14 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                     boolean muted=spectatorSocial.toggleMute(p.getUniqueId());
                     MatchFeedback.action(p,muted?"\u00a7e\u2717 Alientos silenciados":"\u00a7a\u2713 Alientos activados");
                     msg(p,muted?"\u00a7eAlientos silenciados. Usa /bed alientos para reactivarlos.":"\u00a7aAlientos activados en Action Bar.");
+                    break;
+                }
+                case "shout": {
+                    if(p==null)throw new IllegalArgumentException("Solo jugadores");
+                    Arena as=arena(p);
+                    if(as==null||args.length<2){msg(p,"\u00a77Uso: /shout <mensaje>");break;}
+                    String text=String.join(" ",Arrays.copyOfRange(args,1,args.length)).trim();
+                    if(!text.isEmpty())sendArenaShout(p,as,text);
                     break;
                 }
                 case "ping": {
@@ -2003,6 +2011,10 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             for(Match.Member member:match.members()){Player player=Bukkit.getPlayer(member.id);if(player!=null)playCue(player,io.recodex.bedwars.platform.audio.SoundCue.PHASE_CHANGE);}
         }
         if(phase!=Match.ClassicPhase.SHRINKING&&phase!=Match.ClassicPhase.FINAL)return;
+        if(a.mode==Match.Mode.CLASSIC&&match.state()==Match.State.LIVE){
+            boolean uav=io.recodex.bedwars.platform.shop.ClassicMechanics.ClassicEndgame.isUavActive(match.seconds());
+            applyUavRadarPulse(a,uav);
+        }
         a.classicBorderView.update(a,2*a.radius*match.classicBorderScale());
         for(Match.Member member:match.members()){
             if(match.state()!=Match.State.LIVE)break;
@@ -2377,6 +2389,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         for(int t=0;t<a.spawn.length;t++){String k=tKey(a,t);teamProtLevel.remove(k);teamSharpness.remove(k);teamHasteLevel.remove(k);teamForgeLevel.remove(k);teamHealPool.remove(k);teamTraps.remove(k);teamShopTheme.remove(k);teamUpgradeTheme.remove(k);teamBridgeAnchors.remove(k);siegePulse.clearTeam(k);teamSlimePads.remove(k);List<Entity> al=teamAllies.remove(k);if(al!=null)for(Entity en:al)if(en!=null&&en.isValid()){allyTeam.remove(en.getUniqueId());en.remove();}}
         clearArenaTrapWebs(a);
         clearBedHolos(a);
+        applyUavRadarPulse(a,false);
         golemCooldowns.clearAll();silverfishCooldowns.clearAll();slimePadCooldowns.clearAll();
         for(Map.Entry<Arena.Cell,ArmorStand> en:new ArrayList<>(slimePadHolos.entrySet())){if(en.getValue()!=null&&en.getValue().isValid())en.getValue().remove();}
         slimePadHolos.clear();slimePadOwners.clear();bridgeAnchors.clear();firstBloodDone.remove(a.id);firstBedDone.remove(a.id);
@@ -2661,6 +2674,49 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(session.state.start(abilityTick,player.getFoodLevel(),player.getHealth(),player.getMaxHealth())){
             session.origin=player.getLocation();
             msg(player,"Concentracion: mantente quieto y agachado durante 3 s.");
+        }
+    }
+    private void sendArenaShout(Player p,Arena a,String text){
+        Match.Member m=a.match.member(p.getUniqueId());
+        String teamLabel=m==null?"":ExperienceService.teamName(m.team)+" ";
+        String line="\u00a76[GLOBAL] \u00a7e"+teamLabel+"\u00a7f"+p.getName()+"\u00a77: \u00a7f"+text;
+        for(Match.Member tm:a.match.members()){
+            Player pl=Bukkit.getPlayer(tm.id);
+            if(pl!=null&&pl.isOnline())pl.sendMessage(line);
+        }
+    }
+    @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true)
+    public void teamChat(org.bukkit.event.player.AsyncPlayerChatEvent e){
+        Player p=e.getPlayer();Arena a=arena(p);
+        if(a==null||a.mode!=Match.Mode.CLASSIC||a.match.state()!=Match.State.LIVE)return;
+        String msgText=e.getMessage();
+        boolean isShout=io.recodex.bedwars.platform.shop.ClassicMechanics.ClassicChat.isBangShout(msgText);
+        if(!io.recodex.bedwars.platform.shop.ClassicMechanics.ClassicChat.shouldRouteToTeam(a.capacity,isShout)){
+            String clean=isShout?io.recodex.bedwars.platform.shop.ClassicMechanics.ClassicChat.stripBangShout(msgText):msgText;
+            e.setCancelled(true);
+            getServer().getScheduler().runTask(this,()->sendArenaShout(p,a,clean));
+            return;
+        }
+        Match.Member sender=a.match.member(p.getUniqueId());
+        if(sender==null)return;
+        e.setCancelled(true);
+        String line="\u00a7b[EQUIPO] \u00a7f"+p.getName()+"\u00a77: \u00a7f"+msgText;
+        getServer().getScheduler().runTask(this,()->{
+            for(Match.Member tm:a.match.members()){
+                if(tm.team!=sender.team)continue;
+                Player pl=Bukkit.getPlayer(tm.id);
+                if(pl!=null&&pl.isOnline())pl.sendMessage(line);
+            }
+        });
+    }
+    private void applyUavRadarPulse(Arena a,boolean active){
+        for(Match.Member m:a.match.members()){
+            Player pl=Bukkit.getPlayer(m.id);
+            if(pl==null||!pl.isOnline()||!m.alive())continue;
+            try{Entity.class.getMethod("setGlowing",boolean.class).invoke(pl,active);}catch(Throwable ignored){}
+            if(active&&!io.recodex.bedwars.platform.ClassicBed.supported()){
+                try{pl.getWorld().playEffect(pl.getLocation().add(0,2.2,0),Effect.SMOKE,0);}catch(Throwable ignored){}
+            }
         }
     }
     @EventHandler(ignoreCancelled=true) public void swing(PlayerAnimationEvent event){
@@ -3519,9 +3575,19 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         Hud existing=huds.get(id);if(existing==null)huds.put(id,new Hud(p));
         if(a!=null){
             Long until=a.reconnectUntil.remove(id);
-            if(until!=null&&ticks<until&&sessions.pending(p)&&live(p,a)&&safeReconnectPosition(p,a)){
-                Hud hud=huds.get(id);if(hud==null){hud=new Hud(p);huds.put(id,hud);}CarrierFeedback.clear(p);CarrierFeedback.clear(a);
-                msg(p,"Partida recuperada");return;
+            Match.Member rm=a.match.member(id);
+            if(until!=null&&ticks<until&&sessions.pending(p)&&rm!=null&&a.match.state()==Match.State.LIVE){
+                boolean bedAlive=a.match.team(rm.team).anchor();
+                if(io.recodex.bedwars.platform.shop.ClassicMechanics.ClassicEndgame.rejoinAsSpectator(bedAlive)){
+                    Hud hud=huds.get(id);if(hud==null){hud=new Hud(p);huds.put(id,hud);}
+                    finishElimination(p,a);
+                    msg(p,"\u00a7eTu cama cay\u00f3 mientras estabas fuera. Entraste en Espectador Social.");
+                    return;
+                }
+                if(live(p,a)&&safeReconnectPosition(p,a)){
+                    Hud hud=huds.get(id);if(hud==null){hud=new Hud(p);huds.put(id,hud);}CarrierFeedback.clear(p);CarrierFeedback.clear(a);
+                    msg(p,"\u00a7a\u2713 Partida recuperada ("+CLASSIC_RECONNECT_SECONDS+"s)");return;
+                }
             }
             leave(p);
         }else{recover(p);if(!worlds.containsKey(p.getWorld()))giveLobbyHotbar(p);}
