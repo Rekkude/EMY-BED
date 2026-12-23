@@ -13,12 +13,13 @@ import org.bukkit.entity.*;
  */
 final class LobbyNpc {
     enum Role {
-        MODES(ChatColor.AQUA + "" + ChatColor.BOLD + "EMY " + ChatColor.WHITE + "Modalidades"),
-        ARENAS(ChatColor.GREEN + "" + ChatColor.BOLD + "EMY " + ChatColor.WHITE + "Arenas"),
-        TOP(ChatColor.GOLD + "" + ChatColor.BOLD + "EMY " + ChatColor.WHITE + "Rankings");
+        MODES(ChatColor.AQUA + "" + ChatColor.BOLD + "EMY " + ChatColor.WHITE + "Modalidades", "CARTOGRAPHER"),
+        ARENAS(ChatColor.GREEN + "" + ChatColor.BOLD + "EMY " + ChatColor.WHITE + "Arenas", "TOOLSMITH"),
+        TOP(ChatColor.GOLD + "" + ChatColor.BOLD + "EMY " + ChatColor.WHITE + "Rankings", "LIBRARIAN");
 
         final String displayName;
-        Role(String displayName) { this.displayName = displayName; }
+        final String professionName;
+        Role(String displayName, String professionName) { this.displayName = displayName; this.professionName = professionName; }
 
         static Role parse(String s) {
             if (s == null) return null;
@@ -70,6 +71,7 @@ final class LobbyNpc {
         v.setCustomNameVisible(true);
         v.setRemoveWhenFarAway(false);
         disableAiAndGravity(v);
+        applyProfession(v, role.professionName);
         entityIds.put(role, v.getUniqueId());
         saved.setProperty(role.name(), loc.getWorld().getName() + "," + loc.getX() + "," + loc.getY() + "," + loc.getZ() + "," + loc.getYaw());
         save();
@@ -119,6 +121,7 @@ final class LobbyNpc {
                     v.setCustomNameVisible(true);
                     v.setRemoveWhenFarAway(false);
                     disableAiAndGravity(v);
+                    applyProfession(v, r.professionName);
                     entityIds.put(r, v.getUniqueId());
                 } catch (RuntimeException ignored) {}
             }
@@ -139,6 +142,21 @@ final class LobbyNpc {
         try { e.getClass().getMethod("setInvulnerable", boolean.class).invoke(e, Boolean.TRUE); } catch (Exception ignored) {}
         try { e.getClass().getMethod("setSilent", boolean.class).invoke(e, Boolean.TRUE); } catch (Exception ignored) {}
         try { e.getClass().getMethod("setCollidable", boolean.class).invoke(e, Boolean.FALSE); } catch (Exception ignored) {}
+    }
+
+    static void applyProfession(Villager v, String profName) {
+        if (v == null || profName == null) return;
+        try {
+            Class<?> profClass = Class.forName("org.bukkit.entity.Villager$Profession");
+            Object prof = null;
+            try { prof = profClass.getField(profName).get(null); } catch (ReflectiveOperationException ignored) {}
+            if (prof == null && profClass.isEnum()) {
+                for (Object c : profClass.getEnumConstants()) {
+                    if (String.valueOf(c).equalsIgnoreCase(profName)) { prof = c; break; }
+                }
+            }
+            if (prof != null) Villager.class.getMethod("setProfession", profClass).invoke(v, prof);
+        } catch (Throwable ignored) {}
     }
 
     private void load() {

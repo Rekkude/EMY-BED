@@ -94,8 +94,8 @@ public final class ExperienceServiceTest {
         check(classic.state() == Match.State.LIVE, "classic live");
         List<String> classicLive = ExperienceService.sidebar(classic, viewer, 2, "demo_classic_2");
         check(classicLive.stream().anyMatch(l -> l.contains("Cl\u00e1sico")), "classic identity");
-        check(classicLive.stream().anyMatch(l -> l.contains("E1")) && classicLive.stream().anyMatch(l -> l.contains("E2")), "classic team board");
-        check(classicLive.stream().anyMatch(l -> l.contains("Bajas")), "classic private stats");
+        check(classicLive.stream().anyMatch(l -> l.contains("Rojo")) && classicLive.stream().anyMatch(l -> l.contains("Azul")), "classic team board");
+        check(classicLive.stream().anyMatch(l -> l.contains("Eliminaciones")), "classic private stats");
         check(classicLive.size() <= SidebarRenderer.MAX_LINES, "classic fits client rows");
 
         Match blitz = new Match(2, 2, Match.Mode.BLITZ, 7L);
@@ -131,7 +131,7 @@ public final class ExperienceServiceTest {
         duel.destroy(w, 1); duel.defeat(loser, w);
         check(duel.state() == Match.State.FINISHED, "duel finished");
         List<String> finished = ExperienceService.sidebar(duel, duel.member(w), 2, "demo_classic_2");
-        check(finished.stream().anyMatch(l -> l.contains("Gana Equipo 1")), "finished winner sidebar");
+        check(finished.stream().anyMatch(l -> l.contains("Gana") && l.contains("Rojo")), "finished winner sidebar");
         check(finished.stream().anyMatch(l -> l.contains("finalizada")), "finished clean status");
         check(finished.stream().noneMatch(l -> l.contains("/bed")), "finished has no raw commands");
 
@@ -189,7 +189,7 @@ public final class ExperienceServiceTest {
         check(lobbyLines.stream().noneMatch(l -> l.contains("CLASSIC") || l.contains("BLITZ") || l.contains("FRACTURE")), "lobby V4 hides technical mode names");
         check(lobbyLines.stream().anyMatch(l -> l.contains("Salas") && l.contains("3")), "lobby V4 total rooms count");
         check(lobbyLines.stream().anyMatch(l -> l.contains("Victorias") && l.contains("4")), "lobby V4 real wins");
-        check(lobbyLines.stream().anyMatch(l -> l.contains("Bajas") && l.contains("12")), "lobby V4 real kills");
+        check(lobbyLines.stream().anyMatch(l -> l.contains("Eliminaciones") && l.contains("12")), "lobby V4 real kills");
         check(lobbyLines.stream().anyMatch(l -> l.contains("Activo")), "lobby V4 active state when rooms > 0");
         List<String> emptyLobby = ExperienceService.lobbySidebar(1, 0, 0, 0);
         check(emptyLobby.stream().anyMatch(l -> l.contains("Preparando")), "lobby V4 preparing state when rooms == 0");
@@ -209,17 +209,21 @@ public final class ExperienceServiceTest {
         check(waitClassic.state() == Match.State.COUNTDOWN, "2 players trigger countdown");
         BossBarArbiter.Entry waitCdBar = ExperienceService.classicBossBar(waitClassic);
         check(waitCdBar != null && waitCdBar.title.contains("Inicio en"), "countdown BossBar");
-        // 13. LIVE CLASSIC hides dead credits, no [T] clip, shows objective & Modo prueba cleanly
+        // 13. LIVE CLASSIC competitive EMY design (no Gen clutter, no dead credits, colored team names, clean [T])
         waitClassic.start();
-        List<String> liveClassic = ExperienceService.sidebar(waitClassic, waitClassic.member(p1), 2, "demo_classic", null, null, 4);
+        List<String> liveClassic = ExperienceService.sidebar(waitClassic, waitClassic.member(p1), 2, "demo_classic", "H12 O3 D0 E1", null, 4);
         check(liveClassic.stream().noneMatch(l -> l.contains("Cr\u00e9d:")), "CLASSIC live hides dead credits");
-        check(liveClassic.stream().noneMatch(l -> l.contains("[T]")), "no clipped [T] tag in header");
-        check(liveClassic.stream().anyMatch(l -> l.contains("Proteger cama")), "CLASSIC live shows explicit bed objective");
+        check(liveClassic.stream().noneMatch(l -> l.contains("Gen:")), "CLASSIC live removes Gen clutter");
+        check(liveClassic.stream().noneMatch(l -> l.contains("Objetivo:")), "CLASSIC live removes Objetivo clutter");
+        check(liveClassic.stream().anyMatch(l -> l.contains("Rojo") && l.contains("(T\u00da)")), "CLASSIC live shows colored team name Rojo (TU)");
+        check(liveClassic.stream().anyMatch(l -> l.contains("Azul")), "CLASSIC live shows colored team name Azul");
+        check(liveClassic.stream().anyMatch(l -> l.contains("Eliminaciones")), "CLASSIC live shows Eliminaciones");
         Match testClassic = new Match(2, 2, Match.Mode.CLASSIC, 2L);
         testClassic.join(p1);
         testClassic.startTest();
         List<String> testLines = ExperienceService.sidebar(testClassic, testClassic.member(p1), 2, "demo_classic", null, null, 4);
-        check(testLines.stream().anyMatch(l -> l.contains("Modo prueba")), "TEST match shows clean Modo prueba row");
+        check(testLines.stream().noneMatch(l -> l.contains("Modo prueba")), "TEST match omits full Modo prueba row");
+        check(testLines.stream().anyMatch(l -> l.contains("[T]")), "TEST match shows subtle [T] badge");
         System.out.println("PASS ExperienceServiceTest " + assertions + " assertions");
     }
 }

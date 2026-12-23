@@ -16,8 +16,13 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Item;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.util.EulerAngle;
 
-/** Each source accrues into one bounded physical stack with resource base blocks and dual-line holograms. */
+/**
+ * Each source accrues into one bounded physical stack.
+ * STRICT RULE: team base Iron/Gold forge has NO floating hologram clutter.
+ * Diamond & Emerald pedestals have a resource base block, compact 3-line hologram, and rotating floating block.
+ */
 final class ClassicEconomy {
     private final Method setPersistent;
     private final Method setMarker;
@@ -36,14 +41,15 @@ final class ClassicEconomy {
         setMarker = marker;
         for (int team = 0; team < arena.generator.length; team++) {
             Location base = arena.generator[team];
-            sources.add(new Source(base, Material.IRON_INGOT, 2, 32, team, "H", ChatColor.WHITE + "" + ChatColor.BOLD + "HIERRO/ORO " + ChatColor.DARK_GRAY + "\u00b7 " + ChatColor.YELLOW + "Nv. I", Material.IRON_BLOCK));
+            // Team Iron/Gold forge: clean base block ONLY (NO hologram!).
+            sources.add(new Source(base, Material.IRON_INGOT, 2, 32, team, "H", null, Material.IRON_BLOCK));
             sources.add(new Source(base, Material.GOLD_INGOT, 8, 8, team, "O", null, null));
             if (arena.diamonds[team] != null) {
-                sources.add(new Source(arena.diamonds[team], Material.DIAMOND, 20, 4, team, "D", ChatColor.AQUA + "" + ChatColor.BOLD + "DIAMANTE " + ChatColor.DARK_GRAY + "\u00b7 " + ChatColor.YELLOW + "Nv. I", Material.DIAMOND_BLOCK));
+                sources.add(new Source(arena.diamonds[team], Material.DIAMOND, 20, 4, team, "D", ChatColor.AQUA + "" + ChatColor.BOLD + "DIAMANTE", Material.DIAMOND_BLOCK));
             }
         }
         if (arena.relay != null) {
-            sources.add(new Source(arena.relay, Material.EMERALD, 30, 4, -1, "E", ChatColor.GREEN + "" + ChatColor.BOLD + "ESMERALDA " + ChatColor.DARK_GRAY + "\u00b7 " + ChatColor.YELLOW + "Nv. I", Material.EMERALD_BLOCK));
+            sources.add(new Source(arena.relay, Material.EMERALD, 30, 4, -1, "E", ChatColor.GREEN + "" + ChatColor.BOLD + "ESMERALDA", Material.EMERALD_BLOCK));
         }
         placeBaseBlocksAndHolograms();
     }
@@ -64,13 +70,32 @@ final class ClassicEconomy {
                     if (below.getType() != source.baseBlock) below.setType(source.baseBlock, false);
                 }
                 if (source.holoTitle == null) continue;
-                ArmorStand top = spawnHolo(source.position.clone().add(0, 1.75, 0), source.holoTitle);
-                ArmorStand timer = spawnHolo(source.position.clone().add(0, 1.45, 0), ChatColor.GRAY + "Generando en " + source.interval + "s");
-                source.holoTop = top;
-                source.holoTimer = timer;
+                // Rotating floating block pedestal (small invisible ArmorStand with helmet)
+                source.spinner = spawnSpinner(source.position.clone().add(0, 0.55, 0), source.baseBlock);
+                // Compact 3-line hologram spaced at 0.26 blocks
+                source.holoTop = spawnHolo(source.position.clone().add(0, 2.02, 0), source.holoTitle);
+                source.holoTier = spawnHolo(source.position.clone().add(0, 1.76, 0), ChatColor.YELLOW + "Nivel I");
+                source.holoTimer = spawnHolo(source.position.clone().add(0, 1.50, 0), ChatColor.WHITE + "Pr\u00f3ximo en " + ChatColor.RED + source.interval + "s");
             }
         } finally {
             RecodexPlugin.spawningPluginEntity = false;
+        }
+    }
+
+    private ArmorStand spawnSpinner(Location loc, Material mat) {
+        if (mat == null) return null;
+        try {
+            ArmorStand stand = (ArmorStand) loc.getWorld().spawnEntity(loc, EntityType.ARMOR_STAND);
+            stand.setVisible(false);
+            stand.setGravity(false);
+            stand.setSmall(true);
+            stand.setHelmet(new ItemStack(mat));
+            try { setPersistent.invoke(stand, false); } catch (Throwable ignored) {}
+            if (setMarker != null) try { setMarker.invoke(stand, true); } catch (Throwable ignored) {}
+            holograms.add(stand);
+            return stand;
+        } catch (Throwable ex) {
+            return null;
         }
     }
 
@@ -93,11 +118,15 @@ final class ClassicEconomy {
 
     void tick(int seconds) {
         int cues = 0;
+        double angle = (seconds * 0.45) % (Math.PI * 2);
         for (Source source : sources) {
+            if (source.spinner != null && source.spinner.isValid()) {
+                try { source.spinner.setHeadPose(new EulerAngle(0, angle, 0)); } catch (Throwable ignored) {}
+            }
             if (source.holoTimer != null && source.holoTimer.isValid()) {
                 int rem = source.interval - (seconds % source.interval);
                 if (seconds > 0 && rem == source.interval) rem = 0;
-                String next = rem == 0 ? (ChatColor.GREEN + "\u00a1Generado!") : (ChatColor.GRAY + "Generando en " + ChatColor.YELLOW + rem + "s");
+                String next = rem == 0 ? (ChatColor.GREEN + "\u00a1Generado!") : (ChatColor.WHITE + "Pr\u00f3ximo en " + ChatColor.RED + rem + "s");
                 source.holoTimer.setCustomName(next);
             }
             if (seconds % source.interval != 0 || !source.position.getWorld().isChunkLoaded(source.position.getBlockX() >> 4, source.position.getBlockZ() >> 4)) continue;
@@ -150,8 +179,12 @@ final class ClassicEconomy {
         for (Source source : sources) {
             if (source.drop != null) source.drop.remove();
             source.drop = null;
+            if (source.spinner != null) source.spinner.remove();
+            source.spinner = null;
             if (source.holoTop != null) source.holoTop.remove();
             source.holoTop = null;
+            if (source.holoTier != null) source.holoTier.remove();
+            source.holoTier = null;
             if (source.holoTimer != null) source.holoTimer.remove();
             source.holoTimer = null;
         }
@@ -189,7 +222,9 @@ final class ClassicEconomy {
         final String holoTitle;
         final Material baseBlock;
         Item drop;
+        ArmorStand spinner;
         ArmorStand holoTop;
+        ArmorStand holoTier;
         ArmorStand holoTimer;
 
         Source(Location position, Material material, int interval, int cap, int team, String key, String holoTitle, Material baseBlock) {

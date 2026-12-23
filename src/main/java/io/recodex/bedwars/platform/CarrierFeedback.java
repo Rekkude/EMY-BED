@@ -4,8 +4,8 @@ import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 /** Optional modern BossBar, reflected once; missing API never prevents gameplay. */
 final class CarrierFeedback {
-    private static Method create,title,progress,add,removeAll,setColor;
-    private static Object color,style,flags,colBlue,colYellow,colRed,colGreen,colPurple;
+    private static Method create,title,progress,add,removeAll,setColor,setStyle;
+    private static Object color,styleSolid,styleSeg6,flags,colBlue,colYellow,colRed,colGreen,colPurple;
     private static final java.util.Map<java.util.UUID,Object> playerBars=new java.util.HashMap<>();
     static {
         try{
@@ -15,18 +15,26 @@ final class CarrierFeedback {
             colYellow=c.getField("YELLOW").get(null);
             colRed=c.getField("RED").get(null);
             colGreen=c.getField("GREEN").get(null);
-            color=colBlue;style=s.getField("SOLID").get(null);flags=Array.newInstance(f,0);
+            styleSolid=s.getField("SOLID").get(null);
+            styleSeg6=s.getField("SEGMENTED_6").get(null);
+            color=colBlue;flags=Array.newInstance(f,0);
             create=Bukkit.class.getMethod("createBossBar",String.class,c,s,flags.getClass());
             title=bar.getMethod("setTitle",String.class);progress=bar.getMethod("setProgress",double.class);add=bar.getMethod("addPlayer",Player.class);removeAll=bar.getMethod("removeAll");
             setColor=bar.getMethod("setColor",c);
+            setStyle=bar.getMethod("setStyle",s);
         }catch(Exception|LinkageError e){create=null;}
     }
     private static Object pickColor(String label){
         if(label==null)return colPurple;
         if(label.contains("VICTORIA")||label.contains("EMPATE")||label.contains("ESMERALDA"))return colGreen;
-        if(label.contains("MUERTE")||label.contains("BORDE")||label.contains("SIN REAPARICI")||label.contains("Colapso")||label.contains("Incursion"))return colRed;
-        if(label.contains("Inicio en")||label.contains("DESTRUCCI"))return colYellow;
+        if(label.contains("CAMA DESTRUIDA")||label.contains("MUERTE")||label.contains("BORDE")||label.contains("SIN REAPARICI")||label.contains("Colapso")||label.contains("Incursion"))return colRed;
+        if(label.contains("Inicio en")||label.contains("CAMAS EXPUESTAS"))return colYellow;
         return colBlue;
+    }
+    private static Object pickStyle(String label){
+        if(label==null)return styleSolid;
+        if(label.contains("DIAMANTE")||label.contains("ESMERALDA"))return styleSeg6;
+        return styleSolid;
     }
     /** Idempotent: identical title/progress does not resend BossBar packets. */
     static void update(Arena a,String label,double fraction){
@@ -35,12 +43,14 @@ final class CarrierFeedback {
         if(a.carrierBar!=null&&label.equals(a.carrierBarLabel)&&Math.abs(fraction-a.carrierBarFraction)<1e-6)return;
         try{
             Object wanted=pickColor(label);
+            Object wantedStyle=pickStyle(label);
             if(a.carrierBar==null){
-                a.carrierBar=create.invoke(null,label,wanted,style,flags);
+                a.carrierBar=create.invoke(null,label,wanted,wantedStyle,flags);
                 for(io.recodex.bedwars.core.Match.Member m:a.match.members()){Player p=Bukkit.getPlayer(m.id);if(p!=null)add.invoke(a.carrierBar,p);}
             }else{
                 title.invoke(a.carrierBar,label);
                 if(setColor!=null)setColor.invoke(a.carrierBar,wanted);
+                if(setStyle!=null)setStyle.invoke(a.carrierBar,wantedStyle);
             }
             progress.invoke(a.carrierBar,fraction);
             a.carrierBarLabel=label;a.carrierBarFraction=fraction;
@@ -57,7 +67,7 @@ final class CarrierFeedback {
         Object bar=playerBars.get(p.getUniqueId());
         try{
             if(bar==null){
-                bar=create.invoke(null,label,color,style,flags);
+                bar=create.invoke(null,label,color,styleSolid,flags);
                 add.invoke(bar,p);
                 playerBars.put(p.getUniqueId(),bar);
             }else title.invoke(bar,label);
