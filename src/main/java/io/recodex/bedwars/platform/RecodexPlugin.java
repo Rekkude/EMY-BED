@@ -1898,7 +1898,17 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         MatchFeedback.action(p,ChatColor.GREEN+"\u2713 Defensa ("+total+"/8)"+boughtNote);
     }
     private boolean live(Player p,Arena a){Match.Member m=a==null?null:a.match.member(p.getUniqueId());return m!=null&&m.active()&&a.match.state()==Match.State.LIVE;}
-    private boolean canShop(Player p,Arena a){if(!live(p,a)||!p.getWorld().equals(a.world))return false;Match.Member m=a.match.member(p.getUniqueId());return p.getLocation().distanceSquared(a.spawn[m.team])<=64||a.match.fracture()!=null&&a.geometry!=null&&p.getLocation().distanceSquared(spawnAt(a,m))<=64;}
+    private boolean canShop(Player p,Arena a){
+        if(!live(p,a)||!p.getWorld().equals(a.world))return false;
+        Location loc=p.getLocation();
+        for(Location sp:a.spawn)if(sp!=null&&sp.getWorld().equals(a.world)&&loc.distanceSquared(sp)<=100.0)return true;
+        for(UUID npcId:arenaNpcs.keySet()){
+            org.bukkit.entity.Entity en=resolveEntity(a,npcId);
+            if(en!=null&&en.getWorld().equals(a.world)&&loc.distanceSquared(en.getLocation())<=100.0)return true;
+        }
+        Match.Member m=a.match.member(p.getUniqueId());
+        return a.match.fracture()!=null&&a.geometry!=null&&loc.distanceSquared(spawnAt(a,m))<=100.0;
+    }
     private void update(){
         ticks++;
         for(Arena a:new ArrayList<>(arenas.values())){
@@ -3625,7 +3635,6 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         int nTeam=arenaNpcTeams.getOrDefault(npcId,-1);
         boolean isUpgrades=Boolean.TRUE.equals(arenaNpcs.get(npcId));
         String state=ar==null?"NONE":ar.match.state().name();
-        getLogger().info("[NPC-CLICK] player="+clicker.getName()+" team="+pTeam+" entity="+rawEntity.getType().name()+":"+rawEntity.getUniqueId()+" npcTeam="+nTeam+" npcType="+(isUpgrades?"UPGRADES":"SHOP")+" cancelled="+wasCancelled+" state="+state);
         if(ar!=null&&io.recodex.bedwars.platform.shop.ClassicMechanics.NpcAccessPolicy.canInteract(ar.match.state()==Match.State.LIVE,live(clicker,ar))){
             if(isUpgrades)upgradesMenu(clicker,ar);
             else shop(clicker,ar);
