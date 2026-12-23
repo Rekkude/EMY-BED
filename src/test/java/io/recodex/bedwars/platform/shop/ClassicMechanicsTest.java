@@ -315,7 +315,10 @@ public final class ClassicMechanicsTest {
         double[][] cSpawns = { {0, 64, 40}, {0, 64, -40} };
         String[] cLabels = { "Rojo", "Azul" };
         List<ClassicMechanics.ArenaCameraService.CameraPoint> wps = cam.registerAutoWaystones("demo", 0, 64, 0, cSpawns, cLabels);
-        check(wps.size() == 3 && "mid_overview".equals(wps.get(0).id) && wps.get(0).y == 80.0, "auto waystones compute Mid + islands");
+        check(wps.size() == 3 && "mid_overview".equals(wps.get(0).id) && wps.get(0).y == 75.5, "auto waystones compute diagonal Mid + islands");
+        check(wps.get(0).pitch >= 20f && wps.get(0).pitch <= 48f, "mid_overview uses diagonal cinematic pitch (20-48 deg)");
+        check("Demo Classic".equals(ClassicMechanics.ArenaCameraService.formatDisplayName("demo_classic", null)), "formatDisplayName cleans demo_classic -> Demo Classic");
+        check("Mapa Custom".equals(ClassicMechanics.ArenaCameraService.formatDisplayName("demo_classic", "Mapa Custom")), "formatDisplayName prefers explicit displayName");
         double[] adj = ClassicMechanics.ArenaCameraService.adjustForObstruction(0, 64, 40, 0, 0, coords -> coords[1] < 67.0);
         check(adj[1] >= 68.0, "obstruction adjustment lifts camera out of solid block");
         check(cam.cycleWaystone(tp1, "demo").id.equals("mid_overview") && cam.cycleWaystone(tp1, "demo").id.equals("team_island_0"), "waystone cycling works");
@@ -336,7 +339,7 @@ public final class ClassicMechanicsTest {
         double[] desc1 = ClassicMechanics.ArenaCameraService.sampleIntroPose(5.0, 10.0, wps.get(0), wps.get(1), 0, 64, 40);
         double[] desc2 = ClassicMechanics.ArenaCameraService.sampleIntroPose(9.0, 10.0, wps.get(0), wps.get(1), 0, 64, 40);
         double[] end = ClassicMechanics.ArenaCameraService.sampleIntroPose(10.0, 10.0, wps.get(0), wps.get(1), 0, 64, 40);
-        check(midPose != null && midPose[1] == 80.0, "MID_PAN orbits at Mid height");
+        check(midPose != null && midPose[1] == 75.5 && midPose[4] >= 20.0 && midPose[4] <= 48.0, "MID_PAN orbits diagonally at Mid height");
         check(desc1[1] > desc2[1] && desc2[1] > end[1] && end[0] == 0.0 && end[1] == 64.0 && end[2] == 40.0, "ISLAND_DESCENT descends monotonically to exact spawn");
 
         // shortestAngleDelta, IntroCueTracker (each cue fires exactly once), action bar text, and disabled sounds

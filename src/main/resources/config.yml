@@ -126,7 +126,7 @@ autopings:
 cameras:
   intro:
     enabled: true
-    duration-seconds: 10
+    duration-seconds: 8
     step-ticks: 1
     bedrock-step-ticks: 2
     title:

@@ -1003,11 +1003,31 @@ public final class ClassicMechanics {
             return new double[]{cx, cy, cz};
         }
 
+        public static String formatDisplayName(String arenaId, String explicitDisplayName) {
+            if (explicitDisplayName != null && !explicitDisplayName.trim().isEmpty()) {
+                return explicitDisplayName.trim();
+            }
+            if (arenaId == null || arenaId.trim().isEmpty()) return "Arena";
+            String[] parts = arenaId.trim().replace('-', ' ').replace('_', ' ').split("\\s+");
+            StringBuilder sb = new StringBuilder();
+            for (String w : parts) {
+                if (w.isEmpty()) continue;
+                if (sb.length() > 0) sb.append(' ');
+                sb.append(Character.toUpperCase(w.charAt(0)));
+                if (w.length() > 1) sb.append(w.substring(1).toLowerCase());
+            }
+            return sb.length() == 0 ? "Arena" : sb.toString();
+        }
+
         public List<CameraPoint> registerAutoWaystones(String arenaId, double midX, double midY, double midZ,
                                                        double[][] teamSpawns, String[] teamLabels) {
             List<CameraPoint> list = new ArrayList<>();
-            float[] midLook = lookAt(midX, midY + 16.0, midZ, midX, midY, midZ);
-            list.add(new CameraPoint("mid_overview", "Mid", midX, midY + 16.0, midZ, midLook[0], 75f, true));
+            // Diagonal cinematic angle outside Mid (radius=20, height=+11.5 -> pitch ~29.9 deg, inside 28-40 deg)
+            double midCamX = midX + 20.0;
+            double midCamY = midY + 11.5;
+            double midCamZ = midZ;
+            float[] midLook = lookAt(midCamX, midCamY, midCamZ, midX, midY, midZ);
+            list.add(new CameraPoint("mid_overview", "Mid", midCamX, midCamY, midCamZ, midLook[0], midLook[1], true));
             if (teamSpawns != null) {
                 for (int i = 0; i < teamSpawns.length; i++) {
                     double[] sp = teamSpawns[i];
@@ -1131,12 +1151,16 @@ public final class ClassicMechanics {
             if (phase == IntroPhase.MID_PAN && mid != null) {
                 double midEnd = Math.max(0.1, durationSec * 0.4);
                 double t = easeInOutQuad(elapsedSec / midEnd);
-                double angle = t * Math.PI * 0.75;
-                double radius = 6.0;
-                double x = mid.x + Math.cos(angle) * radius;
-                double z = mid.z + Math.sin(angle) * radius;
+                // Diagonal orbital arc around Mid at radius=20, pitch ~28-40 deg (never 90 deg top-down)
+                double cx = mid.x - 20.0;
+                double cz = mid.z;
+                double targetY = mid.y - 11.5;
+                double angle = t * Math.PI * 0.85;
+                double radius = 20.0;
+                double x = cx + Math.cos(angle) * radius;
+                double z = cz + Math.sin(angle) * radius;
                 double y = mid.y;
-                float[] ang = lookAt(x, y, z, mid.x, mid.y - 16.0, mid.z);
+                float[] ang = lookAt(x, y, z, cx, targetY, cz);
                 return new double[]{x, y, z, ang[0], ang[1]};
             }
             double startSec = durationSec * 0.4;
