@@ -157,7 +157,7 @@ public final class ClassicMechanics {
     public static final JumpProfile TNT_JUMP_DEFAULT = new JumpProfile(
             6.2, 0.20, 1.82, 0.90, 1.90, 1.08, 4.0, 0.10, false);
     public static final JumpProfile FIREBALL_JUMP_DEFAULT = new JumpProfile(
-            5.2, 0.18, 1.62, 0.78, 1.70, 0.98, 3.0, 0.0, true);
+            5.2, 0.18, 1.62, 0.78, 1.70, 0.98, 3.0, 0.0, false);
 
     public static final double TNT_RADIUS = TNT_JUMP_DEFAULT.radius;
     public static final double TNT_MAX_HORIZ = TNT_JUMP_DEFAULT.maxHorizontal;
@@ -182,20 +182,9 @@ public final class ClassicMechanics {
         if (dist >= p.radius) return new BlastVelocity(0, 0, 0, 0, false);
         double falloff = Math.max(p.minFalloff, 1.0 - dist / p.radius);
         double distHoriz = Math.sqrt(dx * dx + dz * dz);
-        double lookHoriz = Math.sqrt(lookX * lookX + lookZ * lookZ);
         double nx, nz;
-        if (dist < 0.05) {
-            if (lookHoriz > 1e-4) {
-                nx = (lookX / lookHoriz) * 0.35;
-                nz = (lookZ / lookHoriz) * 0.35;
-            } else {
-                nx = 0.0;
-                nz = 0.0;
-            }
-        } else if (p.useLookWhenUnderFeet && distHoriz < 0.35 && lookHoriz > 1e-4) {
-            nx = lookX / lookHoriz;
-            nz = lookZ / lookHoriz;
-        } else if (distHoriz < 0.05) {
+        if (dist < 0.05 || distHoriz < 0.30) {
+            // Strictly radial: directly underfoot gives neutral vertical jump only (no forced direction)
             nx = 0.0;
             nz = 0.0;
         } else {
@@ -284,6 +273,14 @@ public final class ClassicMechanics {
 
         public void remove(UUID id) { streaks.remove(id); }
         public void clearAll() { streaks.clear(); }
+        // First-blood / first-bed tracker & clean defense distance helper
+        public static boolean isCleanDefense(double distSqToOwnBed) {
+            return distSqToOwnBed >= 0.0 && distSqToOwnBed <= 100.0; // <= 10 blocks
+        }
+        public static final int MAX_BRIDGE_ANCHORS_PER_TEAM = 2;
+        public static final long DECOY_COOLDOWN_MS = 8000L;
+        public static final long SMOKE_DURATION_MS = 4000L;
+        public static final int MAX_SMOKE_PER_TEAM = 2;
     }
 
     /** Idea 4: Clutch Pad temporary glass offsets (5-block cross beneath feet). */
@@ -291,9 +288,10 @@ public final class ClassicMechanics {
         return new int[][] { {0, -1, 0}, {1, -1, 0}, {-1, -1, 0}, {0, -1, 1}, {0, -1, -1} };
     }
 
-    /** Idea 6: Recall channeling (stay still 4s, zero >=1 HP damage). */
+    /** Idea 6: Recall channeling (5.0s stand-still, 90s cooldown, zero >=0.5 HP damage). */
     public static final class RecallChannel {
-        public static final long DURATION_MS = 4000L;
+        public static final long DURATION_MS = 5000L;
+        public static final long COOLDOWN_MS = 90000L;
         public static final double MAX_MOVE_SQ = 0.15 * 0.15;
         public final double ox, oy, oz;
         public final long startMs;

@@ -1,5 +1,12 @@
 # Changelog
 ## 0.3.0-preview-dev (rama antigravity/v0.3-visual-engine-v2-v5) - 2026-12-23
+- **Fixes P0 Utilidades (`PLUS`):** `Bomba de Humo` ya NO da invisibilidad (nube compacta `4.0 s` en 1 ticker compartido auto-cancelable, máx `2`/equipo, `0` entidades); `Slime Pad` coloca `SLIME_BLOCK` real con `▲ SALTO` (1 uso aliado, inmunidad a caída `3 s`, máx `2`/equipo); `Cristal de Emergencia` (`Clutch Pad`) funciona en aire y bloque (`3.5 s`, frena `vy < 0`); `Recall` rebalanceado a `3 Esmeraldas`, `90 s` cooldown, `5.0 s` quieto.
+- **Scoreboard & Empuje radial:** `Bajas: X  Camas: Y` (sin `B/F/C`), `Modo: Clásico/Blitz/Fracture` en colores suaves; empuje estrictamente radial (`distHoriz < 0.30` vertical neutro).
+- **Firma EMY-BED (0% P2W) & Frontera de modos:**
+  - `CLASSIC PURO`: `Defensa Limpia` (`<= 10` blq), `Primera Sangre`, `Eco de Herramientas`.
+  - `CLASSIC PLUS`: `Humo`, `Slime Pad`, `Clutch Pad`, `Recall`, `Bounty`, `Ancla de Puente` (`24 Hierro`, anti-TNT/Fireball `20 s`, máx `2`/equipo), `Señuelo de Sonido` (`12 Hierro`, `8 s` cd, `3 s` pasos falsos).
+  - `BLITZ`: reservado para `Shock Wall`, `Esmeralda Dorada` e `Intercambio Táctico`.
+  - `FRACTURE`: reservado para `Reverse Pickaxe`, `Last Stand Chest` y `Kill Cam` (`LensSession`).
 - **Tienda & Progresión Clean-Room MIT:** `ShopCatalog` (8 pestañas, `Quick Buy` 21 slots, filtrado estricto, `Lana <Color> x16`, proporción `17/4` junto a la barra `▰▰▰▱▱`, `NBT` limpio, `hideTooltip` en decoración), `PlayerLoadout` (armadura 4/4 permanente con casco, reemplazo in-place de espada/pico/hacha, degradación `-1` al morir).
 - **`TNT` real + contador `0.00s` + empuje calibrado:** fix en `PlayerInteractEvent`, `TNTPrimed` centrado (`fuse=50`, `yield=2.8f`), `ArmorStand` marker `0.00s` (`Locale.US`, tarea de `1 tick` auto-cancelable, sonido solo en hitos `2.0/1.5/1.0/0.5/0.25s`), perfiles `classic.tnt-jump` (`5.8 / 1.58 / 0.82 / 1.65 / 1.02`) y `classic.fireball-jump` (`4.8 / 1.42 / 0.72 / 1.50 / 0.92`) con ajuste en vivo `/bed jump`.
 - **Scoreboard zero-flicker:** 15 `Team` fijos (`rx_l0..rx_l14`) sin `resetScores()` por actualización, layout compacto `B/F/C`, `BELOW_NAME` (`❤`, sin `NumberFormat.blank()`), toggle `scoreboard.title-animation`.

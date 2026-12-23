@@ -60,7 +60,7 @@ public final class ClassicMechanicsTest {
         check(fbNear.vy <= 0.98 + 1e-6, "FB vert <= 0.98");
         check(fbNear.damage <= 3.0 + 1e-6, "FB self damage <= 3 HP");
         ClassicMechanics.BlastVelocity fbUnder = ClassicMechanics.computeBlastVelocity(ClassicMechanics.FIREBALL_JUMP_DEFAULT, -0.1, 0.1, 0.0, 0.0, 1.0, true, true);
-        check(fbUnder.vz > 0.5 && Math.abs(fbUnder.vx) < 1e-6, "FB distHoriz < 0.35 uses look direction");
+        check(fbUnder.hit && Math.abs(fbUnder.vx) < 1e-6 && Math.abs(fbUnder.vz) < 1e-6 && fbUnder.vy > 0.3, "FB distHoriz < 0.30 gives strictly neutral vertical jump");
         ClassicMechanics.BlastVelocity fbEdge = ClassicMechanics.computeBlastVelocity(ClassicMechanics.FIREBALL_JUMP_DEFAULT, 5.1, 0.0, 0.0, 0.0, 0.0, true, true);
         check(fbEdge.hit && fbEdge.vx >= 1.62 * 0.18 - 1e-6, "FB soft minFalloff 0.18 near edge");
         ClassicMechanics.BlastVelocity fbOut = ClassicMechanics.computeBlastVelocity(ClassicMechanics.FIREBALL_JUMP_DEFAULT, 5.3, 0.0, 0.0, 0.0, 0.0, true, true);
@@ -98,12 +98,19 @@ public final class ClassicMechanicsTest {
         int[][] pad = ClassicMechanics.clutchPadOffsets();
         check(pad.length >= 3 && pad.length <= 5, "clutch pad 3-5 blocks");
 
-        // 7. Recall channeling cancellation & completion
+        // 7. Recall channeling cancellation & completion (5.0s, 90s cooldown, 3 Emeralds)
         ClassicMechanics.RecallChannel rc = new ClassicMechanics.RecallChannel(10.0, 64.0, 10.0, 0L);
         check(rc.check(1000L, 10.05, 64.0, 10.0, false) == ClassicMechanics.RecallChannel.Status.CHANNELING, "channels when still");
         check(rc.check(1500L, 10.5, 64.0, 10.0, false) == ClassicMechanics.RecallChannel.Status.CANCELLED_MOVE, "cancels on move");
         check(rc.check(1500L, 10.0, 64.0, 10.0, true) == ClassicMechanics.RecallChannel.Status.CANCELLED_DAMAGE, "cancels on damage");
-        check(rc.check(4000L, 10.0, 64.0, 10.0, false) == ClassicMechanics.RecallChannel.Status.COMPLETE, "completes at 4s");
+        check(rc.check(4999L, 10.0, 64.0, 10.0, false) == ClassicMechanics.RecallChannel.Status.CHANNELING, "still channeling at 4.999s");
+        check(rc.check(5000L, 10.0, 64.0, 10.0, false) == ClassicMechanics.RecallChannel.Status.COMPLETE, "completes at 5.0s");
+        check(ClassicMechanics.RecallChannel.COOLDOWN_MS == 90000L, "recall cooldown 90s");
+        check(ShopCatalog.byId("recall").cost(false) == 3, "recall costs 3 emeralds");
+        check(ClassicMechanics.BountyTracker.isCleanDefense(100.0) && !ClassicMechanics.BountyTracker.isCleanDefense(101.0), "clean defense <= 10 blocks");
+        check(ClassicMechanics.BountyTracker.MAX_BRIDGE_ANCHORS_PER_TEAM == 2, "bridge anchor cap 2");
+        check(ClassicMechanics.BountyTracker.DECOY_COOLDOWN_MS == 8000L, "decoy cooldown 8s");
+        check(ClassicMechanics.BountyTracker.SMOKE_DURATION_MS == 4000L, "smoke duration 4s");
 
         System.out.println("PASS ClassicMechanicsTest " + assertions + " assertions");
     }

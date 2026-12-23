@@ -173,7 +173,7 @@ public final class ExperienceService {
                 default: modeTag = "\u00a77Modo: \u00a7f" + prettyMode(match.mode()); break;
             }
             lines.add(modeTag);
-            lines.add("\u00a77" + formatTime(match.seconds()) + (match.test() ? " \u00a78[T]" : ""));
+            if (match.mode() != Match.Mode.CLASSIC) lines.add("\u00a77" + formatTime(match.seconds()) + (match.test() ? " \u00a78[T]" : ""));
             switch (match.mode()) {
                 case CLASSIC: classicBody(lines, match, viewer, teams); break;
                 case BLITZ: blitzBody(lines, match, viewer, incursionPhase); break;
@@ -318,7 +318,7 @@ public final class ExperienceService {
             String selfTag = i == viewer.team ? " \u00a77(T\u00da)" : "";
             lines.add(teamBadge(i) + "\u00a7f: " + status + selfTag);
         }
-        lines.add("\u00a77B:\u00a7f" + viewer.kills() + " \u00a78\u2022 \u00a77F:\u00a7f0 \u00a78\u2022 \u00a77C:\u00a7f" + viewer.bedsBroken());
+        lines.add("\u00a77Bajas: \u00a7f" + viewer.kills() + "  \u00a77Camas: \u00a7f" + viewer.bedsBroken());
     }
 
     private static void blitzBody(

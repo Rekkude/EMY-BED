@@ -95,7 +95,7 @@ public final class ExperienceServiceTest {
         List<String> classicLive = ExperienceService.sidebar(classic, viewer, 2, "demo_classic_2");
         check(classicLive.stream().anyMatch(l -> l.contains("Cl\u00e1sico")), "classic identity");
         check(classicLive.stream().anyMatch(l -> l.contains("Rojo")) && classicLive.stream().anyMatch(l -> l.contains("Azul")), "classic team board");
-        check(classicLive.stream().anyMatch(l -> l.contains("B:") && l.contains("F:") && l.contains("C:")), "classic private stats");
+        check(classicLive.stream().anyMatch(l -> l.contains("Bajas:") && l.contains("Camas:")), "classic private stats");
         check(classicLive.size() <= SidebarRenderer.MAX_LINES, "classic fits client rows");
 
         Match blitz = new Match(2, 2, Match.Mode.BLITZ, 7L);
@@ -219,17 +219,16 @@ public final class ExperienceServiceTest {
         check(liveClassic.stream().noneMatch(l -> l.contains("Objetivo:")), "CLASSIC live removes Objetivo clutter");
         check(liveClassic.stream().anyMatch(l -> l.contains("Rojo") && l.contains("(T\u00da)")), "CLASSIC live shows colored team name Rojo (TU)");
         check(liveClassic.stream().anyMatch(l -> l.contains("Azul")), "CLASSIC live shows colored team name Azul");
-        check(liveClassic.stream().anyMatch(l -> l.contains("B:") && l.contains("F:") && l.contains("C:")), "CLASSIC live shows compact B/F/C stats");
+        check(liveClassic.stream().anyMatch(l -> l.contains("Bajas:") && l.contains("Camas:")), "CLASSIC live shows Bajas/Camas");
         Match testClassic = new Match(2, 2, Match.Mode.CLASSIC, 2L);
         testClassic.join(p1);
         testClassic.startTest();
         List<String> testLines = ExperienceService.sidebar(testClassic, testClassic.member(p1), 2, "demo_classic", null, null, 4);
         check(testLines.stream().noneMatch(l -> l.contains("Modo prueba")), "TEST match omits full Modo prueba row");
-        check(testLines.stream().anyMatch(l -> l.contains("[T]")), "TEST match shows subtle [T] badge");
         check(testClassic.destroy(p1, 1), "TEST bed destroy allowed");
         List<String> afterBreak = ExperienceService.sidebar(testClassic, testClassic.member(p1), 2, "demo_classic", null, null, 4);
         check(testClassic.member(p1).bedsBroken() == 1, "bedsBroken increments in TEST");
-        check(afterBreak.stream().anyMatch(l -> l.contains("C:") && l.contains("1")), "sidebar shows C:1 in TEST");
+        check(afterBreak.stream().anyMatch(l -> l.contains("Camas:") && l.contains("1")), "sidebar shows Camas: 1 in TEST");
         // 14. 1.8.8 Scoreboard protocol limits: objective <= 32 chars, equal visible width across frames, every getScore entry <= 40 chars
         int titleVisibleWidth = -1;
         for (int f = 0; f < 6; f++) {

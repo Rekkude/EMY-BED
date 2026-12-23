@@ -40,7 +40,7 @@ public final class ShopCatalogTest {
         check(potions.size() == 5, "POTIONS has 5 items");
 
         List<ShopCatalog.OfferDef> utility = ShopCatalog.offersForTab(ShopCatalog.Tab.UTILITY);
-        check(utility.size() == 14, "UTILITY has 14 items (incl. Clutch Pad, Recall, Smoke, SlimePad)");
+        check(utility.size() == 16, "UTILITY has 16 items (incl. PLUS Bridge Anchor & Decoy Bell)");
 
         // 2. Progress bars (0%, partial, 100%, overflow)
         String b0 = ShopCatalog.progressBar(0, 40, 5);
