@@ -41,5 +41,6 @@ final class Results {
         });
         return list.size()>cap?list.subList(0,cap):list;
     }
+    Entry entryOf(UUID id){Stat s=stats.get(id);return s==null?new Entry(id,0,0,0):new Entry(id,s.matches,s.wins,s.kills);}
     String describe(UUID id){Stat s=stats.get(id);return s==null?"Partidas: 0 · Victorias: 0 · Bajas: 0":"Partidas: "+s.matches+" · Victorias: "+s.wins+" · Bajas: "+s.kills;}
 }

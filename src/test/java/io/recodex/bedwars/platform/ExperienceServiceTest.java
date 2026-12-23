@@ -84,16 +84,16 @@ public final class ExperienceServiceTest {
         classic.join(id1);
         Match.Member viewer = classic.member(id1);
         List<String> waitingUnified = ExperienceService.sidebar(classic, viewer, 2, "demo_classic_2");
-        check(waitingUnified.get(0).contains("CLASSIC") && waitingUnified.get(0).contains("demo_classic_2"), "unified mode and map");
+        check(waitingUnified.get(0).contains("Cl\u00e1sico") && !waitingUnified.get(0).contains("demo_"), "V4 hides internal demo_ id");
         check(waitingUnified.stream().anyMatch(l -> l.contains("Esperando")), "unified WAITING body");
         classic.join(id2);
         check(classic.state() == Match.State.COUNTDOWN, "classic countdown");
         List<String> countdownUnified = ExperienceService.sidebar(classic, viewer, 2, "demo_classic_2");
-        check(countdownUnified.stream().anyMatch(l -> l.contains("Inicio")), "unified COUNTDOWN body");
+        check(countdownUnified.stream().anyMatch(l -> l.contains("Inicia en")), "unified COUNTDOWN body");
         classic.start();
         check(classic.state() == Match.State.LIVE, "classic live");
         List<String> classicLive = ExperienceService.sidebar(classic, viewer, 2, "demo_classic_2");
-        check(classicLive.stream().anyMatch(l -> l.contains("CLASSIC")), "classic identity");
+        check(classicLive.stream().anyMatch(l -> l.contains("Cl\u00e1sico")), "classic identity");
         check(classicLive.stream().anyMatch(l -> l.contains("E1")) && classicLive.stream().anyMatch(l -> l.contains("E2")), "classic team board");
         check(classicLive.stream().anyMatch(l -> l.contains("Bajas")), "classic private stats");
         check(classicLive.size() <= SidebarRenderer.MAX_LINES, "classic fits client rows");
@@ -101,7 +101,7 @@ public final class ExperienceServiceTest {
         Match blitz = new Match(2, 2, Match.Mode.BLITZ, 7L);
         UUID b1 = UUID.randomUUID(); blitz.join(b1); blitz.join(UUID.randomUUID()); blitz.start();
         List<String> blitzLines = ExperienceService.sidebar(blitz, blitz.member(b1), 2, "demo_blitz_2");
-        check(blitzLines.stream().anyMatch(l -> l.contains("BLITZ")), "blitz identity");
+        check(blitzLines.stream().anyMatch(l -> l.contains("Rel\u00e1mpago")), "blitz identity");
         check(blitzLines.stream().anyMatch(l -> l.contains("Flujo")), "blitz flux body");
         check(blitzLines.stream().anyMatch(l -> l.contains("Tu nexo")), "blitz anchor body");
 
@@ -109,7 +109,7 @@ public final class ExperienceServiceTest {
         UUID f1 = UUID.randomUUID(); fracture.join(f1); fracture.join(UUID.randomUUID()); fracture.start();
         check(fracture.fracture() != null, "fracture core initialized");
         List<String> fractureLines = ExperienceService.sidebar(fracture, fracture.member(f1), 2, "demo_fracture");
-        check(fractureLines.stream().anyMatch(l -> l.contains("FRACTURE")), "fracture identity");
+        check(fractureLines.stream().anyMatch(l -> l.contains("Fractura")), "fracture identity");
         check(fractureLines.stream().anyMatch(l -> l.contains("Nucleo")), "fracture core body");
         check(fractureLines.stream().anyMatch(l -> l.contains("Socket")), "fracture socket body");
 
@@ -182,18 +182,21 @@ public final class ExperienceServiceTest {
         check(spectator.stream().noneMatch(l -> l.contains("/bed")), "V5 spectator has no raw commands");
         check(finished.stream().noneMatch(l -> l.contains("/bed")), "V5 finished has no raw commands");
 
-        // 11. Scoreboard V2 lobby: no commands, no technical mode words, coordinated 4-frame loop
-        List<String> lobbyLines = ExperienceService.lobbySidebar(3, 1, 1, 1);
+        // 11. Scoreboard V4 lobby: no commands, no technical mode words, real stats, 6-frame loop
+        List<String> lobbyLines = ExperienceService.lobbySidebar(3, 1, 1, 1, 0L, 4L, 12L);
         check(lobbyLines.size() <= SidebarRenderer.MAX_LINES, "lobby sidebar fits row limit");
-        check(lobbyLines.stream().noneMatch(l -> l.contains("/bed")), "lobby V2 hides raw commands");
-        check(lobbyLines.stream().noneMatch(l -> l.contains("CLASSIC") || l.contains("BLITZ") || l.contains("FRACTURE")), "lobby V2 hides technical mode names");
-        check(lobbyLines.stream().anyMatch(l -> l.contains("Salas") && l.contains("3")), "lobby V2 total rooms count");
-        check(lobbyLines.stream().anyMatch(l -> l.contains("Activo")), "lobby V2 active state when rooms > 0");
+        check(lobbyLines.stream().noneMatch(l -> l.contains("/bed")), "lobby V4 hides raw commands");
+        check(lobbyLines.stream().noneMatch(l -> l.contains("CLASSIC") || l.contains("BLITZ") || l.contains("FRACTURE")), "lobby V4 hides technical mode names");
+        check(lobbyLines.stream().anyMatch(l -> l.contains("Salas") && l.contains("3")), "lobby V4 total rooms count");
+        check(lobbyLines.stream().anyMatch(l -> l.contains("Victorias") && l.contains("4")), "lobby V4 real wins");
+        check(lobbyLines.stream().anyMatch(l -> l.contains("Bajas") && l.contains("12")), "lobby V4 real kills");
+        check(lobbyLines.stream().anyMatch(l -> l.contains("Activo")), "lobby V4 active state when rooms > 0");
         List<String> emptyLobby = ExperienceService.lobbySidebar(1, 0, 0, 0);
-        check(emptyLobby.stream().anyMatch(l -> l.contains("Preparando")), "lobby V2 preparing state when rooms == 0");
-        check(!ExperienceService.lobbyTitle(0).equals(ExperienceService.lobbyTitle(1)), "lobby V2 title animates");
-        check(ExperienceService.lobbyTitle(0).equals(ExperienceService.lobbyTitle(4)), "lobby V2 title loops across 4 frames");
-        check(!ExperienceService.activityPulse(0).equals(ExperienceService.activityPulse(1)), "lobby V2 pulse synchronized");
+        check(emptyLobby.stream().anyMatch(l -> l.contains("Preparando")), "lobby V4 preparing state when rooms == 0");
+        check(!ExperienceService.lobbyTitle(0).equals(ExperienceService.lobbyTitle(1)), "lobby V4 title animates");
+        check(ExperienceService.lobbyTitle(0).equals(ExperienceService.lobbyTitle(6)), "lobby V4 title loops across 6 frames");
+        check(!ExperienceService.activityPulse(0).equals(ExperienceService.activityPulse(1)), "lobby V4 pulse synchronized");
+        check(ExperienceService.prettyArenaName("demo_classic").equals("Cl\u00e1sico"), "prettyArenaName demo_classic");
         System.out.println("PASS ExperienceServiceTest " + assertions + " assertions");
     }
 }

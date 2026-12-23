@@ -111,9 +111,10 @@ public final class ExperienceService {
             io.recodex.bedwars.core.Incursion.Phase incursionPhase) {
         List<String> lines = new ArrayList<>();
         String footer = "\u00a73emy-bed.local";
+        String prettyArena = prettyArenaName(arenaId);
         Match.State state = match.state();
         if (state == Match.State.WAITING) {
-            lines.add("\u00a78  \u00a77" + modeName(match.mode()) + " \u00a78\u00b7 \u00a7f" + arenaId + (match.test() ? " \u00a7cTEST" : ""));
+            lines.add("\u00a78  \u00a77" + prettyMode(match.mode()) + " \u00a78\u00b7 \u00a7f" + prettyArena + (match.test() ? " \u00a7cTEST" : ""));
             lines.add("\u00a71");
             lines.add("\u00a7b\u25c6 \u00a7fEstado: \u00a7eEsperando");
             lines.add("\u00a78  \u00a77Jugadores: \u00a7f" + match.members().size());
@@ -122,17 +123,17 @@ public final class ExperienceService {
             lines.add("\u00a7b\u25c6 \u00a77Tu equipo: \u00a7fE" + (viewer.team + 1));
             lines.add("\u00a73");
         } else if (state == Match.State.COUNTDOWN) {
-            lines.add("\u00a78  \u00a77" + modeName(match.mode()) + " \u00a78\u00b7 \u00a7f" + arenaId + (match.test() ? " \u00a7cTEST" : ""));
+            lines.add("\u00a78  \u00a77" + prettyMode(match.mode()) + " \u00a78\u00b7 \u00a7f" + prettyArena + (match.test() ? " \u00a7cTEST" : ""));
             lines.add("\u00a71");
-            lines.add("\u00a7b\u25c6 \u00a7fInicio en: \u00a7a" + match.countdown() + "s");
-            lines.add("\u00a78  \u00a77Jugadores: \u00a7f" + match.members().size());
+            lines.add("\u00a7b\u25c6 \u00a7fInicia en: \u00a7a" + match.countdown() + "s");
+            lines.add("\u00a78  \u00a77Participantes: \u00a7f" + match.members().size());
             lines.add("\u00a78  \u00a77Tu equipo: \u00a7fE" + (viewer.team + 1));
             lines.add("\u00a72");
         } else if (state == Match.State.FINISHED) {
-            lines.add("\u00a78  \u00a77" + modeName(match.mode()) + " \u00a78\u00b7 \u00a7f" + arenaId);
+            lines.add("\u00a78  \u00a77" + prettyMode(match.mode()) + " \u00a78\u00b7 \u00a7f" + prettyArena);
             lines.add("\u00a71");
             lines.add("\u00a7b\u25c6 " + (match.winner() < 0 ? "\u00a7eEmpate" : "\u00a7aGana Equipo " + (match.winner() + 1)));
-            lines.add("\u00a78  \u00a77Tus bajas: \u00a7f" + viewer.kills());
+            lines.add("\u00a78  \u00a77Eliminaciones: \u00a7f" + viewer.kills());
             lines.add("\u00a72");
             lines.add("\u00a77Partida finalizada");
             lines.add("\u00a73");
@@ -144,7 +145,7 @@ public final class ExperienceService {
             lines.add("\u00a77Observando la partida");
             lines.add("\u00a73");
         } else {
-            lines.add("\u00a78  \u00a77" + modeName(match.mode()) + " \u00a78\u00b7 \u00a7f" + formatTime(match.seconds()) + (match.test() ? " \u00a7cTEST" : ""));
+            lines.add("\u00a78  \u00a77" + prettyMode(match.mode()) + " \u00a78\u00b7 \u00a7f" + formatTime(match.seconds()) + (match.test() ? " \u00a7cTEST" : ""));
             lines.add("\u00a71");
             switch (match.mode()) {
                 case CLASSIC: classicBody(lines, match, viewer, teams, generatorLine); break;
@@ -327,25 +328,52 @@ public final class ExperienceService {
         }
     }
 
+    private static String prettyMode(Match.Mode mode) {
+        switch (mode) {
+            case CLASSIC: return "Cl\u00e1sico";
+            case BLITZ: return "Rel\u00e1mpago";
+            case FRACTURE: return "Fractura";
+            default: return "Evoluci\u00f3n";
+        }
+    }
+
+    /** Convert internal arena IDs (e.g. demo_classic) into clean display names. */
+    public static String prettyArenaName(String arenaId) {
+        if (arenaId == null || arenaId.trim().isEmpty()) return "Arena";
+        String clean = arenaId.trim();
+        if (clean.startsWith("demo_")) clean = clean.substring(5);
+        clean = clean.replace('_', ' ').replace('-', ' ').trim();
+        if (clean.isEmpty()) return "Arena";
+        String lower = clean.toLowerCase(Locale.ROOT);
+        if (lower.equals("classic")) return "Cl\u00e1sico";
+        if (lower.equals("blitz")) return "Rel\u00e1mpago";
+        if (lower.equals("fracture")) return "Fractura";
+        StringBuilder out = new StringBuilder(clean.length());
+        boolean cap = true;
+        for (int i = 0; i < clean.length(); i++) {
+            char ch = clean.charAt(i);
+            if (ch == ' ') { out.append(ch); cap = true; }
+            else { out.append(cap ? Character.toUpperCase(ch) : Character.toLowerCase(ch)); cap = false; }
+        }
+        return out.toString();
+    }
+
     private static final String[] LOBBY_TITLES = {
         "\u00a7b\u00a7lEMY \u00a7f\u00a7lBED",
-        "\u00a73\u00a7lEMY \u00a7b\u00a7lBED",
         "\u00a7f\u00a7lEMY \u00a7b\u00a7lBED",
-        "\u00a7b\u00a7lEMY \u00a73\u00a7lBED"
+        "\u00a73\u00a7lEMY \u00a7b\u00a7lBED",
+        "\u00a7b\u00a7lEMY \u00a73\u00a7lBED",
+        "\u00a7b\u00a7lEMY \u00a7f\u00a7lBED",
+        "\u00a73\u00a7lEMY \u00a7f\u00a7lBED"
     };
 
     private static final String[] PULSE_FRAMES = {
         "\u00a7b\u25c6",
+        "\u00a7f\u25c6",
         "\u00a73\u25c7",
+        "\u00a7b\u25c7",
         "\u00a7b\u25c6",
         "\u00a73\u25c7"
-    };
-
-    private static final String[] DIVIDER_FRAMES = {
-        "\u00a78\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500",
-        "\u00a78\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500",
-        "\u00a73\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500",
-        "\u00a78\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500"
     };
 
     /** Subtle zero-allocation coordinated EMY title wave driven by the shared 1s scheduler. */
@@ -362,11 +390,16 @@ public final class ExperienceService {
 
     /** Lobby identity sidebar built only from real counts (no commands, no technical mode lists). */
     public static List<String> lobbySidebar(int online, int classic, int blitz, int fracture) {
-        return lobbySidebar(online, classic, blitz, fracture, 0L);
+        return lobbySidebar(online, classic, blitz, fracture, 0L, 0L, 0L);
     }
 
-    /** Coordinated EMY Scoreboard V3 lobby layout (zero extra tasks, zero commands). */
+    /** Coordinated EMY Scoreboard V4 lobby layout (zero extra tasks, zero commands). */
     public static List<String> lobbySidebar(int online, int classic, int blitz, int fracture, long tick) {
+        return lobbySidebar(online, classic, blitz, fracture, tick, 0L, 0L);
+    }
+
+    /** Coordinated EMY Scoreboard V4 lobby layout with real personal stats (O(1) memory lookup). */
+    public static List<String> lobbySidebar(int online, int classic, int blitz, int fracture, long tick, long wins, long kills) {
         int total = classic + blitz + fracture;
         int frame = (int) (Math.abs(tick) % LOBBY_TITLES.length);
         String accent = PULSE_FRAMES[frame];
@@ -377,9 +410,9 @@ public final class ExperienceService {
         lines.add("\u00a78  \u00a77En l\u00ednea: \u00a7f" + online);
         lines.add("\u00a78  \u00a77Salas: \u00a7f" + total);
         lines.add("\u00a72");
-        lines.add("\u00a7b\u25c6 \u00a7fExplora el lobby");
-        lines.add("\u00a77  Usa los NPCs para");
-        lines.add("\u00a77  jugar o ver tops");
+        lines.add("\u00a7b\u25c6 \u00a7fTu perfil");
+        lines.add("\u00a78  \u00a77Victorias: \u00a7f" + wins);
+        lines.add("\u00a78  \u00a77Bajas: \u00a7f" + kills);
         lines.add("\u00a73");
         lines.add("\u00a73emy-bed.local");
         return lines;
