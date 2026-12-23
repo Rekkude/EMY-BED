@@ -9,6 +9,10 @@ commands:
     description: EMY-BED - CLASSIC and experimental arena modes
     usage: /bed help
     aliases: [recodexbw, rxbw, bed]
+  leave:
+    description: Salir de la partida actual y volver al lobby
+    usage: /leave
+    aliases: [salir]
 permissions:
   recodex.bedwars.play:
     default: true

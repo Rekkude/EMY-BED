@@ -197,6 +197,18 @@ public final class ExperienceServiceTest {
         check(ExperienceService.lobbyTitle(0).equals(ExperienceService.lobbyTitle(6)), "lobby V4 title loops across 6 frames");
         check(!ExperienceService.activityPulse(0).equals(ExperienceService.activityPulse(1)), "lobby V4 pulse synchronized");
         check(ExperienceService.prettyArenaName("demo_classic").equals("Cl\u00e1sico"), "prettyArenaName demo_classic");
+        // 12. No duplicated mode · arena label and WAITING BossBar singular
+        Match waitClassic = new Match(2, 2, Match.Mode.CLASSIC, 1L);
+        waitClassic.join(p1);
+        List<String> waitLines = ExperienceService.sidebar(waitClassic, waitClassic.member(p1), 2, "demo_classic", null, null, 4);
+        check(waitLines.stream().noneMatch(l -> l.contains("Cl\u00e1sico") && l.indexOf("Cl\u00e1sico") != l.lastIndexOf("Cl\u00e1sico")), "no duplicate Clasico · Clasico");
+        check(waitLines.stream().anyMatch(l -> l.contains("1/4")), "waiting sidebar shows X/Y");
+        BossBarArbiter.Entry waitBar1 = ExperienceService.classicBossBar(waitClassic);
+        check(waitBar1 != null && waitBar1.title.contains("1 jugador"), "waiting BossBar singular");
+        waitClassic.join(p2);
+        check(waitClassic.state() == Match.State.COUNTDOWN, "2 players trigger countdown");
+        BossBarArbiter.Entry waitCdBar = ExperienceService.classicBossBar(waitClassic);
+        check(waitCdBar != null && waitCdBar.title.contains("Inicio en"), "countdown BossBar");
         System.out.println("PASS ExperienceServiceTest " + assertions + " assertions");
     }
 }

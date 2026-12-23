@@ -109,54 +109,76 @@ public final class ExperienceService {
             String arenaId,
             String generatorLine,
             io.recodex.bedwars.core.Incursion.Phase incursionPhase) {
+        return sidebar(match, viewer, teams, arenaId, generatorLine, incursionPhase, 0);
+    }
+
+    public static List<String> sidebar(
+            Match match,
+            Match.Member viewer,
+            int teams,
+            String arenaId,
+            String generatorLine,
+            io.recodex.bedwars.core.Incursion.Phase incursionPhase,
+            int maxPlayers) {
         List<String> lines = new ArrayList<>();
         String footer = "\u00a73emy-bed.local";
-        String prettyArena = prettyArenaName(arenaId);
+        String sepTop = "\u00a78\u00a7m          \u00a7r\u00a71";
+        String sepBot = "\u00a78\u00a7m          \u00a7r\u00a72";
+        String header = arenaHeader(match.mode(), arenaId) + (match.test() ? " \u00a7cTEST" : "");
         Match.State state = match.state();
         if (state == Match.State.WAITING) {
-            lines.add("\u00a78  \u00a77" + prettyMode(match.mode()) + " \u00a78\u00b7 \u00a7f" + prettyArena + (match.test() ? " \u00a7cTEST" : ""));
-            lines.add("\u00a71");
+            int count = match.members().size();
+            String playersText = maxPlayers > 0 ? (count + "/" + maxPlayers) : String.valueOf(count);
+            lines.add("\u00a78  \u00a7f" + header);
+            lines.add(sepTop);
             lines.add("\u00a7b\u25c6 \u00a7fEstado: \u00a7eEsperando");
-            lines.add("\u00a78  \u00a77Jugadores: \u00a7f" + match.members().size());
-            lines.add("\u00a78  \u00a77Equipos: \u00a7f" + teams);
-            lines.add("\u00a72");
-            lines.add("\u00a7b\u25c6 \u00a77Tu equipo: \u00a7fE" + (viewer.team + 1));
-            lines.add("\u00a73");
-        } else if (state == Match.State.COUNTDOWN) {
-            lines.add("\u00a78  \u00a77" + prettyMode(match.mode()) + " \u00a78\u00b7 \u00a7f" + prettyArena + (match.test() ? " \u00a7cTEST" : ""));
-            lines.add("\u00a71");
-            lines.add("\u00a7b\u25c6 \u00a7fInicia en: \u00a7a" + match.countdown() + "s");
-            lines.add("\u00a78  \u00a77Participantes: \u00a7f" + match.members().size());
+            lines.add("\u00a78  \u00a77Jugadores: \u00a7f" + playersText);
             lines.add("\u00a78  \u00a77Tu equipo: \u00a7fE" + (viewer.team + 1));
-            lines.add("\u00a72");
+            lines.add(sepBot);
+            lines.add("\u00a78  \u00a77Salir: \u00a7f/leave");
+        } else if (state == Match.State.COUNTDOWN) {
+            int count = match.members().size();
+            String playersText = maxPlayers > 0 ? (count + "/" + maxPlayers) : String.valueOf(count);
+            lines.add("\u00a78  \u00a7f" + header);
+            lines.add(sepTop);
+            lines.add("\u00a7b\u25c6 \u00a7fInicia en: \u00a7a" + match.countdown() + "s");
+            lines.add("\u00a78  \u00a77Participantes: \u00a7f" + playersText);
+            lines.add("\u00a78  \u00a77Tu equipo: \u00a7fE" + (viewer.team + 1));
+            lines.add(sepBot);
+            lines.add("\u00a78  \u00a77Salir: \u00a7f/leave");
         } else if (state == Match.State.FINISHED) {
-            lines.add("\u00a78  \u00a77" + prettyMode(match.mode()) + " \u00a78\u00b7 \u00a7f" + prettyArena);
-            lines.add("\u00a71");
+            lines.add("\u00a78  \u00a7f" + arenaHeader(match.mode(), arenaId));
+            lines.add(sepTop);
             lines.add("\u00a7b\u25c6 " + (match.winner() < 0 ? "\u00a7eEmpate" : "\u00a7aGana Equipo " + (match.winner() + 1)));
             lines.add("\u00a78  \u00a77Eliminaciones: \u00a7f" + viewer.kills());
-            lines.add("\u00a72");
+            lines.add(sepBot);
             lines.add("\u00a77Partida finalizada");
-            lines.add("\u00a73");
         } else if (!viewer.alive()) {
             lines.add("\u00a78  \u00a7cESPECTADOR \u00a78\u00b7 \u00a77" + formatTime(match.seconds()));
-            lines.add("\u00a71");
+            lines.add(sepTop);
             lines.add("\u00a7b\u25c6 \u00a77Vivos: " + aliveSummary(match, teams));
-            lines.add("\u00a72");
+            lines.add(sepBot);
             lines.add("\u00a77Observando la partida");
-            lines.add("\u00a73");
         } else {
             lines.add("\u00a78  \u00a77" + prettyMode(match.mode()) + " \u00a78\u00b7 \u00a7f" + formatTime(match.seconds()) + (match.test() ? " \u00a7cTEST" : ""));
-            lines.add("\u00a71");
+            lines.add(sepTop);
             switch (match.mode()) {
                 case CLASSIC: classicBody(lines, match, viewer, teams, generatorLine); break;
                 case BLITZ: blitzBody(lines, match, viewer, incursionPhase); break;
                 case FRACTURE: fractureBody(lines, match, viewer); break;
                 default: evolutionBody(lines, match, viewer); break;
             }
-            lines.add("\u00a72");
+            lines.add(sepBot);
         }
         lines.add(footer);
         return lines;
+    }
+
+    private static String arenaHeader(Match.Mode mode, String arenaId) {
+        String modeLabel = prettyMode(mode);
+        String arenaLabel = prettyArenaName(arenaId);
+        if (arenaLabel.equalsIgnoreCase(modeLabel)) return modeLabel;
+        return modeLabel + " \u00a78\u00b7 \u00a7f" + arenaLabel;
     }
 
     /**
@@ -165,6 +187,13 @@ public final class ExperienceService {
      */
     public static BossBarArbiter.Entry classicBossBar(Match match) {
         switch (match.state()) {
+            case WAITING: {
+                int count = match.members().size();
+                return new BossBarArbiter.Entry(
+                        "classic", 10,
+                        "EMY-BED | Esperando (" + count + (count == 1 ? " jugador)" : " jugadores)"),
+                        Math.min(1.0, count / 2.0));
+            }
             case COUNTDOWN:
                 return new BossBarArbiter.Entry(
                         "classic", 20,
@@ -359,12 +388,12 @@ public final class ExperienceService {
     }
 
     private static final String[] LOBBY_TITLES = {
-        "\u00a7b\u00a7lEMY \u00a7f\u00a7lBED",
-        "\u00a7f\u00a7lEMY \u00a7b\u00a7lBED",
-        "\u00a73\u00a7lEMY \u00a7b\u00a7lBED",
-        "\u00a7b\u00a7lEMY \u00a73\u00a7lBED",
-        "\u00a7b\u00a7lEMY \u00a7f\u00a7lBED",
-        "\u00a73\u00a7lEMY \u00a7f\u00a7lBED"
+        "\u00a7b\u00a7lEMY\u00a7f\u00a7l-BED",
+        "\u00a7f\u00a7lEMY\u00a7b\u00a7l-BED",
+        "\u00a73\u00a7lEMY\u00a7b\u00a7l-BED",
+        "\u00a7b\u00a7lEMY\u00a73\u00a7l-BED",
+        "\u00a7b\u00a7lEMY\u00a7f\u00a7l-BED",
+        "\u00a73\u00a7lEMY\u00a7f\u00a7l-BED"
     };
 
     private static final String[] PULSE_FRAMES = {
@@ -405,15 +434,15 @@ public final class ExperienceService {
         String accent = PULSE_FRAMES[frame];
         List<String> lines = new ArrayList<>();
         lines.add("\u00a78        \u00b7 v0.3");
-        lines.add("\u00a71");
+        lines.add("\u00a78\u00a7m          \u00a7r\u00a71");
         lines.add(accent + " \u00a7fEstado: " + (total > 0 ? "\u00a7aActivo" : "\u00a7ePreparando"));
         lines.add("\u00a78  \u00a77En l\u00ednea: \u00a7f" + online);
         lines.add("\u00a78  \u00a77Salas: \u00a7f" + total);
-        lines.add("\u00a72");
+        lines.add("\u00a78\u00a7m          \u00a7r\u00a72");
         lines.add("\u00a7b\u25c6 \u00a7fTu perfil");
         lines.add("\u00a78  \u00a77Victorias: \u00a7f" + wins);
         lines.add("\u00a78  \u00a77Bajas: \u00a7f" + kills);
-        lines.add("\u00a73");
+        lines.add("\u00a78\u00a7m          \u00a7r\u00a73");
         lines.add("\u00a73emy-bed.local");
         return lines;
     }

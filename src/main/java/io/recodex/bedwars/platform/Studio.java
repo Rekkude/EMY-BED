@@ -52,19 +52,37 @@ final class Studio {
         if(a.world.getMaxHeight()<140)throw new IllegalStateException("Mundo demasiado bajo");
         Random r=new Random(seed);World w=a.world;int y=120;int n=a.spawn.length;
         double rotation=a.mode==io.recodex.bedwars.core.Match.Mode.FRACTURE?0:r.nextInt(360)*Math.PI/180;
-        // Original constellation of asymmetric terraces, mirrored base layout for fairness.
-        Material baseTheme,trimTheme;
+        // Clean, sober architectural themes without glowstone border spam or floating pillars.
+        Material baseTheme,trimTheme,lightTheme,bridgeTheme;
         switch(r.nextInt(3)){
-            case 0:baseTheme=Material.PRISMARINE;trimTheme=Material.SEA_LANTERN;break;
-            case 1:baseTheme=Material.SANDSTONE;trimTheme=Material.QUARTZ_BLOCK;break;
-            default:baseTheme=Studio.material("STONE_BRICKS","SMOOTH_BRICK");trimTheme=Material.GLOWSTONE;break;
+            case 0:
+                baseTheme=Studio.material("SMOOTH_QUARTZ","QUARTZ_BLOCK");
+                trimTheme=Studio.material("POLISHED_ANDESITE","STONE");
+                lightTheme=Studio.material("SEA_LANTERN","GLOWSTONE");
+                bridgeTheme=Studio.material("STONE_BRICKS","SMOOTH_BRICK");
+                break;
+            case 1:
+                baseTheme=Studio.material("SMOOTH_SANDSTONE","SANDSTONE");
+                trimTheme=Studio.material("STONE_BRICKS","SMOOTH_BRICK");
+                lightTheme=Studio.material("SEA_LANTERN","GLOWSTONE");
+                bridgeTheme=Studio.material("SANDSTONE","SANDSTONE");
+                break;
+            default:
+                baseTheme=Studio.material("STONE_BRICKS","SMOOTH_BRICK");
+                trimTheme=Studio.material("POLISHED_ANDESITE","STONE");
+                lightTheme=Studio.material("SEA_LANTERN","GLOWSTONE");
+                bridgeTheme=Studio.material("COBBLESTONE","COBBLESTONE");
+                break;
         }
         island(w,0,y,0,9,baseTheme,trimTheme);
-        for(int k=0;k<4;k++){int px=(k==0?6:k==1?-6:0),pz=(k==2?6:k==3?-6:0);w.getBlockAt(px,y+1,pz).setType(baseTheme);w.getBlockAt(px,y+2,pz).setType(Material.QUARTZ_BLOCK);w.getBlockAt(px,y+3,pz).setType(trimTheme);}
+        // Subtle recessed mid beacon pad instead of bulky corner pillars.
+        for(int dx=-1;dx<=1;dx++)for(int dz=-1;dz<=1;dz++)w.getBlockAt(dx,y,dz).setType(dx==0&&dz==0?lightTheme:trimTheme);
         a.relay=new Location(w,.5,y+1,.5);
         for(int i=0;i<n;i++){
             double angle=rotation+2*Math.PI*i/n;int x=(int)Math.round(Math.cos(angle)*43),z=(int)Math.round(Math.sin(angle)*43);
             island(w,x,y,z,7,baseTheme,trimTheme);
+            // Flush corner lights on team island for crisp visual readability at night.
+            w.getBlockAt(x+3,y,z+3).setType(lightTheme);w.getBlockAt(x-3,y,z-3).setType(lightTheme);
             int ax=x+(int)Math.round(Math.cos(angle)*3),az=z+(int)Math.round(Math.sin(angle)*3);
             Block anchor=w.getBlockAt(ax,y+1,az);
             a.anchor[i]=anchor.getLocation();
@@ -77,8 +95,15 @@ final class Studio {
             a.generator[i]=new Location(w,x+.5,y+1,z+.5);
             int mx=(int)Math.round(Math.cos(angle)*23),mz=(int)Math.round(Math.sin(angle)*23);
             island(w,mx,y-1,mz,3,baseTheme,trimTheme);
-            w.getBlockAt(mx,y,mz).setType(Material.GLOWSTONE);
-            if(a.physicalEconomy)a.diamonds[i]=new Location(w,mx+.5,y+1,mz+.5);
+            w.getBlockAt(mx,y-1,mz).setType(Material.DIAMOND_BLOCK);
+            if(a.physicalEconomy)a.diamonds[i]=new Location(w,mx+.5,y,mz+.5);
+            // Short 3-wide starter walkway from mid toward the diamond island to frame sightlines.
+            for(int step=10;step<=16;step++){
+                int bx=(int)Math.round(Math.cos(angle)*step),bz=(int)Math.round(Math.sin(angle)*step);
+                w.getBlockAt(bx,y,bz).setType(bridgeTheme);
+                w.getBlockAt(bx+1,y,bz).setType(bridgeTheme);
+                w.getBlockAt(bx,y,bz+1).setType(bridgeTheme);
+            }
         }
         a.floor=98;a.radius=64;w.setSpawnLocation(0,y+1,0);
         if(a.mode==io.recodex.bedwars.core.Match.Mode.FRACTURE){
