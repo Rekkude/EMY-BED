@@ -23,9 +23,9 @@ final class CarrierFeedback {
     }
     private static Object pickColor(String label){
         if(label==null)return colPurple;
-        if(label.contains("Victoria")||label.contains("Empate"))return colGreen;
-        if(label.contains("Fase final")||label.contains("Borde cerrando")||label.contains("Sin reaparicion")||label.contains("Colapso")||label.contains("Incursion"))return colRed;
-        if(label.contains("Inicio en"))return colYellow;
+        if(label.contains("VICTORIA")||label.contains("EMPATE")||label.contains("ESMERALDA"))return colGreen;
+        if(label.contains("MUERTE")||label.contains("BORDE")||label.contains("SIN REAPARICI")||label.contains("Colapso")||label.contains("Incursion"))return colRed;
+        if(label.contains("Inicio en")||label.contains("DESTRUCCI"))return colYellow;
         return colBlue;
     }
     /** Idempotent: identical title/progress does not resend BossBar packets. */

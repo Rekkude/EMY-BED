@@ -122,8 +122,8 @@ public final class ExperienceService {
             int maxPlayers) {
         List<String> lines = new ArrayList<>();
         String footer = "\u00a73emy-bed.local";
-        String sepTop = "\u00a78\u00a7m          \u00a7r\u00a71";
-        String sepBot = "\u00a78\u00a7m          \u00a7r\u00a72";
+        String sepTop = "\u00a78\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u00a71";
+        String sepBot = "\u00a78\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u00a72";
         String header = arenaHeader(match.mode(), arenaId) + (match.test() ? " \u00a7cTEST" : "");
         Match.State state = match.state();
         if (state == Match.State.WAITING) {
@@ -194,45 +194,59 @@ public final class ExperienceService {
                 int count = match.members().size();
                 return new BossBarArbiter.Entry(
                         "classic", 10,
-                        "EMY-BED | Esperando (" + count + (count == 1 ? " jugador)" : " jugadores)"),
+                        "EMY-BED \u00b7 Esperando (" + count + (count == 1 ? " jugador)" : " jugadores)"),
                         Math.min(1.0, count / 2.0));
             }
             case COUNTDOWN:
                 return new BossBarArbiter.Entry(
                         "classic", 20,
-                        "CLASSIC | Inicio en " + match.countdown() + "s",
+                        "Inicio en " + match.countdown() + "s",
                         match.countdown() / 12.0);
             case LIVE: {
-                int remaining = Math.max(0, match.duration() - match.seconds());
+                int elapsed = Math.max(0, match.seconds());
+                int remaining = Math.max(0, match.duration() - elapsed);
                 String clock = formatTime(remaining);
                 Match.ClassicPhase phase = match.classicPhase();
                 if (phase == Match.ClassicPhase.FINAL) {
                     return new BossBarArbiter.Entry(
                             "classic", 50,
-                            "CLASSIC | Fase final (" + clock + ")",
+                            "MUERTE S\u00daBITA \u00b7 " + clock,
                             Math.min(1.0, remaining / 30.0));
                 }
                 if (phase == Match.ClassicPhase.SHRINKING) {
                     return new BossBarArbiter.Entry(
                             "classic", 40,
-                            "CLASSIC | Borde cerrando (" + clock + ")",
+                            "BORDE CERRANDO \u00b7 " + clock,
                             match.classicBorderScale());
                 }
                 if (phase == Match.ClassicPhase.NO_RESPAWN) {
                     return new BossBarArbiter.Entry(
                             "classic", 30,
-                            "CLASSIC | Sin reaparicion (" + clock + ")",
+                            "SIN REAPARICI\u00d3N \u00b7 " + clock,
                             (double) remaining / Math.max(1, match.duration()));
                 }
+                if (elapsed < 180) {
+                    return new BossBarArbiter.Entry(
+                            "classic", 10,
+                            "DIAMANTE II en " + formatTime(180 - elapsed),
+                            (double) (180 - elapsed) / 180.0);
+                }
+                if (elapsed < 360) {
+                    return new BossBarArbiter.Entry(
+                            "classic", 15,
+                            "ESMERALDA II en " + formatTime(360 - elapsed),
+                            (double) (360 - elapsed) / 180.0);
+                }
+                int toBeds = Math.max(0, remaining - 180);
                 return new BossBarArbiter.Entry(
-                        "classic", 10,
-                        "CLASSIC | " + clock + " restantes",
-                        (double) remaining / Math.max(1, match.duration()));
+                        "classic", 20,
+                        "DESTRUCCI\u00d3N DE CAMAS en " + formatTime(toBeds),
+                        Math.min(1.0, (double) toBeds / Math.max(1, match.duration() - 360)));
             }
             case FINISHED:
                 return new BossBarArbiter.Entry(
                         "classic", 90,
-                        match.winner() < 0 ? "CLASSIC | Empate" : "CLASSIC | Victoria del equipo " + (match.winner() + 1),
+                        match.winner() < 0 ? "EMPATE" : "VICTORIA \u00b7 Equipo " + (match.winner() + 1),
                         1.0);
             default:
                 return null;
@@ -241,14 +255,13 @@ public final class ExperienceService {
 
     private static void classicBody(List<String> lines, Match match, Match.Member viewer, int teams, String generatorLine) {
         lines.add("\u00a7b\u25c6 \u00a77Objetivo: \u00a7fProteger cama");
-        lines.add("\u00a78  \u00a77Fase: \u00a7f" + classicPhase(match.classicPhase()));
         if (generatorLine != null && !generatorLine.isEmpty()) lines.add("\u00a78  \u00a77Gen: \u00a7f" + generatorLine);
         int shown = Math.min(8, teams);
         for (int i = 0; i < shown; i++) {
             int alive = 0;
             for (Match.Member member : match.members()) if (member.alive() && member.team == i) alive++;
             boolean hasBed = match.team(i).anchor();
-            String badge = hasBed ? "\u00a7a\u25cf" : "\u00a7c\u2715";
+            String badge = hasBed ? "\u00a7a\u2713" : "\u00a7c\u2717";
             String selfTag = i == viewer.team ? " \u00a7bT\u00fa" : "";
             lines.add(badge + " " + (i == viewer.team ? "\u00a7f" : "\u00a77") + "E" + (i + 1) + selfTag + " \u00a78\u00b7 \u00a7f" + alive);
         }
@@ -440,15 +453,15 @@ public final class ExperienceService {
         String accent = PULSE_FRAMES[frame];
         List<String> lines = new ArrayList<>();
         lines.add("\u00a78        \u00b7 v0.3");
-        lines.add("\u00a78\u00a7m          \u00a7r\u00a71");
+        lines.add("\u00a78\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u00a71");
         lines.add(accent + " \u00a7fEstado: " + (total > 0 ? "\u00a7aActivo" : "\u00a7ePreparando"));
         lines.add("\u00a78  \u00a77En l\u00ednea: \u00a7f" + online);
         lines.add("\u00a78  \u00a77Salas: \u00a7f" + total);
-        lines.add("\u00a78\u00a7m          \u00a7r\u00a72");
+        lines.add("\u00a78\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u00a72");
         lines.add("\u00a7b\u25c6 \u00a7fTu perfil");
         lines.add("\u00a78  \u00a77Victorias: \u00a7f" + wins);
         lines.add("\u00a78  \u00a77Bajas: \u00a7f" + kills);
-        lines.add("\u00a78\u00a7m          \u00a7r\u00a73");
+        lines.add("\u00a78\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u00a73");
         lines.add("\u00a73emy-bed.local");
         return lines;
     }

@@ -151,21 +151,21 @@ public final class ExperienceServiceTest {
         check(cdBar != null && cdBar.priority == 20 && cdBar.title.contains("Inicio"), "V2 COUNTDOWN bar");
         eg.start();
         BossBarArbiter.Entry liveBar = ExperienceService.classicBossBar(eg);
-        check(liveBar != null && liveBar.priority == 10 && liveBar.title.contains("restantes"), "V2 NORMAL bar");
+        check(liveBar != null && liveBar.priority == 10 && liveBar.title.contains("DIAMANTE II"), "V2 NORMAL bar");
         int noRespawnAt = eg.duration() - 120;
         for (int s = 0; s < noRespawnAt; s++) eg.tick(Collections.<UUID>emptySet(), -1);
         BossBarArbiter.Entry nrBar = ExperienceService.classicBossBar(eg);
-        check(nrBar != null && nrBar.priority == 30 && nrBar.title.contains("Sin reaparicion"), "V2 NO_RESPAWN bar");
+        check(nrBar != null && nrBar.priority == 30 && nrBar.title.contains("SIN REAPARICI"), "V2 NO_RESPAWN bar");
         while (eg.classicPhase() != Match.ClassicPhase.SHRINKING && eg.state() == Match.State.LIVE) {
             eg.tick(Collections.<UUID>emptySet(), -1);
         }
         BossBarArbiter.Entry shBar = ExperienceService.classicBossBar(eg);
-        check(shBar != null && shBar.priority == 40 && shBar.title.contains("Borde cerrando"), "V2 SHRINKING bar");
+        check(shBar != null && shBar.priority == 40 && shBar.title.contains("BORDE CERRANDO"), "V2 SHRINKING bar");
         while (eg.classicPhase() != Match.ClassicPhase.FINAL && eg.state() == Match.State.LIVE) {
             eg.tick(Collections.<UUID>emptySet(), -1);
         }
         BossBarArbiter.Entry fnBar = ExperienceService.classicBossBar(eg);
-        check(fnBar != null && fnBar.priority == 50 && fnBar.title.contains("Fase final"), "V2 FINAL bar");
+        check(fnBar != null && fnBar.priority == 50 && fnBar.title.contains("MUERTE S"), "V2 FINAL bar");
 
         // 9. V3 BLITZ sidebar shows real Incursion phase only when active/warning/retreat
         List<String> blitzWarn = ExperienceService.sidebar(blitz, blitz.member(b1), 2, "demo_blitz_2", null, io.recodex.bedwars.core.Incursion.Phase.WARNING);
