@@ -5681,6 +5681,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             if(idx>=0&&idx<menu.refs.size()){
                 String name=menu.refs.get(idx);
                 String safeId=io.recodex.bedwars.platform.studio.MapImporter.safeArenaId(name);
+                if(arenas.containsKey(safeId)){msg(p,"\u00a7c\u2717 No se puede sobrescribir la arena existente: \u00a7f"+safeId);p.closeInventory();return;}
                 File src=new File(studioImportsDir,name);
                 File dst=new File(studioTemplatesDir,safeId);
                 try{
