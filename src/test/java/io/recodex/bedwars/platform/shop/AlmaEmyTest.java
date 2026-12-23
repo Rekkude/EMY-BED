@@ -68,8 +68,9 @@ public final class AlmaEmyTest {
         check(list.get(0).title.equals("Demolici\u00f3n") && list.get(0).winner.equals(u1), "Demolicion winner u1");
         check(awards.claimGg(u1) && !awards.claimGg(u1), "GG allowed once per player");
 
-        // 7. Also verify ShopCatalog PLUS utilities exist
-        check(ShopCatalog.byId("smoke_bomb") != null, "smoke_bomb in catalog");
+        // 7. Confirm Bomba de Humo removed and replaced by Red de Retención
+        check(ShopCatalog.byId("smoke_bomb") == null, "smoke_bomb removed from catalog");
+        check(ShopCatalog.byId("trap_web") != null, "trap_web present in catalog");
         check(ShopCatalog.byId("slime_pad") != null, "slime_pad in catalog");
 
         // 8. SpectatorSocial: 20s cheer cooldown, cheersSent/cheersReceived, Team Cam lock, mute toggle, titles <= 30

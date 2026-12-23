@@ -279,8 +279,43 @@ public final class ClassicMechanics {
         }
         public static final int MAX_BRIDGE_ANCHORS_PER_TEAM = 2;
         public static final long DECOY_COOLDOWN_MS = 8000L;
-        public static final long SMOKE_DURATION_MS = 4000L;
-        public static final int MAX_SMOKE_PER_TEAM = 2;
+    }
+
+    /** Retencion web utility (replaces Bomba de Humo): 16 Iron, 6s cooldown, 3.0s TTL, max 2 active/team. */
+    public static final class TrapWebTracker {
+        public static final int COST_IRON = 16;
+        public static final long COOLDOWN_MS = 6000L;
+        public static final long DURATION_MS = 3000L;
+        public static final int MAX_ACTIVE_PER_TEAM = 2;
+        public static final int MAX_WEBS = 3;
+        private final Map<UUID, Long> lastThrowMs = new HashMap<>();
+
+        public boolean canThrow(UUID player, int activeForTeam, long nowMs) {
+            if (player == null || activeForTeam >= MAX_ACTIVE_PER_TEAM) return false;
+            Long prev = lastThrowMs.get(player);
+            return prev == null || (nowMs - prev) >= COOLDOWN_MS;
+        }
+
+        public boolean recordThrow(UUID player, int activeForTeam, long nowMs) {
+            if (!canThrow(player, activeForTeam, nowMs)) return false;
+            lastThrowMs.put(player, nowMs);
+            return true;
+        }
+
+        public long remainingCooldownSec(UUID player, long nowMs) {
+            Long prev = lastThrowMs.get(player);
+            if (prev == null) return 0L;
+            long rem = COOLDOWN_MS - (nowMs - prev);
+            return rem <= 0L ? 0L : (rem + 999L) / 1000L;
+        }
+
+        /** Candidate relative offsets around impact (prioritizing impact center then horizontal neighbors). */
+        public static int[][] candidateOffsets() {
+            return new int[][] { {0, 0, 0}, {1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}, {0, 1, 0} };
+        }
+
+        public void remove(UUID player) { lastThrowMs.remove(player); }
+        public void clearAll() { lastThrowMs.clear(); }
     }
 
     /** Idea 4: Clutch Pad temporary glass offsets (5-block cross beneath feet). */

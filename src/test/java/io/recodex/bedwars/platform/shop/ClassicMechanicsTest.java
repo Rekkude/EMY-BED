@@ -110,7 +110,20 @@ public final class ClassicMechanicsTest {
         check(ClassicMechanics.BountyTracker.isCleanDefense(100.0) && !ClassicMechanics.BountyTracker.isCleanDefense(101.0), "clean defense <= 10 blocks");
         check(ClassicMechanics.BountyTracker.MAX_BRIDGE_ANCHORS_PER_TEAM == 2, "bridge anchor cap 2");
         check(ClassicMechanics.BountyTracker.DECOY_COOLDOWN_MS == 8000L, "decoy cooldown 8s");
-        check(ClassicMechanics.BountyTracker.SMOKE_DURATION_MS == 4000L, "smoke duration 4s");
+        check(ShopCatalog.byId("smoke_bomb") == null, "smoke_bomb removed from UTILITY");
+        ShopCatalog.OfferDef trapWeb = ShopCatalog.byId("trap_web");
+        check(trapWeb != null && trapWeb.cost(false) == 16 && trapWeb.category == ShopCatalog.Tab.UTILITY, "trap_web costs 16 iron in UTILITY");
+        check(trapWeb.roleTag.contains("telara\u00f1as temporales") && trapWeb.roleTag.contains("No afecta camas ni generadores"), "trap_web lore exact");
+        ClassicMechanics.TrapWebTracker tw = new ClassicMechanics.TrapWebTracker();
+        UUID w1 = UUID.randomUUID();
+        check(tw.recordThrow(w1, 0, 1000L), "trap_web first throw allowed");
+        check(!tw.canThrow(w1, 0, 5000L), "trap_web cooldown 6s blocks throw");
+        check(tw.remainingCooldownSec(w1, 5000L) == 2L, "trap_web cooldown remaining sec");
+        check(!tw.canThrow(w1, 2, 10000L), "trap_web cap 2 active per team");
+        check(tw.recordThrow(w1, 1, 7000L), "trap_web allowed after 6s with < 2 active");
+        check(ClassicMechanics.TrapWebTracker.MAX_WEBS == 3 && ClassicMechanics.TrapWebTracker.DURATION_MS == 3000L, "trap_web 3 max webs & 3s TTL");
+        tw.clearAll();
+        check(tw.canThrow(w1, 0, 7001L), "trap_web cleared on abort/reset");
 
         System.out.println("PASS ClassicMechanicsTest " + assertions + " assertions");
     }
