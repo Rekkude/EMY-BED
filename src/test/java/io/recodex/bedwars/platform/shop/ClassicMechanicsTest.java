@@ -56,13 +56,13 @@ public final class ClassicMechanicsTest {
         check(tntZero.hit && !Double.isNaN(tntZero.vx) && !Double.isNaN(tntZero.vy) && !Double.isNaN(tntZero.vz), "TNT dist==0 zero NaN");
 
         ClassicMechanics.BlastVelocity fbNear = ClassicMechanics.computeBlastVelocity(ClassicMechanics.FIREBALL_JUMP_DEFAULT, 0.5, 0.1, 0.0, 1.0, 0.0, true, true);
-        check(fbNear.hit && Math.hypot(fbNear.vx, fbNear.vz) <= 1.70 + 1e-6, "FB horiz <= 1.70");
-        check(fbNear.vy <= 0.98 + 1e-6, "FB vert <= 0.98");
-        check(fbNear.damage <= 3.0 + 1e-6, "FB self damage <= 3 HP");
+        check(fbNear.hit && Math.hypot(fbNear.vx, fbNear.vz) <= ClassicMechanics.FIREBALL_MAX_HORIZ + 1e-6, "FB horiz <= 2.40");
+        check(fbNear.vy <= ClassicMechanics.FIREBALL_MAX_VERT + 1e-6, "FB vert <= 1.50");
+        check(fbNear.damage <= ClassicMechanics.FIREBALL_SELF_MAX_DMG + 1e-6, "FB self damage <= 2 HP");
         ClassicMechanics.BlastVelocity fbUnder = ClassicMechanics.computeBlastVelocity(ClassicMechanics.FIREBALL_JUMP_DEFAULT, -0.1, 0.1, 0.0, 0.0, 1.0, true, true);
         check(fbUnder.hit && Math.abs(fbUnder.vx) < 1e-6 && Math.abs(fbUnder.vz) < 1e-6 && fbUnder.vy > 0.3, "FB distHoriz < 0.30 gives strictly neutral vertical jump");
-        ClassicMechanics.BlastVelocity fbEdge = ClassicMechanics.computeBlastVelocity(ClassicMechanics.FIREBALL_JUMP_DEFAULT, 5.1, 0.0, 0.0, 0.0, 0.0, true, true);
-        check(fbEdge.hit && fbEdge.vx >= 1.62 * 0.18 - 1e-6, "FB soft minFalloff 0.18 near edge");
+        ClassicMechanics.BlastVelocity fbEdge = ClassicMechanics.computeBlastVelocity(ClassicMechanics.FIREBALL_JUMP_DEFAULT, 4.5, 0.0, 0.0, 0.0, 0.0, true, true);
+        check(fbEdge.hit && fbEdge.vx >= 2.0 * 0.55 - 1e-6, "FB smooth minFalloff 0.55 near edge");
         ClassicMechanics.BlastVelocity fbOut = ClassicMechanics.computeBlastVelocity(ClassicMechanics.FIREBALL_JUMP_DEFAULT, 5.3, 0.0, 0.0, 0.0, 0.0, true, true);
         check(!fbOut.hit, "FB outside 5.2 radius has 0 effect");
         ClassicMechanics.BlastVelocity fbMid = ClassicMechanics.computeBlastVelocity(ClassicMechanics.FIREBALL_JUMP_DEFAULT, 2.0, 0.0, 0.0, 0.0, 0.0, true, true);
@@ -171,6 +171,18 @@ public final class ClassicMechanicsTest {
         check(!ClassicMechanics.ClassicBedGuard.isExposed(bd.team(0).anchor(), 0, 1200), "exposed Action Bar turns off after Bed Destruction");
         bd.defeat(bd2, bd1);
         check(!bd.member(bd2).alive(), "death after Bed Destruction is final elimination");
+
+        // Boosted Hypixel-style Fireball knockback (radius 5.0, horiz ~2.0, vert ~1.2, 0s cd, inertia)
+        check(ClassicMechanics.FIREBALL_RADIUS == 5.0, "fireball radius 5.0");
+        ClassicMechanics.BlastVelocity fbRadial = ClassicMechanics.computeBlastVelocity(true, 1.0, 0.0, 0.0, true);
+        check(fbRadial.hit && fbRadial.vx >= 1.4 && fbRadial.vy >= 0.95, "fireball strong radial push");
+        ClassicMechanics.BlastVelocity fbFwd = ClassicMechanics.computeBlastVelocityWithInertia(
+                ClassicMechanics.FIREBALL_JUMP_DEFAULT, 0.0, 0.5, 0.0, 0.4, 0.0, false, true);
+        check(fbFwd.vx > 0.1 && fbFwd.vy >= 1.0, "fireball jump preserves forward inertia");
+        ClassicMechanics.BlastVelocity fbBack = ClassicMechanics.computeBlastVelocityWithInertia(
+                ClassicMechanics.FIREBALL_JUMP_DEFAULT, 0.0, 0.5, 0.0, -0.4, 0.0, false, true);
+        check(fbBack.vx < -0.1 && fbBack.vy >= 1.0, "fireball jump preserves backward inertia");
+        check(AlmaEmy.FIREBALL_COOLDOWN_MS == 0L, "fireball 0s cooldown");
 
         System.out.println("PASS ClassicMechanicsTest " + assertions + " assertions");
     }

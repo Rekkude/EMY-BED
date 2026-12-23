@@ -93,3 +93,10 @@ classic:
     bed-destruction-seconds: 1200
     draw-limit-seconds: 1500
     bossbar-pre-beds-seconds: 45
+  fireball:
+    cooldown-seconds: 0
+    radius: 5.0
+    horizontal: 2.0
+    vertical: 1.2
+    min-falloff: 0.55
+    self-damage-cap: 2.0

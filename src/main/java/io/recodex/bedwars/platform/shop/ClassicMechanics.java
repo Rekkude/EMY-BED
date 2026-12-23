@@ -157,7 +157,7 @@ public final class ClassicMechanics {
     public static final JumpProfile TNT_JUMP_DEFAULT = new JumpProfile(
             6.2, 0.20, 1.82, 0.90, 1.90, 1.08, 4.0, 0.10, false);
     public static final JumpProfile FIREBALL_JUMP_DEFAULT = new JumpProfile(
-            5.2, 0.18, 1.62, 0.78, 1.70, 0.98, 3.0, 0.0, false);
+            5.0, 0.55, 2.0, 1.2, 2.4, 1.5, 2.0, 0.0, false);
 
     public static final double TNT_RADIUS = TNT_JUMP_DEFAULT.radius;
     public static final double TNT_MAX_HORIZ = TNT_JUMP_DEFAULT.maxHorizontal;
@@ -172,6 +172,22 @@ public final class ClassicMechanics {
     /** Legacy convenience overload using default profiles. */
     public static BlastVelocity computeBlastVelocity(boolean isFireball, double dx, double dy, double dz, boolean isSelf) {
         return computeBlastVelocity(isFireball ? FIREBALL_JUMP_DEFAULT : TNT_JUMP_DEFAULT, dx, dy, dz, 0.0, 0.0, true, isSelf);
+    }
+
+    /** Radial blast velocity plus 35% of the player's current horizontal inertia (natural jump momentum). */
+    public static BlastVelocity computeBlastVelocityWithInertia(
+            JumpProfile p, double dx, double dy, double dz,
+            double curVx, double curVz, boolean onGround, boolean isSelf) {
+        BlastVelocity base = computeBlastVelocity(p, dx, dy, dz, 0.0, 0.0, onGround, isSelf);
+        if (!base.hit) return base;
+        double vx = base.vx + curVx * 0.35;
+        double vz = base.vz + curVz * 0.35;
+        double h = Math.sqrt(vx * vx + vz * vz);
+        if (h > p.maxHorizontal && h > 1e-6) {
+            vx = (vx / h) * p.maxHorizontal;
+            vz = (vz / h) * p.maxHorizontal;
+        }
+        return new BlastVelocity(vx, base.vy, vz, base.damage, true);
     }
 
     /** Soft linear falloff blast velocity with NaN-free zero-distance handling and look-direction priority. */

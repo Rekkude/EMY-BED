@@ -2801,15 +2801,15 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(a.projectiles.containsKey(e.getEntity()))a.projectiles.put(e.getEntity(),ticks+1);
     }
     private io.recodex.bedwars.platform.shop.ClassicMechanics.JumpProfile jumpProfile(boolean isFireball){
-        String p=isFireball?"classic.fireball-jump.":"classic.tnt-jump.";
+        String p=isFireball?"classic.fireball.":"classic.tnt-jump.";
         io.recodex.bedwars.platform.shop.ClassicMechanics.JumpProfile d=isFireball
                 ?io.recodex.bedwars.platform.shop.ClassicMechanics.FIREBALL_JUMP_DEFAULT
                 :io.recodex.bedwars.platform.shop.ClassicMechanics.TNT_JUMP_DEFAULT;
         return new io.recodex.bedwars.platform.shop.ClassicMechanics.JumpProfile(
                 getConfig().getDouble(p+"radius",d.radius),
                 getConfig().getDouble(p+"min-falloff",d.minFalloff),
-                getConfig().getDouble(p+"horizontal-power",d.horizontalPower),
-                getConfig().getDouble(p+"vertical-boost",d.verticalBoost),
+                getConfig().getDouble(p+"horizontal",getConfig().getDouble(p+"horizontal-power",d.horizontalPower)),
+                getConfig().getDouble(p+"vertical",getConfig().getDouble(p+"vertical-boost",d.verticalBoost)),
                 getConfig().getDouble(p+"max-horizontal",d.maxHorizontal),
                 getConfig().getDouble(p+"max-vertical",d.maxVertical),
                 getConfig().getDouble(p+"self-damage-cap",d.selfDamageCap),
