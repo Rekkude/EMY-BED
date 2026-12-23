@@ -35,3 +35,26 @@ experience:
   visual-profile: FULL # FULL, REDUCED, COMPETITIVE
   sound-profile: NORMAL # NORMAL, REDUCED, MUTED
   sound-volume: 1.0 # 0..1
+classic:
+  limits:
+    fireball:
+      cooldown-seconds: 0
+      max-inventory: 8
+    tnt:
+      cooldown-seconds: 0
+      max-inventory: 4
+      max-active-per-team: 4
+    golem:
+      max-per-team: 3
+      cooldown-seconds: 3
+    silverfish:
+      max-per-team: 3
+      cooldown-seconds: 5
+    slime-pad:
+      max-per-team: 2
+      cooldown-seconds: 20
+    recall:
+      cooldown-seconds: 90
+    trap-web:
+      max-per-team: 4
+      cooldown-seconds: 4

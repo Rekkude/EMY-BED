@@ -117,13 +117,14 @@ public final class ClassicMechanicsTest {
         ClassicMechanics.TrapWebTracker tw = new ClassicMechanics.TrapWebTracker();
         UUID w1 = UUID.randomUUID();
         check(tw.recordThrow(w1, 0, 1000L), "trap_web first throw allowed");
-        check(!tw.canThrow(w1, 0, 5000L), "trap_web cooldown 6s blocks throw");
-        check(tw.remainingCooldownSec(w1, 5000L) == 2L, "trap_web cooldown remaining sec");
-        check(!tw.canThrow(w1, 2, 10000L), "trap_web cap 2 active per team");
-        check(tw.recordThrow(w1, 1, 7000L), "trap_web allowed after 6s with < 2 active");
-        check(ClassicMechanics.TrapWebTracker.MAX_WEBS == 3 && ClassicMechanics.TrapWebTracker.DURATION_MS == 3000L, "trap_web 3 max webs & 3s TTL");
+        check(!tw.canThrow(w1, 0, 4000L), "trap_web cooldown 4s blocks throw");
+        check(tw.remainingCooldownSec(w1, 4000L) == 1L, "trap_web cooldown remaining sec");
+        check(tw.canThrow(w1, 3, 5000L), "trap_web allows 4th active per team (3/4)");
+        check(!tw.canThrow(w1, 4, 10000L), "trap_web blocks 5th active per team (4/4)");
+        check(tw.recordThrow(w1, 3, 5000L), "trap_web allowed after 4s with < 4 active");
+        check(ClassicMechanics.TrapWebTracker.MAX_ACTIVE_PER_TEAM == 4 && ClassicMechanics.TrapWebTracker.COOLDOWN_MS == 4000L, "trap_web 4/4 cap & 4s cooldown");
         tw.clearAll();
-        check(tw.canThrow(w1, 0, 7001L), "trap_web cleared on abort/reset");
+        check(tw.canThrow(w1, 0, 5001L), "trap_web cleared on abort/reset");
 
         System.out.println("PASS ClassicMechanicsTest " + assertions + " assertions");
     }

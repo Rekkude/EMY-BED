@@ -121,13 +121,51 @@ public final class AlmaEmy {
         return hpRemaining > 0.0 && hpRemaining <= 4.0;
     }
 
-    /** Bounded per-team utility caps (Silverfish <= 4, IronGolem <= 2, SlimePad <= 2). */
-    public static final int MAX_SILVERFISH_PER_TEAM = 4;
-    public static final int MAX_GOLEM_PER_TEAM = 2;
+    /** Bounded per-team utility caps and cooldowns (CLASSIC). */
+    public static final int MAX_SILVERFISH_PER_TEAM = 3;
+    public static final int MAX_GOLEM_PER_TEAM = 3;
     public static final int MAX_SLIMEPAD_PER_TEAM = 2;
+    public static final int FIREBALL_MAX_INV = 8;
+    public static final int TNT_MAX_INV = 4;
+    public static final int TNT_MAX_ACTIVE_PER_TEAM = 4;
+    public static final long FIREBALL_COOLDOWN_MS = 0L;
+    public static final long TNT_COOLDOWN_MS = 0L;
+    public static final long GOLEM_COOLDOWN_MS = 3_000L;
+    public static final long SILVERFISH_COOLDOWN_MS = 5_000L;
+    public static final long SLIMEPAD_COOLDOWN_MS = 20_000L;
     public static final int SILVERFISH_TTL_SEC = 15;
     public static final int GOLEM_TTL_SEC = 240;
     public static final int SLIMEPAD_TTL_SEC = 15;
+
+    /** Generic per-player millisecond cooldown tracker (zero Bukkit dependency). */
+    public static final class CooldownTracker {
+        private final long cooldownMs;
+        private final Map<UUID, Long> lastMs = new HashMap<>();
+
+        public CooldownTracker(long cooldownMs) {
+            this.cooldownMs = Math.max(0L, cooldownMs);
+        }
+
+        public boolean allow(UUID player, long nowMs) {
+            if (cooldownMs <= 0L) return true;
+            if (player == null) return false;
+            Long prev = lastMs.get(player);
+            if (prev != null && nowMs - prev < cooldownMs) return false;
+            lastMs.put(player, nowMs);
+            return true;
+        }
+
+        public long remainingSec(UUID player, long nowMs) {
+            if (cooldownMs <= 0L || player == null) return 0L;
+            Long prev = lastMs.get(player);
+            if (prev == null) return 0L;
+            long rem = cooldownMs - (nowMs - prev);
+            return rem <= 0L ? 0L : (rem + 999L) / 1000L;
+        }
+
+        public void remove(UUID player) { lastMs.remove(player); }
+        public void clearAll() { lastMs.clear(); }
+    }
 
     public static boolean canSpawnForTeam(int activeCount, int maxAllowed) {
         return activeCount < maxAllowed;

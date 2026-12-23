@@ -47,10 +47,20 @@ public final class AlmaEmyTest {
         // 4. Clutch & entity caps
         check(AlmaEmy.isClutchKill(3.5) && AlmaEmy.isClutchKill(4.0), "clutch <= 4 HP");
         check(!AlmaEmy.isClutchKill(4.1) && !AlmaEmy.isClutchKill(0.0), "not clutch above 4 HP or dead");
-        check(AlmaEmy.canSpawnForTeam(3, AlmaEmy.MAX_SILVERFISH_PER_TEAM), "silverfish allowed at 3/4");
-        check(!AlmaEmy.canSpawnForTeam(4, AlmaEmy.MAX_SILVERFISH_PER_TEAM), "silverfish blocked at 4/4");
-        check(!AlmaEmy.canSpawnForTeam(2, AlmaEmy.MAX_GOLEM_PER_TEAM), "golem blocked at 2/2");
+        check(AlmaEmy.canSpawnForTeam(2, AlmaEmy.MAX_SILVERFISH_PER_TEAM), "silverfish allowed at 2/3");
+        check(!AlmaEmy.canSpawnForTeam(3, AlmaEmy.MAX_SILVERFISH_PER_TEAM), "silverfish blocked at 3/3");
+        check(AlmaEmy.canSpawnForTeam(2, AlmaEmy.MAX_GOLEM_PER_TEAM), "golem allowed at 2/3");
+        check(!AlmaEmy.canSpawnForTeam(3, AlmaEmy.MAX_GOLEM_PER_TEAM), "golem blocked at 3/3");
         check(!AlmaEmy.canSpawnForTeam(2, AlmaEmy.MAX_SLIMEPAD_PER_TEAM), "slimepad blocked at 2/2");
+        // Verify Fireball/TNT 0s cooldown, Golem 3s, Silverfish 5s, SlimePad 20s
+        AlmaEmy.CooldownTracker fbCd = new AlmaEmy.CooldownTracker(AlmaEmy.FIREBALL_COOLDOWN_MS);
+        AlmaEmy.CooldownTracker tntCd = new AlmaEmy.CooldownTracker(AlmaEmy.TNT_COOLDOWN_MS);
+        AlmaEmy.CooldownTracker golemCd = new AlmaEmy.CooldownTracker(AlmaEmy.GOLEM_COOLDOWN_MS);
+        AlmaEmy.CooldownTracker slimeCd = new AlmaEmy.CooldownTracker(AlmaEmy.SLIMEPAD_COOLDOWN_MS);
+        check(fbCd.allow(u1, 100L) && fbCd.allow(u1, 101L), "fireball has 0s cooldown");
+        check(tntCd.allow(u1, 100L) && tntCd.allow(u1, 101L), "tnt has 0s cooldown");
+        check(golemCd.allow(u1, 1000L) && !golemCd.allow(u1, 3000L) && golemCd.allow(u1, 4000L), "golem cooldown 3s");
+        check(slimeCd.allow(u1, 1000L) && !slimeCd.allow(u1, 19_000L) && slimeCd.allow(u1, 21_000L), "slime pad cooldown 20s");
 
         // 5. Compact tower blueprint bounded
         List<int[]> tower = AlmaEmy.compactTowerOffsets();

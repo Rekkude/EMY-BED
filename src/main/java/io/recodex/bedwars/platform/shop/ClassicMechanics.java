@@ -281,12 +281,12 @@ public final class ClassicMechanics {
         public static final long DECOY_COOLDOWN_MS = 8000L;
     }
 
-    /** Retencion web utility (replaces Bomba de Humo): 16 Iron, 6s cooldown, 3.0s TTL, max 2 active/team. */
+    /** Retencion web utility (replaces Bomba de Humo): 16 Iron, 4s cooldown, 3.0s TTL, max 4 active/team. */
     public static final class TrapWebTracker {
         public static final int COST_IRON = 16;
-        public static final long COOLDOWN_MS = 6000L;
+        public static final long COOLDOWN_MS = 4000L;
         public static final long DURATION_MS = 3000L;
-        public static final int MAX_ACTIVE_PER_TEAM = 2;
+        public static final int MAX_ACTIVE_PER_TEAM = 4;
         public static final int MAX_WEBS = 3;
         private final Map<UUID, Long> lastThrowMs = new HashMap<>();
 
