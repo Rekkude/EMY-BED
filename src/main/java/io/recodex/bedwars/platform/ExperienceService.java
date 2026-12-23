@@ -162,7 +162,7 @@ public final class ExperienceService {
             lines.add(sepBot);
             lines.add("\u00a77Observando la partida");
         } else {
-            lines.add("\u00a78  \u00a77" + prettyMode(match.mode()) + " \u00a78\u00b7 \u00a7f" + formatTime(match.seconds()) + (match.test() ? " \u00a7cTEST" : ""));
+            lines.add("\u00a77" + prettyMode(match.mode()) + " \u00a78\u00b7 \u00a7f" + formatTime(match.seconds()) + (match.test() ? " \u00a7c[T]" : ""));
             lines.add(sepTop);
             switch (match.mode()) {
                 case CLASSIC: classicBody(lines, match, viewer, teams, generatorLine); break;
@@ -251,7 +251,7 @@ public final class ExperienceService {
             String selfTag = i == viewer.team ? " \u00a7bT\u00fa" : "";
             lines.add(badge + " " + (i == viewer.team ? "\u00a7f" : "\u00a77") + "E" + (i + 1) + selfTag + " \u00a78\u00b7 \u00a7f" + alive);
         }
-        lines.add("\u00a78  \u00a77Bajas: \u00a7f" + viewer.kills() + " \u00a78\u00b7 \u00a77Cr\u00e9d: \u00a7f" + viewer.credits());
+        lines.add("\u00a78  \u00a77Bajas: \u00a7f" + viewer.kills());
     }
 
     private static void blitzBody(

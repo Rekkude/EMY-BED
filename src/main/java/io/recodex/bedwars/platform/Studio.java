@@ -35,6 +35,7 @@ final class Studio {
         try{World.class.getMethod("setKeepSpawnInMemory",boolean.class).invoke(w,false);}catch(ReflectiveOperationException ignored){}
         w.setAutoSave(false);w.setPVP(true);w.setStorm(false);w.setThundering(false);
         disableRule(w,"doMobSpawning","DO_MOB_SPAWNING","SPAWN_MOBS");disableRule(w,"doDaylightCycle","DO_DAYLIGHT_CYCLE","ADVANCE_TIME");
+        disableRule(w,"announceAdvancements","ANNOUNCE_ADVANCEMENTS","SHOW_ADVANCEMENT_MESSAGES");
         return w;
     }
     private static void disableRule(World w,String old,String...modernFields){
