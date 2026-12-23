@@ -35,12 +35,22 @@ public final class BlitzMechanicsTest {
         check(state.lastBreath.isActive("demo_blitz", 0, 13_000L), "LastBreath active within 6s window");
         check(!state.lastBreath.isActive("demo_blitz", 0, 17_000L), "LastBreath expires after 6s window");
 
-        // 5. Deterministic cleanup
+        // 5. Combat lock tracking & HUD status transitions (Pulso -> Incursion -> Endgame)
+        java.util.UUID pId = java.util.UUID.randomUUID();
+        state.recordDamage(pId, 10_000L);
+        check(state.msSinceLastDamage(pId, 12_500L) == 2500L, "damage timestamp tracked accurately");
+        check(!BlitzMechanics.InnerRegenPolicy.canRegen(true, true, false, 10.0, 100.0, state.msSinceLastDamage(pId, 12_500L), 4000L), "combat lock blocks regen");
+        check(BlitzMechanics.InnerRegenPolicy.canRegen(true, true, false, 10.0, 100.0, state.msSinceLastDamage(pId, 15_000L), 4000L), "regen resumes after 4s");
+        check(state.hudStatusLine("demo_blitz", 10, 35, false).contains("Pulso en 25s"), "HUD shows Pulso countdown");
         state.setIncursion("demo_blitz", true);
+        check(state.hudStatusLine("demo_blitz", 130, 35, false).contains("INCURSI"), "HUD shows INCURSION when active");
+        check(state.hudStatusLine("demo_blitz", 300, 35, true).contains("Muerte"), "HUD shows Muerte Subita in endgame");
+
+        // 6. Deterministic cleanup
         state.clearArena("demo_blitz");
         check(!state.hasIncursion("demo_blitz") && !state.lastBreath.isActive("demo_blitz", 0, 11_000L), "clearArena removes all blitz state");
         state.clearAll();
-        check(!state.hasIncursion("demo_blitz"), "clearAll leaves zero residual state");
+        check(!state.hasIncursion("demo_blitz") && state.msSinceLastDamage(pId, 20_000L) == Long.MAX_VALUE, "clearAll leaves zero residual state");
 
         System.out.println("PASS BlitzMechanicsTest " + assertions + " assertions");
     }

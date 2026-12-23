@@ -87,6 +87,20 @@ public final class BlitzMechanics {
     public static final class BlitzState {
         public final LastBreathPolicy lastBreath = new LastBreathPolicy();
         private final Set<String> activeIncursionArenas = new HashSet<>();
+        private final Map<UUID, Long> lastDamageMs = new HashMap<>();
+
+        public void recordDamage(UUID playerId, long nowMs) {
+            if (playerId != null) lastDamageMs.put(playerId, nowMs);
+        }
+
+        public long msSinceLastDamage(UUID playerId, long nowMs) {
+            Long last = lastDamageMs.get(playerId);
+            return last == null ? Long.MAX_VALUE : Math.max(0L, nowMs - last);
+        }
+
+        public void clearPlayer(UUID playerId) {
+            lastDamageMs.remove(playerId);
+        }
 
         public void setIncursion(String arenaId, boolean active) {
             if (active) activeIncursionArenas.add(arenaId);
@@ -97,6 +111,12 @@ public final class BlitzMechanics {
             return activeIncursionArenas.contains(arenaId);
         }
 
+        public String hudStatusLine(String arenaId, int elapsedSec, int pulseIntervalSec, boolean isEndgame) {
+            if (isEndgame) return "\u00a7eMuerte S\u00fabita";
+            if (hasIncursion(arenaId)) return "\u00a7c\u00a7lINCURSI\u00d3N";
+            return "\u00a7bPulso en " + ResourcePulsePolicy.nextPulseIn(elapsedSec, pulseIntervalSec) + "s";
+        }
+
         public void clearArena(String arenaId) {
             lastBreath.clearArena(arenaId);
             activeIncursionArenas.remove(arenaId);
@@ -105,6 +125,7 @@ public final class BlitzMechanics {
         public void clearAll() {
             lastBreath.clearAll();
             activeIncursionArenas.clear();
+            lastDamageMs.clear();
         }
     }
 

@@ -1239,7 +1239,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         respawningUntil.remove(id);permanentArmor.remove(id);pickaxeTier.remove(id);axeTier.remove(id);
         loadouts.remove(id);magicMilkUntil.remove(id);lastDamager.remove(id);lastDamagerTick.remove(id);
         fireballCooldownMs.remove(id);lastClassicOffer.remove(id);classicQuickFavs.remove(id);
-        bounties.remove(id);recalls.remove(id);recallCooldownMs.remove(id);decoyCooldownMs.remove(id);fallImmuneUntil.remove(id);teamPings.remove(id);teamPingService.removePlayer(id);clutchPulse.clearPlayer(id);cameraService.exitCamera(id);cameraReturnLoc.remove(id);restoreIntroBoard(Bukkit.getPlayer(id));introActivePlayers.remove(id);npcReactionMs.remove(id);invisHidden.remove(id);
+        bounties.remove(id);recalls.remove(id);recallCooldownMs.remove(id);decoyCooldownMs.remove(id);fallImmuneUntil.remove(id);teamPings.remove(id);teamPingService.removePlayer(id);clutchPulse.clearPlayer(id);blitzState.clearPlayer(id);cameraService.exitCamera(id);cameraReturnLoc.remove(id);restoreIntroBoard(Bukkit.getPlayer(id));introActivePlayers.remove(id);npcReactionMs.remove(id);invisHidden.remove(id);
         Player pl=Bukkit.getPlayer(id);if(pl!=null){restoreAttackSpeed(pl);try{pl.setPlayerListName(pl.getName());}catch(Throwable ignored){}}
     }
     private static boolean giveOrDrop(Player p,ItemStack stack){
@@ -2259,8 +2259,10 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(a.mode==Match.Mode.BLITZ&&a.match.state()==Match.State.LIVE){
             boolean pulseOn=getConfig().getBoolean("modes.blitz.resource-pulse.enabled",true);
             int pulseInt=getConfig().getInt("modes.blitz.resource-pulse.pulse-interval-seconds",35);
-            if(io.recodex.bedwars.platform.blitz.BlitzMechanics.ResourcePulsePolicy.shouldTrigger(pulseOn,true,a.match.seconds(),pulseInt)){
-                if(a.economy!=null)a.economy.tick(a.match.seconds(),null,true);
+            int elapsed=a.match.seconds();
+            long nowMs=System.currentTimeMillis();
+            if(io.recodex.bedwars.platform.blitz.BlitzMechanics.ResourcePulsePolicy.shouldTrigger(pulseOn,true,elapsed,pulseInt)){
+                if(a.economy!=null)a.economy.tick(elapsed,null,true);
                 Sound ps=resolveSound("BLOCK_NOTE_BLOCK_CHIME","NOTE_PLING");
                 for(Match.Member m:a.match.members()){
                     Player pl=Bukkit.getPlayer(m.id);
@@ -2270,6 +2272,43 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                     }
                 }
             }
+            boolean incOn=getConfig().getBoolean("modes.blitz.incursion.enabled",true);
+            int incStart=getConfig().getInt("modes.blitz.incursion.incursion-start-seconds",120);
+            double incRad=getConfig().getDouble("modes.blitz.incursion.radius",12.0);
+            double incRadSq=incRad*incRad;
+            boolean regOn=getConfig().getBoolean("modes.blitz.inner-regen.enabled",true);
+            double regRad=getConfig().getDouble("modes.blitz.inner-regen.radius",10.0);
+            double regRadSq=regRad*regRad;
+            long lockMs=getConfig().getLong("modes.blitz.inner-regen.combat-lock-seconds",4L)*1000L;
+            boolean anyIncursion=false;
+            PotionEffectType haste=effectType("HASTE","FAST_DIGGING");
+            for(Match.Member m:a.match.members()){
+                if(!m.active())continue;
+                Player pl=Bukkit.getPlayer(m.id);
+                if(pl==null||!pl.isOnline()||pl.isDead())continue;
+                Location loc=pl.getLocation();
+                boolean invis=invisHidden.contains(m.id);
+                if(incOn&&elapsed>=incStart){
+                    for(int t=0;t<a.anchor.length;t++){
+                        if(t==m.team||a.anchor[t]==null||!a.match.team(t).anchor())continue;
+                        if(io.recodex.bedwars.platform.blitz.BlitzMechanics.IncursionPolicy.isIncursionActive(true,elapsed,incStart,true,invis,loc.distanceSquared(a.anchor[t]),incRadSq)){
+                            anyIncursion=true;
+                            if(haste!=null)pl.addPotionEffect(new PotionEffect(haste,60,0));
+                        }
+                    }
+                }
+                if(regOn&&m.team>=0&&m.team<a.spawn.length&&a.spawn[m.team]!=null){
+                    boolean bedAlive=a.match.team(m.team).anchor();
+                    long msDmg=blitzState.msSinceLastDamage(m.id,nowMs);
+                    if(io.recodex.bedwars.platform.blitz.BlitzMechanics.InnerRegenPolicy.canRegen(true,bedAlive,false,loc.distanceSquared(a.spawn[m.team]),regRadSq,msDmg,lockMs)){
+                        double maxHp=20.0;
+                        try{maxHp=pl.getMaxHealth();}catch(Throwable ignored){}
+                        if(pl.getHealth()<maxHp)pl.setHealth(Math.min(maxHp,pl.getHealth()+1.0));
+                    }
+                }
+            }
+            blitzState.setIncursion(a.id,anyIncursion);
+            if(anyIncursion)signal(a,"blitz",60,blitzState.hudStatusLine(a.id,elapsed,pulseInt,false),1.0,2500L);
         }
         if(a.match.fracture()!=null&&a.match.state()==Match.State.LIVE)updateFracture(a,oldPhase);
         if(old!=Match.State.LIVE&&a.match.state()==Match.State.LIVE)startPlayers(a);
@@ -3329,6 +3368,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private Player attacker(Entity e){if(e instanceof Player)return (Player)e;if(e instanceof Projectile&&((Projectile)e).getShooter() instanceof Player)return (Player)((Projectile)e).getShooter();return null;}
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=false) public void damage(EntityDamageEvent e){
         if(e.getEntity() instanceof Player&&introActivePlayers.contains(e.getEntity().getUniqueId())){e.setCancelled(true);return;}
+        if(e.getEntity() instanceof Player)blitzState.recordDamage(e.getEntity().getUniqueId(),System.currentTimeMillis());
         UUID clickedNpc=resolveArenaNpcId(e.getEntity().getUniqueId());
         if(clickedNpc!=null){
             e.setCancelled(true);
