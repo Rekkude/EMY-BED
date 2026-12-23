@@ -287,9 +287,16 @@ public final class ExperienceService {
         if (match.classicPhase() == Match.ClassicPhase.FINAL) return "\u00a7cMuerte s\u00fabita \u00a7f" + formatTime(remaining);
         if (match.classicPhase() == Match.ClassicPhase.SHRINKING) return "\u00a7cBorde \u00a7f" + formatTime(remaining);
         if (match.classicPhase() == Match.ClassicPhase.NO_RESPAWN) return "\u00a7cSin respawn \u00a7f" + formatTime(remaining);
-        if (elapsed < 180) return "\u00a7fDiamante II en \u00a7a" + formatTime(180 - elapsed);
-        if (elapsed < 360) return "\u00a7fEsmeralda II en \u00a7a" + formatTime(360 - elapsed);
-        return "\u00a7fCamas en \u00a7e" + formatTime(Math.max(0, remaining - 180));
+        if (elapsed < 180) {
+            int left = 180 - elapsed;
+            return "\u00a77Diam. II \u00a78\u25b8 " + (left < 15 ? "\u00a7e" : "\u00a7b") + formatTime(left);
+        }
+        if (elapsed < 360) {
+            int left = 360 - elapsed;
+            return "\u00a77Esm. II \u00a78\u25b8 " + (left < 15 ? "\u00a7e" : "\u00a7a") + formatTime(left);
+        }
+        int toBeds = Math.max(0, remaining - 180);
+        return "\u00a77Camas \u00a78\u25b8 " + (toBeds < 15 ? "\u00a7c" : "\u00a7e") + formatTime(toBeds);
     }
 
     private static void classicBody(List<String> lines, Match match, Match.Member viewer, int teams) {
@@ -304,11 +311,7 @@ public final class ExperienceService {
             String selfTag = i == viewer.team ? " \u00a77(T\u00da)" : "";
             lines.add(teamBadge(i) + "\u00a7f: " + status + selfTag);
         }
-        lines.add("\u00a7fEliminaciones: \u00a7a" + viewer.kills());
-        if (shown <= 4) {
-            lines.add("\u00a7fFinales: \u00a7a0");
-            lines.add("\u00a7fCamas rotas: \u00a7a" + viewer.bedsBroken());
-        }
+        lines.add("\u00a77B:\u00a7f" + viewer.kills() + " \u00a78\u2022 \u00a77F:\u00a7f0 \u00a78\u2022 \u00a77C:\u00a7f" + viewer.bedsBroken());
     }
 
     private static void blitzBody(

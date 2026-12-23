@@ -136,40 +136,67 @@ final class ClassicEconomy {
     }
 
     void tick(int seconds) {
+        tick(seconds, null, false);
+    }
+
+    void tick(int seconds, Map<Integer, Integer> teamForgeLevels, boolean turbo) {
         int cues = 0;
         double angle = (seconds * 0.45) % (Math.PI * 2);
         for (Source source : sources) {
             if (source.spinner != null && source.spinner.isValid()) {
                 try { source.spinner.setHeadPose(new EulerAngle(0, angle, 0)); } catch (Throwable ignored) {}
             }
+            int forgeLv = (source.team >= 0 && teamForgeLevels != null) ? teamForgeLevels.getOrDefault(source.team, 0) : 0;
+            int effInterval = source.team >= 0
+                    ? io.recodex.bedwars.platform.shop.AlmaEmy.forgeInterval(source.interval, forgeLv, turbo)
+                    : io.recodex.bedwars.platform.shop.AlmaEmy.forgeInterval(source.interval, 0, turbo);
             if (source.holoTimer != null && source.holoTimer.isValid()) {
-                int rem = source.interval - (seconds % source.interval);
-                if (seconds > 0 && rem == source.interval) rem = 0;
-                source.holoTimer.setCustomName(progressBar(source.material, rem, source.interval));
+                int rem = effInterval - (seconds % effInterval);
+                if (seconds > 0 && rem == effInterval) rem = 0;
+                source.holoTimer.setCustomName(progressBar(source.material, rem, effInterval));
             }
-            if (seconds % source.interval != 0 || !source.position.getWorld().isChunkLoaded(source.position.getBlockX() >> 4, source.position.getBlockZ() >> 4)) continue;
-            boolean produced = false;
-            if (source.drop != null && source.drop.isValid()) {
-                ItemStack stack = source.drop.getItemStack();
-                if (stack.getAmount() < source.cap) {
-                    stack.setAmount(stack.getAmount() + 1);
-                    source.drop.setItemStack(stack);
-                    produced = true;
-                }
-            } else {
-                source.drop = source.position.getWorld().dropItem(source.position, new ItemStack(source.material));
-                if (setPersistent != null) {
-                    try { setPersistent.invoke(source.drop, false); } catch (Throwable ignored) {}
-                }
-                trackedEntityIds.add(source.drop.getUniqueId());
-                source.drop.setVelocity(new org.bukkit.util.Vector());
-                source.drop.setPickupDelay(10);
-                produced = true;
-            }
-            if (produced && cues < GeneratorHud.MAX_CUES_PER_TICK) {
+            if (seconds % effInterval != 0 || !source.position.getWorld().isChunkLoaded(source.position.getBlockX() >> 4, source.position.getBlockZ() >> 4)) continue;
+            spawnDrop(source);
+            if (cues < GeneratorHud.MAX_CUES_PER_TICK) {
                 GeneratorFx.cue(source.position, source.material);
                 cues++;
             }
+        }
+        // Forge level 3/4 spawns bonus Emeralds directly on team base forge (NO hologram!)
+        if (teamForgeLevels != null) {
+            for (Map.Entry<Integer, Integer> en : teamForgeLevels.entrySet()) {
+                int team = en.getKey();
+                int emInt = io.recodex.bedwars.platform.shop.AlmaEmy.forgeBaseEmeraldInterval(en.getValue(), turbo);
+                if (emInt <= 0 || seconds % emInt != 0) continue;
+                for (Source source : sources) {
+                    if (source.team == team && source.material == Material.IRON_INGOT && source.position != null) {
+                        Item em = source.position.getWorld().dropItem(source.position, new ItemStack(Material.EMERALD));
+                        if (setPersistent != null) try { setPersistent.invoke(em, false); } catch (Throwable ignored) {}
+                        trackedEntityIds.add(em.getUniqueId());
+                        em.setVelocity(new org.bukkit.util.Vector());
+                        em.setPickupDelay(10);
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
+    private void spawnDrop(Source source) {
+        if (source.drop != null && source.drop.isValid()) {
+            ItemStack stack = source.drop.getItemStack();
+            if (stack.getAmount() < source.cap) {
+                stack.setAmount(stack.getAmount() + 1);
+                source.drop.setItemStack(stack);
+            }
+        } else {
+            source.drop = source.position.getWorld().dropItem(source.position, new ItemStack(source.material));
+            if (setPersistent != null) {
+                try { setPersistent.invoke(source.drop, false); } catch (Throwable ignored) {}
+            }
+            trackedEntityIds.add(source.drop.getUniqueId());
+            source.drop.setVelocity(new org.bukkit.util.Vector());
+            source.drop.setPickupDelay(10);
         }
     }
 

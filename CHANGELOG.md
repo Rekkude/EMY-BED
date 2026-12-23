@@ -1,4 +1,14 @@
 # Changelog
+## 0.3.0-preview-dev (rama antigravity/v0.3-visual-engine-v2-v5) - 2026-12-23
+- **Tienda & Progresión Clean-Room MIT:** `ShopCatalog` (8 pestañas, `Quick Buy` 21 slots, filtrado estricto, `Lana <Color> x16`, proporción `17/4` junto a la barra `▰▰▰▱▱`, `NBT` limpio, `hideTooltip` en decoración), `PlayerLoadout` (armadura 4/4 permanente con casco, reemplazo in-place de espada/pico/hacha, degradación `-1` al morir).
+- **`TNT` real + contador `0.00s` + empuje calibrado:** fix en `PlayerInteractEvent`, `TNTPrimed` centrado (`fuse=50`, `yield=2.8f`), `ArmorStand` marker `0.00s` (`Locale.US`, tarea de `1 tick` auto-cancelable, sonido solo en hitos `2.0/1.5/1.0/0.5/0.25s`), perfiles `classic.tnt-jump` (`5.8 / 1.58 / 0.82 / 1.65 / 1.02`) y `classic.fireball-jump` (`4.8 / 1.42 / 0.72 / 1.50 / 0.92`) con ajuste en vivo `/bed jump`.
+- **Scoreboard zero-flicker:** 15 `Team` fijos (`rx_l0..rx_l14`) sin `resetScores()` por actualización, layout compacto `B/F/C`, `BELOW_NAME` (`❤`, sin `NumberFormat.blank()`), toggle `scoreboard.title-animation`.
+- **`MEJORAS` minimalista (`36 slots`) + `Defensa Adaptativa` (`slot 16`):** 4 filas exactas con `Cola de Trampas (1/2/4 Diam.)`, evolución `0..5` en 1 clic y reciclaje inteligente de bloques desplazados en Action Bar.
+- **`Forja de Base` real + utilidades + `CombatProfile`:** `ClassicEconomy` escala `Nv.0..4` (Esmeralda en base desde `Nv.3`), `Torre Compacta` incremental, `Pez de Plata` (`<=4`/equipo), `Golem Defensor` (`<=2`/equipo), `/bed combat <fast|tactical>`.
+- **`Alma EMY` (`classic.profile: PURO | PLUS` + `/bed classic`):** `Siege Pulse`, `Auto-Collect`, `TeamPing` (`/ping`), `LootPop`, `MatchAwardsTracker` + `/bed gg`, `✦ ¡CLUTCH!`, y en `PLUS`: `Bomba de Humo`, `Slime Pad`, `Bounty`, `Clutch Pad`, `Recall`, `Turbo Gens`.
+- **Compatibilidad `1.8.8`:** `setPersistent` opcional en `ClassicEconomy`/`ProjectileLaunchEvent`, títulos `<=30`, límites `Scoreboard <=40` y bytecode `major version: 52` verificado.
+- **Pendiente real:** smoke test en servidor `1.8.8` real (esperando `Temurin 8` + `spigot-1.8.8.jar` vía `BuildTools`), y `FASE B.7` (invisibilidad real `4/4` + prelobby grupal `P0-1`).
+
 ## 0.3.0-preview-dev (rama codex/v0.3-reconciled, sin publicar) - 2026-12-22
 - Reconciliación de PR #13, PR #16 y trabajo local de Codex en una sola línea; ver docs/RECONCILIATION-V03.md.
 - Catálogo de tienda integrado como única fuente de defaults; config.yml solo documenta overrides.

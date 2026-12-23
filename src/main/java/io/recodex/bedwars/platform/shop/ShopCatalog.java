@@ -35,7 +35,7 @@ public final class ShopCatalog {
         POTION_SPEED, POTION_JUMP, POTION_INVIS, MAGIC_MILK,
         FIREBALL, TNT, ENDER_PEARL, WATER_BUCKET, SPONGE,
         BRIDGE_EGG, POPUP_TOWER, BED_BUG, GOLEM, TRACKER,
-        CLUTCH_PAD, RECALL
+        CLUTCH_PAD, RECALL, SMOKE_BOMB, SLIME_PAD
     }
 
     public static final int[] GRID_SLOTS = {
@@ -141,7 +141,9 @@ public final class ShopCatalog {
         new OfferDef("golem", Tab.UTILITY, -1, "Golem Defensor", "Utilidad \u2022 Guardi\u00e1n", "IRON_GOLEM_SPAWN_EGG", "MONSTER_EGG", 1, Currency.IRON, 120, 120, false, TierGroup.NONE, 0, SpecialType.GOLEM, false),
         new OfferDef("tracker", Tab.UTILITY, -1, "Br\u00fajula Rastreadora", "Utilidad \u2022 Caza final", "COMPASS", "COMPASS", 1, Currency.EMERALD, 2, 2, false, TierGroup.NONE, 0, SpecialType.TRACKER, false),
         new OfferDef("clutch_pad", Tab.UTILITY, -1, "Cristal de Emergencia", "Classic+ \u2022 Salvaci\u00f3n 3s", "GLASS", "GLASS", 1, Currency.GOLD, 5, 5, false, TierGroup.NONE, 0, SpecialType.CLUTCH_PAD, false),
-        new OfferDef("recall", Tab.UTILITY, -1, "Regreso a Base (4s)", "Classic+ \u2022 Canalizaci\u00f3n", "FEATHER", "FEATHER", 1, Currency.EMERALD, 1, 1, false, TierGroup.NONE, 0, SpecialType.RECALL, false)
+        new OfferDef("recall", Tab.UTILITY, -1, "Regreso a Base (4s)", "Classic+ \u2022 Canalizaci\u00f3n", "FEATHER", "FEATHER", 1, Currency.EMERALD, 1, 1, false, TierGroup.NONE, 0, SpecialType.RECALL, false),
+        new OfferDef("smoke_bomb", Tab.UTILITY, -1, "Bomba de Humo", "Classic+ \u2022 Sigilo 5s", "FIREWORK_STAR", "FIREWORK_CHARGE", 1, Currency.IRON, 25, 25, false, TierGroup.NONE, 0, SpecialType.SMOKE_BOMB, false),
+        new OfferDef("slime_pad", Tab.UTILITY, -1, "Slime Pad (15s)", "Classic+ \u2022 Impulso", "SLIME_BLOCK", "SLIME_BLOCK", 1, Currency.IRON, 16, 16, false, TierGroup.NONE, 0, SpecialType.SLIME_PAD, false)
     ));
 
     private ShopCatalog() {}
