@@ -23,8 +23,8 @@ public final class AlmaEmyTest {
         check(AlmaEmy.forgeBaseEmeraldInterval(2, false) == -1, "no base emerald below lv 3");
         check(AlmaEmy.forgeBaseEmeraldInterval(3, false) == 45, "base emerald 45s at lv 3");
         check(AlmaEmy.forgeBaseEmeraldInterval(4, false) == 25, "base emerald 25s at lv 4");
-        check(AlmaEmy.diamondIntervalSec(0) == 30 && AlmaEmy.diamondIntervalSec(300) == 23 && AlmaEmy.diamondIntervalSec(660) == 12, "diamond tiers 30/23/12");
-        check(AlmaEmy.emeraldIntervalSec(0) == 55 && AlmaEmy.emeraldIntervalSec(660) == 40 && AlmaEmy.emeraldIntervalSec(960) == 25, "emerald tiers 55/40/25");
+        check(AlmaEmy.diamondIntervalSec(0) == 30 && AlmaEmy.diamondIntervalSec(240) == 20 && AlmaEmy.diamondIntervalSec(720) == 12, "diamond tiers 30/20/12 (4-min)");
+        check(AlmaEmy.emeraldIntervalSec(0) == 55 && AlmaEmy.emeraldIntervalSec(480) == 40 && AlmaEmy.emeraldIntervalSec(960) == 25, "emerald tiers 55/40/25 (4-min)");
         check(AlmaEmy.groundCapIron(false) == 32 && AlmaEmy.groundCapIron(true) == 40, "iron caps 32/40");
         check(AlmaEmy.groundCapGold(false) == 12 && AlmaEmy.groundCapGold(true) == 12, "gold cap 12");
         check(AlmaEmy.groundCapDiamond(false) == 4 && AlmaEmy.groundCapDiamond(true) == 4, "diamond cap 4");

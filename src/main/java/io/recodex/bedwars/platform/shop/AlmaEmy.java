@@ -65,29 +65,29 @@ public final class AlmaEmy {
         return base;
     }
 
-    /** Diamond generator intervals: Nv.I 30s -> Nv.II 23s (5m) -> Nv.III 12s (11m). */
+    /** Diamond generator intervals: Nv.I 30s -> Nv.II 20s (04:00) -> Nv.III 12s (12:00). */
     public static int diamondIntervalSec(int matchSeconds) {
-        if (matchSeconds >= 660) return 12;
-        if (matchSeconds >= 300) return 23;
+        if (matchSeconds >= 720) return 12;
+        if (matchSeconds >= 240) return 20;
         return 30;
     }
 
     public static String diamondTierRoman(int matchSeconds) {
-        if (matchSeconds >= 660) return "III";
-        if (matchSeconds >= 300) return "II";
+        if (matchSeconds >= 720) return "III";
+        if (matchSeconds >= 240) return "II";
         return "I";
     }
 
-    /** Emerald (Mid) generator intervals: Nv.I 55s -> Nv.II 40s (11m) -> Nv.III 25s (16m). */
+    /** Emerald (Mid) generator intervals: Nv.I 55s -> Nv.II 40s (08:00) -> Nv.III 25s (16:00). */
     public static int emeraldIntervalSec(int matchSeconds) {
         if (matchSeconds >= 960) return 25;
-        if (matchSeconds >= 660) return 40;
+        if (matchSeconds >= 480) return 40;
         return 55;
     }
 
     public static String emeraldTierRoman(int matchSeconds) {
         if (matchSeconds >= 960) return "III";
-        if (matchSeconds >= 660) return "II";
+        if (matchSeconds >= 480) return "II";
         return "I";
     }
 

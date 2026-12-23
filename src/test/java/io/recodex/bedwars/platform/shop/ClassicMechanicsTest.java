@@ -139,34 +139,36 @@ public final class ClassicMechanicsTest {
         check(!ClassicMechanics.ClassicEndgame.rejoinAsSpectator(true), "bed alive -> rejoin team");
         check(ClassicMechanics.ClassicEndgame.rejoinAsSpectator(false), "bed broken -> rejoin as spectator social");
 
-        // Dragon-free CLASSIC Endgame ladder + Radar UAV pulse (25s interval / 4s duration)
+        // Dragon-free CLASSIC Endgame ladder (20:00 beds / 25:00 draw) + Radar UAV pulse (25s interval / 4s duration)
         check(!ClassicMechanics.ClassicEndgame.DRAGONS_ENABLED, "dragons disabled in CLASSIC endgame");
-        check(ClassicMechanics.ClassicEndgame.stageAt(100, 4) == ClassicMechanics.ClassicEndgame.Stage.NORMAL, "normal before min 13");
-        check(ClassicMechanics.ClassicEndgame.stageAt(780, 4) == ClassicMechanics.ClassicEndgame.Stage.BED_DESTRUCTION, "bed destruction at min 13");
-        check(ClassicMechanics.ClassicEndgame.stageAt(780, 2) == ClassicMechanics.ClassicEndgame.Stage.FINAL_DUEL, "final duel 1v1 at min 13+");
-        check(ClassicMechanics.ClassicEndgame.stageAt(900, 2) == ClassicMechanics.ClassicEndgame.Stage.DRAW, "draw at min 15 if > 1 team");
-        check(ClassicMechanics.ClassicEndgame.isUavActive(780), "UAV active at t=780");
-        check(ClassicMechanics.ClassicEndgame.isUavActive(783), "UAV active at t=783 (4s pulse)");
-        check(!ClassicMechanics.ClassicEndgame.isUavActive(784), "UAV off at t=784");
-        check(ClassicMechanics.ClassicEndgame.isUavActive(805), "UAV repeats every 25s");
+        check(ClassicMechanics.ClassicEndgame.stageAt(100, 4) == ClassicMechanics.ClassicEndgame.Stage.NORMAL, "normal before min 20");
+        check(ClassicMechanics.ClassicEndgame.stageAt(1200, 4) == ClassicMechanics.ClassicEndgame.Stage.BED_DESTRUCTION, "bed destruction at min 20");
+        check(ClassicMechanics.ClassicEndgame.stageAt(1200, 2) == ClassicMechanics.ClassicEndgame.Stage.FINAL_DUEL, "final duel 1v1 at min 20+");
+        check(ClassicMechanics.ClassicEndgame.stageAt(1500, 2) == ClassicMechanics.ClassicEndgame.Stage.DRAW, "draw at min 25 if > 1 team");
+        check(ClassicMechanics.ClassicEndgame.isUavActive(1200), "UAV active at t=1200");
+        check(ClassicMechanics.ClassicEndgame.isUavActive(1203), "UAV active at t=1203 (4s pulse)");
+        check(!ClassicMechanics.ClassicEndgame.isUavActive(1204), "UAV off at t=1204");
+        check(ClassicMechanics.ClassicEndgame.isUavActive(1225), "UAV repeats every 25s");
 
-        // Smart bed Action Bar reminder (no floating bed hologram)
-        check(ClassicMechanics.ClassicBedGuard.isExposed(true, 0), "exposed bed shows Action Bar");
-        check(!ClassicMechanics.ClassicBedGuard.isExposed(true, 1), "protected bed hides Action Bar");
-        check(!ClassicMechanics.ClassicBedGuard.isExposed(false, 0), "broken bed hides Action Bar");
+        // Smart bed Action Bar reminder (ONLY first 10s of match)
+        check(ClassicMechanics.ClassicBedGuard.isExposed(true, 0, 0), "exposed bed shows Action Bar at t=0");
+        check(ClassicMechanics.ClassicBedGuard.isExposed(true, 0, 9), "exposed bed shows Action Bar at t=9");
+        check(!ClassicMechanics.ClassicBedGuard.isExposed(true, 0, 10), "Action Bar expires at t=10s");
+        check(!ClassicMechanics.ClassicBedGuard.isExposed(true, 1, 2), "protected bed hides Action Bar early");
+        check(!ClassicMechanics.ClassicBedGuard.isExposed(false, 0, 2), "broken bed hides Action Bar");
         check(ClassicMechanics.ClassicBedGuard.EXPOSED_ACTION_BAR.contains("Protege tu cama"), "clear bed reminder text");
 
-        // Mandatory Bed Destruction (00:00) synchronization & post-expiration final elimination
+        // Mandatory Bed Destruction (20:00) synchronization & post-expiration final elimination
         io.recodex.bedwars.core.Match bd = new io.recodex.bedwars.core.Match(2, 1, io.recodex.bedwars.core.Match.Mode.CLASSIC, 99L);
         UUID bd1 = UUID.randomUUID(), bd2 = UUID.randomUUID();
         bd.join(bd1); bd.join(bd2); bd.start();
-        for (int s = 0; s < 779; s++) bd.tick(java.util.Collections.<UUID>emptySet(), -1);
-        check(!bd.anchorsExpired() && bd.team(0).anchor() && bd.team(1).anchor(), "beds alive at 779s");
+        for (int s = 0; s < 1199; s++) bd.tick(java.util.Collections.<UUID>emptySet(), -1);
+        check(!bd.anchorsExpired() && bd.team(0).anchor() && bd.team(1).anchor(), "beds alive at 1199s");
         java.util.List<String> preExpireBoard = io.recodex.bedwars.platform.ExperienceService.sidebar(bd, bd.member(bd1), 2, "demo_classic");
-        check(preExpireBoard.get(1).contains("00:01"), "scoreboard timer synced to 00:01 at t=779s (no 60s desync)");
+        check(preExpireBoard.get(1).contains("00:01"), "scoreboard timer synced to 00:01 at t=1199s (20:00)");
         bd.tick(java.util.Collections.<UUID>emptySet(), -1);
-        check(bd.anchorsExpired() && !bd.team(0).anchor() && !bd.team(1).anchor(), "all beds destroyed at 780s (00:00)");
-        check(!ClassicMechanics.ClassicBedGuard.isExposed(bd.team(0).anchor(), 0), "exposed Action Bar turns off after Bed Destruction");
+        check(bd.anchorsExpired() && !bd.team(0).anchor() && !bd.team(1).anchor(), "all beds destroyed at 1200s (20:00)");
+        check(!ClassicMechanics.ClassicBedGuard.isExposed(bd.team(0).anchor(), 0, 1200), "exposed Action Bar turns off after Bed Destruction");
         bd.defeat(bd2, bd1);
         check(!bd.member(bd2).alive(), "death after Bed Destruction is final elimination");
 

@@ -61,18 +61,18 @@ public final class Match {
         this.teams=new Team[teams];
         for(int i=0;i<teams;i++) this.teams[i]=new Team();
         this.capacity=capacity; this.mode=Objects.requireNonNull(mode); this.seed=seed; this.rng=new Random(seed);
-        this.duration=mode==Mode.FRACTURE?Fracture.DURATION:mode==Mode.BLITZ?360:900;
+        this.duration=mode==Mode.FRACTURE?Fracture.DURATION:mode==Mode.BLITZ?360:1500;
         this.fracture=mode==Mode.FRACTURE?new Fracture(teams,seed):null;
     }
     public ClassicPhase classicPhase(){
-        if(mode!=Mode.CLASSIC || seconds<duration-120)return ClassicPhase.NORMAL;
-        if(seconds<duration-90)return ClassicPhase.NO_RESPAWN;
+        if(mode!=Mode.CLASSIC || seconds<duration-300)return ClassicPhase.NORMAL;
+        if(seconds<duration-240)return ClassicPhase.NO_RESPAWN;
         if(seconds<duration-30)return ClassicPhase.SHRINKING;
         return ClassicPhase.FINAL;
     }
     public double classicBorderScale(){
         switch(classicPhase()){
-            case SHRINKING: return 1.0-0.75*(seconds-(duration-90))/60.0;
+            case SHRINKING: return 1.0-0.75*(seconds-(duration-240))/210.0;
             case FINAL: return 0.25;
             default: return 1.0;
         }
@@ -256,7 +256,7 @@ public final class Match {
             while(next==flux)next=all[rng.nextInt(all.length)];
             flux=next;
         }
-        int expire=duration-120;
+        int expire=mode==Mode.CLASSIC?duration-300:duration-120;
         if(seconds>=expire && !anchorsExpired){anchorsExpired=true;for(Team t:teams)t.anchor=false;}
         if(seconds>=duration){finish(-1);return;}
         if(seconds%3==0){

@@ -338,11 +338,11 @@ public final class ClassicMechanics {
     public static final class ClassicEndgame {
         public static final boolean DRAGONS_ENABLED = false;
         public static final int REJOIN_SECONDS = 60;
-        public static final int BED_DESTRUCTION_SEC = 780; // min 13
+        public static final int BED_DESTRUCTION_SEC = 1200; // 20:00
         public static final int UAV_INTERVAL_SEC = 25;
         public static final int UAV_DURATION_SEC = 4;
         public static final int BASE_FATIGUE_SEC = 25;
-        public static final int DRAW_LIMIT_SEC = 900; // min 15
+        public static final int DRAW_LIMIT_SEC = 1500; // 25:00
 
         public enum Stage { NORMAL, BED_DESTRUCTION, FINAL_DUEL, DRAW }
 
@@ -366,13 +366,19 @@ public final class ClassicMechanics {
         }
     }
 
-    /** Smart Action Bar reminder while team bed is exposed (replaces floating bed hologram). */
+    /** Smart Action Bar reminder while team bed is exposed (ONLY first 10 seconds of match). */
     public static final class ClassicBedGuard {
-        public static final String EXPOSED_ACTION_BAR = "\u00a7e\u26a0 \u00a1Protege tu cama! \u00a77(coloca bloques alrededor)";
+        public static final int REMINDER_WINDOW_SEC = 10;
+        public static final String EXPOSED_ACTION_BAR = "\u00a7e\u26a0 \u00a1Protege tu cama! \u00a77(coloca bloques)";
 
-        /** True only when the bed is alive and has 0 defense blocks placed on adjacent/top faces. */
+        /** True only when the bed is alive, uncovered, and within the first 10 seconds. */
+        public static boolean isExposed(boolean bedAlive, int adjacentDefenseBlocks, int elapsedSeconds) {
+            return bedAlive && adjacentDefenseBlocks <= 0 && elapsedSeconds < REMINDER_WINDOW_SEC;
+        }
+
+        /** Legacy 2-arg helper assuming t=0. */
         public static boolean isExposed(boolean bedAlive, int adjacentDefenseBlocks) {
-            return bedAlive && adjacentDefenseBlocks <= 0;
+            return isExposed(bedAlive, adjacentDefenseBlocks, 0);
         }
     }
 

@@ -153,21 +153,24 @@ public final class ExperienceServiceTest {
         check(cdBar != null && cdBar.priority == 20 && cdBar.title.contains("Inicio"), "V2 COUNTDOWN bar");
         eg.start();
         BossBarArbiter.Entry liveBar = ExperienceService.classicBossBar(eg);
-        check(liveBar != null && liveBar.priority == 10 && liveBar.title.contains("DIAMANTE II"), "V2 NORMAL bar");
-        int noRespawnAt = eg.duration() - 120;
+        check(liveBar == null, "BossBar hidden during normal phase (no duplication with scoreboard)");
+        for (int s = 0; s < 1155; s++) eg.tick(Collections.<UUID>emptySet(), -1);
+        BossBarArbiter.Entry preBedsBar = ExperienceService.classicBossBar(eg);
+        check(preBedsBar != null && preBedsBar.priority == 20 && preBedsBar.title.contains("DESTRUCCI"), "BossBar appears in last 45s before Bed Destruction");
+        int noRespawnAt = 45;
         for (int s = 0; s < noRespawnAt; s++) eg.tick(Collections.<UUID>emptySet(), -1);
         BossBarArbiter.Entry nrBar = ExperienceService.classicBossBar(eg);
-        check(nrBar != null && nrBar.priority == 30 && nrBar.title.contains("SIN REAPARICI"), "V2 NO_RESPAWN bar");
+        check(nrBar != null && nrBar.priority == 30 && nrBar.title.contains("RADAR UAV"), "V2 NO_RESPAWN Radar UAV bar");
         while (eg.classicPhase() != Match.ClassicPhase.SHRINKING && eg.state() == Match.State.LIVE) {
             eg.tick(Collections.<UUID>emptySet(), -1);
         }
         BossBarArbiter.Entry shBar = ExperienceService.classicBossBar(eg);
-        check(shBar != null && shBar.priority == 40 && shBar.title.contains("BORDE CERRANDO"), "V2 SHRINKING bar");
+        check(shBar != null && shBar.priority == 40 && shBar.title.contains("WORLDBORDER"), "V2 SHRINKING WorldBorder bar");
         while (eg.classicPhase() != Match.ClassicPhase.FINAL && eg.state() == Match.State.LIVE) {
             eg.tick(Collections.<UUID>emptySet(), -1);
         }
         BossBarArbiter.Entry fnBar = ExperienceService.classicBossBar(eg);
-        check(fnBar != null && fnBar.priority == 50 && fnBar.title.contains("MUERTE S"), "V2 FINAL bar");
+        check(fnBar != null && fnBar.priority == 50 && fnBar.title.contains("DUELO FINAL"), "V2 FINAL Duelo Final bar");
 
         // 9. V3 BLITZ sidebar shows real Incursion phase only when active/warning/retreat
         List<String> blitzWarn = ExperienceService.sidebar(blitz, blitz.member(b1), 2, "demo_blitz_2", null, io.recodex.bedwars.core.Incursion.Phase.WARNING);
@@ -267,7 +270,7 @@ public final class ExperienceServiceTest {
         Match pulseMatch = new Match(2, 1, Match.Mode.CLASSIC, 41L);
         UUID pu1 = UUID.randomUUID(), pu2 = UUID.randomUUID();
         pulseMatch.join(pu1); pulseMatch.join(pu2); pulseMatch.start();
-        for (int s = 0; s < 170; s++) pulseMatch.tick(Collections.<UUID>emptySet(), -1);
+        for (int s = 0; s < 230; s++) pulseMatch.tick(Collections.<UUID>emptySet(), -1);
         List<String> pulse10 = ExperienceService.sidebar(pulseMatch, pulseMatch.member(pu1), 2, "demo_classic");
         check(pulse10.get(1).contains("Diam. II") && pulse10.get(1).contains("\u00a7e00:10"), "event pulses yellow < 15s");
         check(pulse10.get(2).startsWith("\u00a7e"), "event bar pulses yellow < 15s");

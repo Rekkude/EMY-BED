@@ -234,38 +234,31 @@ public final class ExperienceService {
                 if (phase == Match.ClassicPhase.FINAL) {
                     return new BossBarArbiter.Entry(
                             "classic", 50,
-                            "\u00a7c\u00a7l\u25c6 MUERTE S\u00daBITA \u00a78| \u00a7f" + clock,
+                            "\u00a7c\u00a7l\u25c6 DUELO FINAL \u00a78| \u00a7f" + clock,
                             Math.min(1.0, remaining / 30.0));
                 }
                 if (phase == Match.ClassicPhase.SHRINKING) {
                     return new BossBarArbiter.Entry(
                             "classic", 40,
-                            "\u00a7c\u00a7l\u25c6 BORDE CERRANDO \u00a78| \u00a7f" + clock,
+                            "\u00a7c\u00a7l\u25c6 WORLDBORDER \u00a78| \u00a7f" + clock,
                             match.classicBorderScale());
                 }
                 if (phase == Match.ClassicPhase.NO_RESPAWN) {
                     return new BossBarArbiter.Entry(
                             "classic", 30,
-                            "\u00a7c\u00a7l\u25c6 SIN REAPARICI\u00d3N \u00a78| \u00a7f" + clock,
-                            (double) remaining / Math.max(1, match.duration()));
+                            "\u00a7c\u00a7l\u25c6 RADAR UAV \u00a78| \u00a7f" + clock,
+                            Math.min(1.0, (double) remaining / 300.0));
                 }
-                if (elapsed < 180) {
+                // Hidden during normal phases; shown only in the final 45s before Bed Destruction.
+                int bedsAt = Math.max(0, match.duration() - 300);
+                int toBeds = bedsAt - elapsed;
+                if (toBeds > 0 && toBeds <= 45) {
                     return new BossBarArbiter.Entry(
-                            "classic", 10,
-                            "\u00a7b\u00a7l\u25c6 DIAMANTE II \u00a78| \u00a7fMejora en \u00a7b" + formatTime(180 - elapsed),
-                            (double) (180 - elapsed) / 180.0);
+                            "classic", 20,
+                            "\u00a7e\u00a7l\u25c6 DESTRUCCI\u00d3N DE CAMAS \u00a78| \u00a7fEn \u00a7e" + formatTime(toBeds),
+                            (double) toBeds / 45.0);
                 }
-                if (elapsed < 360) {
-                    return new BossBarArbiter.Entry(
-                            "classic", 15,
-                            "\u00a7a\u00a7l\u25c6 ESMERALDA II \u00a78| \u00a7fMejora en \u00a7a" + formatTime(360 - elapsed),
-                            (double) (360 - elapsed) / 180.0);
-                }
-                int toBeds = Math.max(0, remaining - 120);
-                return new BossBarArbiter.Entry(
-                        "classic", 20,
-                        "\u00a7e\u00a7l\u25c6 CAMAS EXPUESTAS \u00a78| \u00a7fEn \u00a7e" + formatTime(toBeds),
-                        Math.min(1.0, (double) toBeds / Math.max(1, match.duration() - 480)));
+                return null;
             }
             case FINISHED:
                 return new BossBarArbiter.Entry(
@@ -326,43 +319,28 @@ public final class ExperienceService {
     private static void addEventLines(List<String> lines, Match match, boolean compact188) {
         int elapsed = Math.max(0, match.seconds());
         int remaining = Math.max(0, match.duration() - elapsed);
-        if (match.classicPhase() == Match.ClassicPhase.FINAL) {
-            lines.add("\u00a7cS\u00fabita \u00a78\u25b8 \u00a7c" + formatTime(remaining));
-            lines.add(eventBar(remaining, 30, "\u00a7c", compact188));
-            return;
-        }
-        if (match.classicPhase() == Match.ClassicPhase.SHRINKING) {
-            lines.add("\u00a7cBorde \u00a78\u25b8 \u00a7c" + formatTime(remaining));
-            lines.add(eventBar(remaining, Math.max(1, match.duration()), "\u00a7c", compact188));
-            return;
-        }
-        if (match.classicPhase() == Match.ClassicPhase.NO_RESPAWN) {
-            lines.add("\u00a7cSin resp. \u00a78\u25b8 \u00a7c" + formatTime(remaining));
-            lines.add(eventBar(remaining, Math.max(1, match.duration()), "\u00a7c", compact188));
+        if (match.classicPhase() != Match.ClassicPhase.NORMAL) {
+            lines.add("\u00a7cRadar \u00a78\u2022 \u00a7c" + formatTime(remaining));
+            lines.add(eventBar(remaining, 300, "\u00a7c", compact188));
             return;
         }
         String label;
         int left;
-        int total;
+        int total = 240;
         String baseColor;
-        if (elapsed < 180) {
-            label = "Diam. II";
-            left = 180 - elapsed;
-            total = 180;
-            baseColor = "\u00a7b";
-        } else if (elapsed < 360) {
-            label = "Esm. II";
-            left = 360 - elapsed;
-            total = 180;
-            baseColor = "\u00a7a";
+        if (elapsed < 240) {
+            label = "Diam. II"; left = 240 - elapsed; baseColor = "\u00a7b";
+        } else if (elapsed < 480) {
+            label = "Esm. II"; left = 480 - elapsed; baseColor = "\u00a7a";
+        } else if (elapsed < 720) {
+            label = "Diam. III"; left = 720 - elapsed; baseColor = "\u00a7b";
+        } else if (elapsed < 960) {
+            label = "Esm. III"; left = 960 - elapsed; baseColor = "\u00a7a";
         } else {
-            label = "Camas";
-            left = Math.max(0, remaining - 120);
-            total = Math.max(1, match.duration() - 480);
-            baseColor = "\u00a7e";
+            label = "Camas"; left = Math.max(0, 1200 - elapsed); baseColor = "\u00a7e";
         }
         String timeColor = left < 5 ? "\u00a7c" : (left < 15 ? "\u00a7e" : baseColor);
-        lines.add("\u00a77" + label + " \u00a78\u25b8 " + timeColor + formatTime(left));
+        lines.add("\u00a77" + label + " \u00a78\u2022 " + timeColor + formatTime(left));
         lines.add(eventBar(left, total, timeColor, compact188));
     }
 

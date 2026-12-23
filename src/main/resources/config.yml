@@ -84,3 +84,12 @@ classic:
       tier2-seconds: 40
       tier3-seconds: 25
       cap: 4
+  timers:
+    phase-minutes: 4
+    diamond-ii-seconds: 240
+    emerald-ii-seconds: 480
+    diamond-iii-seconds: 720
+    emerald-iii-seconds: 960
+    bed-destruction-seconds: 1200
+    draw-limit-seconds: 1500
+    bossbar-pre-beds-seconds: 45

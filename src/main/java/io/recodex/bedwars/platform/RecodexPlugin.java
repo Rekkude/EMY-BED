@@ -1981,7 +1981,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             if(a.mode==Match.Mode.CLASSIC)updateClassicTablist(p,a,m);
             if(a.mode==Match.Mode.CLASSIC&&a.match.state()==Match.State.LIVE&&m.alive()&&ticks%2==0){
                 int defCount=bedDefenseCount.getOrDefault(tKey(a,m.team),0);
-                boolean exposed=io.recodex.bedwars.platform.shop.ClassicMechanics.ClassicBedGuard.isExposed(a.match.team(m.team).anchor(),defCount);
+                boolean exposed=io.recodex.bedwars.platform.shop.ClassicMechanics.ClassicBedGuard.isExposed(a.match.team(m.team).anchor(),defCount,a.match.seconds());
                 if(exposed&&(h==null||h.notifications.active(System.currentTimeMillis())==null)){
                     MatchFeedback.action(p,io.recodex.bedwars.platform.shop.ClassicMechanics.ClassicBedGuard.EXPOSED_ACTION_BAR);
                 }
