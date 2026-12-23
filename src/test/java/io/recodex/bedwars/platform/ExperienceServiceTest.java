@@ -224,6 +224,10 @@ public final class ExperienceServiceTest {
         List<String> testLines = ExperienceService.sidebar(testClassic, testClassic.member(p1), 2, "demo_classic", null, null, 4);
         check(testLines.stream().noneMatch(l -> l.contains("Modo prueba")), "TEST match omits full Modo prueba row");
         check(testLines.stream().anyMatch(l -> l.contains("[T]")), "TEST match shows subtle [T] badge");
+        check(testClassic.destroy(p1, 1), "TEST bed destroy allowed");
+        List<String> afterBreak = ExperienceService.sidebar(testClassic, testClassic.member(p1), 2, "demo_classic", null, null, 4);
+        check(testClassic.member(p1).bedsBroken() == 1, "bedsBroken increments in TEST");
+        check(afterBreak.stream().anyMatch(l -> l.contains("Camas rotas") && l.contains("1")), "sidebar shows Camas rotas: 1 in TEST");
         System.out.println("PASS ExperienceServiceTest " + assertions + " assertions");
     }
 }

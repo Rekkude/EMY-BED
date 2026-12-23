@@ -247,10 +247,23 @@ public final class ExperienceService {
             case FINISHED:
                 return new BossBarArbiter.Entry(
                         "classic", 90,
-                        match.winner() < 0 ? "EMPATE" : "VICTORIA \u00b7 Equipo " + (match.winner() + 1),
+                        match.winner() < 0 ? "EMPATE" : "VICTORIA \u00b7 " + teamName(match.winner()),
                         1.0);
             default:
                 return null;
+        }
+    }
+
+    public static String teamName(int team) {
+        switch (team) {
+            case 0: return "Rojo";
+            case 1: return "Azul";
+            case 2: return "Verde";
+            case 3: return "Amarillo";
+            case 4: return "Aqua";
+            case 5: return "Blanco";
+            case 6: return "Rosa";
+            default: return "Gris";
         }
     }
 
@@ -293,7 +306,7 @@ public final class ExperienceService {
         lines.add("\u00a7fEliminaciones: \u00a7a" + viewer.kills());
         if (shown <= 4) {
             lines.add("\u00a7fFinales: \u00a7a0");
-            lines.add("\u00a7fCamas rotas: \u00a7a0");
+            lines.add("\u00a7fCamas rotas: \u00a7a" + viewer.bedsBroken());
         }
     }
 

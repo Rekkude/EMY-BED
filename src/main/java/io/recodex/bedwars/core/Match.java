@@ -13,7 +13,7 @@ public final class Match {
     public static final class Member {
         public final UUID id;
         public final int team;
-        private int credits, kills;
+        private int credits, kills, bedsBroken;
         private boolean forfeited;
         public boolean forfeited(){return forfeited;}
         private boolean alive = true;
@@ -24,6 +24,7 @@ public final class Match {
         public boolean active(){return alive&&!downed();}
         public int credits() { return credits; }
         public int kills() { return kills; }
+        public int bedsBroken() { return bedsBroken; }
         public boolean alive() { return alive; }
         Member(UUID id, int team) { this.id=id; this.team=team; }
     }
@@ -132,7 +133,7 @@ public final class Match {
         if(fracture!=null)return false;
         Member p=members.get(attacker);
         if(state!=State.LIVE || p==null || !p.active() || target<0 || target>=teams.length || p.team==target || !teams[target].anchor)return false;
-        teams[target].anchor=false; addCredits(p,8); return true;
+        teams[target].anchor=false; p.bedsBroken++; addCredits(p,8); return true;
     }
     public boolean carryCore(UUID id,int at){return fracture!=null&&state==State.LIVE&&fracture.carry(members.get(id),at,seconds);}
     public boolean requestAnchor(UUID id,int at){return fracture!=null&&state==State.LIVE&&fracture.requestAnchor(members.get(id),at,seconds);}

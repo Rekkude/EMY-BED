@@ -41,15 +41,15 @@ final class ClassicEconomy {
         setMarker = marker;
         for (int team = 0; team < arena.generator.length; team++) {
             Location base = arena.generator[team];
-            // Team Iron/Gold forge: clean base block ONLY (NO hologram!).
-            sources.add(new Source(base, Material.IRON_INGOT, 2, 32, team, "H", null, Material.IRON_BLOCK));
-            sources.add(new Source(base, Material.GOLD_INGOT, 8, 8, team, "O", null, null));
+            // Team Iron/Gold forge: clean base block ONLY (NO hologram!), stack cap 48 Iron / 16 Gold.
+            sources.add(new Source(base, Material.IRON_INGOT, 2, 48, team, "H", null, Material.IRON_BLOCK));
+            sources.add(new Source(base, Material.GOLD_INGOT, 8, 16, team, "O", null, null));
             if (arena.diamonds[team] != null) {
-                sources.add(new Source(arena.diamonds[team], Material.DIAMOND, 20, 4, team, "D", ChatColor.AQUA + "" + ChatColor.BOLD + "DIAMANTE", Material.DIAMOND_BLOCK));
+                sources.add(new Source(arena.diamonds[team], Material.DIAMOND, 20, 4, team, "D", ChatColor.AQUA + "" + ChatColor.BOLD + "\u25c6 DIAMANTE " + ChatColor.DARK_GRAY + "\u2022 " + ChatColor.YELLOW + "Nv. I", Material.DIAMOND_BLOCK));
             }
         }
         if (arena.relay != null) {
-            sources.add(new Source(arena.relay, Material.EMERALD, 30, 4, -1, "E", ChatColor.GREEN + "" + ChatColor.BOLD + "ESMERALDA", Material.EMERALD_BLOCK));
+            sources.add(new Source(arena.relay, Material.EMERALD, 30, 4, -1, "E", ChatColor.GREEN + "" + ChatColor.BOLD + "\u25c6 ESMERALDA " + ChatColor.DARK_GRAY + "\u2022 " + ChatColor.YELLOW + "Nv. I", Material.EMERALD_BLOCK));
         }
         placeBaseBlocksAndHolograms();
     }
@@ -70,12 +70,11 @@ final class ClassicEconomy {
                     if (below.getType() != source.baseBlock) below.setType(source.baseBlock, false);
                 }
                 if (source.holoTitle == null) continue;
-                // Rotating floating block pedestal well below the 3-line hologram (zero vertical overlap).
+                // Rotating floating block pedestal well below the 2-line EMY progress hologram.
                 source.spinner = spawnSpinner(source.position.clone().add(0, 0.35, 0), source.baseBlock);
-                // Compact 3-line hologram raised cleanly above the rotating block (0.26 spacing).
-                source.holoTop = spawnHolo(source.position.clone().add(0, 2.40, 0), source.holoTitle);
-                source.holoTier = spawnHolo(source.position.clone().add(0, 2.14, 0), ChatColor.YELLOW + "Nivel I");
-                source.holoTimer = spawnHolo(source.position.clone().add(0, 1.88, 0), ChatColor.WHITE + "Pr\u00f3ximo en " + ChatColor.RED + source.interval + "s");
+                source.holoTop = spawnHolo(source.position.clone().add(0, 2.25, 0), source.holoTitle);
+                source.holoTier = null;
+                source.holoTimer = spawnHolo(source.position.clone().add(0, 1.98, 0), progressBar(source.material, source.interval, source.interval));
             }
         } finally {
             RecodexPlugin.spawningPluginEntity = false;
@@ -116,6 +115,18 @@ final class ClassicEconomy {
         }
     }
 
+    private static String progressBar(Material mat, int remaining, int interval) {
+        int filled = Math.max(0, Math.min(8, (int) Math.round(8.0 * (interval - remaining) / Math.max(1, interval))));
+        ChatColor fillColor = mat == Material.EMERALD ? ChatColor.GREEN : ChatColor.AQUA;
+        StringBuilder bar = new StringBuilder();
+        bar.append(fillColor);
+        for (int i = 0; i < filled; i++) bar.append('\u25b0');
+        bar.append(ChatColor.DARK_GRAY);
+        for (int i = filled; i < 8; i++) bar.append('\u25b1');
+        ChatColor timeColor = remaining <= 3 ? ChatColor.GREEN : ChatColor.WHITE;
+        return bar.toString() + " " + timeColor + (remaining == 0 ? "\u00a1Listo!" : (remaining + "s"));
+    }
+
     void tick(int seconds) {
         int cues = 0;
         double angle = (seconds * 0.45) % (Math.PI * 2);
@@ -126,8 +137,7 @@ final class ClassicEconomy {
             if (source.holoTimer != null && source.holoTimer.isValid()) {
                 int rem = source.interval - (seconds % source.interval);
                 if (seconds > 0 && rem == source.interval) rem = 0;
-                String next = rem == 0 ? (ChatColor.GREEN + "\u00a1Generado!") : (ChatColor.WHITE + "Pr\u00f3ximo en " + ChatColor.RED + rem + "s");
-                source.holoTimer.setCustomName(next);
+                source.holoTimer.setCustomName(progressBar(source.material, rem, source.interval));
             }
             if (seconds % source.interval != 0 || !source.position.getWorld().isChunkLoaded(source.position.getBlockX() >> 4, source.position.getBlockZ() >> 4)) continue;
             boolean produced = false;
