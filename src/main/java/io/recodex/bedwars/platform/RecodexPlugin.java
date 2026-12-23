@@ -57,6 +57,9 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private final io.recodex.bedwars.platform.shop.ClassicMechanics.TrapWebTracker trapWebTracker=new io.recodex.bedwars.platform.shop.ClassicMechanics.TrapWebTracker();
     private final io.recodex.bedwars.platform.shop.ClassicMechanics.DeathDropGuard deathDropGuard=new io.recodex.bedwars.platform.shop.ClassicMechanics.DeathDropGuard();
     private final io.recodex.bedwars.platform.shop.ClassicMechanics.EpicMessages epicMessages=new io.recodex.bedwars.platform.shop.ClassicMechanics.EpicMessages();
+    private final io.recodex.bedwars.platform.shop.ClassicMechanics.TeamPingService teamPingService=new io.recodex.bedwars.platform.shop.ClassicMechanics.TeamPingService();
+    private final io.recodex.bedwars.platform.shop.ClassicMechanics.ClutchPulseTracker clutchPulse=new io.recodex.bedwars.platform.shop.ClassicMechanics.ClutchPulseTracker();
+    private final io.recodex.bedwars.platform.shop.ClassicMechanics.UnderdogBalancePolicy underdogBalance=new io.recodex.bedwars.platform.shop.ClassicMechanics.UnderdogBalancePolicy();
     private final io.recodex.bedwars.platform.shop.AlmaEmy.CooldownTracker golemCooldowns=new io.recodex.bedwars.platform.shop.AlmaEmy.CooldownTracker(io.recodex.bedwars.platform.shop.AlmaEmy.GOLEM_COOLDOWN_MS);
     private final io.recodex.bedwars.platform.shop.AlmaEmy.CooldownTracker silverfishCooldowns=new io.recodex.bedwars.platform.shop.AlmaEmy.CooldownTracker(io.recodex.bedwars.platform.shop.AlmaEmy.SILVERFISH_COOLDOWN_MS);
     private final io.recodex.bedwars.platform.shop.AlmaEmy.CooldownTracker slimePadCooldowns=new io.recodex.bedwars.platform.shop.AlmaEmy.CooldownTracker(io.recodex.bedwars.platform.shop.AlmaEmy.SLIMEPAD_COOLDOWN_MS);
@@ -500,7 +503,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(studioSessions!=null)for(Player p:Bukkit.getOnlinePlayers())studioSessions.release(p.getUniqueId());
         for(UUID id:new ArrayList<>(players.keySet())){Player p=Bukkit.getPlayer(id);if(p!=null)leave(p);}
         for(Arena a:arenas.values())try{incursions.finish(a);clearProjectiles(a);clearArenaTnts(a);clearArenaUtilities(a);clearIslandNpcs(a);CarrierFeedback.clear(a);a.clearEconomy();Journal.recover(a);if(a.published&&a.restoreBeds())a.world.save();if(a.mode==Match.Mode.FRACTURE&&a.geometry!=null)a.geometry.restore(a);if(a.mode==Match.Mode.FRACTURE)a.world.save();}catch(Exception e){getLogger().severe("Journal retenido "+a.id+": "+e.getMessage());}
-        recalls.clear();bounties.clearAll();siegePulse.clearAll();trapWebTracker.clearAll();deathDropGuard.clearAll();golemCooldowns.clearAll();silverfishCooldowns.clearAll();slimePadCooldowns.clearAll();clearArenaTrapWebs(null);for(ArmorStand bh:bedHolos.values())if(bh!=null&&bh.isValid())bh.remove();bedHolos.clear();bridgeAnchors.clear();teamBridgeAnchors.clear();slimePadOwners.clear();for(ArmorStand h:slimePadHolos.values())if(h!=null&&h.isValid())h.remove();slimePadHolos.clear();
+        recalls.clear();bounties.clearAll();siegePulse.clearAll();trapWebTracker.clearAll();deathDropGuard.clearAll();teamPingService.clearAll();clutchPulse.clearAll();underdogBalance.clearAll();golemCooldowns.clearAll();silverfishCooldowns.clearAll();slimePadCooldowns.clearAll();clearArenaTrapWebs(null);for(ArmorStand bh:bedHolos.values())if(bh!=null&&bh.isValid())bh.remove();bedHolos.clear();bridgeAnchors.clear();teamBridgeAnchors.clear();slimePadOwners.clear();for(ArmorStand h:slimePadHolos.values())if(h!=null&&h.isValid())h.remove();slimePadHolos.clear();
         if(tntTask!=null){tntTask.cancel();tntTask=null;}
         if(trapWebTask!=null){trapWebTask.cancel();trapWebTask=null;}
         if(recallTask!=null){recallTask.cancel();recallTask=null;}
@@ -516,9 +519,30 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private final Map<UUID,Long> lastJoinNoticeMs=new HashMap<>();
     private final Map<UUID,Long> lastRecoverNoticeMs=new HashMap<>();
     @Override public boolean onCommand(CommandSender s,Command c,String label,String[] args){
+        if(c.getName().equalsIgnoreCase("p")||c.getName().equalsIgnoreCase("ping")){
+            if(!(s instanceof Player)){msg(s,"Solo jugadores");return true;}
+            Player pl=(Player)s;Arena ap=arena(pl);
+            if(ap==null||!live(pl,ap)){msg(pl,"Solo puedes enviar pings en partida");return true;}
+            io.recodex.bedwars.platform.shop.ClassicMechanics.TeamPingService.PingType pType=null;
+            if(args.length>0){
+                String k=args[0].toLowerCase(Locale.ROOT);
+                if(k.startsWith("v"))pType=io.recodex.bedwars.platform.shop.ClassicMechanics.TeamPingService.PingType.INCOMING;
+                else if(k.startsWith("d"))pType=io.recodex.bedwars.platform.shop.ClassicMechanics.TeamPingService.PingType.DEFEND;
+                else if(k.startsWith("a"))pType=io.recodex.bedwars.platform.shop.ClassicMechanics.TeamPingService.PingType.ATTACK;
+                else if(k.startsWith("h"))pType=io.recodex.bedwars.platform.shop.ClassicMechanics.TeamPingService.PingType.HELP;
+            }
+            sendTeamPing(pl,ap,pType);
+            return true;
+        }
         if(c.getName().equalsIgnoreCase("leave")){
             if(!(s instanceof Player)){msg(s,"Solo jugadores");return true;}
             leave((Player)s);
+            return true;
+        }
+        if(args.length>=1&&args[0].equalsIgnoreCase("pings")){
+            if(!(s instanceof Player)){msg(s,"Solo jugadores");return true;}
+            boolean muted=teamPingService.toggleMute(((Player)s).getUniqueId());
+            msg(s,muted?"\u00a77Pings de equipo \u00a7csilenciados\u00a77.":"\u00a77Pings de equipo \u00a7aactivados\u00a77.");
             return true;
         }
         if(args.length==0){
@@ -931,29 +955,44 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     }
     private boolean teleport(Player p,Location loc){internal.add(p.getUniqueId());try{return p.teleport(loc);}finally{internal.remove(p.getUniqueId());}}
     private void sendTeamPing(Player p,Arena a){
-        if(!teamPings.allow(p.getUniqueId(),System.currentTimeMillis())){
-            MatchFeedback.action(p,ChatColor.GRAY+"Ping en enfriamiento...");return;
-        }
+        sendTeamPing(p,a,null);
+    }
+    private void sendTeamPing(Player p,Arena a,io.recodex.bedwars.platform.shop.ClassicMechanics.TeamPingService.PingType explicit){
         int myTeam=a.match.member(p.getUniqueId()).team;
         Block target=null;
         try{target=p.getTargetBlock((Set<Material>)null,48);}catch(Throwable ignored){}
         Location pingLoc=target!=null&&target.getType()!=Material.AIR?target.getLocation().add(0.5,1.0,0.5):p.getLocation().add(0,1.0,0);
-        int dist=(int)p.getLocation().distance(pingLoc);
+        io.recodex.bedwars.platform.shop.ClassicMechanics.TeamPingService.PingType type=explicit;
+        if(type==null){
+            if(a.anchor[myTeam]!=null&&pingLoc.distanceSquared(a.anchor[myTeam])<=100.0)type=io.recodex.bedwars.platform.shop.ClassicMechanics.TeamPingService.PingType.DEFEND;
+            else type=io.recodex.bedwars.platform.shop.ClassicMechanics.TeamPingService.PingType.HELP;
+        }
+        io.recodex.bedwars.platform.shop.ClassicMechanics.TeamPingService.ActivePing active=teamPingService.triggerManual(p.getUniqueId(),myTeam,type,pingLoc.getX(),pingLoc.getY(),pingLoc.getZ(),System.currentTimeMillis());
+        if(active==null){
+            MatchFeedback.action(p,ChatColor.GRAY+"Ping en enfriamiento...");return;
+        }
         Sound pingSnd=resolveSound("BLOCK_NOTE_BLOCK_PLING","NOTE_PLING");
         for(Match.Member m:a.match.members()){
             if(m.team!=myTeam||!m.active())continue;
             Player tp=Bukkit.getPlayer(m.id);
             if(tp==null||!tp.isOnline())continue;
-            if(pingSnd!=null)tp.playSound(tp.getLocation(),pingSnd,0.8f,1.5f);
-            MatchFeedback.action(tp,ChatColor.AQUA+"\u25c8 Ping de "+p.getName()+ChatColor.DARK_GRAY+" ("+dist+"m)");
+            int dist=(int)tp.getLocation().distance(pingLoc);
+            String line=type.icon+" "+ChatColor.WHITE+p.getName()+ChatColor.GRAY+": "+type.label+ChatColor.DARK_GRAY+" ("+dist+"m)";
+            MatchFeedback.action(tp,line);
+            if(!teamPingService.isMuted(tp.getUniqueId())){
+                if(pingSnd!=null)tp.playSound(tp.getLocation(),pingSnd,0.8f,1.5f);
+                tp.sendMessage(line);
+            }
         }
-        try{pingLoc.getWorld().playEffect(pingLoc,Effect.ENDER_SIGNAL,0);}catch(Throwable ignored){}
+        for(int h=0;h<4;h++){
+            try{pingLoc.getWorld().playEffect(pingLoc.clone().add(0,h*0.8,0),Effect.ENDER_SIGNAL,0);}catch(Throwable ignored){}
+        }
     }
     private void clearClassicPlayerState(UUID id){
         respawningUntil.remove(id);permanentArmor.remove(id);pickaxeTier.remove(id);axeTier.remove(id);
         loadouts.remove(id);magicMilkUntil.remove(id);lastDamager.remove(id);lastDamagerTick.remove(id);
         fireballCooldownMs.remove(id);lastClassicOffer.remove(id);classicQuickFavs.remove(id);
-        bounties.remove(id);recalls.remove(id);recallCooldownMs.remove(id);decoyCooldownMs.remove(id);fallImmuneUntil.remove(id);teamPings.remove(id);npcReactionMs.remove(id);invisHidden.remove(id);
+        bounties.remove(id);recalls.remove(id);recallCooldownMs.remove(id);decoyCooldownMs.remove(id);fallImmuneUntil.remove(id);teamPings.remove(id);teamPingService.removePlayer(id);clutchPulse.clearPlayer(id);npcReactionMs.remove(id);invisHidden.remove(id);
         Player pl=Bukkit.getPlayer(id);if(pl!=null){restoreAttackSpeed(pl);try{pl.setPlayerListName(pl.getName());}catch(Throwable ignored){}}
     }
     private static boolean giveOrDrop(Player p,ItemStack stack){
@@ -985,10 +1024,11 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             Class<? extends Event> cls=Class.forName("org.bukkit.event.player.PlayerSwapHandItemsEvent").asSubclass(Event.class);
             getServer().getPluginManager().registerEvent(cls,this,EventPriority.HIGHEST,(listener,event)->{
                 Player p=((PlayerEvent)event).getPlayer();
+                if(!p.isSneaking())return;
                 Arena a=arena(p);
                 if(a==null||a.mode!=Match.Mode.CLASSIC||!live(p,a))return;
                 if(event instanceof Cancellable)((Cancellable)event).setCancelled(true);
-                sendTeamPing(p,a);
+                sendTeamPing(p,a,null);
             },this);
         }catch(ClassNotFoundException legacy){
             // 1.8.8 has no off-hand swap event; /ping remains available.
@@ -1211,7 +1251,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 pre.clearAll();
             }
         }
-        if(a.physical()){a.economy=new ClassicEconomy(a);getLogger().info("[EMY-BED] Generadores/hologramas activos en "+a.id+": "+a.economy.hologramCount());}
+        if(a.physical()){a.economy=new ClassicEconomy(a);a.economy.setFairSplitEnabled(getConfig().getBoolean("classic.generators.fair-split-enabled",true));getLogger().info("[EMY-BED] Generadores/hologramas activos en "+a.id+": "+a.economy.hologramCount());}
         spawnIslandNpcs(a);
         spawnBedHolos(a);
         syncGeometry(a);
@@ -2434,7 +2474,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         golemCooldowns.clearAll();silverfishCooldowns.clearAll();slimePadCooldowns.clearAll();
         for(Map.Entry<Arena.Cell,ArmorStand> en:new ArrayList<>(slimePadHolos.entrySet())){if(en.getValue()!=null&&en.getValue().isValid())en.getValue().remove();}
         slimePadHolos.clear();slimePadOwners.clear();bridgeAnchors.clear();firstBloodDone.remove(a.id);firstBedDone.remove(a.id);
-        awardsTracker.clearAll();teamPings.clearAll();spectatorSocial.clearAll();spectatorTargets.clear();prelobbies.remove(a.id);activeMatchMode.remove(a.id);activeMatchCombat.remove(a.id);
+        awardsTracker.clearAll();teamPings.clearAll();teamPingService.clearAll();clutchPulse.clearAll();underdogBalance.clearArena(a.id);spectatorSocial.clearAll();spectatorTargets.clear();prelobbies.remove(a.id);activeMatchMode.remove(a.id);activeMatchCombat.remove(a.id);
         if(a.resetting)return;a.resetting=true;incursions.finish(a);experience.removeArena(a.id);clearProjectiles(a);clearArenaTnts(a);clearArenaUtilities(a);clearIslandNpcs(a);a.clearEconomy();CarrierFeedback.clear(a);
         for(Match.Member m:new ArrayList<>(a.match.members())){clearClassicPlayerState(m.id);Player p=Bukkit.getPlayer(m.id);if(p!=null)leave(p);else{players.remove(m.id,a);a.reconnectUntil.remove(m.id);a.match.leave(m.id);}}
         resets.put(a,a.placed.iterator());
@@ -3774,7 +3814,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         Arena a=arena(e.getPlayer());
         if(a==null)return;
         String root=e.getMessage().split(" ",2)[0].toLowerCase(Locale.ROOT);
-        if(!Arrays.asList("/rx","/rxbw","/recodexbw","/bed","/leave","/salir").contains(root)){
+        if(!Arrays.asList("/rx","/rxbw","/recodexbw","/bed","/leave","/salir","/p","/ping").contains(root)){
             e.setCancelled(true);
             if(a.match.state()==Match.State.WAITING||a.match.state()==Match.State.COUNTDOWN){
                 msg(e.getPlayer(),"Usa /leave para salir o /bed para men\u00fa");

@@ -13,6 +13,10 @@ commands:
     description: Salir de la partida actual y volver al lobby
     usage: /leave
     aliases: [salir]
+  p:
+    description: Enviar un ping rapido al equipo (v, d, a, h)
+    usage: /p [v|d|a|h]
+    aliases: [ping]
 permissions:
   recodex.bedwars.play:
     default: true

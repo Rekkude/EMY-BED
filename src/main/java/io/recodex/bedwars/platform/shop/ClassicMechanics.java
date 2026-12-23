@@ -719,5 +719,220 @@ public final class ClassicMechanics {
         }
     }
 
+    /**
+     * Team quick-ping + intelligent auto-ping service (strict team privacy, 4s marker, max 2/team).
+     */
+    public static final class TeamPingService {
+        public static final long MANUAL_COOLDOWN_MS = 4000L;
+        public static final long AUTO_COOLDOWN_MS = 7000L;
+        public static final long RESOURCE_AUTO_COOLDOWN_MS = 25000L;
+        public static final long DURATION_MS = 4000L;
+        public static final int MAX_ACTIVE_PER_TEAM = 2;
+
+        public enum PingType {
+            INCOMING("\u00a7c\u26a0", "\u00a1Vienen!"),
+            DEFEND("\u00a7e\u2691", "Defiendan"),
+            ATTACK("\u00a7a\u25b8", "\u00a1Ataquen aqu\u00ed!"),
+            HELP("\u00a7b\u2726", "\u00a1Necesito ayuda!");
+            public final String icon;
+            public final String label;
+            PingType(String icon, String label) { this.icon = icon; this.label = label; }
+        }
+
+        public enum AutoPingType {
+            INTRUDER("\u00a7c\u26a0", "\u00a1Enemigo cerca de la base!"),
+            SOS("\u00a7b\u2726", "\u00a1Aliado bajo 40% HP en combate!"),
+            BED_EXPOSED("\u00a7a\u25b8", "\u00a1Cama rival expuesta!"),
+            RESOURCE_READY("\u00a7e\u2726", "Recursos listos en generador");
+            public final String icon;
+            public final String label;
+            AutoPingType(String icon, String label) { this.icon = icon; this.label = label; }
+        }
+
+        public static final class ActivePing {
+            public final UUID ownerId;
+            public final int team;
+            public final String label;
+            public final String icon;
+            public final double x, y, z;
+            public final long expiresAtMs;
+            public ActivePing(UUID ownerId, int team, String icon, String label, double x, double y, double z, long expiresAtMs) {
+                this.ownerId = ownerId; this.team = team; this.icon = icon; this.label = label;
+                this.x = x; this.y = y; this.z = z; this.expiresAtMs = expiresAtMs;
+            }
+        }
+
+        private final Map<UUID, Long> manualCooldowns = new HashMap<>();
+        private final Map<String, Long> autoCooldowns = new HashMap<>();
+        private final Map<Integer, List<ActivePing>> activeByTeam = new HashMap<>();
+        private final Set<UUID> mutedPlayers = new HashSet<>();
+
+        public boolean toggleMute(UUID playerId) {
+            if (mutedPlayers.remove(playerId)) return false;
+            mutedPlayers.add(playerId);
+            return true;
+        }
+
+        public boolean isMuted(UUID playerId) {
+            return mutedPlayers.contains(playerId);
+        }
+
+        public ActivePing triggerManual(UUID playerId, int team, PingType type, double x, double y, double z, long nowMs) {
+            Long last = manualCooldowns.get(playerId);
+            if (last != null && nowMs - last < MANUAL_COOLDOWN_MS) return null;
+            manualCooldowns.put(playerId, nowMs);
+            List<ActivePing> list = activeByTeam.computeIfAbsent(team, k -> new ArrayList<>());
+            list.removeIf(p -> p.expiresAtMs <= nowMs || p.ownerId.equals(playerId));
+            while (list.size() >= MAX_ACTIVE_PER_TEAM) list.remove(0);
+            ActivePing ping = new ActivePing(playerId, team, type.icon, type.label, x, y, z, nowMs + DURATION_MS);
+            list.add(ping);
+            return ping;
+        }
+
+        public ActivePing triggerAuto(String arenaId, int team, AutoPingType type, boolean targetInvisible, double x, double y, double z, long nowMs) {
+            if (type == AutoPingType.INTRUDER && targetInvisible) return null;
+            String key = arenaId + ":" + team + ":" + type.name();
+            long cd = (type == AutoPingType.RESOURCE_READY) ? RESOURCE_AUTO_COOLDOWN_MS : AUTO_COOLDOWN_MS;
+            Long last = autoCooldowns.get(key);
+            if (last != null && nowMs - last < cd) return null;
+            autoCooldowns.put(key, nowMs);
+            List<ActivePing> list = activeByTeam.computeIfAbsent(team, k -> new ArrayList<>());
+            list.removeIf(p -> p.expiresAtMs <= nowMs);
+            while (list.size() >= MAX_ACTIVE_PER_TEAM) list.remove(0);
+            ActivePing ping = new ActivePing(new UUID(0L, team), team, type.icon, type.label, x, y, z, nowMs + DURATION_MS);
+            list.add(ping);
+            return ping;
+        }
+
+        public List<ActivePing> activeForTeam(int team, long nowMs) {
+            List<ActivePing> list = activeByTeam.get(team);
+            if (list == null) return Collections.emptyList();
+            list.removeIf(p -> p.expiresAtMs <= nowMs);
+            return new ArrayList<>(list);
+        }
+
+        public void removePlayer(UUID playerId) {
+            manualCooldowns.remove(playerId);
+        }
+
+        public void clearAll() {
+            manualCooldowns.clear();
+            autoCooldowns.clear();
+            activeByTeam.clear();
+        }
+    }
+
+    /**
+     * Atomic fair-split helper for island generators when >= 2 living teammates stand together.
+     */
+    public static final class FairSplitPolicy {
+        public static boolean shouldSplit(boolean enabled, int livingTeammatesInRadius) {
+            return enabled && livingTeammatesInRadius >= 2;
+        }
+
+        public static int nextRecipientIndex(int currentCursor, int count) {
+            if (count <= 0) return 0;
+            return Math.floorMod(currentCursor + 1, count);
+        }
+    }
+
+    /**
+     * Clutch / low-HP pulse tracker near own or rival bed.
+     */
+    public static final class ClutchPulseTracker {
+        public static final double HP_THRESHOLD = 4.0;
+        public static final double BED_RADIUS_SQ = 64.0;
+        public static final long COOLDOWN_MS = 8000L;
+        public static final long SURVIVE_WINDOW_MS = 5000L;
+
+        private final Map<UUID, Long> lastPulseMs = new HashMap<>();
+        private final Map<UUID, Long> clutchStartMs = new HashMap<>();
+
+        public boolean checkTrigger(UUID playerId, double hp, double distSqToBed, long nowMs) {
+            if (hp <= 0.0 || hp > HP_THRESHOLD || distSqToBed > BED_RADIUS_SQ) return false;
+            Long last = lastPulseMs.get(playerId);
+            if (last != null && nowMs - last < COOLDOWN_MS) return false;
+            lastPulseMs.put(playerId, nowMs);
+            clutchStartMs.put(playerId, nowMs);
+            return true;
+        }
+
+        public boolean consumeSuccessfulClutch(UUID playerId, long nowMs) {
+            Long start = clutchStartMs.remove(playerId);
+            return start != null && (nowMs - start) <= SURVIVE_WINDOW_MS;
+        }
+
+        public void clearPlayer(UUID playerId) {
+            lastPulseMs.remove(playerId);
+            clutchStartMs.remove(playerId);
+        }
+
+        public void clearAll() {
+            lastPulseMs.clear();
+            clutchStartMs.clear();
+        }
+    }
+
+    /**
+     * Atomic 1-click basic restock policy (no partial deductions or deliveries).
+     */
+    public static final class RestockKitPolicy {
+        public static boolean canRestock(int availableCurrency, int cost, boolean hasInventorySpace) {
+            return cost >= 0 && availableCurrency >= cost && hasInventorySpace;
+        }
+    }
+
+    /**
+     * Anti-abuse underdog forge boost policy:
+     * - Never triggers before Rejoin 60s expires
+     * - Never triggers on normal deaths/RESPAWNING or in Solo/1v1 or Endgame
+     * - Blocks leave/rejoin abuse loops (>= 2 cycles)
+     * - Revokes immediately on reconnect; non-stackable (<= 25%)
+     */
+    public static final class UnderdogBalancePolicy {
+        public static final int DEFAULT_BOOST_PERCENT = 20;
+        public static final int MAX_BOOST_PERCENT = 25;
+        public static final int MAX_ABUSE_CYCLES = 2;
+
+        private final Map<UUID, Integer> leaveRejoinCycles = new HashMap<>();
+        private final Map<String, Set<Integer>> activeBoostTeams = new HashMap<>();
+
+        public int recordLeaveRejoinCycle(UUID playerId) {
+            int next = leaveRejoinCycles.getOrDefault(playerId, 0) + 1;
+            leaveRejoinCycles.put(playerId, next);
+            return next;
+        }
+
+        public boolean isAbuseBlocked(UUID playerId) {
+            return leaveRejoinCycles.getOrDefault(playerId, 0) >= MAX_ABUSE_CYCLES;
+        }
+
+        public int evaluateTeamBoost(String arenaId, int teamId, int activeTeamPlayers, int maxRivalActivePlayers,
+                                     boolean isSoloMode, boolean isEndgame, boolean rejoinPending, int configuredPercent) {
+            if (isSoloMode || isEndgame || rejoinPending || activeTeamPlayers <= 0 || activeTeamPlayers >= maxRivalActivePlayers) {
+                Set<Integer> set = activeBoostTeams.get(arenaId);
+                if (set != null) set.remove(teamId);
+                return 0;
+            }
+            int capped = Math.min(MAX_BOOST_PERCENT, Math.max(0, configuredPercent));
+            if (capped > 0) activeBoostTeams.computeIfAbsent(arenaId, k -> new HashSet<>()).add(teamId);
+            return capped;
+        }
+
+        public boolean isTeamBoosted(String arenaId, int teamId) {
+            Set<Integer> set = activeBoostTeams.get(arenaId);
+            return set != null && set.contains(teamId);
+        }
+
+        public void clearArena(String arenaId) {
+            activeBoostTeams.remove(arenaId);
+        }
+
+        public void clearAll() {
+            leaveRejoinCycles.clear();
+            activeBoostTeams.clear();
+        }
+    }
+
     private ClassicMechanics() {}
 }

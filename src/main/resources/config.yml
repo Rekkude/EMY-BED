@@ -110,3 +110,16 @@ classic:
     bossbar-always-visible: false
   drops:
     death-lock-seconds: 5
+  generators:
+    fair-split-enabled: true
+  balance:
+    underdog-boost-percent: 20
+    disable-in-endgame: true
+pings:
+  cooldown-seconds: 4
+  duration-seconds: 4.0
+  max-active-per-team: 2
+autopings:
+  intruder-radius: 18.0
+  cooldown-seconds: 7
+  resource-cooldown-seconds: 25

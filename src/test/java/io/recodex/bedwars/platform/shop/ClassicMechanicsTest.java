@@ -255,6 +255,42 @@ public final class ClassicMechanicsTest {
         check(!ClassicMechanics.NpcAccessPolicy.canInteract(false, true), "prelobby cannot open island NPC");
         check(ClassicMechanics.NpcAccessPolicy.resolveTargetTeam(0, 1) == 0, "Red clicking Blue NPC applies to Red (0)");
 
+        // TeamPingService: 4s manual cd, max 2/team, self-replacement, AutoPing ignores 4/4 invis, /bed pings mute
+        ClassicMechanics.TeamPingService pings = new ClassicMechanics.TeamPingService();
+        UUID tp1 = UUID.randomUUID(), tp2 = UUID.randomUUID(), tp3 = UUID.randomUUID();
+        check(pings.triggerManual(tp1, 0, ClassicMechanics.TeamPingService.PingType.INCOMING, 10, 64, 10, 1000L) != null, "first manual ping allowed");
+        check(pings.triggerManual(tp1, 0, ClassicMechanics.TeamPingService.PingType.DEFEND, 12, 64, 12, 2000L) == null, "4s cooldown blocks rapid manual ping");
+        check(pings.triggerManual(tp1, 0, ClassicMechanics.TeamPingService.PingType.DEFEND, 12, 64, 12, 5500L) != null, "manual ping after 4s replaces own ping");
+        check(pings.triggerManual(tp2, 0, ClassicMechanics.TeamPingService.PingType.ATTACK, 20, 64, 20, 5600L) != null, "teammate ping allowed");
+        check(pings.triggerManual(tp3, 0, ClassicMechanics.TeamPingService.PingType.HELP, 30, 64, 30, 5700L) != null, "third ping caps team active at 2");
+        check(pings.activeForTeam(0, 5800L).size() == 2 && pings.activeForTeam(1, 5800L).isEmpty(), "max 2 active pings for team 0, rival team 1 sees none");
+        check(pings.triggerAuto("demo", 0, ClassicMechanics.TeamPingService.AutoPingType.INTRUDER, true, 5, 64, 5, 6000L) == null, "AutoPing ignores 4/4 invisible rival");
+        check(pings.triggerAuto("demo", 0, ClassicMechanics.TeamPingService.AutoPingType.INTRUDER, false, 5, 64, 5, 6000L) != null, "AutoPing fires for visible rival");
+        check(pings.toggleMute(tp1) && pings.isMuted(tp1) && !pings.toggleMute(tp1) && !pings.isMuted(tp1), "/bed pings toggles mute cleanly");
+        pings.clearAll();
+        check(pings.activeForTeam(0, 6100L).isEmpty(), "TeamPingService cleared on abort/onDisable");
+
+        // FairSplitPolicy & RestockKitPolicy & ClutchPulseTracker
+        check(ClassicMechanics.FairSplitPolicy.shouldSplit(true, 2) && !ClassicMechanics.FairSplitPolicy.shouldSplit(true, 1), "FairSplit requires >= 2 living teammates");
+        check(ClassicMechanics.FairSplitPolicy.nextRecipientIndex(0, 2) == 1 && ClassicMechanics.FairSplitPolicy.nextRecipientIndex(1, 2) == 0, "FairSplit alternates atomically");
+        check(ClassicMechanics.RestockKitPolicy.canRestock(16, 4, true) && !ClassicMechanics.RestockKitPolicy.canRestock(16, 4, false) && !ClassicMechanics.RestockKitPolicy.canRestock(2, 4, true), "RestockKitPolicy is atomic (balance + space)");
+        ClassicMechanics.ClutchPulseTracker clutch = new ClassicMechanics.ClutchPulseTracker();
+        check(clutch.checkTrigger(tp1, 4.0, 25.0, 10_000L) && !clutch.checkTrigger(tp1, 4.0, 25.0, 12_000L), "Clutch pulse triggers <= 4.0 HP near bed with 8s cd");
+        check(clutch.consumeSuccessfulClutch(tp1, 14_000L), "Clutch survival within 5s recorded");
+
+        // UnderdogBalancePolicy: anti-abuse safeguards
+        ClassicMechanics.UnderdogBalancePolicy bal = new ClassicMechanics.UnderdogBalancePolicy();
+        check(bal.evaluateTeamBoost("demo", 0, 1, 2, false, false, true, 20) == 0, "No boost while Rejoin 60s window is pending");
+        check(bal.evaluateTeamBoost("demo", 0, 1, 2, true, false, false, 20) == 0, "No boost in Solo/1v1");
+        check(bal.evaluateTeamBoost("demo", 0, 1, 2, false, true, false, 20) == 0, "No boost in Endgame");
+        check(bal.evaluateTeamBoost("demo", 0, 1, 2, false, false, false, 35) == 25, "Boost capped at 25% max and non-stackable");
+        check(bal.evaluateTeamBoost("demo", 0, 2, 2, false, false, false, 20) == 0 && !bal.isTeamBoosted("demo", 0), "Boost revoked immediately when teams equalize");
+        bal.recordLeaveRejoinCycle(tp1);
+        bal.recordLeaveRejoinCycle(tp1);
+        check(bal.isAbuseBlocked(tp1), "Leave/rejoin loop >= 2 blocked");
+        bal.clearAll();
+        check(!bal.isAbuseBlocked(tp1), "UnderdogBalancePolicy cleared on abort/onDisable");
+
         System.out.println("PASS ClassicMechanicsTest " + assertions + " assertions");
     }
 }

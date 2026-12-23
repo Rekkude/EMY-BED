@@ -27,6 +27,7 @@ import org.bukkit.util.EulerAngle;
  * Diamond & Emerald pedestals have a resource base block, compact 3-line hologram, and rotating floating block.
  */
 final class ClassicEconomy {
+    private final Arena arena;
     private final Method setPersistent;
     private final Method setMarker;
     private final List<Source> sources = new ArrayList<>();
@@ -35,6 +36,7 @@ final class ClassicEconomy {
     private final Map<Location, Material> restoredBlocks = new HashMap<>();
 
     ClassicEconomy(Arena arena) {
+        this.arena = arena;
         Method persistent = null;
         try {
             persistent = Entity.class.getMethod("setPersistent", boolean.class);
@@ -192,7 +194,31 @@ final class ClassicEconomy {
         }
     }
 
+    private boolean fairSplitEnabled = true;
+    private int splitCursor = 0;
+
+    void setFairSplitEnabled(boolean enabled) {
+        this.fairSplitEnabled = enabled;
+    }
+
     private void spawnDrop(Source source) {
+        if (fairSplitEnabled && source.team >= 0 && (source.material == Material.IRON_INGOT || source.material == Material.GOLD_INGOT)
+                && source.position != null && source.position.getWorld() != null) {
+            List<org.bukkit.entity.Player> near = new ArrayList<>();
+            for (org.bukkit.entity.Player pl : source.position.getWorld().getPlayers()) {
+                if (!pl.isOnline() || pl.isDead() || pl.getGameMode() == org.bukkit.GameMode.SPECTATOR) continue;
+                io.recodex.bedwars.core.Match.Member mm = arena.match.member(pl.getUniqueId());
+                if (mm != null && mm.team == source.team && mm.active() && pl.getLocation().distanceSquared(source.position) <= 6.25) {
+                    near.add(pl);
+                }
+            }
+            if (io.recodex.bedwars.platform.shop.ClassicMechanics.FairSplitPolicy.shouldSplit(true, near.size())) {
+                splitCursor = io.recodex.bedwars.platform.shop.ClassicMechanics.FairSplitPolicy.nextRecipientIndex(splitCursor, near.size());
+                org.bukkit.entity.Player chosen = near.get(splitCursor);
+                Map<Integer, ItemStack> overflow = chosen.getInventory().addItem(new ItemStack(source.material, 1));
+                if (overflow.isEmpty()) return;
+            }
+        }
         if (source.drop != null && source.drop.isValid()) {
             ItemStack stack = source.drop.getItemStack();
             if (stack.getAmount() < source.cap) {
