@@ -1070,6 +1070,50 @@ public final class ClassicMechanics {
             return !targetInvisible;
         }
 
+        public enum IntroPhase { MID_PAN, ISLAND_DESCENT, COMPLETE }
+
+        public static IntroPhase introPhaseAt(double elapsedSec, double durationSec) {
+            if (durationSec <= 0.0 || elapsedSec >= durationSec) return IntroPhase.COMPLETE;
+            double midEnd = durationSec * 0.4; // T-10 -> T-6
+            return elapsedSec < midEnd ? IntroPhase.MID_PAN : IntroPhase.ISLAND_DESCENT;
+        }
+
+        public static double easeOutQuad(double t) {
+            double c = Math.max(0.0, Math.min(1.0, t));
+            return 1.0 - (1.0 - c) * (1.0 - c);
+        }
+
+        public static double[] sampleIntroPose(double elapsedSec, double durationSec,
+                                               CameraPoint mid, CameraPoint island,
+                                               double spawnX, double spawnY, double spawnZ) {
+            IntroPhase phase = introPhaseAt(elapsedSec, durationSec);
+            if (phase == IntroPhase.COMPLETE) {
+                return new double[]{spawnX, spawnY, spawnZ, island != null ? island.yaw : 0.0, 0.0};
+            }
+            if (phase == IntroPhase.MID_PAN && mid != null) {
+                double midEnd = Math.max(0.1, durationSec * 0.4);
+                double t = Math.max(0.0, Math.min(1.0, elapsedSec / midEnd));
+                double angle = t * Math.PI * 0.5;
+                double radius = 3.0;
+                double x = mid.x + Math.cos(angle) * radius;
+                double z = mid.z + Math.sin(angle) * radius;
+                double y = mid.y;
+                float[] ang = lookAt(x, y, z, mid.x, mid.y - 16.0, mid.z);
+                return new double[]{x, y, z, ang[0], ang[1]};
+            }
+            double startSec = durationSec * 0.4;
+            double span = Math.max(0.1, durationSec - startSec);
+            double t = easeOutQuad((elapsedSec - startSec) / span);
+            double sx = island != null ? island.x : spawnX;
+            double sy = island != null ? island.y : spawnY + 8.0;
+            double sz = island != null ? island.z : spawnZ;
+            double x = sx + (spawnX - sx) * t;
+            double y = sy + ((spawnY + 1.5) - sy) * t;
+            double z = sz + (spawnZ - sz) * t;
+            float[] ang = lookAt(x, y, z, spawnX, spawnY, spawnZ);
+            return new double[]{x, y, z, ang[0], ang[1]};
+        }
+
         public void exitCamera(UUID viewerId) {
             waystoneCursor.remove(viewerId);
             teamCamTarget.remove(viewerId);

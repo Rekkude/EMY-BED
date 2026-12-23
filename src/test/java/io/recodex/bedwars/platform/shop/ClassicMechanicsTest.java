@@ -327,6 +327,18 @@ public final class ClassicMechanicsTest {
         cam.clearArena("demo");
         check(cam.waystones("demo").isEmpty(), "ArenaCameraService cleared on abort/onDisable");
 
+        // 10s Intro Timeline: MID_PAN (0-4s) -> ISLAND_DESCENT (4-10s) -> COMPLETE (10s)
+        check(ClassicMechanics.ArenaCameraService.introPhaseAt(0.0, 10.0) == ClassicMechanics.ArenaCameraService.IntroPhase.MID_PAN, "T-10s is MID_PAN");
+        check(ClassicMechanics.ArenaCameraService.introPhaseAt(3.9, 10.0) == ClassicMechanics.ArenaCameraService.IntroPhase.MID_PAN, "T-6.1s is MID_PAN");
+        check(ClassicMechanics.ArenaCameraService.introPhaseAt(4.0, 10.0) == ClassicMechanics.ArenaCameraService.IntroPhase.ISLAND_DESCENT, "T-6s is ISLAND_DESCENT");
+        check(ClassicMechanics.ArenaCameraService.introPhaseAt(10.0, 10.0) == ClassicMechanics.ArenaCameraService.IntroPhase.COMPLETE, "T-0s is COMPLETE");
+        double[] midPose = wps.get(0) != null ? ClassicMechanics.ArenaCameraService.sampleIntroPose(2.0, 10.0, wps.get(0), wps.get(1), 0, 64, 40) : null;
+        double[] desc1 = ClassicMechanics.ArenaCameraService.sampleIntroPose(5.0, 10.0, wps.get(0), wps.get(1), 0, 64, 40);
+        double[] desc2 = ClassicMechanics.ArenaCameraService.sampleIntroPose(9.0, 10.0, wps.get(0), wps.get(1), 0, 64, 40);
+        double[] end = ClassicMechanics.ArenaCameraService.sampleIntroPose(10.0, 10.0, wps.get(0), wps.get(1), 0, 64, 40);
+        check(midPose != null && midPose[1] == 80.0, "MID_PAN orbits at Mid height");
+        check(desc1[1] > desc2[1] && desc2[1] > end[1] && end[0] == 0.0 && end[1] == 64.0 && end[2] == 40.0, "ISLAND_DESCENT descends monotonically to exact spawn");
+
         System.out.println("PASS ClassicMechanicsTest " + assertions + " assertions");
     }
 }

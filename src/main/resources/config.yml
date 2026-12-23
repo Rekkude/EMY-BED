@@ -123,3 +123,8 @@ autopings:
   intruder-radius: 18.0
   cooldown-seconds: 7
   resource-cooldown-seconds: 25
+cameras:
+  intro:
+    enabled: true
+    duration-seconds: 10
+    step-ticks: 2
