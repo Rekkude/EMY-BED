@@ -1,0 +1,68 @@
+prefix:
+  combat: ""
+  event: "§b✦ "
+  system: "§b§lEMY §8▸ "
+
+pvp:
+  - "<victim> §7fue eliminado por <killer>§7."
+  - "<victim> §7no aguantó el duelo contra <killer>§7."
+  - "<killer> §7mandó a dormir a <victim>§7."
+  - "<victim> §7se quedó sin respuesta ante <killer>§7."
+  - "<killer> §7le dio clases de PvP a <victim>§7."
+  - "<victim> §7probó el filo de <killer>§7."
+  - "<killer> §7despachó a <victim> §7en un segundo."
+  - "<victim> §7no vio venir el combo de <killer>§7."
+  - "<killer> §7se quedó con la base y con <victim>§7."
+
+void_solo:
+  - "<victim> §7calculó mal el salto al vacío."
+  - "<victim> §7se despidió del puente."
+  - "<victim> §7confió demasiado en el borde."
+  - "<victim> §7descubrió que ahí no había bloque."
+  - "<victim> §7le dejó el trabajo fácil a la gravedad."
+  - "<victim> §7fue a buscar oro al abismo."
+  - "<victim> §7olvidó poner el último bloque."
+  - "<victim> §7se fue de viaje sin billete de vuelta."
+
+void_kill:
+  - "<victim> §7cayó al vacío gracias a <killer>§7."
+  - "<killer> §7envió a <victim> §7al abismo."
+  - "<victim> §7no pudo agarrarse tras el golpe de <killer>§7."
+  - "<killer> §7le recortó el puente a <victim>§7."
+  - "<victim> §7salió volando del mapa cortesía de <killer>§7."
+  - "<killer> §7invitó a <victim> §7a conocer el vacío."
+  - "<victim> §7quedó sin piso por culpa de <killer>§7."
+
+fireball:
+  - "<victim> §7voló por los aires con la fireball de <killer>§7."
+  - "<killer> §7le mandó un paquete explosivo a <victim>§7."
+
+tnt:
+  - "<victim> §7no alcanzó a salir de la TNT de <killer>§7."
+  - "<killer> §7demolió la jugada de <victim>§7."
+
+golem:
+  - "<victim> §7se topó con el guardaespaldas de <killer>§7."
+  - "<victim> §7no sobrevivió al Golem de <killer>§7."
+
+final_suffix: " §b§l¡FINAL!"
+
+final_pvp:
+  - "<victim> §7fue borrado del mapa por <killer>§7. §b§l¡FINAL!"
+  - "<killer> §7cerró el telón para <victim>§7. §b§l¡FINAL!"
+  - "<victim> §7quedó fuera de combate ante <killer>§7. §b§l¡FINAL!"
+
+final_void:
+  - "<killer> §7mandó a <victim> §7al vacío definitivo. §b§l¡FINAL!"
+  - "<victim> §7se despidió de la partida por <killer>§7. §b§l¡FINAL!"
+
+bed_destroy:
+  - "§c§l✖ §f¡La cama de <team> §fcayó en manos de <breaker>§f!"
+  - "§c§l✖ §f<breaker> §farrasó la cama de <team>§f!"
+  - "§c§l✖ §fSe acabó el descanso para <team>§f: obra de <breaker>§f."
+  - "§c§l✖ §f<breaker> §fdejó a <team> §fsin cama ni reaparición."
+  - "§c§l✖ §fLa defensa de <team> §fcayó ante <breaker>§f!"
+
+bed_destroy_own:
+  - "§c§l✖ §c¡Tu cama ha sido destruida! §7Ya no reaparecerás."
+  - "§c§l✖ §c¡Te quedaste sin cama! §7Cada vida cuenta ahora."

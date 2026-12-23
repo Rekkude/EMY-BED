@@ -584,64 +584,138 @@ public final class ClassicMechanics {
             if (utilities > 0) sb.append(" \u00a7d+").append(utilities).append(" Util.");
             return sb.toString();
         }
+
+        public String formatChat() {
+            if (isEmpty()) return "";
+            StringBuilder sb = new StringBuilder("\u00a78\u25b8 \u00a7eBot\u00edn:");
+            if (iron > 0) sb.append(" \u00a7f+").append(iron).append(" Hierro");
+            if (gold > 0) sb.append(" \u00a76+").append(gold).append(" Oro");
+            if (diamond > 0) sb.append(" \u00a7b+").append(diamond).append(" Diam.");
+            if (emerald > 0) sb.append(" \u00a72+").append(emerald).append(" Esm.");
+            if (blocks > 0) sb.append(" \u00a77+").append(blocks).append(" Bloq.");
+            if (utilities > 0) sb.append(" \u00a7d+").append(utilities).append(" Util.");
+            return sb.toString();
+        }
+    }
+
+    /**
+     * Global NPC access policy in CLASSIC: any living player in PLAYING can open
+     * any island's TIENDA or MEJORAS (own or rival, with rival bed alive or destroyed),
+     * and upgrades always apply to the clicking player's own team.
+     */
+    public static final class NpcAccessPolicy {
+        public static boolean canInteract(boolean isPlaying, boolean isLivePlayer) {
+            return isPlaying && isLivePlayer;
+        }
+
+        public static int resolveTargetTeam(int clickerTeam, int npcTeam) {
+            return clickerTeam;
+        }
     }
 
     /**
      * Rotating epic kill/bed/void messages without consecutive duplicates.
      */
     public static final class EpicMessages {
+        public static final String PREFIX_COMBAT = "";
+        public static final String PREFIX_EVENT = "\u00a7b\u2726 ";
+        public static final String PREFIX_SYSTEM = "\u00a7b\u00a7lEMY \u00a78\u25b8 ";
+
         private int lastBed = -1;
+        private int lastBedOwn = -1;
         private int lastVoidSolo = -1;
         private int lastVoidPush = -1;
         private int lastPvp = -1;
+        private int lastFinalPvp = -1;
+        private int lastFinalVoid = -1;
 
         private static final String[] BED_TEMPLATES = {
-            "\u00a7c\u00a7l\u2716 CAMA DESTRUIDA \u00a78\u00bb \u00a7fLa cama de {TEAM} \u00a7ffue arrasada por {KILLER}\u00a77.",
-            "\u00a7c\u00a7l\u2716 CAMA DESTRUIDA \u00a78\u00bb \u00a7f{KILLER} \u00a7fdestroz\u00f3 la cama de {TEAM}\u00a77!",
-            "\u00a7c\u00a7l\u2716 CAMA DESTRUIDA \u00a78\u00bb \u00a7f{TEAM} \u00a7fperdi\u00f3 su cama ante {KILLER}\u00a77."
+            "\u00a7c\u00a7l\u2716 \u00a7f\u00a1La cama de <team> \u00a7fcay\u00f3 en manos de <breaker>\u00a7f!",
+            "\u00a7c\u00a7l\u2716 \u00a7f<breaker> \u00a7farras\u00f3 la cama de <team>\u00a7f!",
+            "\u00a7c\u00a7l\u2716 \u00a7fSe acab\u00f3 el descanso para <team>\u00a7f: obra de <breaker>\u00a7f.",
+            "\u00a7c\u00a7l\u2716 \u00a7f<breaker> \u00a7fdej\u00f3 a <team> \u00a7fsin cama ni reaparici\u00f3n.",
+            "\u00a7c\u00a7l\u2716 \u00a7fLa defensa de <team> \u00a7fcay\u00f3 ante <breaker>\u00a7f!"
+        };
+        private static final String[] BED_OWN_TEMPLATES = {
+            "\u00a7c\u00a7l\u2716 \u00a7c\u00a1Tu cama ha sido destruida! \u00a77Ya no reaparecer\u00e1s.",
+            "\u00a7c\u00a7l\u2716 \u00a7c\u00a1Te quedaste sin cama! \u00a77Cada vida cuenta ahora."
         };
         private static final String[] VOID_SOLO_TEMPLATES = {
-            "{VICTIM} \u00a77cay\u00f3 al vac\u00edo sin mirar atr\u00e1s.",
-            "{VICTIM} \u00a77prob\u00f3 la gravedad del vac\u00edo.",
-            "{VICTIM} \u00a77dio un paso en falso hacia el abismo."
+            "<victim> \u00a77calcul\u00f3 mal el salto al vac\u00edo.",
+            "<victim> \u00a77se despidi\u00f3 del puente.",
+            "<victim> \u00a77confi\u00f3 demasiado en el borde.",
+            "<victim> \u00a77descubri\u00f3 que ah\u00ed no hab\u00eda bloque.",
+            "<victim> \u00a77le dej\u00f3 el trabajo f\u00e1cil a la gravedad.",
+            "<victim> \u00a77fue a buscar oro al abismo.",
+            "<victim> \u00a77olvid\u00f3 poner el \u00faltimo bloque.",
+            "<victim> \u00a77se fue de viaje sin billete de vuelta."
         };
         private static final String[] VOID_PUSH_TEMPLATES = {
-            "{VICTIM} \u00a77fue enviado al vac\u00edo por {KILLER}\u00a77.",
-            "{KILLER} \u00a77despach\u00f3 a {VICTIM} \u00a77directo al abismo.",
-            "{VICTIM} \u00a77no sobrevivi\u00f3 al empuj\u00f3n de {KILLER}\u00a77."
+            "<victim> \u00a77cay\u00f3 al vac\u00edo gracias a <killer>\u00a77.",
+            "<killer> \u00a77envi\u00f3 a <victim> \u00a77al abismo.",
+            "<victim> \u00a77no pudo agarrarse tras el golpe de <killer>\u00a77.",
+            "<killer> \u00a77le recort\u00f3 el puente a <victim>\u00a77.",
+            "<victim> \u00a77sali\u00f3 volando del mapa cortes\u00eda de <killer>\u00a77.",
+            "<killer> \u00a77invit\u00f3 a <victim> \u00a77a conocer el vac\u00edo.",
+            "<victim> \u00a77qued\u00f3 sin piso por culpa de <killer>\u00a77."
         };
         private static final String[] PVP_TEMPLATES = {
-            "{VICTIM} \u00a77cay\u00f3 en combate ante {KILLER}\u00a77.",
-            "{KILLER} \u00a77elimin\u00f3 a {VICTIM}\u00a77.",
-            "{VICTIM} \u00a77fue superado por {KILLER}\u00a77."
+            "<victim> \u00a77fue eliminado por <killer>\u00a77.",
+            "<victim> \u00a77no aguant\u00f3 el duelo contra <killer>\u00a77.",
+            "<killer> \u00a77mand\u00f3 a dormir a <victim>\u00a77.",
+            "<victim> \u00a77se qued\u00f3 sin respuesta ante <killer>\u00a77.",
+            "<killer> \u00a77le dio clases de PvP a <victim>\u00a77.",
+            "<victim> \u00a77prob\u00f3 el filo de <killer>\u00a77.",
+            "<killer> \u00a77despach\u00f3 a <victim> \u00a77en un segundo.",
+            "<victim> \u00a77no vio venir el combo de <killer>\u00a77.",
+            "<killer> \u00a77se qued\u00f3 con la base y con <victim>\u00a77."
+        };
+        private static final String[] FINAL_PVP_TEMPLATES = {
+            "<victim> \u00a77fue borrado del mapa por <killer>\u00a77. \u00a7b\u00a7l\u00a1FINAL!",
+            "<killer> \u00a77cerr\u00f3 el tel\u00f3n para <victim>\u00a77. \u00a7b\u00a7l\u00a1FINAL!",
+            "<victim> \u00a77qued\u00f3 fuera de combate ante <killer>\u00a77. \u00a7b\u00a7l\u00a1FINAL!"
+        };
+        private static final String[] FINAL_VOID_TEMPLATES = {
+            "<killer> \u00a77mand\u00f3 a <victim> \u00a77al vac\u00edo definitivo. \u00a7b\u00a7l\u00a1FINAL!",
+            "<victim> \u00a77se despidi\u00f3 de la partida por <killer>\u00a77. \u00a7b\u00a7l\u00a1FINAL!"
         };
 
         private int nextIdx(int last, int len) {
-            int n = (last + 1) % len;
-            return n;
+            return (last + 1) % len;
         }
 
         public String bedDestroyed(String teamDisplay, String killerDisplay) {
             lastBed = nextIdx(lastBed, BED_TEMPLATES.length);
-            return BED_TEMPLATES[lastBed].replace("{TEAM}", teamDisplay).replace("{KILLER}", killerDisplay);
+            return BED_TEMPLATES[lastBed].replace("<team>", teamDisplay).replace("<breaker>", killerDisplay);
+        }
+
+        public String bedDestroyedOwn() {
+            lastBedOwn = nextIdx(lastBedOwn, BED_OWN_TEMPLATES.length);
+            return BED_OWN_TEMPLATES[lastBedOwn];
         }
 
         public String voidSolo(String victimDisplay, boolean finalKill) {
             lastVoidSolo = nextIdx(lastVoidSolo, VOID_SOLO_TEMPLATES.length);
-            String base = VOID_SOLO_TEMPLATES[lastVoidSolo].replace("{VICTIM}", victimDisplay);
-            return finalKill ? base + " \u00a7b\u00a7lBAJA FINAL!" : base;
+            String base = VOID_SOLO_TEMPLATES[lastVoidSolo].replace("<victim>", victimDisplay);
+            return finalKill ? base + " \u00a7b\u00a7l\u00a1FINAL!" : base;
         }
 
         public String voidPush(String victimDisplay, String killerDisplay, boolean finalKill) {
+            if (finalKill) {
+                lastFinalVoid = nextIdx(lastFinalVoid, FINAL_VOID_TEMPLATES.length);
+                return FINAL_VOID_TEMPLATES[lastFinalVoid].replace("<victim>", victimDisplay).replace("<killer>", killerDisplay);
+            }
             lastVoidPush = nextIdx(lastVoidPush, VOID_PUSH_TEMPLATES.length);
-            String base = VOID_PUSH_TEMPLATES[lastVoidPush].replace("{VICTIM}", victimDisplay).replace("{KILLER}", killerDisplay);
-            return finalKill ? base + " \u00a7b\u00a7lBAJA FINAL!" : base;
+            return VOID_PUSH_TEMPLATES[lastVoidPush].replace("<victim>", victimDisplay).replace("<killer>", killerDisplay);
         }
 
         public String pvpKill(String victimDisplay, String killerDisplay, boolean finalKill) {
+            if (finalKill) {
+                lastFinalPvp = nextIdx(lastFinalPvp, FINAL_PVP_TEMPLATES.length);
+                return FINAL_PVP_TEMPLATES[lastFinalPvp].replace("<victim>", victimDisplay).replace("<killer>", killerDisplay);
+            }
             lastPvp = nextIdx(lastPvp, PVP_TEMPLATES.length);
-            String base = PVP_TEMPLATES[lastPvp].replace("{VICTIM}", victimDisplay).replace("{KILLER}", killerDisplay);
-            return finalKill ? base + " \u00a7b\u00a7lBAJA FINAL!" : base;
+            return PVP_TEMPLATES[lastPvp].replace("<victim>", victimDisplay).replace("<killer>", killerDisplay);
         }
     }
 

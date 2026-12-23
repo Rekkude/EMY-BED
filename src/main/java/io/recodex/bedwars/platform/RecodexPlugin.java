@@ -443,7 +443,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private boolean modernRegenInput;
     private static final int CLASSIC_RECONNECT_SECONDS=io.recodex.bedwars.platform.shop.ClassicMechanics.ClassicEndgame.REJOIN_SECONDS;
     private static final int COMBAT_RECONNECT_LOCK_SECONDS=8;
-    private static final String PREFIX=ChatColor.DARK_AQUA+"[EMY-BED] "+ChatColor.RESET;
+    private static final String PREFIX=io.recodex.bedwars.platform.shop.ClassicMechanics.EpicMessages.PREFIX_SYSTEM;
     @Override public void onEnable(){
         saveDefaultConfig();nativeDraft=new FloodgatePresenter(this);maxArenas=Math.max(1,Math.min(64,getConfig().getInt("max-arenas",16)));maxPlaced=Math.max(100,Math.min(40000,getConfig().getInt("max-placed-blocks",10000)));
         try{visualProfile=VisualProfile.valueOf(getConfig().getString("experience.visual-profile","FULL").toUpperCase(Locale.ROOT));}
@@ -1071,7 +1071,9 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     }
     static boolean spawningPluginEntity;
     private final Map<UUID,Boolean> arenaNpcs=new HashMap<>();
+    private final Map<UUID,Integer> arenaNpcTeams=new HashMap<>();
     private final Set<UUID> arenaNpcHolos=new HashSet<>();
+    private final Map<UUID,UUID> arenaNpcHoloToNpc=new HashMap<>();
     private final Map<UUID,Long> respawningUntil=new HashMap<>();
     private static final String SHOP_NPC_NAME=ChatColor.AQUA+""+ChatColor.BOLD+"TIENDA";
     private static final String SHOP_NPC_SUB=ChatColor.YELLOW+""+ChatColor.BOLD+"CLIC DERECHO";
@@ -1110,12 +1112,12 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             String tk=tKey(a,t);
             io.recodex.bedwars.platform.shop.AlmaEmy.NpcTheme sTheme=teamShopTheme.getOrDefault(tk,io.recodex.bedwars.platform.shop.AlmaEmy.NpcTheme.VILLAGER);
             io.recodex.bedwars.platform.shop.AlmaEmy.NpcTheme uTheme=teamUpgradeTheme.getOrDefault(tk,io.recodex.bedwars.platform.shop.AlmaEmy.NpcTheme.VILLAGER);
-            if(spawnTeamNpc(a,shopLoc,base,SHOP_NPC_NAME,false,sTheme))spawned++;
-            if(spawnTeamNpc(a,upgLoc,base,UPGRADES_NPC_NAME,true,uTheme))spawned++;
+            if(spawnTeamNpc(a,t,shopLoc,base,SHOP_NPC_NAME,false,sTheme))spawned++;
+            if(spawnTeamNpc(a,t,upgLoc,base,UPGRADES_NPC_NAME,true,uTheme))spawned++;
         }
         getLogger().info("[EMY-BED] NPCs de isla creados en "+a.id+": "+spawned);
     }
-    private boolean spawnTeamNpc(Arena a,Location loc,Location faceTarget,String name,boolean upgrades,io.recodex.bedwars.platform.shop.AlmaEmy.NpcTheme theme){
+    private boolean spawnTeamNpc(Arena a,int npcTeam,Location loc,Location faceTarget,String name,boolean upgrades,io.recodex.bedwars.platform.shop.AlmaEmy.NpcTheme theme){
         spawningPluginEntity=true;
         try{
             Location oriented=loc.clone();
@@ -1143,9 +1145,10 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             try{en.getClass().getMethod("setPersistent",boolean.class).invoke(en,false);}catch(Throwable ignored){}
             // Lowered ~0.20 blocks so NPC holograms never overlap the BossBar; raise +0.30 for BLAZE smoke
             double blazeBoost=theme==io.recodex.bedwars.platform.shop.AlmaEmy.NpcTheme.BLAZE?0.30:0.0;
-            spawnNpcHolo(oriented.clone().add(0,2.10+blazeBoost,0),name);
-            spawnNpcHolo(oriented.clone().add(0,1.84+blazeBoost,0),upgrades?UPGRADES_NPC_SUB:SHOP_NPC_SUB);
+            spawnNpcHolo(oriented.clone().add(0,2.10+blazeBoost,0),name,en.getUniqueId());
+            spawnNpcHolo(oriented.clone().add(0,1.84+blazeBoost,0),upgrades?UPGRADES_NPC_SUB:SHOP_NPC_SUB,en.getUniqueId());
             arenaNpcs.put(en.getUniqueId(),upgrades);
+            arenaNpcTeams.put(en.getUniqueId(),npcTeam);
             return true;
         }catch(Throwable ex){
             getLogger().warning("[EMY-BED] No se pudo crear NPC "+name+" en "+a.id+": "+ex.getMessage());
@@ -1154,19 +1157,23 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             spawningPluginEntity=false;
         }
     }
-    private void spawnNpcHolo(Location loc,String text){
+    private void spawnNpcHolo(Location loc,String text,UUID npcId){
         try{
             org.bukkit.entity.ArmorStand s=(org.bukkit.entity.ArmorStand)loc.getWorld().spawnEntity(loc,EntityType.ARMOR_STAND);
             s.setVisible(false);s.setGravity(false);s.setCustomNameVisible(true);s.setCustomName(text);
             try{s.getClass().getMethod("setPersistent",boolean.class).invoke(s,false);}catch(Throwable ignored){}
             try{s.getClass().getMethod("setMarker",boolean.class).invoke(s,true);}catch(Throwable ignored){}
             arenaNpcHolos.add(s.getUniqueId());
+            if(npcId!=null)arenaNpcHoloToNpc.put(s.getUniqueId(),npcId);
         }catch(Throwable ignored){}
     }
     private void clearIslandNpcs(Arena a){
         if(a==null||a.world==null||(arenaNpcs.isEmpty()&&arenaNpcHolos.isEmpty()))return;
         for(org.bukkit.entity.Entity e:new ArrayList<>(a.world.getEntities())){
-            if(arenaNpcs.remove(e.getUniqueId())!=null||arenaNpcHolos.remove(e.getUniqueId()))e.remove();
+            UUID uid=e.getUniqueId();
+            arenaNpcTeams.remove(uid);
+            arenaNpcHoloToNpc.remove(uid);
+            if(arenaNpcs.remove(uid)!=null||arenaNpcHolos.remove(uid))e.remove();
         }
     }
     private org.bukkit.entity.Entity resolveEntity(Arena a,UUID id){
@@ -2325,6 +2332,11 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     }
     private static String fluxInfo(Match.Flux f){switch(f){case FOUNDRY:return "mas creditos en bases";case RELAY:return "doble resonancia en el centro";case ASCENSION:return "descuento de bloques";default:return "economia normal";}}
     private void broadcast(Arena a,String s){for(Match.Member m:a.match.members()){Player p=Bukkit.getPlayer(m.id);if(p!=null)msg(p,s);}}
+    private static String teamColorCode(int t){
+        String[] c={ChatColor.RED+"",ChatColor.BLUE+"",ChatColor.GREEN+"",ChatColor.YELLOW+"",ChatColor.AQUA+"",ChatColor.WHITE+"",ChatColor.LIGHT_PURPLE+"",ChatColor.GRAY+""};
+        return (t>=0&&t<c.length)?c[t]:ChatColor.WHITE+"";
+    }
+    private void broadcastRaw(Arena a,String s){for(Match.Member m:a.match.members()){Player p=Bukkit.getPlayer(m.id);if(p!=null)p.sendMessage(s);}}
     private void tickClassicUpgradesAndTraps(Arena a){
         PotionEffectType hasteType=effectType("HASTE","FAST_DIGGING");
         PotionEffectType regenType=effectType("REGENERATION","REGENERATION");
@@ -2505,11 +2517,14 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             Player kp=Bukkit.getPlayer(resolvedKiller);
             if(kp!=null&&kp.isOnline()){
                 io.recodex.bedwars.platform.shop.ClassicMechanics.AutoLootTransfer loot=transferAutoLoot(p,kp);
-                if(!loot.isEmpty())MatchFeedback.action(kp,loot.formatActionBar());
+                if(!loot.isEmpty()){
+                    MatchFeedback.action(kp,loot.formatActionBar());
+                    kp.sendMessage(loot.formatChat());
+                }
             }
             if(firstBloodDone.add(a.id)){
                 String kn=kp!=null?kp.getName():"?";
-                broadcast(a,ChatColor.RED+"\u2694 Primera sangre: "+ChatColor.WHITE+kn+ChatColor.GRAY+" ("+ExperienceService.formatTime(a.match.seconds())+")");
+                broadcastRaw(a,ChatColor.RED+"\u2694 Primera sangre: "+ChatColor.WHITE+kn+ChatColor.GRAY+" ("+ExperienceService.formatTime(a.match.seconds())+")");
             }
             Match.Member km=a.match.member(resolvedKiller);
             if(kp!=null&&km!=null&&a.match.team(km.team).anchor()&&a.anchor[km.team]!=null){
@@ -2549,7 +2564,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 int streak=bounties.onKill(resolvedKiller);
                 if(streak>=io.recodex.bedwars.platform.shop.ClassicMechanics.BountyTracker.THRESHOLD&&kp!=null&&kp.isOnline()){
                     try{kp.setPlayerListName(ChatColor.GOLD+"\u2605 "+ChatColor.RESET+kp.getName());}catch(Throwable ignored){}
-                    broadcast(a,ChatColor.GOLD+"\u2605 "+kp.getName()+" lleva racha de "+streak+" bajas");
+                    broadcastRaw(a,ChatColor.GOLD+"\u2605 "+kp.getName()+" lleva racha de "+streak+" bajas");
                 }
             }
         }
@@ -2557,6 +2572,22 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         Match.Defeat result=a.match.defeat(p.getUniqueId(),resolvedKiller,abilityTick,
                 a.lastBreath()&&a.beds[member.team]!=null,terminal);
         syncGeometry(a);
+        if(a.mode==Match.Mode.CLASSIC&&(result==Match.Defeat.RESPAWN||result==Match.Defeat.ELIMINATED)){
+            boolean finalKill=(result==Match.Defeat.ELIMINATED);
+            String victimDisp=teamColorCode(member.team)+p.getName();
+            String deathMsg;
+            if(resolvedKiller!=null&&!resolvedKiller.equals(p.getUniqueId())){
+                Player kp=Bukkit.getPlayer(resolvedKiller);
+                Match.Member km=a.match.member(resolvedKiller);
+                String killerDisp=(km!=null?teamColorCode(km.team):ChatColor.WHITE)+(kp!=null?kp.getName():"?");
+                deathMsg=(killer==null)
+                        ?epicMessages.voidPush(victimDisp,killerDisp,finalKill)
+                        :epicMessages.pvpKill(victimDisp,killerDisp,finalKill);
+            }else{
+                deathMsg=epicMessages.voidSolo(victimDisp,finalKill);
+            }
+            broadcastRaw(a,deathMsg);
+        }
         switch(result){
             case RESPAWN:
                 a.combatUntil.remove(p.getUniqueId());
@@ -2925,8 +2956,17 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         return null;
     }
     private Player attacker(Entity e){if(e instanceof Player)return (Player)e;if(e instanceof Projectile&&((Projectile)e).getShooter() instanceof Player)return (Player)((Projectile)e).getShooter();return null;}
-    @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true) public void damage(EntityDamageEvent e){
-        if(arenaNpcs.containsKey(e.getEntity().getUniqueId())){e.setCancelled(true);return;}
+    @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=false) public void damage(EntityDamageEvent e){
+        UUID clickedNpc=resolveArenaNpcId(e.getEntity().getUniqueId());
+        if(clickedNpc!=null){
+            e.setCancelled(true);
+            if(e instanceof EntityDamageByEntityEvent){
+                Entity damager=((EntityDamageByEntityEvent)e).getDamager();
+                if(damager instanceof Player)handleArenaNpcClick((Player)damager,e.getEntity(),clickedNpc,false);
+            }
+            return;
+        }
+        if(e.isCancelled())return;
         if(lobbyNpcs!=null&&lobbyNpcs.isNpc(e.getEntity())){e.setCancelled(true);return;}
         Entity source=e instanceof EntityDamageByEntityEvent?((EntityDamageByEntityEvent)e).getDamager():null;
         Player k=source==null?null:attacker(source);
@@ -3107,7 +3147,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         Arena a=worlds.get(e.getBlock().getWorld());if(a==null||editor(e.getPlayer(),a))return;
         e.setCancelled(true);Player p=e.getPlayer();if(!live(p,a))return;
         if(a.geometry!=null&&a.match.fracture()!=null){int socket=a.geometry.socket(new Arena.Cell(e.getBlock()));if(socket>=0){attackCore(p,a,socket);return;}}
-        int t=a.anchorAt(e.getBlock());if(t>=0){boolean bedMode=a.usesBeds()||a.mode==Match.Mode.CLASSIC;String tName=ExperienceService.teamName(t);if(a.match.destroy(p.getUniqueId(),t)){removeBedHolo(a,t);if(a.usesBeds()&&a.beds[t]!=null)a.beds[t].remove();if(bedMode&&a.mode==Match.Mode.CLASSIC)spawnBedMemorial(a,t,p.getName());awardsTracker.recordBed(p.getUniqueId());for(Match.Member m:a.match.members()){Player pl=Bukkit.getPlayer(m.id);if(pl!=null){playCue(pl,io.recodex.bedwars.platform.audio.SoundCue.BED_DESTROYED);if(bedMode&&m.team==t)MatchFeedback.title(pl,ChatColor.RED+"\u00a1Cama destruida!",ChatColor.GRAY+"Ya no reaparecer\u00e1s");}}if(bedMode)signal(a,"event",80,"\u00a7c\u00a7l\u2715 CAMA DESTRUIDA \u00a78| \u00a7f"+tName,1.0,4000L);broadcast(a,bedMode?epicMessages.bedDestroyed(tName,p.getName()):"Nexo de "+tName+" destruido por "+p.getName());notifyHud(a,-1,"bed",io.recodex.bedwars.platform.hud.NotificationQueue.Priority.ALERT,(bedMode?"Cama ":"Nexo ")+tName+" destruida",4000);}else msg(p,bedMode?"No puedes romper tu propia cama o ya cay\u00f3":"Nexo propio, inactivo o ya destruido");return;}
+        int t=a.anchorAt(e.getBlock());if(t>=0){boolean bedMode=a.usesBeds()||a.mode==Match.Mode.CLASSIC;String tName=ExperienceService.teamName(t);if(a.match.destroy(p.getUniqueId(),t)){removeBedHolo(a,t);if(a.usesBeds()&&a.beds[t]!=null)a.beds[t].remove();if(bedMode&&a.mode==Match.Mode.CLASSIC)spawnBedMemorial(a,t,p.getName());awardsTracker.recordBed(p.getUniqueId());for(Match.Member m:a.match.members()){Player pl=Bukkit.getPlayer(m.id);if(pl!=null){playCue(pl,io.recodex.bedwars.platform.audio.SoundCue.BED_DESTROYED);if(bedMode&&m.team==t){MatchFeedback.title(pl,ChatColor.RED+"\u00a1Cama destruida!",ChatColor.GRAY+"Ya no reaparecer\u00e1s");pl.sendMessage(epicMessages.bedDestroyedOwn());}}}if(bedMode)signal(a,"event",80,"\u00a7c\u00a7l\u2715 CAMA DESTRUIDA \u00a78| \u00a7f"+tName,1.0,4000L);broadcastRaw(a,bedMode?epicMessages.bedDestroyed(teamColorCode(t)+tName,p.getName()):"Nexo de "+tName+" destruido por "+p.getName());notifyHud(a,-1,"bed",io.recodex.bedwars.platform.hud.NotificationQueue.Priority.ALERT,(bedMode?"Cama ":"Nexo ")+tName+" destruida",4000);}else msg(p,bedMode?"No puedes romper tu propia cama o ya cay\u00f3":"Nexo propio, inactivo o ya destruido");return;}
         if(a.mode==Match.Mode.CLASSIC&&trapWebCells.contains(new Arena.Cell(e.getBlock()))){
             e.getBlock().setType(Material.AIR,false);
             trapWebCells.remove(new Arena.Cell(e.getBlock()));
@@ -3532,16 +3572,34 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         }
         if(!live(p,a))e.setCancelled(true);
     }
-    @EventHandler(ignoreCancelled=true) public void entityInteract(PlayerInteractEntityEvent e){
-        if(arenaNpcs.containsKey(e.getRightClicked().getUniqueId())){
+    private UUID resolveArenaNpcId(UUID entityId){
+        if(entityId==null)return null;
+        if(arenaNpcs.containsKey(entityId))return entityId;
+        UUID mapped=arenaNpcHoloToNpc.get(entityId);
+        return (mapped!=null&&arenaNpcs.containsKey(mapped))?mapped:null;
+    }
+    private void handleArenaNpcClick(Player clicker,Entity rawEntity,UUID npcId,boolean wasCancelled){
+        Arena ar=arena(clicker);
+        Match.Member cm=ar==null?null:ar.match.member(clicker.getUniqueId());
+        int pTeam=cm==null?-1:cm.team;
+        int nTeam=arenaNpcTeams.getOrDefault(npcId,-1);
+        boolean isUpgrades=Boolean.TRUE.equals(arenaNpcs.get(npcId));
+        String state=ar==null?"NONE":ar.match.state().name();
+        getLogger().info("[NPC-CLICK] player="+clicker.getName()+" team="+pTeam+" entity="+rawEntity.getType().name()+":"+rawEntity.getUniqueId()+" npcTeam="+nTeam+" npcType="+(isUpgrades?"UPGRADES":"SHOP")+" cancelled="+wasCancelled+" state="+state);
+        if(ar!=null&&io.recodex.bedwars.platform.shop.ClassicMechanics.NpcAccessPolicy.canInteract(ar.match.state()==Match.State.LIVE,live(clicker,ar))){
+            if(isUpgrades)upgradesMenu(clicker,ar);
+            else shop(clicker,ar);
+        }
+    }
+    @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=false) public void entityInteract(PlayerInteractEntityEvent e){
+        UUID npcId=resolveArenaNpcId(e.getRightClicked().getUniqueId());
+        if(npcId!=null){
+            boolean wasCancelled=e.isCancelled();
             e.setCancelled(true);
-            Player clicker=e.getPlayer();Arena ar=arena(clicker);
-            if(ar!=null&&live(clicker,ar)){
-                if(Boolean.TRUE.equals(arenaNpcs.get(e.getRightClicked().getUniqueId())))upgradesMenu(clicker,ar);
-                else shop(clicker,ar);
-            }
+            handleArenaNpcClick(e.getPlayer(),e.getRightClicked(),npcId,wasCancelled);
             return;
         }
+        if(e.isCancelled())return;
         if(lobbyNpcs!=null){LobbyNpc.Role role=lobbyNpcs.roleOf(e.getRightClicked());if(role!=null){e.setCancelled(true);Player clicker=e.getPlayer();if(role==LobbyNpc.Role.MODES)openMenu(clicker,Menu.Kind.MODES,null);else if(role==LobbyNpc.Role.ARENAS)openMenu(clicker,Menu.Kind.ARENAS,null);else showTop(clicker);return;}}
         Player helper=e.getPlayer();
         Arena a=worlds.get(helper.getWorld());
@@ -3556,8 +3614,10 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             msg(helper,"Rescatando. Mantente quieto y evita da�o durante 3 s.");
         }
     }
-    @EventHandler(ignoreCancelled=true) public void entityInteractAt(PlayerInteractAtEntityEvent e){
-        if(arenaNpcs.containsKey(e.getRightClicked().getUniqueId())){entityInteract(e);return;}
+    @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=false) public void entityInteractAt(PlayerInteractAtEntityEvent e){
+        UUID npcId=resolveArenaNpcId(e.getRightClicked().getUniqueId());
+        if(npcId!=null){entityInteract(e);return;}
+        if(e.isCancelled())return;
         Arena a=arena(e.getPlayer());
         if(a!=null&&a.lastBreath())entityInteract(e);
     }

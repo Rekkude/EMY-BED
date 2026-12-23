@@ -232,14 +232,28 @@ public final class ClassicMechanicsTest {
                 "auto-loot includes blocks & utilities and excludes base sword/tools");
 
         ClassicMechanics.EpicMessages epic = new ClassicMechanics.EpicMessages();
+        check(ClassicMechanics.EpicMessages.PREFIX_COMBAT.isEmpty(), "combat prefix is empty (no [EMY-BED])");
+        check(ClassicMechanics.EpicMessages.PREFIX_SYSTEM.contains("EMY"), "system prefix uses EMY");
         String b1 = epic.bedDestroyed("\u00a7cRojo", "PlayerA");
         String b2 = epic.bedDestroyed("\u00a7cRojo", "PlayerA");
-        check(!b1.equals(b2) && b1.contains("CAMA DESTRUIDA"), "bed destroyed rotates without consecutive duplicates");
+        check(!b1.equals(b2) && !b1.contains("[EMY-BED]") && b1.contains("\u2716"), "bed destroyed rotates without consecutive duplicates or [EMY-BED]");
+        String bo1 = epic.bedDestroyedOwn();
+        String bo2 = epic.bedDestroyedOwn();
+        check(!bo1.equals(bo2) && bo1.contains("\u2716"), "bedDestroyedOwn rotates cleanly");
         String v1 = epic.voidSolo("\u00a79Azul", false);
         String v2 = epic.voidSolo("\u00a79Azul", true);
-        check(!v1.equals(v2) && v2.contains("BAJA FINAL!"), "void solo rotates and highlights FINAL KILL");
+        check(!v1.equals(v2) && v2.contains("\u00a1FINAL!") && !v2.contains("[EMY-BED]"), "void solo rotates and highlights FINAL!");
+        String vp1 = epic.voidPush("\u00a79Azul", "\u00a7cRojo", true);
+        check(vp1.contains("\u00a1FINAL!") && !vp1.contains("[EMY-BED]"), "void push final highlights FINAL!");
         String pvp1 = epic.pvpKill("\u00a79Azul", "\u00a7cRojo", true);
-        check(pvp1.contains("BAJA FINAL!"), "pvp final kill highlights BAJA FINAL!");
+        check(pvp1.contains("\u00a1FINAL!") && !pvp1.contains("[EMY-BED]"), "pvp final kill highlights FINAL!");
+        check(fullLoot.formatChat().startsWith("\u00a78\u25b8 \u00a7eBot\u00edn:"), "auto-loot chat format uses clean discrete prefix");
+
+        // NpcAccessPolicy: Red (0) clicking Blue (1) TIENDA / MEJORAS applies to Red (0) regardless of rival bed
+        check(ClassicMechanics.NpcAccessPolicy.canInteract(true, true), "PLAYING living player can open any island NPC");
+        check(!ClassicMechanics.NpcAccessPolicy.canInteract(true, false), "spectator/respawning cannot open island NPC");
+        check(!ClassicMechanics.NpcAccessPolicy.canInteract(false, true), "prelobby cannot open island NPC");
+        check(ClassicMechanics.NpcAccessPolicy.resolveTargetTeam(0, 1) == 0, "Red clicking Blue NPC applies to Red (0)");
 
         System.out.println("PASS ClassicMechanicsTest " + assertions + " assertions");
     }
