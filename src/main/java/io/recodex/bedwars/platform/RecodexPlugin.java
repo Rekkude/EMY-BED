@@ -2045,7 +2045,8 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         }
     }
     private void classicBar(Arena a){
-        io.recodex.bedwars.platform.hud.BossBarArbiter.Entry entry=ExperienceService.classicBossBar(a.match);
+        boolean always=getConfig().getBoolean("classic.hud.bossbar-always-visible",false);
+        io.recodex.bedwars.platform.hud.BossBarArbiter.Entry entry=ExperienceService.classicBossBar(a.match,always);
         if(entry!=null)signal(a,entry.channel,entry.priority,entry.title,entry.progress,0);
         else experience.arbiterFor(a.id).clearAll();
         renderBossBar(a);
@@ -3173,7 +3174,19 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     @EventHandler(ignoreCancelled=true) public void blockSpread(BlockSpreadEvent e){Arena a=worlds.get(e.getBlock().getWorld());if(a!=null&&a.published)e.setCancelled(true);}
     @EventHandler public void redstone(BlockRedstoneEvent e){Arena a=worlds.get(e.getBlock().getWorld());if(a!=null&&a.published)e.setNewCurrent(e.getOldCurrent());}
     @EventHandler(ignoreCancelled=true) public void food(FoodLevelChangeEvent e){if(e.getEntity() instanceof Player&&arena((Player)e.getEntity())!=null)e.setCancelled(true);}
-    @EventHandler(ignoreCancelled=true) public void drop(PlayerDropItemEvent e){if(studioProRegistry.isEditing(e.getPlayer().getUniqueId())||arena(e.getPlayer())!=null||isLobbyItem(e.getItemDrop().getItemStack()))e.setCancelled(true);}
+    @EventHandler(ignoreCancelled=true) public void drop(PlayerDropItemEvent e){
+        Player p=e.getPlayer();
+        Arena a=arena(p);
+        boolean isStudio=studioProRegistry.isEditing(p.getUniqueId());
+        ItemStack dropped=e.getItemDrop().getItemStack();
+        boolean isLobby=isLobbyItem(dropped);
+        boolean isSpec=a!=null&&p.getGameMode()==GameMode.SPECTATOR;
+        boolean inLive=a!=null&&live(p,a);
+        boolean baseWood=dropped!=null&&dropped.getType().name().equals("WOODEN_SWORD")||dropped!=null&&dropped.getType().name().equals("WOOD_SWORD");
+        if(!io.recodex.bedwars.platform.shop.ClassicMechanics.ClassicDropPolicy.canDrop(inLive,isSpec,isStudio,isLobby,baseWood)){
+            e.setCancelled(true);
+        }
+    }
     @EventHandler(ignoreCancelled=true) public void pickup(PlayerPickupItemEvent e){
         Arena a=worlds.get(e.getPlayer().getWorld());if(a==null)return;
         if(a.economy==null){if(arena(e.getPlayer())!=null)e.setCancelled(true);return;}

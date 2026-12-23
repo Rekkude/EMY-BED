@@ -100,3 +100,5 @@ classic:
     vertical: 1.2
     min-falloff: 0.55
     self-damage-cap: 2.0
+  hud:
+    bossbar-always-visible: false

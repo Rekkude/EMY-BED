@@ -398,6 +398,14 @@ public final class ClassicMechanics {
         }
     }
 
+    /** Q-drop policy in CLASSIC: allow resources/blocks/utilities/tools in PLAYING, block prelobby/spectator/base wood sword. */
+    public static final class ClassicDropPolicy {
+        public static boolean canDrop(boolean inMatchLive, boolean isSpectator, boolean isStudio, boolean isLobbyItem, boolean isBaseWoodSword) {
+            if (isStudio || !inMatchLive || isSpectator || isLobbyItem || isBaseWoodSword) return false;
+            return true;
+        }
+    }
+
     /** Idea 4: Clutch Pad temporary glass offsets (5-block cross beneath feet). */
     public static int[][] clutchPadOffsets() {
         return new int[][] { {0, -1, 0}, {1, -1, 0}, {-1, -1, 0}, {0, -1, 1}, {0, -1, -1} };

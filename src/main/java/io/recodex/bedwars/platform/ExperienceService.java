@@ -194,7 +194,7 @@ public final class ExperienceService {
                 default: evolutionBody(lines, match, viewer); break;
             }
             if (match.mode() != Match.Mode.CLASSIC || Math.min(8, teams) <= 4) {
-                lines.add("\u00a73");
+                lines.add("\u00a74");
             }
         }
         lines.add(footer);
@@ -213,6 +213,10 @@ public final class ExperienceService {
      * Uses a single channel ("classic") so transitions replace stale bars cleanly.
      */
     public static BossBarArbiter.Entry classicBossBar(Match match) {
+        return classicBossBar(match, false);
+    }
+
+    public static BossBarArbiter.Entry classicBossBar(Match match, boolean alwaysVisible) {
         switch (match.state()) {
             case WAITING: {
                 int count = match.members().size();
@@ -249,7 +253,7 @@ public final class ExperienceService {
                             "\u00a7c\u00a7l\u25c6 RADAR UAV \u00a78| \u00a7f" + clock,
                             Math.min(1.0, (double) remaining / 300.0));
                 }
-                // Hidden during normal phases; shown only in the final 45s before Bed Destruction.
+                // Hidden during normal phases unless bossbar-always-visible=true; shown in final 45s before Bed Destruction.
                 int bedsAt = Math.max(0, match.duration() - 300);
                 int toBeds = bedsAt - elapsed;
                 if (toBeds > 0 && toBeds <= 45) {
@@ -257,6 +261,15 @@ public final class ExperienceService {
                             "classic", 20,
                             "\u00a7e\u00a7l\u25c6 DESTRUCCI\u00d3N DE CAMAS \u00a78| \u00a7fEn \u00a7e" + formatTime(toBeds),
                             (double) toBeds / 45.0);
+                }
+                if (alwaysVisible) {
+                    int phaseStart = (elapsed / 240) * 240;
+                    int left = Math.max(0, (phaseStart + 240) - elapsed);
+                    String label = elapsed < 240 ? "DIAMANTE II" : elapsed < 480 ? "ESMERALDA II" : elapsed < 720 ? "DIAMANTE III" : elapsed < 960 ? "ESMERALDA III" : "CAMAS";
+                    return new BossBarArbiter.Entry(
+                            "classic", 10,
+                            "\u00a7b\u00a7l\u25c6 " + label + " \u00a78| \u00a7fEn \u00a7b" + formatTime(left),
+                            (double) left / 240.0);
                 }
                 return null;
             }
@@ -320,44 +333,41 @@ public final class ExperienceService {
         int elapsed = Math.max(0, match.seconds());
         int remaining = Math.max(0, match.duration() - elapsed);
         if (match.classicPhase() != Match.ClassicPhase.NORMAL) {
-            lines.add("\u00a7cRadar \u00a78\u2022 \u00a7c" + formatTime(remaining));
-            lines.add(eventBar(remaining, 300, "\u00a7c", compact188));
+            lines.add("\u00a7e\u25b8 Radar \u00a77\u00b7 \u00a7c" + formatTime(remaining));
             return;
         }
         String label;
         int left;
-        int total = 240;
-        String baseColor;
         if (elapsed < 240) {
-            label = "Diam. II"; left = 240 - elapsed; baseColor = "\u00a7b";
+            label = "Diam. II"; left = 240 - elapsed;
         } else if (elapsed < 480) {
-            label = "Esm. II"; left = 480 - elapsed; baseColor = "\u00a7a";
+            label = "Esm. II"; left = 480 - elapsed;
         } else if (elapsed < 720) {
-            label = "Diam. III"; left = 720 - elapsed; baseColor = "\u00a7b";
+            label = "Diam. III"; left = 720 - elapsed;
         } else if (elapsed < 960) {
-            label = "Esm. III"; left = 960 - elapsed; baseColor = "\u00a7a";
+            label = "Esm. III"; left = 960 - elapsed;
         } else {
-            label = "Camas"; left = Math.max(0, 1200 - elapsed); baseColor = "\u00a7e";
+            label = "Camas"; left = Math.max(0, 1200 - elapsed);
         }
-        String timeColor = left < 5 ? "\u00a7c" : (left < 15 ? "\u00a7e" : baseColor);
-        lines.add("\u00a77" + label + " \u00a78\u2022 " + timeColor + formatTime(left));
-        lines.add(eventBar(left, total, timeColor, compact188));
+        String timeColor = left < 5 ? "\u00a7c" : (left < 15 ? "\u00a7e" : "\u00a7f");
+        lines.add("\u00a7e\u25b8 " + label + " \u00a77\u00b7 " + timeColor + formatTime(left));
     }
 
     private static void classicBody(List<String> lines, Match match, Match.Member viewer, int teams, boolean compact188) {
         int shown = Math.min(8, teams);
+        lines.add("\u00a71");
         addEventLines(lines, match, compact188);
-        if (shown <= 4) lines.add("\u00a71");
+        lines.add("\u00a72");
         for (int i = 0; i < shown; i++) {
             int alive = 0;
             for (Match.Member member : match.members()) if (member.alive() && member.team == i) alive++;
             boolean hasBed = match.team(i).anchor();
-            String status = hasBed ? " \u00a7a\u2713" : (alive > 0 ? (" \u00a7c\u2717 \u00a7e" + alive) : " \u00a7c\u2717");
-            String selfTag = i == viewer.team ? (compact188 ? " \u00a77(T\u00da)" : " \u00a77\u25c4 T\u00da") : "";
+            String status = hasBed ? " \u00a7a\u2713" : (alive > 0 ? (" \u00a7e" + alive) : " \u00a7c\u2717");
+            String selfTag = i == viewer.team ? (compact188 ? " \u00a77(T\u00da)" : " \u00a77\u2022 T\u00da") : "";
             lines.add(teamBadge(i) + status + selfTag);
         }
-        lines.add("\u00a72");
-        lines.add("\u00a77Bajas: \u00a7f" + viewer.kills() + "  \u00a77Camas: \u00a7f" + viewer.bedsBroken());
+        lines.add("\u00a73");
+        lines.add("\u00a7fBajas: \u00a7a" + viewer.kills() + "  \u00a7fCamas: \u00a7e" + viewer.bedsBroken());
     }
 
     /** Color-code-safe 1.8.8 splitter ensuring prefix <= 16 and suffix <= 16. */

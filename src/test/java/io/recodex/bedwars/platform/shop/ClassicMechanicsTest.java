@@ -165,7 +165,7 @@ public final class ClassicMechanicsTest {
         for (int s = 0; s < 1199; s++) bd.tick(java.util.Collections.<UUID>emptySet(), -1);
         check(!bd.anchorsExpired() && bd.team(0).anchor() && bd.team(1).anchor(), "beds alive at 1199s");
         java.util.List<String> preExpireBoard = io.recodex.bedwars.platform.ExperienceService.sidebar(bd, bd.member(bd1), 2, "demo_classic");
-        check(preExpireBoard.get(1).contains("00:01"), "scoreboard timer synced to 00:01 at t=1199s (20:00)");
+        check(preExpireBoard.get(2).contains("00:01"), "scoreboard timer synced to 00:01 at t=1199s (20:00)");
         bd.tick(java.util.Collections.<UUID>emptySet(), -1);
         check(bd.anchorsExpired() && !bd.team(0).anchor() && !bd.team(1).anchor(), "all beds destroyed at 1200s (20:00)");
         check(!ClassicMechanics.ClassicBedGuard.isExposed(bd.team(0).anchor(), 0, 1200), "exposed Action Bar turns off after Bed Destruction");
@@ -183,6 +183,14 @@ public final class ClassicMechanicsTest {
                 ClassicMechanics.FIREBALL_JUMP_DEFAULT, 0.0, 0.5, 0.0, -0.4, 0.0, false, true);
         check(fbBack.vx < -0.1 && fbBack.vy >= 1.0, "fireball jump preserves backward inertia");
         check(AlmaEmy.FIREBALL_COOLDOWN_MS == 0L, "fireball 0s cooldown");
+
+        // Q-drop policy: allowed in PLAYING for resources/blocks/tools, blocked in prelobby/spectator/studio/base wood sword
+        check(ClassicMechanics.ClassicDropPolicy.canDrop(true, false, false, false, false), "Q-drop allowed in PLAYING for resources/blocks");
+        check(!ClassicMechanics.ClassicDropPolicy.canDrop(false, false, false, false, false), "Q-drop blocked in prelobby/waiting");
+        check(!ClassicMechanics.ClassicDropPolicy.canDrop(true, true, false, false, false), "Q-drop blocked for spectator");
+        check(!ClassicMechanics.ClassicDropPolicy.canDrop(true, false, true, false, false), "Q-drop blocked in Studio");
+        check(!ClassicMechanics.ClassicDropPolicy.canDrop(true, false, false, true, false), "Q-drop blocked for lobby item");
+        check(!ClassicMechanics.ClassicDropPolicy.canDrop(true, false, false, false, true), "Q-drop blocked for base wood sword");
 
         System.out.println("PASS ClassicMechanicsTest " + assertions + " assertions");
     }
