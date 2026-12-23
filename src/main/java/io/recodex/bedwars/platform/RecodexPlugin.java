@@ -492,7 +492,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             int cx=oriented.getBlockX()>>4,cz=oriented.getBlockZ()>>4;
             if(!oriented.getWorld().isChunkLoaded(cx,cz))oriented.getWorld().loadChunk(cx,cz);
             org.bukkit.entity.Villager v=(org.bukkit.entity.Villager)oriented.getWorld().spawnEntity(oriented,EntityType.VILLAGER);
-            v.setCustomName(name);
+            v.setCustomName(null);
             v.setCustomNameVisible(false);
             v.setRemoveWhenFarAway(false);
             LobbyNpc.applyProfession(v,upgrades?"CLERIC":"WEAPONSMITH");
@@ -604,6 +604,13 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(old!=null){ItemStack pane=new ItemStack(old,1,(short)(lime?5:7));ItemMeta meta=pane.getItemMeta();meta.setDisplayName(" ");pane.setItemMeta(meta);return pane;}
         return item(Material.GLASS," ","");
     }
+    private static String materialDisplayEs(Material m){
+        if(m==Material.GLASS)return "Cristal";
+        if(m==Material.OBSIDIAN)return "Obsidiana";
+        if(m==Studio.material("END_STONE","ENDER_STONE"))return "Piedra del End";
+        if(m==Studio.material("OAK_PLANKS","WOOD"))return "Madera";
+        return "Lana";
+    }
     private void defenseMenu(Player p,Arena a){
         if(!canDefend(p,a)){playCue(p,io.recodex.bedwars.platform.audio.SoundCue.SHOP_DENY);msg(p,"Ac\u00e9rcate a tu cama activa en CLASSIC para abrir la defensa.");return;}
         List<Material> materials=Arrays.asList(bridge(),Material.GLASS,Studio.material("END_STONE","ENDER_STONE"),Material.OBSIDIAN,Studio.material("OAK_PLANKS","WOOD"));
@@ -613,13 +620,15 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         for(int i=0;i<27;i++)menu.inv.setItem(i,border);
         for(int i=0;i<materials.size();i++){
             Material material=materials.get(i);
+            String matName=materialDisplayEs(material);
             io.recodex.bedwars.platform.defense.SmartDefense.BuildPlan plan=defensePlan(p,a,material);
-            String state=plan.blockedReason!=null?(ChatColor.RED+plan.blockedReason):(plan.requiredMaterials==0?ChatColor.GREEN+"Completa (8/8)":(ChatColor.GREEN+"\u25b8 Clic: instalar"));
+            int avail=defenseAvailable(p,material);
+            String state=plan.blockedReason!=null?(ChatColor.RED+plan.blockedReason):(plan.requiredMaterials==0?ChatColor.GREEN+"Completa (8/8)":(avail>=plan.requiredMaterials?ChatColor.GREEN+"\u25b8 Clic: instalar":(ChatColor.RED+"Necesitas "+plan.requiredMaterials+" "+matName+", tienes "+avail)));
             ItemStack icon=item(material,ChatColor.AQUA+DEFENSE_TITLES[i],
                     DEFENSE_NOTES[i],
+                    "Material: "+matName,
                     "Protecci\u00f3n actual: "+plan.alreadyProtected+"/8",
-                    "Bloques faltantes: "+plan.requiredMaterials,
-                    "Tienes: "+defenseAvailable(p,material),
+                    "Faltan: "+plan.requiredMaterials+" "+matName+" (tienes "+avail+")",
                     state);
             menu.inv.setItem(DEFENSE_SLOTS[i],icon);
         }
@@ -719,14 +728,14 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 if(rUntil!=null){
                     if(ticks<rUntil){
                         long left=rUntil-ticks;
-                        MatchFeedback.title(p,ChatColor.RED+"\u00a1HAS MUERTO!",ChatColor.YELLOW+"Reapareces en "+left+"s...");
+                        MatchFeedback.action(p,ChatColor.YELLOW+"Reapareces en "+ChatColor.WHITE+left+"s"+ChatColor.YELLOW+"...");
                         playCue(p,io.recodex.bedwars.platform.audio.SoundCue.COUNTDOWN_TICK);
                     }else{
                         respawningUntil.remove(m.id);
                         if(a.match.team(m.team).anchor()){
                             p.setGameMode(GameMode.SURVIVAL);
                             kit(p,a,m);
-                            MatchFeedback.title(p,ChatColor.GREEN+"\u00a1De vuelta!","");
+                            MatchFeedback.action(p,ChatColor.GREEN+"\u00a1De vuelta en tu base!");
                         }else{
                             finishElimination(p,a);
                         }
@@ -1132,7 +1141,8 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                     p.setGameMode(GameMode.SPECTATOR);
                     if(a.relay!=null)teleport(p,a.relay.clone().add(0,4,0));
                     playCue(p,io.recodex.bedwars.platform.audio.SoundCue.DEFEAT);
-                    MatchFeedback.title(p,ChatColor.RED+"\u00a1HAS MUERTO!",ChatColor.YELLOW+"Reapareces en 5s...");
+                    MatchFeedback.titleDuration(p,ChatColor.RED+"\u00a1HAS MUERTO!",ChatColor.GRAY+"Reapareciendo...",5,90,10);
+                    MatchFeedback.action(p,ChatColor.YELLOW+"Reapareces en "+ChatColor.WHITE+"5s"+ChatColor.YELLOW+"...");
                 }else{
                     kit(p,a,member);
                     playCue(p,io.recodex.bedwars.platform.audio.SoundCue.PHASE_CHANGE);
@@ -1796,7 +1806,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         }
         @Override public Inventory getInventory(){return inv;}
     }
-    private static final int RESTOCK_SLOT=8;
+    private static final int RESTOCK_SLOT=53;
     private static final long SHOP_COOLDOWN_NANOS=175_000_000L;
     private static final String[] SHOP_TAB_LABELS={"Compra rapida","Combate y armaduras","Utilidades","Favoritos","Bloques","Herramientas","Mejoras"};
     private static final class Offer {
@@ -1844,10 +1854,10 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private Offer defaultOffer(Player player,Arena a,ShopProfile.Product product){
         switch(product){
             case PHASE: return a.mode==Match.Mode.CLASSIC?null:new Offer(Material.BLAZE_ROD,"Puente Fase",1,16,null);
-            case WOOL: return new Offer(bridge(),"Fibra de puente x32",32,woolCost(player,a),a.physical()?ClassicEconomy.Price.WOOL:null);
-            case SWORD: return new Offer(Material.IRON_SWORD,"Hoja reforzada",1,18,a.physical()?ClassicEconomy.Price.SWORD:null);
-            case ARMOR: return new Offer(Material.IRON_CHESTPLATE,"Coraza",1,25,a.physical()?ClassicEconomy.Price.ARMOR:null);
-            case APPLE: return new Offer(Material.GOLDEN_APPLE,"Fruta de campo",1,12,a.physical()?ClassicEconomy.Price.APPLE:null);
+            case WOOL: return new Offer(bridge(),"Lana x32",32,woolCost(player,a),a.physical()?ClassicEconomy.Price.WOOL:null);
+            case SWORD: return new Offer(Material.IRON_SWORD,"Espada de hierro",1,18,a.physical()?ClassicEconomy.Price.SWORD:null);
+            case ARMOR: return new Offer(Material.IRON_CHESTPLATE,"Armadura de hierro",1,25,a.physical()?ClassicEconomy.Price.ARMOR:null);
+            case APPLE: return new Offer(Material.GOLDEN_APPLE,"Manzana dorada",1,12,a.physical()?ClassicEconomy.Price.APPLE:null);
             case WOOD: return new Offer(Studio.material("OAK_PLANKS","WOOD"),"Madera x16",16,10,new ClassicEconomy.Price(Material.GOLD_INGOT,4,"oro"));
             case END_STONE: return new Offer(Studio.material("END_STONE","ENDER_STONE"),"Piedra del End x12",12,12,new ClassicEconomy.Price(Material.IRON_INGOT,24,"hierro"));
             case GLASS: return new Offer(Material.GLASS,"Vidrio defensivo x4",4,12,new ClassicEconomy.Price(Material.IRON_INGOT,12,"hierro"));

@@ -20,6 +20,10 @@ final class MatchFeedback {
         send(TITLE, player, title, subtitle, 5, 30, 10);
     }
 
+    static void titleDuration(Player player, String title, String subtitle, int fadeIn, int stay, int fadeOut) {
+        send(TITLE, player, title, subtitle, fadeIn, stay, fadeOut);
+    }
+
     static void action(Player player, String text) {
         send(ACTION_BAR, player, text);
     }

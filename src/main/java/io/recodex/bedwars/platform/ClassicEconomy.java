@@ -70,12 +70,12 @@ final class ClassicEconomy {
                     if (below.getType() != source.baseBlock) below.setType(source.baseBlock, false);
                 }
                 if (source.holoTitle == null) continue;
-                // Rotating floating block pedestal (small invisible ArmorStand with helmet)
-                source.spinner = spawnSpinner(source.position.clone().add(0, 0.55, 0), source.baseBlock);
-                // Compact 3-line hologram spaced at 0.26 blocks
-                source.holoTop = spawnHolo(source.position.clone().add(0, 2.02, 0), source.holoTitle);
-                source.holoTier = spawnHolo(source.position.clone().add(0, 1.76, 0), ChatColor.YELLOW + "Nivel I");
-                source.holoTimer = spawnHolo(source.position.clone().add(0, 1.50, 0), ChatColor.WHITE + "Pr\u00f3ximo en " + ChatColor.RED + source.interval + "s");
+                // Rotating floating block pedestal well below the 3-line hologram (zero vertical overlap).
+                source.spinner = spawnSpinner(source.position.clone().add(0, 0.35, 0), source.baseBlock);
+                // Compact 3-line hologram raised cleanly above the rotating block (0.26 spacing).
+                source.holoTop = spawnHolo(source.position.clone().add(0, 2.40, 0), source.holoTitle);
+                source.holoTier = spawnHolo(source.position.clone().add(0, 2.14, 0), ChatColor.YELLOW + "Nivel I");
+                source.holoTimer = spawnHolo(source.position.clone().add(0, 1.88, 0), ChatColor.WHITE + "Pr\u00f3ximo en " + ChatColor.RED + source.interval + "s");
             }
         } finally {
             RecodexPlugin.spawningPluginEntity = false;

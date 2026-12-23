@@ -290,8 +290,11 @@ public final class ExperienceService {
             String selfTag = i == viewer.team ? " \u00a77(T\u00da)" : "";
             lines.add(teamBadge(i) + "\u00a7f: " + status + selfTag);
         }
-        if (shown <= 4) lines.add("\u00a74");
         lines.add("\u00a7fEliminaciones: \u00a7a" + viewer.kills());
+        if (shown <= 4) {
+            lines.add("\u00a7fFinales: \u00a7a0");
+            lines.add("\u00a7fCamas rotas: \u00a7a0");
+        }
     }
 
     private static void blitzBody(
@@ -433,12 +436,12 @@ public final class ExperienceService {
     }
 
     private static final String[] LOBBY_TITLES = {
-        "\u00a7b\u00a7lEMY\u00a7f\u00a7l-BED",
-        "\u00a7f\u00a7lEMY\u00a7b\u00a7l-BED",
-        "\u00a73\u00a7lEMY\u00a7b\u00a7l-BED",
-        "\u00a7b\u00a7lEMY\u00a73\u00a7l-BED",
-        "\u00a7b\u00a7lEMY\u00a7f\u00a7l-BED",
-        "\u00a73\u00a7lEMY\u00a7f\u00a7l-BED"
+        "\u00a7b\u00a7lEMY \u00a7f\u00b7 \u00a73\u00a7lBEDWARS",
+        "\u00a7f\u00a7lEMY \u00a7b\u00b7 \u00a73\u00a7lBEDWARS",
+        "\u00a73\u00a7lEMY \u00a7b\u00b7 \u00a7f\u00a7lBEDWARS",
+        "\u00a7b\u00a7lEMY \u00a73\u00b7 \u00a7f\u00a7lBEDWARS",
+        "\u00a7b\u00a7lEMY \u00a7f\u00b7 \u00a7b\u00a7lBEDWARS",
+        "\u00a73\u00a7lEMY \u00a7f\u00b7 \u00a73\u00a7lBEDWARS"
     };
 
     private static final String[] PULSE_FRAMES = {

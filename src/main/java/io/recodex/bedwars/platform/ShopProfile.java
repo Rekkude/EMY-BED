@@ -11,12 +11,13 @@ import org.bukkit.configuration.file.YamlConfiguration;
 final class ShopProfile {
     enum Category { ALL, GEAR, SUPPLIES, FAVORITES, BLOCKS, TOOLS, TEAM }
     enum Product {
-        PHASE(34, Category.SUPPLIES), WOOL(10, Category.SUPPLIES), SWORD(12, Category.GEAR),
-        ARMOR(14, Category.GEAR), APPLE(16, Category.SUPPLIES),
-        WOOD(27, Category.BLOCKS), END_STONE(28, Category.BLOCKS), GLASS(29, Category.BLOCKS),
-        OBSIDIAN(30, Category.BLOCKS), LADDER(31, Category.BLOCKS),
-        PICKAXE(36, Category.TOOLS), AXE(37, Category.TOOLS), SHEARS(38, Category.TOOLS),
-        BOW(39, Category.GEAR), ARROWS(40, Category.GEAR);
+        WOOL(19, Category.SUPPLIES), SWORD(20, Category.GEAR),
+        ARMOR(21, Category.GEAR), APPLE(22, Category.SUPPLIES),
+        PHASE(23, Category.SUPPLIES),
+        WOOD(28, Category.BLOCKS), END_STONE(29, Category.BLOCKS), GLASS(30, Category.BLOCKS),
+        OBSIDIAN(31, Category.BLOCKS), LADDER(32, Category.BLOCKS),
+        PICKAXE(37, Category.TOOLS), AXE(38, Category.TOOLS), SHEARS(39, Category.TOOLS),
+        BOW(40, Category.GEAR), ARROWS(41, Category.GEAR);
         final int slot;
         final Category category;
         Product(int slot, Category category) { this.slot=slot; this.category=category; }
