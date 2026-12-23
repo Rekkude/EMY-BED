@@ -228,10 +228,14 @@ public final class ExperienceServiceTest {
         List<String> afterBreak = ExperienceService.sidebar(testClassic, testClassic.member(p1), 2, "demo_classic", null, null, 4);
         check(testClassic.member(p1).bedsBroken() == 1, "bedsBroken increments in TEST");
         check(afterBreak.stream().anyMatch(l -> l.contains("Camas rotas") && l.contains("1")), "sidebar shows Camas rotas: 1 in TEST");
-        // 14. 1.8.8 Scoreboard protocol limits: objective <= 32 chars, every getScore entry <= 40 chars
+        // 14. 1.8.8 Scoreboard protocol limits: objective <= 32 chars, equal visible width across frames, every getScore entry <= 40 chars
+        int titleVisibleWidth = -1;
         for (int f = 0; f < 6; f++) {
             String t = ExperienceService.lobbyTitle(f);
             check(t.length() <= 32, "1.8.8 objective title <= 32 chars (frame " + f + ", len=" + t.length() + ")");
+            int vw = t.replaceAll("\u00a7.", "").length();
+            if (titleVisibleWidth < 0) titleVisibleWidth = vw;
+            check(vw == titleVisibleWidth, "all title frames have identical visible width (frame " + f + ": " + vw + " vs " + titleVisibleWidth + ")");
         }
         List<List<String>> allBoards = Arrays.asList(
                 lobbyLines, emptyLobby, waitLines, liveClassic, testLines, afterBreak,

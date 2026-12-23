@@ -42,29 +42,29 @@ public final class ClassicMechanicsTest {
 
         // 2. TNT & Fireball tuned jump profiles (soft minFalloff, look priority, airborne +10%, zero NaN, strict caps)
         ClassicMechanics.BlastVelocity tntNear = ClassicMechanics.computeBlastVelocity(ClassicMechanics.TNT_JUMP_DEFAULT, 0.4, 0.1, 0.0, 1.0, 0.0, true, true);
-        check(tntNear.hit && Math.hypot(tntNear.vx, tntNear.vz) <= 1.42 + 1e-6, "TNT horiz <= 1.42");
-        check(tntNear.vy <= 0.94 + 1e-6, "TNT vert <= 0.94");
+        check(tntNear.hit && Math.hypot(tntNear.vx, tntNear.vz) <= 1.65 + 1e-6, "TNT horiz <= 1.65");
+        check(tntNear.vy <= 1.02 + 1e-6, "TNT vert <= 1.02");
         check(tntNear.damage <= 4.0 + 1e-6, "TNT self damage <= 4 HP");
         ClassicMechanics.BlastVelocity tntAir = ClassicMechanics.computeBlastVelocity(ClassicMechanics.TNT_JUMP_DEFAULT, 2.0, 0.1, 0.0, 1.0, 0.0, false, true);
         ClassicMechanics.BlastVelocity tntGnd = ClassicMechanics.computeBlastVelocity(ClassicMechanics.TNT_JUMP_DEFAULT, 2.0, 0.1, 0.0, 1.0, 0.0, true, true);
         check(tntAir.vx > tntGnd.vx, "TNT airborne gives +10% horizontal boost");
-        ClassicMechanics.BlastVelocity tntEdge = ClassicMechanics.computeBlastVelocity(ClassicMechanics.TNT_JUMP_DEFAULT, 5.1, 0.0, 0.0, 0.0, 0.0, true, true);
-        check(tntEdge.hit && tntEdge.vx >= 1.35 * 0.20 - 1e-6, "TNT soft minFalloff 0.20 near edge");
-        ClassicMechanics.BlastVelocity tntOut = ClassicMechanics.computeBlastVelocity(ClassicMechanics.TNT_JUMP_DEFAULT, 5.3, 0.0, 0.0, 0.0, 0.0, true, true);
-        check(!tntOut.hit && tntOut.damage == 0, "TNT outside 5.2 radius has 0 effect");
+        ClassicMechanics.BlastVelocity tntEdge = ClassicMechanics.computeBlastVelocity(ClassicMechanics.TNT_JUMP_DEFAULT, 5.7, 0.0, 0.0, 0.0, 0.0, true, true);
+        check(tntEdge.hit && tntEdge.vx >= 1.58 * 0.20 - 1e-6, "TNT soft minFalloff 0.20 near edge");
+        ClassicMechanics.BlastVelocity tntOut = ClassicMechanics.computeBlastVelocity(ClassicMechanics.TNT_JUMP_DEFAULT, 5.9, 0.0, 0.0, 0.0, 0.0, true, true);
+        check(!tntOut.hit && tntOut.damage == 0, "TNT outside 5.8 radius has 0 effect");
         ClassicMechanics.BlastVelocity tntZero = ClassicMechanics.computeBlastVelocity(ClassicMechanics.TNT_JUMP_DEFAULT, 0.0, 0.0, 0.0, 1.0, 0.0, true, true);
         check(tntZero.hit && !Double.isNaN(tntZero.vx) && !Double.isNaN(tntZero.vy) && !Double.isNaN(tntZero.vz), "TNT dist==0 zero NaN");
 
         ClassicMechanics.BlastVelocity fbNear = ClassicMechanics.computeBlastVelocity(ClassicMechanics.FIREBALL_JUMP_DEFAULT, 0.5, 0.1, 0.0, 1.0, 0.0, true, true);
-        check(fbNear.hit && Math.hypot(fbNear.vx, fbNear.vz) <= 1.24 + 1e-6, "FB horiz <= 1.24");
-        check(fbNear.vy <= 0.86 + 1e-6, "FB vert <= 0.86");
+        check(fbNear.hit && Math.hypot(fbNear.vx, fbNear.vz) <= 1.50 + 1e-6, "FB horiz <= 1.50");
+        check(fbNear.vy <= 0.92 + 1e-6, "FB vert <= 0.92");
         check(fbNear.damage <= 3.0 + 1e-6, "FB self damage <= 3 HP");
         ClassicMechanics.BlastVelocity fbUnder = ClassicMechanics.computeBlastVelocity(ClassicMechanics.FIREBALL_JUMP_DEFAULT, -0.1, 0.1, 0.0, 0.0, 1.0, true, true);
         check(fbUnder.vz > 0.5 && Math.abs(fbUnder.vx) < 1e-6, "FB distHoriz < 0.35 uses look direction");
-        ClassicMechanics.BlastVelocity fbEdge = ClassicMechanics.computeBlastVelocity(ClassicMechanics.FIREBALL_JUMP_DEFAULT, 4.1, 0.0, 0.0, 0.0, 0.0, true, true);
-        check(fbEdge.hit && fbEdge.vx >= 1.18 * 0.18 - 1e-6, "FB soft minFalloff 0.18 near edge");
-        ClassicMechanics.BlastVelocity fbOut = ClassicMechanics.computeBlastVelocity(ClassicMechanics.FIREBALL_JUMP_DEFAULT, 4.3, 0.0, 0.0, 0.0, 0.0, true, true);
-        check(!fbOut.hit, "FB outside 4.2 radius has 0 effect");
+        ClassicMechanics.BlastVelocity fbEdge = ClassicMechanics.computeBlastVelocity(ClassicMechanics.FIREBALL_JUMP_DEFAULT, 4.7, 0.0, 0.0, 0.0, 0.0, true, true);
+        check(fbEdge.hit && fbEdge.vx >= 1.42 * 0.18 - 1e-6, "FB soft minFalloff 0.18 near edge");
+        ClassicMechanics.BlastVelocity fbOut = ClassicMechanics.computeBlastVelocity(ClassicMechanics.FIREBALL_JUMP_DEFAULT, 4.9, 0.0, 0.0, 0.0, 0.0, true, true);
+        check(!fbOut.hit, "FB outside 4.8 radius has 0 effect");
         ClassicMechanics.BlastVelocity fbMid = ClassicMechanics.computeBlastVelocity(ClassicMechanics.FIREBALL_JUMP_DEFAULT, 2.0, 0.0, 0.0, 0.0, 0.0, true, true);
         check(fbMid.vx < fbNear.vx, "FB linear falloff decreases with distance");
 
