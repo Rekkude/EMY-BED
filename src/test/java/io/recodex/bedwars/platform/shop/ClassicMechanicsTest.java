@@ -339,6 +339,21 @@ public final class ClassicMechanicsTest {
         check(midPose != null && midPose[1] == 80.0, "MID_PAN orbits at Mid height");
         check(desc1[1] > desc2[1] && desc2[1] > end[1] && end[0] == 0.0 && end[1] == 64.0 && end[2] == 40.0, "ISLAND_DESCENT descends monotonically to exact spawn");
 
+        // shortestAngleDelta, IntroCueTracker (each cue fires exactly once), action bar text, and disabled sounds
+        check(Math.abs(ClassicMechanics.ArenaCameraService.shortestAngleDelta(170f, -170f) - 20f) < 0.001f, "shortestAngleDelta wraps cleanly across +-180");
+        check(ClassicMechanics.ArenaCameraService.introActionBar(ClassicMechanics.ArenaCameraService.IntroPhase.MID_PAN).contains("Mid"), "MID_PAN action bar mentions Mid");
+        check(ClassicMechanics.ArenaCameraService.introActionBar(ClassicMechanics.ArenaCameraService.IntroPhase.ISLAND_DESCENT).contains("cama"), "ISLAND_DESCENT action bar mentions bed");
+        ClassicMechanics.ArenaCameraService.IntroCueTracker ct = new ClassicMechanics.ArenaCameraService.IntroCueTracker();
+        check(ct.pollDue(0.0, 10.0, false).isEmpty(), "no cues emitted when sounds disabled");
+        check(ct.pollDue(0.0, 10.0, true).contains(ClassicMechanics.ArenaCameraService.IntroCue.START), "START fires at T-10s");
+        check(ct.pollDue(0.05, 10.0, true).isEmpty(), "START does not fire twice at step-ticks 1");
+        check(ct.pollDue(4.0, 10.0, true).contains(ClassicMechanics.ArenaCameraService.IntroCue.DESCENT), "DESCENT fires at T-6s");
+        check(ct.pollDue(7.5, 10.0, true).contains(ClassicMechanics.ArenaCameraService.IntroCue.T3), "T3 fires once");
+        check(ct.pollDue(8.5, 10.0, true).contains(ClassicMechanics.ArenaCameraService.IntroCue.T2), "T2 fires once");
+        check(ct.pollDue(9.5, 10.0, true).contains(ClassicMechanics.ArenaCameraService.IntroCue.T1), "T1 fires once");
+        check(ct.pollDue(10.0, 10.0, true).contains(ClassicMechanics.ArenaCameraService.IntroCue.SPAWN), "SPAWN fires once");
+        check(ct.pollDue(10.0, 10.0, true).isEmpty(), "SPAWN does not repeat");
+
         System.out.println("PASS ClassicMechanicsTest " + assertions + " assertions");
     }
 }

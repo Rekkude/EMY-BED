@@ -1083,6 +1083,44 @@ public final class ClassicMechanics {
             return 1.0 - (1.0 - c) * (1.0 - c);
         }
 
+        public static double easeInOutQuad(double t) {
+            double c = Math.max(0.0, Math.min(1.0, t));
+            return c < 0.5 ? 2.0 * c * c : 1.0 - Math.pow(-2.0 * c + 2.0, 2.0) / 2.0;
+        }
+
+        public static float shortestAngleDelta(float from, float to) {
+            float diff = ((to - from + 540f) % 360f) - 180f;
+            return diff < -180f ? diff + 360f : diff;
+        }
+
+        public static String introActionBar(IntroPhase phase) {
+            if (phase == IntroPhase.MID_PAN) return "\u00a7e\u25b8 \u00a7fControla \u00a7bMid \u00a7fy \u00a7aEsmeraldas \u00a7fpara dominar la partida";
+            if (phase == IntroPhase.ISLAND_DESCENT) return "\u00a7e\u25b8 \u00a7fProtege tu cama \u00a78\u2022 \u00a7fPrepara tu primer puente";
+            return "";
+        }
+
+        public enum IntroCue { START, DESCENT, T3, T2, T1, SPAWN }
+
+        public static final class IntroCueTracker {
+            private final Set<IntroCue> fired = new HashSet<>();
+
+            public List<IntroCue> pollDue(double elapsedSec, double durationSec, boolean soundsEnabled) {
+                if (!soundsEnabled) return Collections.emptyList();
+                List<IntroCue> due = new ArrayList<>();
+                double rem = durationSec - elapsedSec;
+                if (elapsedSec >= 0.0 && fired.add(IntroCue.START)) due.add(IntroCue.START);
+                if (elapsedSec >= durationSec * 0.4 && fired.add(IntroCue.DESCENT)) due.add(IntroCue.DESCENT);
+                if (rem <= 3.0 && rem > 2.0 && fired.add(IntroCue.T3)) due.add(IntroCue.T3);
+                if (rem <= 2.0 && rem > 1.0 && fired.add(IntroCue.T2)) due.add(IntroCue.T2);
+                if (rem <= 1.0 && rem > 0.0 && fired.add(IntroCue.T1)) due.add(IntroCue.T1);
+                if (elapsedSec >= durationSec && fired.add(IntroCue.SPAWN)) due.add(IntroCue.SPAWN);
+                return due;
+            }
+
+            public boolean hasFired(IntroCue cue) { return fired.contains(cue); }
+            public void reset() { fired.clear(); }
+        }
+
         public static double[] sampleIntroPose(double elapsedSec, double durationSec,
                                                CameraPoint mid, CameraPoint island,
                                                double spawnX, double spawnY, double spawnZ) {
@@ -1092,9 +1130,9 @@ public final class ClassicMechanics {
             }
             if (phase == IntroPhase.MID_PAN && mid != null) {
                 double midEnd = Math.max(0.1, durationSec * 0.4);
-                double t = Math.max(0.0, Math.min(1.0, elapsedSec / midEnd));
-                double angle = t * Math.PI * 0.5;
-                double radius = 3.0;
+                double t = easeInOutQuad(elapsedSec / midEnd);
+                double angle = t * Math.PI * 0.75;
+                double radius = 6.0;
                 double x = mid.x + Math.cos(angle) * radius;
                 double z = mid.z + Math.sin(angle) * radius;
                 double y = mid.y;
@@ -1103,7 +1141,7 @@ public final class ClassicMechanics {
             }
             double startSec = durationSec * 0.4;
             double span = Math.max(0.1, durationSec - startSec);
-            double t = easeOutQuad((elapsedSec - startSec) / span);
+            double t = easeInOutQuad((elapsedSec - startSec) / span);
             double sx = island != null ? island.x : spawnX;
             double sy = island != null ? island.y : spawnY + 8.0;
             double sz = island != null ? island.z : spawnZ;

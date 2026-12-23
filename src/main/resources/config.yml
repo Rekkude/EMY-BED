@@ -127,4 +127,22 @@ cameras:
   intro:
     enabled: true
     duration-seconds: 10
-    step-ticks: 2
+    step-ticks: 1
+    bedrock-step-ticks: 2
+    title:
+      fade-in: 10
+      stay: 50
+      fade-out: 15
+    sounds:
+      enabled: true
+      start:
+        volume: 0.55
+        pitch: 0.95
+      descent:
+        volume: 0.35
+        pitch: 1.25
+      countdown:
+        volume: 0.45
+      spawn:
+        volume: 0.60
+        pitch: 1.20
