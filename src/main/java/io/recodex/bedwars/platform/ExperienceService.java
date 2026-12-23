@@ -193,7 +193,7 @@ public final class ExperienceService {
                 default: evolutionBody(lines, match, viewer); break;
             }
             if (match.mode() != Match.Mode.CLASSIC || Math.min(8, teams) <= 4) {
-                lines.add("\u00a78\u00a7m\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500");
+                lines.add("\u00a73");
             }
         }
         lines.add(footer);
@@ -302,31 +302,43 @@ public final class ExperienceService {
         }
     }
 
-    /** 4-block progress bar for event timers (filled/empty). */
+    /** 4-block progress bar (legacy helper kept for compatibility). */
     public static String miniBar(int left, int total, String activeColor) {
+        return eventBar(left, total, activeColor, false);
+    }
+
+    /** Clean 10-segment progress bar without brackets, placed on its own line below the event. */
+    public static String eventBar(int left, int total, String activeColor, boolean compact188) {
         int safeTotal = Math.max(1, total);
         double done = Math.max(0.0, Math.min(1.0, (double) (safeTotal - Math.max(0, left)) / safeTotal));
-        int filled = (int) Math.round(done * 4.0);
-        StringBuilder sb = new StringBuilder(20);
-        sb.append("\u00a78[").append(activeColor);
-        for (int i = 0; i < filled; i++) sb.append('\u25b0');
-        sb.append("\u00a77");
-        for (int i = filled; i < 4; i++) sb.append('\u25b1');
-        sb.append("\u00a78]");
+        int filled = (int) Math.round(done * 10.0);
+        char fillChar = compact188 ? '-' : '\u25b0';
+        char emptyChar = compact188 ? '-' : '\u25b1';
+        StringBuilder sb = new StringBuilder(14);
+        sb.append(activeColor);
+        for (int i = 0; i < filled; i++) sb.append(fillChar);
+        sb.append("\u00a78");
+        for (int i = filled; i < 10; i++) sb.append(emptyChar);
         return sb.toString();
     }
 
-    private static String nextEventLine(Match match, boolean compact188) {
+    private static void addEventLines(List<String> lines, Match match, boolean compact188) {
         int elapsed = Math.max(0, match.seconds());
         int remaining = Math.max(0, match.duration() - elapsed);
         if (match.classicPhase() == Match.ClassicPhase.FINAL) {
-            return "\u00a7cS\u00fabita \u00a78\u25b8 \u00a7c" + formatTime(remaining);
+            lines.add("\u00a7cS\u00fabita \u00a78\u25b8 \u00a7c" + formatTime(remaining));
+            lines.add(eventBar(remaining, 30, "\u00a7c", compact188));
+            return;
         }
         if (match.classicPhase() == Match.ClassicPhase.SHRINKING) {
-            return "\u00a7cBorde \u00a78\u25b8 \u00a7c" + formatTime(remaining);
+            lines.add("\u00a7cBorde \u00a78\u25b8 \u00a7c" + formatTime(remaining));
+            lines.add(eventBar(remaining, Math.max(1, match.duration()), "\u00a7c", compact188));
+            return;
         }
         if (match.classicPhase() == Match.ClassicPhase.NO_RESPAWN) {
-            return "\u00a7cSin resp. \u00a78\u25b8 \u00a7c" + formatTime(remaining);
+            lines.add("\u00a7cSin resp. \u00a78\u25b8 \u00a7c" + formatTime(remaining));
+            lines.add(eventBar(remaining, Math.max(1, match.duration()), "\u00a7c", compact188));
+            return;
         }
         String label;
         int left;
@@ -349,15 +361,14 @@ public final class ExperienceService {
             baseColor = "\u00a7e";
         }
         String timeColor = left < 5 ? "\u00a7c" : (left < 15 ? "\u00a7e" : baseColor);
-        String core = "\u00a77" + label + " \u00a78\u25b8 " + timeColor + formatTime(left);
-        if (compact188) return core;
-        return core + " " + miniBar(left, total, timeColor);
+        lines.add("\u00a77" + label + " \u00a78\u25b8 " + timeColor + formatTime(left));
+        lines.add(eventBar(left, total, timeColor, compact188));
     }
 
     private static void classicBody(List<String> lines, Match match, Match.Member viewer, int teams, boolean compact188) {
-        lines.add(nextEventLine(match, compact188));
-        lines.add("\u00a71");
         int shown = Math.min(8, teams);
+        addEventLines(lines, match, compact188);
+        if (shown <= 4) lines.add("\u00a71");
         for (int i = 0; i < shown; i++) {
             int alive = 0;
             for (Match.Member member : match.members()) if (member.alive() && member.team == i) alive++;
@@ -548,12 +559,12 @@ public final class ExperienceService {
     }
 
     private static final String[] LOBBY_TITLES = {
-        "\u00a7b\u00a7lEMY \u00a7f\u00b7 \u00a73\u00a7lBEDWARS",
-        "\u00a7f\u00a7lEMY \u00a7b\u00b7 \u00a73\u00a7lBEDWARS",
-        "\u00a73\u00a7lEMY \u00a7b\u00b7 \u00a7f\u00a7lBEDWARS",
-        "\u00a7b\u00a7lEMY \u00a73\u00b7 \u00a7f\u00a7lBEDWARS",
         "\u00a7b\u00a7lEMY \u00a7f\u00b7 \u00a7b\u00a7lBEDWARS",
-        "\u00a73\u00a7lEMY \u00a7f\u00b7 \u00a73\u00a7lBEDWARS"
+        "\u00a7f\u00a7lEMY \u00a7b\u00b7 \u00a7b\u00a7lBEDWARS",
+        "\u00a7b\u00a7lEMY \u00a7e\u00b7 \u00a7f\u00a7lBEDWARS",
+        "\u00a7b\u00a7lEMY \u00a7f\u00b7 \u00a7f\u00a7lBEDWARS",
+        "\u00a7f\u00a7lEMY \u00a7e\u00b7 \u00a7b\u00a7lBEDWARS",
+        "\u00a7b\u00a7lEMY \u00a7f\u00b7 \u00a7e\u00a7lBEDWARS"
     };
 
     private static final String[] PULSE_FRAMES = {

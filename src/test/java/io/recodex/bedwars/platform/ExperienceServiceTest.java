@@ -221,10 +221,13 @@ public final class ExperienceServiceTest {
         check(liveClassic.stream().anyMatch(l -> l.contains("Azul")), "CLASSIC live shows colored team name Azul");
         check(liveClassic.stream().anyMatch(l -> l.contains("Bajas:") && l.contains("Camas:")), "CLASSIC live shows Bajas/Camas");
         check(liveClassic.stream().noneMatch(l -> l.contains("B/F/C")), "CLASSIC live has no B/F/C abbreviation");
-        check(liveClassic.stream().anyMatch(l -> l.contains("[") && l.contains("]") && (l.contains("\u25b0") || l.contains("\u25b1"))), "modern event line shows mini-bar");
-        // Verify 1.8.8 compact mode omits mini-bar brackets and uses (TÚ)
+        check(liveClassic.get(1).contains("Diam. II") && !liveClassic.get(1).contains("[") && !liveClassic.get(1).contains("\u25b0"), "event line is narrow without inline bar");
+        check(!liveClassic.get(2).contains("[") && !liveClassic.get(2).contains("]") && (liveClassic.get(2).contains("\u25b0") || liveClassic.get(2).contains("\u25b1")), "10-segment bar sits on its own line below event without brackets");
+        check(liveClassic.stream().noneMatch(l -> l.contains("\u2500\u2500")), "bottom dash separator replaced by clean blank line");
+        // Verify 1.8.8 compact mode uses ASCII 10-segment bar on own line and (TÚ)
         List<String> liveClassic188 = ExperienceService.sidebar(waitClassic, waitClassic.member(p1), 2, "demo_classic", null, null, 4, true);
-        check(liveClassic188.stream().noneMatch(l -> l.contains("[") && l.contains("]")), "1.8.8 compact omits event mini-bar");
+        check(liveClassic188.stream().noneMatch(l -> l.contains("[") && l.contains("]")), "1.8.8 compact omits brackets");
+        check(liveClassic188.get(2).contains("------") || liveClassic188.get(2).contains("-"), "1.8.8 uses compatible 10-segment bar below event");
         check(liveClassic188.stream().anyMatch(l -> l.contains("Rojo") && l.contains("(T\u00da)")), "1.8.8 compact uses (TU)");
         // Verify 2, 4, and 8 team adaptive layouts + 1.8.8 splitLegacy188 prefix/suffix <= 16
         for (int teamCount : new int[]{2, 4, 8}) {
@@ -242,8 +245,8 @@ public final class ExperienceServiceTest {
             List<String> mod = ExperienceService.sidebar(m, m.member(firstPlayer), teamCount, "demo_classic", null, null, teamCount * 2, false);
             List<String> leg = ExperienceService.sidebar(m, m.member(firstPlayer), teamCount, "demo_classic", null, null, teamCount * 2, true);
             check(mod.size() <= 15 && leg.size() <= 15, teamCount + " teams fit <= 15 lines");
-            boolean hasSep = mod.stream().anyMatch(l -> l.contains("\u2500\u2500"));
-            check(teamCount <= 4 ? hasSep : !hasSep, teamCount + " teams separator adaptive rule");
+            check(mod.get(1).contains("Diam. II") && (mod.get(2).contains("\u25b0") || mod.get(2).contains("\u25b1")), teamCount + " teams bar on own line below event");
+            check(mod.stream().noneMatch(l -> l.contains("\u2500\u2500")), teamCount + " teams has no dash separator");
             check(mod.stream().anyMatch(l -> l.contains("\u2713")), teamCount + " teams alive bed check");
             check(mod.stream().anyMatch(l -> l.contains("\u2717") && l.contains("\u00a7e2")), teamCount + " teams broken bed alive count");
             for (String line : mod) {
@@ -263,12 +266,19 @@ public final class ExperienceServiceTest {
         pulseMatch.join(pu1); pulseMatch.join(pu2); pulseMatch.start();
         for (int s = 0; s < 170; s++) pulseMatch.tick(Collections.<UUID>emptySet(), -1);
         List<String> pulse10 = ExperienceService.sidebar(pulseMatch, pulseMatch.member(pu1), 2, "demo_classic");
-        check(pulse10.stream().anyMatch(l -> l.contains("Diam. II") && l.contains("\u00a7e00:10")), "event pulses yellow < 15s");
+        check(pulse10.get(1).contains("Diam. II") && pulse10.get(1).contains("\u00a7e00:10"), "event pulses yellow < 15s");
+        check(pulse10.get(2).startsWith("\u00a7e"), "event bar pulses yellow < 15s");
         for (int s = 0; s < 6; s++) pulseMatch.tick(Collections.<UUID>emptySet(), -1);
         List<String> pulse4 = ExperienceService.sidebar(pulseMatch, pulseMatch.member(pu1), 2, "demo_classic");
-        check(pulse4.stream().anyMatch(l -> l.contains("Diam. II") && l.contains("\u00a7c00:04")), "event pulses red < 5s");
-        check(ExperienceService.miniBar(0, 180, "\u00a7b").contains("\u25b0\u25b0\u25b0\u25b0"), "miniBar full");
-        check(ExperienceService.miniBar(180, 180, "\u00a7b").contains("\u25b1\u25b1\u25b1\u25b1"), "miniBar empty");
+        check(pulse4.get(1).contains("Diam. II") && pulse4.get(1).contains("\u00a7c00:04"), "event pulses red < 5s");
+        check(pulse4.get(2).startsWith("\u00a7c"), "event bar pulses red < 5s");
+        check(ExperienceService.eventBar(0, 180, "\u00a7b", false).contains("\u25b0\u25b0\u25b0\u25b0\u25b0\u25b0\u25b0\u25b0\u25b0\u25b0"), "eventBar 10/10 full");
+        check(ExperienceService.eventBar(180, 180, "\u00a7b", false).contains("\u25b1\u25b1\u25b1\u25b1\u25b1\u25b1\u25b1\u25b1\u25b1\u25b1"), "eventBar 0/10 empty");
+        // Verify title shimmer avoids dark §3 / §8 on scoreboard gray background
+        for (int f = 0; f < 6; f++) {
+            String t = ExperienceService.lobbyTitle(f);
+            check(!t.contains("\u00a73") && !t.contains("\u00a78"), "title shimmer avoids dark §3/§8 (frame " + f + ")");
+        }
         Match testClassic = new Match(2, 2, Match.Mode.CLASSIC, 2L);
         testClassic.join(p1);
         testClassic.startTest();
