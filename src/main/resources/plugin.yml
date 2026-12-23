@@ -17,6 +17,9 @@ commands:
     description: Enviar un ping rapido al equipo (v, d, a, h)
     usage: /p [v|d|a|h]
     aliases: [ping]
+  cam:
+    description: Camaras rapidas EMY Lens / Team Cam
+    usage: /cam <mid|team|next|exit|list|set>
 permissions:
   recodex.bedwars.play:
     default: true

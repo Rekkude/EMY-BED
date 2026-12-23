@@ -310,6 +310,23 @@ public final class ClassicMechanicsTest {
         check(e2.contains("Esmeralda") && e2.contains("Nivel II") && !e2.contains("[EMY-BED]"), "Esmeralda II clean motivational message");
         check(d3.contains("Diamante Nivel III") && e3.contains("Esmeralda Nivel III"), "Nivel III motivational messages");
 
+        // ArenaCameraService MVP: geometry, obstruction adjustment, cycling, anti-ghosting, cleanup
+        ClassicMechanics.ArenaCameraService cam = new ClassicMechanics.ArenaCameraService();
+        double[][] cSpawns = { {0, 64, 40}, {0, 64, -40} };
+        String[] cLabels = { "Rojo", "Azul" };
+        List<ClassicMechanics.ArenaCameraService.CameraPoint> wps = cam.registerAutoWaystones("demo", 0, 64, 0, cSpawns, cLabels);
+        check(wps.size() == 3 && "mid_overview".equals(wps.get(0).id) && wps.get(0).y == 80.0, "auto waystones compute Mid + islands");
+        double[] adj = ClassicMechanics.ArenaCameraService.adjustForObstruction(0, 64, 40, 0, 0, coords -> coords[1] < 67.0);
+        check(adj[1] >= 68.0, "obstruction adjustment lifts camera out of solid block");
+        check(cam.cycleWaystone(tp1, "demo").id.equals("mid_overview") && cam.cycleWaystone(tp1, "demo").id.equals("team_island_0"), "waystone cycling works");
+        check(ClassicMechanics.ArenaCameraService.canSpectateTarget(0, 0, false, false), "ally visible in team cam");
+        check(!ClassicMechanics.ArenaCameraService.canSpectateTarget(0, 1, false, false), "rival blocked in anti-ghosting team cam");
+        check(!ClassicMechanics.ArenaCameraService.canSpectateTarget(0, 0, true, false), "4/4 invisible respected in camera");
+        List<UUID> mates = Arrays.asList(tp2, tp3);
+        check(tp2.equals(cam.cycleTeamCam(tp1, mates)) && tp3.equals(cam.cycleTeamCam(tp1, mates)), "team cam cycles alive teammates");
+        cam.clearArena("demo");
+        check(cam.waystones("demo").isEmpty(), "ArenaCameraService cleared on abort/onDisable");
+
         System.out.println("PASS ClassicMechanicsTest " + assertions + " assertions");
     }
 }

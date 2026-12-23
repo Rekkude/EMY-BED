@@ -60,6 +60,8 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private final io.recodex.bedwars.platform.shop.ClassicMechanics.TeamPingService teamPingService=new io.recodex.bedwars.platform.shop.ClassicMechanics.TeamPingService();
     private final io.recodex.bedwars.platform.shop.ClassicMechanics.ClutchPulseTracker clutchPulse=new io.recodex.bedwars.platform.shop.ClassicMechanics.ClutchPulseTracker();
     private final io.recodex.bedwars.platform.shop.ClassicMechanics.UnderdogBalancePolicy underdogBalance=new io.recodex.bedwars.platform.shop.ClassicMechanics.UnderdogBalancePolicy();
+    private final io.recodex.bedwars.platform.shop.ClassicMechanics.ArenaCameraService cameraService=new io.recodex.bedwars.platform.shop.ClassicMechanics.ArenaCameraService();
+    private final Map<UUID,Location> cameraReturnLoc=new HashMap<>();
     private final io.recodex.bedwars.platform.shop.AlmaEmy.CooldownTracker golemCooldowns=new io.recodex.bedwars.platform.shop.AlmaEmy.CooldownTracker(io.recodex.bedwars.platform.shop.AlmaEmy.GOLEM_COOLDOWN_MS);
     private final io.recodex.bedwars.platform.shop.AlmaEmy.CooldownTracker silverfishCooldowns=new io.recodex.bedwars.platform.shop.AlmaEmy.CooldownTracker(io.recodex.bedwars.platform.shop.AlmaEmy.SILVERFISH_COOLDOWN_MS);
     private final io.recodex.bedwars.platform.shop.AlmaEmy.CooldownTracker slimePadCooldowns=new io.recodex.bedwars.platform.shop.AlmaEmy.CooldownTracker(io.recodex.bedwars.platform.shop.AlmaEmy.SLIMEPAD_COOLDOWN_MS);
@@ -503,7 +505,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(studioSessions!=null)for(Player p:Bukkit.getOnlinePlayers())studioSessions.release(p.getUniqueId());
         for(UUID id:new ArrayList<>(players.keySet())){Player p=Bukkit.getPlayer(id);if(p!=null)leave(p);}
         for(Arena a:arenas.values())try{incursions.finish(a);clearProjectiles(a);clearArenaTnts(a);clearArenaUtilities(a);clearIslandNpcs(a);CarrierFeedback.clear(a);a.clearEconomy();Journal.recover(a);if(a.published&&a.restoreBeds())a.world.save();if(a.mode==Match.Mode.FRACTURE&&a.geometry!=null)a.geometry.restore(a);if(a.mode==Match.Mode.FRACTURE)a.world.save();}catch(Exception e){getLogger().severe("Journal retenido "+a.id+": "+e.getMessage());}
-        recalls.clear();bounties.clearAll();siegePulse.clearAll();trapWebTracker.clearAll();deathDropGuard.clearAll();teamPingService.clearAll();clutchPulse.clearAll();underdogBalance.clearAll();golemCooldowns.clearAll();silverfishCooldowns.clearAll();slimePadCooldowns.clearAll();clearArenaTrapWebs(null);for(ArmorStand bh:bedHolos.values())if(bh!=null&&bh.isValid())bh.remove();bedHolos.clear();bridgeAnchors.clear();teamBridgeAnchors.clear();slimePadOwners.clear();for(ArmorStand h:slimePadHolos.values())if(h!=null&&h.isValid())h.remove();slimePadHolos.clear();
+        recalls.clear();bounties.clearAll();siegePulse.clearAll();trapWebTracker.clearAll();deathDropGuard.clearAll();teamPingService.clearAll();clutchPulse.clearAll();underdogBalance.clearAll();cameraService.clearAll();cameraReturnLoc.clear();golemCooldowns.clearAll();silverfishCooldowns.clearAll();slimePadCooldowns.clearAll();clearArenaTrapWebs(null);for(ArmorStand bh:bedHolos.values())if(bh!=null&&bh.isValid())bh.remove();bedHolos.clear();bridgeAnchors.clear();teamBridgeAnchors.clear();slimePadOwners.clear();for(ArmorStand h:slimePadHolos.values())if(h!=null&&h.isValid())h.remove();slimePadHolos.clear();
         if(tntTask!=null){tntTask.cancel();tntTask=null;}
         if(trapWebTask!=null){trapWebTask.cancel();trapWebTask=null;}
         if(recallTask!=null){recallTask.cancel();recallTask=null;}
@@ -519,6 +521,11 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private final Map<UUID,Long> lastJoinNoticeMs=new HashMap<>();
     private final Map<UUID,Long> lastRecoverNoticeMs=new HashMap<>();
     @Override public boolean onCommand(CommandSender s,Command c,String label,String[] args){
+        if(c.getName().equalsIgnoreCase("cam")){
+            if(!(s instanceof Player)){msg(s,"Solo jugadores");return true;}
+            handleCamCommand((Player)s,args);
+            return true;
+        }
         if(c.getName().equalsIgnoreCase("p")||c.getName().equalsIgnoreCase("ping")){
             if(!(s instanceof Player)){msg(s,"Solo jugadores");return true;}
             Player pl=(Player)s;Arena ap=arena(pl);
@@ -954,6 +961,79 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         catch(Exception e){leave(p);throw new IOException("Entrada cancelada: "+e.getMessage(),e);}
     }
     private boolean teleport(Player p,Location loc){internal.add(p.getUniqueId());try{return p.teleport(loc);}finally{internal.remove(p.getUniqueId());}}
+    private void initClassicWaystones(Arena a){
+        if(a==null||a.world==null||a.relay==null)return;
+        double mx=a.relay.getX(),my=a.relay.getY(),mz=a.relay.getZ();
+        double[][] spawns=new double[a.spawn.length][];
+        String[] labels=new String[a.spawn.length];
+        for(int i=0;i<a.spawn.length;i++){
+            if(a.spawn[i]!=null)spawns[i]=new double[]{a.spawn[i].getX(),a.spawn[i].getY(),a.spawn[i].getZ()};
+            labels[i]=ExperienceService.teamName(i);
+        }
+        List<io.recodex.bedwars.platform.shop.ClassicMechanics.ArenaCameraService.CameraPoint> raw=
+                cameraService.registerAutoWaystones(a.id,mx,my,mz,spawns,labels);
+        List<io.recodex.bedwars.platform.shop.ClassicMechanics.ArenaCameraService.CameraPoint> safe=new ArrayList<>();
+        for(io.recodex.bedwars.platform.shop.ClassicMechanics.ArenaCameraService.CameraPoint pt:raw){
+            double[] adj=io.recodex.bedwars.platform.shop.ClassicMechanics.ArenaCameraService.adjustForObstruction(
+                    pt.x,pt.y,pt.z,mx,mz,coords->a.world.getBlockAt((int)Math.floor(coords[0]),(int)Math.floor(coords[1]),(int)Math.floor(coords[2])).getType().isSolid());
+            safe.add(new io.recodex.bedwars.platform.shop.ClassicMechanics.ArenaCameraService.CameraPoint(pt.id,pt.label,adj[0],adj[1],adj[2],pt.yaw,pt.pitch,pt.autoGenerated));
+        }
+        for(io.recodex.bedwars.platform.shop.ClassicMechanics.ArenaCameraService.CameraPoint pt:safe)cameraService.setCustomPoint(a.id,pt);
+        getLogger().info("[EMY-BED] Waystones generados en "+a.id+": "+safe.size()+" puntos");
+    }
+    private void handleCamCommand(Player p,String[] args){
+        Arena a=arena(p);
+        if(a==null){msg(p,"Debes estar dentro de una arena para usar /cam.");return;}
+        boolean isAdmin=permissions.has(p,PermissionService.ADMIN);
+        boolean isSpec=p.getGameMode()==GameMode.SPECTATOR||!live(p,a);
+        if(!isSpec&&!isAdmin){msg(p,"\u00a77/cam disponible al ser espectador.");return;}
+        String sub=args.length==0?"next":args[0].toLowerCase(Locale.ROOT);
+        if("exit".equals(sub)||"salir".equals(sub)){
+            cameraService.exitCamera(p.getUniqueId());
+            Location ret=cameraReturnLoc.remove(p.getUniqueId());
+            if(ret!=null)teleport(p,ret);
+            MatchFeedback.action(p,ChatColor.GRAY+"C\u00e1mara cerrada.");
+            return;
+        }
+        if("list".equals(sub)){
+            List<io.recodex.bedwars.platform.shop.ClassicMechanics.ArenaCameraService.CameraPoint> pts=cameraService.waystones(a.id);
+            msg(p,"\u00a7bWaystones ("+pts.size()+"):");
+            for(io.recodex.bedwars.platform.shop.ClassicMechanics.ArenaCameraService.CameraPoint pt:pts){
+                msg(p,"\u00a78- \u00a7f"+pt.id+" \u00a77("+pt.label+")");
+            }
+            return;
+        }
+        if("set".equals(sub)){
+            if(!isAdmin){msg(p,"Solo admin.");return;}
+            String id=args.length>1?args[1]:"custom_"+(cameraService.waystones(a.id).size()+1);
+            Location l=p.getLocation();
+            cameraService.setCustomPoint(a.id,new io.recodex.bedwars.platform.shop.ClassicMechanics.ArenaCameraService.CameraPoint(id,id,l.getX(),l.getY(),l.getZ(),l.getYaw(),l.getPitch(),false));
+            msg(p,"\u00a7aWaystone guardado: \u00a7f"+id);
+            return;
+        }
+        cameraReturnLoc.putIfAbsent(p.getUniqueId(),p.getLocation().clone());
+        if("mid".equals(sub)){
+            io.recodex.bedwars.platform.shop.ClassicMechanics.ArenaCameraService.CameraPoint mid=cameraService.getMid(a.id);
+            if(mid!=null){teleport(p,new Location(a.world,mid.x,mid.y,mid.z,mid.yaw,mid.pitch));MatchFeedback.action(p,"\u00a7b\u25b8 C\u00e1mara: \u00a7f"+mid.label+" \u00a77(/cam next | /cam exit)");}
+            return;
+        }
+        if("team".equals(sub)){
+            Match.Member cm=a.match.member(p.getUniqueId());
+            int myTeam=cm==null?-1:cm.team;
+            List<UUID> alive=new ArrayList<>();
+            for(Match.Member m:a.match.members()){
+                if(m.active()&&!m.id.equals(p.getUniqueId())&&io.recodex.bedwars.platform.shop.ClassicMechanics.ArenaCameraService.canSpectateTarget(myTeam,m.team,invisHidden.contains(m.id),isAdmin)){
+                    Player tp=Bukkit.getPlayer(m.id);if(tp!=null&&tp.isOnline())alive.add(m.id);
+                }
+            }
+            UUID next=cameraService.cycleTeamCam(p.getUniqueId(),alive);
+            if(next!=null){Player tp=Bukkit.getPlayer(next);if(tp!=null){teleport(p,tp.getLocation());MatchFeedback.action(p,"\u00a7b\u25b8 C\u00e1mara: \u00a7f"+tp.getName()+" \u00a77(/cam next | /cam exit)");}}
+            else{io.recodex.bedwars.platform.shop.ClassicMechanics.ArenaCameraService.CameraPoint mid=cameraService.getMid(a.id);if(mid!=null)teleport(p,new Location(a.world,mid.x,mid.y,mid.z,mid.yaw,mid.pitch));MatchFeedback.action(p,"\u00a7b\u25b8 C\u00e1mara: \u00a7fMid \u00a77(/cam next | /cam exit)");}
+            return;
+        }
+        io.recodex.bedwars.platform.shop.ClassicMechanics.ArenaCameraService.CameraPoint pt=cameraService.cycleWaystone(p.getUniqueId(),a.id);
+        if(pt!=null){teleport(p,new Location(a.world,pt.x,pt.y,pt.z,pt.yaw,pt.pitch));MatchFeedback.action(p,"\u00a7b\u25b8 C\u00e1mara: \u00a7f"+pt.label+" \u00a77(/cam next | /cam exit)");}
+    }
     private void sendTeamPing(Player p,Arena a){
         sendTeamPing(p,a,null);
     }
@@ -992,7 +1072,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         respawningUntil.remove(id);permanentArmor.remove(id);pickaxeTier.remove(id);axeTier.remove(id);
         loadouts.remove(id);magicMilkUntil.remove(id);lastDamager.remove(id);lastDamagerTick.remove(id);
         fireballCooldownMs.remove(id);lastClassicOffer.remove(id);classicQuickFavs.remove(id);
-        bounties.remove(id);recalls.remove(id);recallCooldownMs.remove(id);decoyCooldownMs.remove(id);fallImmuneUntil.remove(id);teamPings.remove(id);teamPingService.removePlayer(id);clutchPulse.clearPlayer(id);npcReactionMs.remove(id);invisHidden.remove(id);
+        bounties.remove(id);recalls.remove(id);recallCooldownMs.remove(id);decoyCooldownMs.remove(id);fallImmuneUntil.remove(id);teamPings.remove(id);teamPingService.removePlayer(id);clutchPulse.clearPlayer(id);cameraService.exitCamera(id);cameraReturnLoc.remove(id);npcReactionMs.remove(id);invisHidden.remove(id);
         Player pl=Bukkit.getPlayer(id);if(pl!=null){restoreAttackSpeed(pl);try{pl.setPlayerListName(pl.getName());}catch(Throwable ignored){}}
     }
     private static boolean giveOrDrop(Player p,ItemStack stack){
@@ -1253,6 +1333,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         }
         if(a.physical()){a.economy=new ClassicEconomy(a);a.economy.setFairSplitEnabled(getConfig().getBoolean("classic.generators.fair-split-enabled",true));getLogger().info("[EMY-BED] Generadores/hologramas activos en "+a.id+": "+a.economy.hologramCount());}
         spawnIslandNpcs(a);
+        initClassicWaystones(a);
         spawnBedHolos(a);
         syncGeometry(a);
         getLogger().info("Inicio "+a.id+" modo "+a.mode+" seed "+a.match.seed());
@@ -2484,7 +2565,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         golemCooldowns.clearAll();silverfishCooldowns.clearAll();slimePadCooldowns.clearAll();
         for(Map.Entry<Arena.Cell,ArmorStand> en:new ArrayList<>(slimePadHolos.entrySet())){if(en.getValue()!=null&&en.getValue().isValid())en.getValue().remove();}
         slimePadHolos.clear();slimePadOwners.clear();bridgeAnchors.clear();firstBloodDone.remove(a.id);firstBedDone.remove(a.id);
-        awardsTracker.clearAll();teamPings.clearAll();teamPingService.clearAll();clutchPulse.clearAll();underdogBalance.clearArena(a.id);spectatorSocial.clearAll();spectatorTargets.clear();prelobbies.remove(a.id);activeMatchMode.remove(a.id);activeMatchCombat.remove(a.id);
+        awardsTracker.clearAll();teamPings.clearAll();teamPingService.clearAll();clutchPulse.clearAll();underdogBalance.clearArena(a.id);cameraService.clearArena(a.id);spectatorSocial.clearAll();spectatorTargets.clear();prelobbies.remove(a.id);activeMatchMode.remove(a.id);activeMatchCombat.remove(a.id);
         if(a.resetting)return;a.resetting=true;incursions.finish(a);experience.removeArena(a.id);clearProjectiles(a);clearArenaTnts(a);clearArenaUtilities(a);clearIslandNpcs(a);a.clearEconomy();CarrierFeedback.clear(a);
         for(Match.Member m:new ArrayList<>(a.match.members())){clearClassicPlayerState(m.id);Player p=Bukkit.getPlayer(m.id);if(p!=null)leave(p);else{players.remove(m.id,a);a.reconnectUntil.remove(m.id);a.match.leave(m.id);}}
         resets.put(a,a.placed.iterator());
@@ -3863,7 +3944,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         Arena a=arena(e.getPlayer());
         if(a==null)return;
         String root=e.getMessage().split(" ",2)[0].toLowerCase(Locale.ROOT);
-        if(!Arrays.asList("/rx","/rxbw","/recodexbw","/bed","/leave","/salir","/p","/ping").contains(root)){
+        if(!Arrays.asList("/rx","/rxbw","/recodexbw","/bed","/leave","/salir","/p","/ping","/cam").contains(root)){
             e.setCancelled(true);
             if(a.match.state()==Match.State.WAITING||a.match.state()==Match.State.COUNTDOWN){
                 msg(e.getPlayer(),"Usa /leave para salir o /bed para men\u00fa");
