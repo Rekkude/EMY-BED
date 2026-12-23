@@ -546,12 +546,54 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             if(a.innerRegen())msg(p,"Inner Regen: mant�n Shift sin moverte. Tras 3 s, cada pulso cura un coraz�n y cuesta 2 puntos de hambre.");
         }
     }
+    private final Map<UUID,Integer> permanentArmor=new HashMap<>();
+    private final Map<UUID,Integer> pickaxeTier=new HashMap<>();
+    private final Map<UUID,Integer> axeTier=new HashMap<>();
+    private static boolean isSword(Material m){
+        if(m==null)return false;
+        String n=m.name();
+        return n.equals("WOODEN_SWORD")||n.equals("WOOD_SWORD")||n.equals("STONE_SWORD")||n.equals("IRON_SWORD")||n.equals("GOLDEN_SWORD")||n.equals("GOLD_SWORD")||n.equals("DIAMOND_SWORD");
+    }
+    private static int swordRank(Material m){
+        if(m==null)return 0;
+        String n=m.name();
+        if(n.equals("DIAMOND_SWORD"))return 4;
+        if(n.equals("IRON_SWORD"))return 3;
+        if(n.equals("STONE_SWORD"))return 2;
+        if(n.equals("WOODEN_SWORD")||n.equals("WOOD_SWORD")||n.equals("GOLDEN_SWORD")||n.equals("GOLD_SWORD"))return 1;
+        return 0;
+    }
+    private static void removeInferiorSwords(Player p,Material bought){
+        int rank=swordRank(bought);
+        if(rank<=1)return;
+        PlayerInventory inv=p.getInventory();
+        for(int i=0;i<36;i++){
+            ItemStack st=inv.getItem(i);
+            if(st!=null&&isSword(st.getType())&&swordRank(st.getType())<rank)inv.setItem(i,null);
+        }
+    }
+    private static void equipPermanentArmor(Player p,int tier){
+        PlayerInventory inv=p.getInventory();
+        inv.setChestplate(new ItemStack(Material.LEATHER_CHESTPLATE));
+        if(tier>=3){inv.setLeggings(new ItemStack(Material.DIAMOND_LEGGINGS));inv.setBoots(new ItemStack(Material.DIAMOND_BOOTS));}
+        else if(tier==2){inv.setLeggings(new ItemStack(Material.IRON_LEGGINGS));inv.setBoots(new ItemStack(Material.IRON_BOOTS));}
+        else if(tier==1){inv.setLeggings(new ItemStack(Material.CHAINMAIL_LEGGINGS));inv.setBoots(new ItemStack(Material.CHAINMAIL_BOOTS));}
+        else{inv.setLeggings(new ItemStack(Material.LEATHER_LEGGINGS));inv.setBoots(new ItemStack(Material.LEATHER_BOOTS));}
+    }
     private void kit(Player p,Arena a,Match.Member m){
         Sessions.clear(p);p.setFallDistance(0f);p.setFireTicks(0);p.setFoodLevel(20);
         try{p.setHealth(Math.min(20.0,p.getMaxHealth()));}catch(Throwable ignored){}
         p.setVelocity(new org.bukkit.util.Vector());
-        p.getInventory().addItem(new ItemStack(Material.STONE_SWORD),new ItemStack(bridge(),a.match.card(m.id,PowerDraft.Card.TINKER)?48:32));
-        p.getInventory().setChestplate(new ItemStack(Material.LEATHER_CHESTPLATE));
+        if(a.mode==Match.Mode.CLASSIC){
+            Material woodSword=Material.matchMaterial("WOODEN_SWORD");
+            if(woodSword==null)woodSword=Material.matchMaterial("WOOD_SWORD");
+            if(woodSword==null)woodSword=Material.STONE_SWORD;
+            p.getInventory().addItem(new ItemStack(woodSword));
+            equipPermanentArmor(p,permanentArmor.getOrDefault(p.getUniqueId(),0));
+        }else{
+            p.getInventory().addItem(new ItemStack(Material.STONE_SWORD),new ItemStack(bridge(),a.match.card(m.id,PowerDraft.Card.TINKER)?48:32));
+            p.getInventory().setChestplate(new ItemStack(Material.LEATHER_CHESTPLATE));
+        }
         if(a.match.fracture()!=null)p.getInventory().setItem(8,draftToken());
         teleport(p,spawnAt(a,m));a.shield.put(m.id,ticks+3);
     }
@@ -598,11 +640,15 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private static final String[] DEFENSE_TITLES={"Express \u00b7 Lana","Anti-Explosi\u00f3n \u00b7 Cristal","Escudo \u00b7 Madera","B\u00fanker \u00b7 Piedra del End","Fortaleza \u00b7 Obsidiana"};
     private static final String[] DEFENSE_NOTES={"Capa r\u00e1pida de equipo","Protege contra TNT","Resistente a mano","Bloque intermedio s\u00f3lido","M\u00e1xima protecci\u00f3n"};
     private final Map<UUID,Long> lastDefenseMsgMs=new HashMap<>();
+    private static void setHideTooltip(ItemMeta meta){
+        if(meta==null)return;
+        try{meta.getClass().getMethod("setHideTooltip",boolean.class).invoke(meta,Boolean.TRUE);}catch(Throwable ignored){}
+    }
     private static ItemStack colorPane(String modernName,short legacyData){
         Material modern=Material.matchMaterial(modernName);
-        if(modern!=null)return item(modern," ","");
+        if(modern!=null){ItemStack pane=new ItemStack(modern);ItemMeta meta=pane.getItemMeta();meta.setDisplayName(" ");setHideTooltip(meta);pane.setItemMeta(meta);return pane;}
         Material old=Material.matchMaterial("STAINED_GLASS_PANE");
-        if(old!=null){ItemStack pane=new ItemStack(old,1,legacyData);ItemMeta meta=pane.getItemMeta();meta.setDisplayName(" ");pane.setItemMeta(meta);return pane;}
+        if(old!=null){ItemStack pane=new ItemStack(old,1,legacyData);ItemMeta meta=pane.getItemMeta();meta.setDisplayName(" ");setHideTooltip(meta);pane.setItemMeta(meta);return pane;}
         return item(Material.GLASS," ","");
     }
     private static ItemStack glassPane(boolean lime){
@@ -688,11 +734,11 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         boolean heal=Boolean.TRUE.equals(teamHealPool.get(k));
         Material goldPick=Material.matchMaterial("GOLDEN_PICKAXE");if(goldPick==null)goldPick=Material.matchMaterial("GOLD_PICKAXE");if(goldPick==null)goldPick=Material.IRON_PICKAXE;
         Material rsTorch=Material.matchMaterial("REDSTONE_TORCH");if(rsTorch==null)rsTorch=Material.matchMaterial("REDSTONE_TORCH_ON");if(rsTorch==null)rsTorch=Material.REDSTONE;
-        menu.inv.setItem(11,item(Material.FURNACE,ChatColor.GOLD+"Forja de Base","Mejora de generador de isla",levelBar(0,4),ChatColor.GRAY+"Pr\u00f3ximamente"));
-        menu.inv.setItem(12,item(Material.BEACON,ChatColor.GREEN+"Piscina de Curaci\u00f3n","Regeneraci\u00f3n en tu isla",levelBar(heal?1:0,1),heal?ChatColor.GREEN+"Activa":(ChatColor.AQUA+"Coste: 1 Diamante")));
+        menu.inv.setItem(11,item(Material.IRON_SWORD,ChatColor.RED+"Filo","Afilado I para espadas del equipo",levelBar(sharp?1:0,1),sharp?ChatColor.GREEN+"Desbloqueado":(ChatColor.AQUA+"Coste: 4 Diamantes")));
+        menu.inv.setItem(12,item(Material.IRON_CHESTPLATE,ChatColor.AQUA+"Protecci\u00f3n","Refuerza la armadura del equipo",levelBar(prot,4),prot>=4?ChatColor.GREEN+"M\u00e1ximo":(ChatColor.AQUA+"Coste: "+(2+prot*2)+" Diamantes")));
         menu.inv.setItem(13,item(goldPick,ChatColor.YELLOW+"Prisa Minera","Pica bloques m\u00e1s r\u00e1pido",levelBar(haste,2),haste>=2?ChatColor.GREEN+"M\u00e1ximo":(ChatColor.AQUA+"Coste: "+(haste==0?2:4)+" Diamantes")));
-        menu.inv.setItem(14,item(Material.IRON_CHESTPLATE,ChatColor.AQUA+"Protecci\u00f3n","Refuerza la armadura del equipo",levelBar(prot,4),prot>=4?ChatColor.GREEN+"M\u00e1ximo":(ChatColor.AQUA+"Coste: "+(2+prot*2)+" Diamantes")));
-        menu.inv.setItem(15,item(Material.IRON_SWORD,ChatColor.RED+"Filo","Afilado I para espadas del equipo",levelBar(sharp?1:0,1),sharp?ChatColor.GREEN+"Desbloqueado":(ChatColor.AQUA+"Coste: 4 Diamantes")));
+        menu.inv.setItem(14,item(Material.FURNACE,ChatColor.GOLD+"Forja de Base","Mejora de generador de isla",levelBar(0,4),ChatColor.GRAY+"Pr\u00f3ximamente"));
+        menu.inv.setItem(15,item(Material.BEACON,ChatColor.GREEN+"Curaci\u00f3n","Regeneraci\u00f3n en tu isla",levelBar(heal?1:0,1),heal?ChatColor.GREEN+"Activa":(ChatColor.AQUA+"Coste: 1 Diamante")));
         List<String> q=teamTraps.getOrDefault(k,Collections.emptyList());
         int trapCost=q.size()+1;
         menu.inv.setItem(28,item(Material.TRIPWIRE_HOOK,ChatColor.GOLD+"\u00a1Es una trampa!","Ceguera + Lentitud al intruso",q.size()>=3?ChatColor.RED+"Cola llena (3/3)":(ChatColor.AQUA+"Coste: "+trapCost+" Diamante(s)")));
@@ -701,12 +747,17 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         menu.inv.setItem(31,item(Material.IRON_PICKAXE,ChatColor.GOLD+"Fatiga Minera","Ralentiza picado enemigo (10s)",q.size()>=3?ChatColor.RED+"Cola llena (3/3)":(ChatColor.AQUA+"Coste: "+trapCost+" Diamante(s)")));
         for(int i=0;i<3;i++){
             String active=i<q.size()?q.get(i):null;
-            menu.inv.setItem(33+i,active!=null?item(Material.EMERALD,ChatColor.GREEN+"Trampa #"+(i+1),active):colorPane("GRAY_STAINED_GLASS_PANE",(short)7));
+            if(active!=null){
+                menu.inv.setItem(33+i,item(Material.EMERALD,ChatColor.GREEN+"Trampa #"+(i+1)+" armada",active));
+            }else{
+                Material wm=Material.matchMaterial("WHITE_STAINED_GLASS_PANE");if(wm==null)wm=Material.matchMaterial("STAINED_GLASS_PANE");if(wm==null)wm=Material.GLASS;
+                menu.inv.setItem(33+i,item(wm,ChatColor.GRAY+"Ranura vac\u00eda ("+(i+1)+"/3)","Compra una trampa para armarla"));
+            }
         }
         Material bedIcon=Material.matchMaterial("RED_BED");if(bedIcon==null)bedIcon=Material.matchMaterial("BED");if(bedIcon==null)bedIcon=Material.BRICK;
-        menu.inv.setItem(36,item(bedIcon,ChatColor.RED+"Defensa Smart","Presets de protecci\u00f3n (8 bloques)",ChatColor.GREEN+"\u25b8 Clic para abrir"));
+        menu.inv.setItem(38,item(bedIcon,ChatColor.GREEN+""+ChatColor.BOLD+"Defensa Autom\u00e1tica","Cubre tu cama en 1 clic",ChatColor.GREEN+"\u25b8 Clic para abrir"));
         menu.inv.setItem(40,item(Material.BARRIER,ChatColor.RED+"Cerrar","Cerrar men\u00fa"));
-        menu.inv.setItem(44,item(Material.DIAMOND,ChatColor.AQUA+"Tus Diamantes",ChatColor.WHITE+"Disponibles: "+ChatColor.AQUA+dia));
+        menu.inv.setItem(42,item(Material.DIAMOND,ChatColor.AQUA+"Tus Diamantes",ChatColor.WHITE+"Disponibles: "+ChatColor.AQUA+dia));
         p.openInventory(menu.inv);
     }
     private boolean takeDiamonds(Player p,int cost){
@@ -1192,7 +1243,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private void abort(Arena a){
         for(int t=0;t<a.spawn.length;t++){String k=tKey(a,t);teamProtLevel.remove(k);teamSharpness.remove(k);teamHasteLevel.remove(k);teamHealPool.remove(k);teamTraps.remove(k);}
         if(a.resetting)return;a.resetting=true;incursions.finish(a);experience.removeArena(a.id);clearProjectiles(a);clearIslandNpcs(a);a.clearEconomy();CarrierFeedback.clear(a);
-        for(Match.Member m:new ArrayList<>(a.match.members())){respawningUntil.remove(m.id);Player p=Bukkit.getPlayer(m.id);if(p!=null)leave(p);else{players.remove(m.id,a);a.reconnectUntil.remove(m.id);a.match.leave(m.id);}}
+        for(Match.Member m:new ArrayList<>(a.match.members())){respawningUntil.remove(m.id);permanentArmor.remove(m.id);pickaxeTier.remove(m.id);axeTier.remove(m.id);Player p=Bukkit.getPlayer(m.id);if(p!=null)leave(p);else{players.remove(m.id,a);a.reconnectUntil.remove(m.id);a.match.leave(m.id);}}
         resets.put(a,a.placed.iterator());
         if(resetTask==null)resetTask=getServer().getScheduler().runTaskTimer(this,this::resetSlice,1L,1L);
     }
@@ -2041,10 +2092,10 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         Material goldSword=Material.matchMaterial("GOLDEN_SWORD");if(goldSword==null)goldSword=Material.matchMaterial("GOLD_SWORD");if(goldSword==null)goldSword=Material.IRON_SWORD;
         Material pickIcon=Studio.material("STONE_PICKAXE","STONE_PICKAXE");
         Material[] tabIcons={Material.NETHER_STAR,terraIcon,goldSword,Material.CHAINMAIL_BOOTS,pickIcon,Material.BOW,Material.POTION,Material.TNT,bedIcon};
-        String[] tabNames={"Compra R\u00e1pida","Bloques","Armas","Armaduras","Herramientas","A distancia","Pociones","Utilidades","Defensa Smart"};
+        String[] tabNames={"Compra R\u00e1pida","Bloques","Armas","Armaduras","Herramientas","A distancia","Pociones","Utilidades","Defensa Autom\u00e1tica"};
         int activeTab=Math.max(0,Math.min(7,shop.activeTab));
         for(int i=0;i<tabIcons.length;i++){
-            shopSlot(shop,i,tabIcons[i],(i==activeTab?ChatColor.GREEN:ChatColor.AQUA)+tabNames[i],i==activeTab?ChatColor.GREEN+"Categor\u00eda activa":ChatColor.GRAY+"Clic para abrir");
+            shopSlot(shop,i,tabIcons[i],(i==8?ChatColor.GREEN:i==activeTab?ChatColor.GREEN:ChatColor.AQUA)+tabNames[i],i==8?"Cubre tu cama en 1 clic":(i==activeTab?ChatColor.GREEN+"Categor\u00eda activa":ChatColor.GRAY+"Clic para abrir"));
         }
         ItemStack sepGray=glassPane(false),sepLime=glassPane(true);
         for(int i=0;i<9;i++){
@@ -2053,15 +2104,33 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         }
         int[] frameSlots={18,26,27,35,36,44,46,47,48,50,51,52};
         for(int fs:frameSlots){shop.inv.setItem(fs,sepGray);shop.rendered.remove(fs);}
-        for(ShopProfile.Product product:ShopProfile.Product.values()){
+        int[] gridSlots={19,20,21,22,23,24,25,28,29,30,31,32,33,34,37,38,39,40,41,42,43};
+        for(int gs:gridSlots)shopSlot(shop,gs,null,"","");
+        List<ShopProfile.Product> visible=new ArrayList<>();
+        if(activeTab==0){
+            for(ShopProfile.Product pr:ShopProfile.Product.values())visible.add(pr);
+        }else if(activeTab==1){
+            visible.addAll(Arrays.asList(ShopProfile.Product.WOOL,ShopProfile.Product.WOOD,ShopProfile.Product.END_STONE,ShopProfile.Product.GLASS,ShopProfile.Product.OBSIDIAN,ShopProfile.Product.LADDER));
+        }else if(activeTab==2){
+            visible.add(ShopProfile.Product.SWORD);
+        }else if(activeTab==3){
+            visible.add(ShopProfile.Product.ARMOR);
+        }else if(activeTab==4){
+            visible.addAll(Arrays.asList(ShopProfile.Product.PICKAXE,ShopProfile.Product.AXE,ShopProfile.Product.SHEARS));
+        }else if(activeTab==5){
+            visible.addAll(Arrays.asList(ShopProfile.Product.BOW,ShopProfile.Product.ARROWS));
+        }else if(activeTab==6){
+            visible.add(ShopProfile.Product.APPLE);
+        }else if(activeTab==7){
+            visible.addAll(Arrays.asList(ShopProfile.Product.PHASE,ShopProfile.Product.LADDER,ShopProfile.Product.GLASS,ShopProfile.Product.OBSIDIAN));
+        }
+        int pos=0;
+        for(ShopProfile.Product product:visible){
+            if(pos>=gridSlots.length)break;
             Offer offer=offer(p,a,product);
+            if(offer==null)continue;
             boolean favorite=profile.favorites.contains(product);
-            if(offer==null||!(profile.category==ShopProfile.Category.ALL||profile.category==product.category||profile.category==ShopProfile.Category.BLOCKS&&product==ShopProfile.Product.WOOL
-                    ||profile.category==ShopProfile.Category.FAVORITES&&favorite)){
-                shopSlot(shop,product.slot,null,"","");
-                continue;
-            }
-            shopSlot(shop,product.slot,offer.icon,offer.label+(favorite?" \u2605":""),
+            shopSlot(shop,gridSlots[pos++],offer.icon,offer.label+(favorite?" \u2605":""),
                     offerLore(p,a,offer)+"\n\u00a77May\u00fas+Clic: x4 \u00b7 Derecho: favorito");
         }
         ShopProfile.Product last=a.shopLastPurchase.get(p.getUniqueId());
@@ -2149,8 +2218,23 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             return;
         }
         ShopProfile.Product selected=slot==RESTOCK_SLOT?a.shopLastPurchase.get(id):null;
-        if(slot!=RESTOCK_SLOT)for(ShopProfile.Product product:ShopProfile.Product.values())
-            if(product.slot==slot){selected=product;break;}
+        if(slot!=RESTOCK_SLOT){
+            int[] gridSlots={19,20,21,22,23,24,25,28,29,30,31,32,33,34,37,38,39,40,41,42,43};
+            int idx=-1;for(int i=0;i<gridSlots.length;i++)if(gridSlots[i]==slot){idx=i;break;}
+            if(idx>=0){
+                List<ShopProfile.Product> visible=new ArrayList<>();
+                int at=Math.max(0,Math.min(7,shop.activeTab));
+                if(at==0){for(ShopProfile.Product pr:ShopProfile.Product.values())if(offer(p,a,pr)!=null)visible.add(pr);}
+                else if(at==1){for(ShopProfile.Product pr:Arrays.asList(ShopProfile.Product.WOOL,ShopProfile.Product.WOOD,ShopProfile.Product.END_STONE,ShopProfile.Product.GLASS,ShopProfile.Product.OBSIDIAN,ShopProfile.Product.LADDER))if(offer(p,a,pr)!=null)visible.add(pr);}
+                else if(at==2){if(offer(p,a,ShopProfile.Product.SWORD)!=null)visible.add(ShopProfile.Product.SWORD);}
+                else if(at==3){if(offer(p,a,ShopProfile.Product.ARMOR)!=null)visible.add(ShopProfile.Product.ARMOR);}
+                else if(at==4){for(ShopProfile.Product pr:Arrays.asList(ShopProfile.Product.PICKAXE,ShopProfile.Product.AXE,ShopProfile.Product.SHEARS))if(offer(p,a,pr)!=null)visible.add(pr);}
+                else if(at==5){for(ShopProfile.Product pr:Arrays.asList(ShopProfile.Product.BOW,ShopProfile.Product.ARROWS))if(offer(p,a,pr)!=null)visible.add(pr);}
+                else if(at==6){if(offer(p,a,ShopProfile.Product.APPLE)!=null)visible.add(ShopProfile.Product.APPLE);}
+                else if(at==7){for(ShopProfile.Product pr:Arrays.asList(ShopProfile.Product.PHASE,ShopProfile.Product.LADDER,ShopProfile.Product.GLASS,ShopProfile.Product.OBSIDIAN))if(offer(p,a,pr)!=null)visible.add(pr);}
+                if(idx<visible.size())selected=visible.get(idx);
+            }
+        }
         if(selected==null)return;
         Offer offer=offer(p,a,selected);
         if(offer==null)return;
@@ -2166,6 +2250,11 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             int count=click==ClickType.SHIFT_LEFT?ShopPurchase.BULK:1;
             ShopPurchase.Result result=ShopPurchase.buy(p.getInventory(),a.match,id,offer.stack(),count,offer.credits,offer.price);
             if(result==ShopPurchase.Result.BOUGHT){
+                if(isSword(offer.icon))removeInferiorSwords(p,offer.icon);
+                if(selected==ShopProfile.Product.ARMOR&&a.mode==Match.Mode.CLASSIC){
+                    int cur=permanentArmor.getOrDefault(id,0);
+                    if(cur<2){permanentArmor.put(id,2);equipPermanentArmor(p,2);}
+                }
                 a.shopLastPurchase.put(id,selected);
                 playCue(p,io.recodex.bedwars.platform.audio.SoundCue.SHOP_BUY);
                 MatchFeedback.action(p,ChatColor.GREEN+"\u2713 Compraste "+offer.label+(count==1?"":" \u00d7"+count));
@@ -2186,13 +2275,13 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(top.getHolder() instanceof UpgradesMenu){
             e.setCancelled(true);UpgradesMenu um=(UpgradesMenu)top.getHolder();int slot=e.getRawSlot();
             if(slot==40){p.closeInventory();return;}
-            if(slot==36){p.closeInventory();defenseMenu(p,um.arena);return;}
+            if(slot==38){p.closeInventory();defenseMenu(p,um.arena);return;}
             Arena ua=um.arena;if(!live(p,ua)||!um.owner.equals(p.getUniqueId()))return;
             int team=ua.match.member(p.getUniqueId()).team;String k=tKey(ua,team);
-            if(slot==15&&!Boolean.TRUE.equals(teamSharpness.get(k))&&takeDiamonds(p,4)){teamSharpness.put(k,true);MatchFeedback.action(p,ChatColor.GREEN+"\u2713 Filo I desbloqueado");}
-            else if(slot==14){int lv=teamProtLevel.getOrDefault(k,0);if(lv<4&&takeDiamonds(p,2+lv*2)){teamProtLevel.put(k,lv+1);MatchFeedback.action(p,ChatColor.GREEN+"\u2713 Protecci\u00f3n "+(lv+1));}}
+            if(slot==11&&!Boolean.TRUE.equals(teamSharpness.get(k))&&takeDiamonds(p,4)){teamSharpness.put(k,true);MatchFeedback.action(p,ChatColor.GREEN+"\u2713 Filo I desbloqueado");}
+            else if(slot==12){int lv=teamProtLevel.getOrDefault(k,0);if(lv<4&&takeDiamonds(p,2+lv*2)){teamProtLevel.put(k,lv+1);MatchFeedback.action(p,ChatColor.GREEN+"\u2713 Protecci\u00f3n "+(lv+1));}}
             else if(slot==13){int lv=teamHasteLevel.getOrDefault(k,0);if(lv<2&&takeDiamonds(p,lv==0?2:4)){teamHasteLevel.put(k,lv+1);MatchFeedback.action(p,ChatColor.GREEN+"\u2713 Prisa Minera "+(lv+1));}}
-            else if(slot==12&&!Boolean.TRUE.equals(teamHealPool.get(k))&&takeDiamonds(p,1)){teamHealPool.put(k,true);MatchFeedback.action(p,ChatColor.GREEN+"\u2713 Piscina de Curaci\u00f3n activa");}
+            else if(slot==15&&!Boolean.TRUE.equals(teamHealPool.get(k))&&takeDiamonds(p,1)){teamHealPool.put(k,true);MatchFeedback.action(p,ChatColor.GREEN+"\u2713 Curaci\u00f3n activa");}
             else if(slot>=28&&slot<=31){
                 List<String> q=teamTraps.computeIfAbsent(k,x->new ArrayList<>());
                 String[] tn={"\u00a1Es una trampa!","Contraataque","Alarma","Fatiga Minera"};
