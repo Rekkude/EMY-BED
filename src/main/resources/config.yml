@@ -124,6 +124,7 @@ autopings:
   cooldown-seconds: 7
   resource-cooldown-seconds: 25
 cameras:
+  blitz-intro-seconds: 5
   intro:
     enabled: true
     duration-seconds: 8
@@ -146,3 +147,19 @@ cameras:
       spawn:
         volume: 0.60
         pitch: 1.20
+modes:
+  blitz:
+    resource-pulse:
+      enabled: true
+      pulse-interval-seconds: 35
+    incursion:
+      enabled: true
+      incursion-start-seconds: 120
+      radius: 12.0
+    inner-regen:
+      enabled: true
+      radius: 10.0
+      combat-lock-seconds: 4
+    last-breath:
+      enabled: true
+      last-breath-seconds: 6

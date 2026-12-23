@@ -1,0 +1,47 @@
+package io.recodex.bedwars.platform.blitz;
+
+public final class BlitzMechanicsTest {
+    private static int assertions = 0;
+
+    private static void check(boolean cond, String msg) {
+        if (!cond) throw new AssertionError("FAIL: " + msg);
+        assertions++;
+    }
+
+    public static void main(String[] args) {
+        // 1. ResourcePulsePolicy
+        check(!BlitzMechanics.ResourcePulsePolicy.shouldTrigger(true, false, 35, 35), "no pulse outside LIVE");
+        check(!BlitzMechanics.ResourcePulsePolicy.shouldTrigger(false, true, 35, 35), "no pulse when disabled");
+        check(BlitzMechanics.ResourcePulsePolicy.shouldTrigger(true, true, 35, 35), "pulse fires at exact 35s interval");
+        check(!BlitzMechanics.ResourcePulsePolicy.shouldTrigger(true, true, 34, 35), "no pulse at 34s");
+        check(BlitzMechanics.ResourcePulsePolicy.nextPulseIn(10, 35) == 25, "nextPulseIn accurate");
+
+        // 2. IncursionPolicy
+        check(!BlitzMechanics.IncursionPolicy.isIncursionActive(true, 100, 120, true, false, 25.0, 144.0), "no incursion before 120s");
+        check(!BlitzMechanics.IncursionPolicy.isIncursionActive(true, 130, 120, true, true, 25.0, 144.0), "incursion respects 4/4 invisibility");
+        check(!BlitzMechanics.IncursionPolicy.isIncursionActive(true, 130, 120, false, false, 25.0, 144.0), "no incursion if rival bed destroyed");
+        check(BlitzMechanics.IncursionPolicy.isIncursionActive(true, 130, 120, true, false, 100.0, 144.0), "incursion activates for visible attacker in rival base");
+
+        // 3. InnerRegenPolicy
+        check(BlitzMechanics.InnerRegenPolicy.canRegen(true, true, false, 50.0, 100.0, 5000L, 4000L), "inner regen active near living bed out of combat");
+        check(!BlitzMechanics.InnerRegenPolicy.canRegen(true, true, false, 50.0, 100.0, 2000L, 4000L), "inner regen blocked during 4s combat lock");
+        check(!BlitzMechanics.InnerRegenPolicy.canRegen(true, false, false, 50.0, 100.0, 5000L, 4000L), "inner regen disabled when bed destroyed");
+        check(!BlitzMechanics.InnerRegenPolicy.canRegen(true, true, true, 50.0, 100.0, 5000L, 4000L), "inner regen disabled in endgame");
+
+        // 4. LastBreathPolicy (once per team, non-stackable)
+        BlitzMechanics.BlitzState state = new BlitzMechanics.BlitzState();
+        check(state.lastBreath.triggerOnce("demo_blitz", 0, 10_000L, 6000L), "LastBreath triggers once on bed break");
+        check(!state.lastBreath.triggerOnce("demo_blitz", 0, 11_000L, 6000L), "LastBreath cannot trigger twice / stack");
+        check(state.lastBreath.isActive("demo_blitz", 0, 13_000L), "LastBreath active within 6s window");
+        check(!state.lastBreath.isActive("demo_blitz", 0, 17_000L), "LastBreath expires after 6s window");
+
+        // 5. Deterministic cleanup
+        state.setIncursion("demo_blitz", true);
+        state.clearArena("demo_blitz");
+        check(!state.hasIncursion("demo_blitz") && !state.lastBreath.isActive("demo_blitz", 0, 11_000L), "clearArena removes all blitz state");
+        state.clearAll();
+        check(!state.hasIncursion("demo_blitz"), "clearAll leaves zero residual state");
+
+        System.out.println("PASS BlitzMechanicsTest " + assertions + " assertions");
+    }
+}
