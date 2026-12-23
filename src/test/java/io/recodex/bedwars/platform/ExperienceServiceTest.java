@@ -101,7 +101,7 @@ public final class ExperienceServiceTest {
         Match blitz = new Match(2, 2, Match.Mode.BLITZ, 7L);
         UUID b1 = UUID.randomUUID(); blitz.join(b1); blitz.join(UUID.randomUUID()); blitz.start();
         List<String> blitzLines = ExperienceService.sidebar(blitz, blitz.member(b1), 2, "demo_blitz_2");
-        check(blitzLines.stream().anyMatch(l -> l.contains("Rel\u00e1mpago")), "blitz identity");
+        check(blitzLines.stream().anyMatch(l -> l.contains("\u00a77Modo: \u00a7eBlitz")), "blitz identity");
         check(blitzLines.stream().anyMatch(l -> l.contains("Flujo")), "blitz flux body");
         check(blitzLines.stream().anyMatch(l -> l.contains("Tu nexo")), "blitz anchor body");
 
@@ -109,7 +109,7 @@ public final class ExperienceServiceTest {
         UUID f1 = UUID.randomUUID(); fracture.join(f1); fracture.join(UUID.randomUUID()); fracture.start();
         check(fracture.fracture() != null, "fracture core initialized");
         List<String> fractureLines = ExperienceService.sidebar(fracture, fracture.member(f1), 2, "demo_fracture");
-        check(fractureLines.stream().anyMatch(l -> l.contains("Fractura")), "fracture identity");
+        check(fractureLines.stream().anyMatch(l -> l.contains("\u00a77Modo: \u00a7dFracture")), "fracture identity");
         check(fractureLines.stream().anyMatch(l -> l.contains("Nucleo")), "fracture core body");
         check(fractureLines.stream().anyMatch(l -> l.contains("Socket")), "fracture socket body");
 
@@ -178,6 +178,8 @@ public final class ExperienceServiceTest {
         check(blitzIdle.stream().noneMatch(l -> l.contains("Evento")), "V3 WAITING hides event row");
 
         // 10. V4 FRACTURE friendly phase name and V5 spectator/finished clean status (no raw commands)
+        check(fractureLines.stream().anyMatch(l -> l.contains("\u00a77Modo: \u00a7dFracture")), "soft Fracture mode line");
+        check(blitzWarn.stream().anyMatch(l -> l.contains("\u00a77Modo: \u00a7eBlitz")), "soft Blitz mode line");
         check(fractureLines.stream().anyMatch(l -> l.contains("Inicial")), "V4 FRACTURE localized phase name");
         check(spectator.stream().noneMatch(l -> l.contains("/bed")), "V5 spectator has no raw commands");
         check(finished.stream().noneMatch(l -> l.contains("/bed")), "V5 finished has no raw commands");

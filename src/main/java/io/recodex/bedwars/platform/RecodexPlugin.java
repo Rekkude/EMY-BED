@@ -48,6 +48,10 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private final Map<String,io.recodex.bedwars.platform.shop.ClassicMechanics.ClassicProfile> activeMatchMode=new HashMap<>();
     private final Map<String,io.recodex.bedwars.platform.shop.AlmaEmy.CombatProfile> activeMatchCombat=new HashMap<>();
     private final Map<UUID,String> lastPlayedArena=new HashMap<>();
+    private final Map<String,io.recodex.bedwars.platform.shop.AlmaEmy.NpcTheme> teamShopTheme=new HashMap<>();
+    private final Map<String,io.recodex.bedwars.platform.shop.AlmaEmy.NpcTheme> teamUpgradeTheme=new HashMap<>();
+    private final Map<UUID,io.recodex.bedwars.platform.shop.AlmaEmy.NpcTheme> playerShopThemePref=new HashMap<>();
+    private final Map<UUID,io.recodex.bedwars.platform.shop.AlmaEmy.NpcTheme> playerUpgradeThemePref=new HashMap<>();
     private io.recodex.bedwars.platform.shop.PrelobbyState prelobbyFor(Arena a){
         return prelobbies.computeIfAbsent(a.id,k->new io.recodex.bedwars.platform.shop.PrelobbyState(a.spawn.length,a.capacity));
     }
@@ -291,6 +295,9 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             getServer().getScheduler().runTaskTimer(this,this::updateAbilities,1L,1L);
         for(Player p:Bukkit.getOnlinePlayers())recover(p);
         getLogger().info("EMY-BED "+getDescription().getVersion()+"; "+arenas.size()+" arenas. API base 1.8.8; compatibilidad runtime no certificada.");
+        if(!getServer().getAllowFlight()&&io.recodex.bedwars.platform.shop.ClassicMechanics.TNT_JUMP_DEFAULT.maxVertical>=1.0){
+            getLogger().info("[EMY-BED] Aviso: allow-flight=false en server.properties; si TNT Jump alto causa kicks por vuelo, ajusta allow-flight o /bed jump tnt maxv.");
+        }
     }
     @Override public void onDisable(){
         for(Player p:Bukkit.getOnlinePlayers())stopTour(p,true);
@@ -391,6 +398,23 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 case "top": case "rankings": showTop(p);break;
                 case "npc":{
                     if(!permissions.has(p,PermissionService.ADMIN))throw new IllegalArgumentException("Sin permiso");
+                    if(args.length>=2&&(args[1].equalsIgnoreCase("tienda")||args[1].equalsIgnoreCase("mejoras"))){
+                        if(args.length<3)throw new IllegalArgumentException("/bed npc <tienda|mejoras> <villager|zombie|skeleton|blaze|witch|golem>");
+                        boolean isUpg=args[1].equalsIgnoreCase("mejoras");
+                        io.recodex.bedwars.platform.shop.AlmaEmy.NpcTheme theme=io.recodex.bedwars.platform.shop.AlmaEmy.NpcTheme.parse(args[2]);
+                        if(isUpg)playerUpgradeThemePref.put(p.getUniqueId(),theme);
+                        else playerShopThemePref.put(p.getUniqueId(),theme);
+                        Arena na=arena(p);
+                        if(na!=null&&na.mode==Match.Mode.CLASSIC&&live(p,na)){
+                            int team=na.match.member(p.getUniqueId()).team;
+                            if(isUpg)teamUpgradeTheme.put(tKey(na,team),theme);
+                            else teamShopTheme.put(tKey(na,team),theme);
+                            spawnIslandNpcs(na);
+                            try{p.getWorld().playEffect(p.getLocation().add(0,1,0),Effect.MOBSPAWNER_FLAMES,0);}catch(Throwable ignored){}
+                        }
+                        msg(p,"NPC de "+(isUpg?"MEJORAS":"TIENDA")+" actualizado a "+ChatColor.AQUA+theme.name());
+                        break;
+                    }
                     if(args.length>=3&&args[1].equalsIgnoreCase("spawn")){
                         LobbyNpc.Role role=LobbyNpc.Role.parse(args[2]);
                         if(role==null)throw new IllegalArgumentException("Roles validos: modes | arenas | top");
@@ -868,12 +892,15 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             Location base=a.spawn[t];if(base==null)continue;
             Location shopLoc=findSolidSpot(base.clone().add(3,0,0),base.clone().add(1.5,0,0));
             Location upgLoc=findSolidSpot(base.clone().add(-3,0,0),base.clone().add(-1.5,0,0));
-            if(spawnTeamNpc(a,shopLoc,base,SHOP_NPC_NAME,false))spawned++;
-            if(spawnTeamNpc(a,upgLoc,base,UPGRADES_NPC_NAME,true))spawned++;
+            String tk=tKey(a,t);
+            io.recodex.bedwars.platform.shop.AlmaEmy.NpcTheme sTheme=teamShopTheme.getOrDefault(tk,io.recodex.bedwars.platform.shop.AlmaEmy.NpcTheme.VILLAGER);
+            io.recodex.bedwars.platform.shop.AlmaEmy.NpcTheme uTheme=teamUpgradeTheme.getOrDefault(tk,io.recodex.bedwars.platform.shop.AlmaEmy.NpcTheme.VILLAGER);
+            if(spawnTeamNpc(a,shopLoc,base,SHOP_NPC_NAME,false,sTheme))spawned++;
+            if(spawnTeamNpc(a,upgLoc,base,UPGRADES_NPC_NAME,true,uTheme))spawned++;
         }
         getLogger().info("[EMY-BED] NPCs de isla creados en "+a.id+": "+spawned);
     }
-    private boolean spawnTeamNpc(Arena a,Location loc,Location faceTarget,String name,boolean upgrades){
+    private boolean spawnTeamNpc(Arena a,Location loc,Location faceTarget,String name,boolean upgrades,io.recodex.bedwars.platform.shop.AlmaEmy.NpcTheme theme){
         spawningPluginEntity=true;
         try{
             Location oriented=loc.clone();
@@ -881,19 +908,28 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             oriented.setYaw((float)Math.toDegrees(Math.atan2(-dx,dz)));
             int cx=oriented.getBlockX()>>4,cz=oriented.getBlockZ()>>4;
             if(!oriented.getWorld().isChunkLoaded(cx,cz))oriented.getWorld().loadChunk(cx,cz);
-            org.bukkit.entity.Villager v=(org.bukkit.entity.Villager)oriented.getWorld().spawnEntity(oriented,EntityType.VILLAGER);
-            v.setCustomName(null);
-            v.setCustomNameVisible(false);
-            v.setRemoveWhenFarAway(false);
-            LobbyNpc.applyProfession(v,upgrades?"CLERIC":"WEAPONSMITH");
-            try{v.getClass().getMethod("setAI",boolean.class).invoke(v,false);}catch(Throwable ignored){}
-            try{v.getClass().getMethod("setInvulnerable",boolean.class).invoke(v,true);}catch(Throwable ignored){}
-            try{v.getClass().getMethod("setSilent",boolean.class).invoke(v,true);}catch(Throwable ignored){}
-            try{v.getClass().getMethod("setCollidable",boolean.class).invoke(v,false);}catch(Throwable ignored){}
-            try{v.getClass().getMethod("setPersistent",boolean.class).invoke(v,false);}catch(Throwable ignored){}
-            spawnNpcHolo(oriented.clone().add(0,2.30,0),name);
-            spawnNpcHolo(oriented.clone().add(0,2.04,0),upgrades?UPGRADES_NPC_SUB:SHOP_NPC_SUB);
-            arenaNpcs.put(v.getUniqueId(),upgrades);
+            EntityType type=EntityType.VILLAGER;
+            if(theme!=null&&theme!=io.recodex.bedwars.platform.shop.AlmaEmy.NpcTheme.VILLAGER){
+                try{type=EntityType.valueOf(theme.entityTypeName);}catch(Throwable ignored){type=EntityType.VILLAGER;}
+            }
+            org.bukkit.entity.Entity en=oriented.getWorld().spawnEntity(oriented,type);
+            en.setCustomName(null);
+            en.setCustomNameVisible(false);
+            if(en instanceof org.bukkit.entity.LivingEntity){
+                ((org.bukkit.entity.LivingEntity)en).setRemoveWhenFarAway(false);
+            }
+            if(en instanceof org.bukkit.entity.Villager){
+                LobbyNpc.applyProfession((org.bukkit.entity.Villager)en,upgrades?"CLERIC":"WEAPONSMITH");
+            }
+            try{en.getClass().getMethod("setAI",boolean.class).invoke(en,false);}catch(Throwable ignored){}
+            try{en.getClass().getMethod("setInvulnerable",boolean.class).invoke(en,true);}catch(Throwable ignored){}
+            try{en.getClass().getMethod("setSilent",boolean.class).invoke(en,true);}catch(Throwable ignored){}
+            try{en.getClass().getMethod("setCollidable",boolean.class).invoke(en,false);}catch(Throwable ignored){}
+            try{en.getClass().getMethod("setPersistent",boolean.class).invoke(en,false);}catch(Throwable ignored){}
+            // Lowered ~0.20 blocks so NPC holograms never overlap the BossBar
+            spawnNpcHolo(oriented.clone().add(0,2.10,0),name);
+            spawnNpcHolo(oriented.clone().add(0,1.84,0),upgrades?UPGRADES_NPC_SUB:SHOP_NPC_SUB);
+            arenaNpcs.put(en.getUniqueId(),upgrades);
             return true;
         }catch(Throwable ex){
             getLogger().warning("[EMY-BED] No se pudo crear NPC "+name+" en "+a.id+": "+ex.getMessage());
@@ -2084,7 +2120,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         }
     }
     private void abort(Arena a){
-        for(int t=0;t<a.spawn.length;t++){String k=tKey(a,t);teamProtLevel.remove(k);teamSharpness.remove(k);teamHasteLevel.remove(k);teamForgeLevel.remove(k);teamHealPool.remove(k);teamTraps.remove(k);siegePulse.clearTeam(k);teamSlimePads.remove(k);List<Entity> al=teamAllies.remove(k);if(al!=null)for(Entity en:al)if(en!=null&&en.isValid()){allyTeam.remove(en.getUniqueId());en.remove();}}
+        for(int t=0;t<a.spawn.length;t++){String k=tKey(a,t);teamProtLevel.remove(k);teamSharpness.remove(k);teamHasteLevel.remove(k);teamForgeLevel.remove(k);teamHealPool.remove(k);teamTraps.remove(k);teamShopTheme.remove(k);teamUpgradeTheme.remove(k);siegePulse.clearTeam(k);teamSlimePads.remove(k);List<Entity> al=teamAllies.remove(k);if(al!=null)for(Entity en:al)if(en!=null&&en.isValid()){allyTeam.remove(en.getUniqueId());en.remove();}}
         awardsTracker.clearAll();teamPings.clearAll();prelobbies.remove(a.id);activeMatchMode.remove(a.id);activeMatchCombat.remove(a.id);
         if(a.resetting)return;a.resetting=true;incursions.finish(a);experience.removeArena(a.id);clearProjectiles(a);clearArenaTnts(a);clearArenaUtilities(a);clearIslandNpcs(a);a.clearEconomy();CarrierFeedback.clear(a);
         for(Match.Member m:new ArrayList<>(a.match.members())){clearClassicPlayerState(m.id);Player p=Bukkit.getPlayer(m.id);if(p!=null)leave(p);else{players.remove(m.id,a);a.reconnectUntil.remove(m.id);a.match.leave(m.id);}}
@@ -2664,7 +2700,11 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     }
     @EventHandler(ignoreCancelled=true) public void bucket(PlayerBucketFillEvent e){Arena a=worlds.get(e.getPlayer().getWorld());if(a!=null&&!editor(e.getPlayer(),a))e.setCancelled(true);}
     @EventHandler(ignoreCancelled=true) public void blockEntity(EntityChangeBlockEvent e){Arena a=worlds.get(e.getBlock().getWorld());if((a!=null&&a.published)||incursions.owns(e.getEntity()))e.setCancelled(true);}
+    @EventHandler(ignoreCancelled=true) public void npcCombust(EntityCombustEvent e){
+        if(arenaNpcs.containsKey(e.getEntity().getUniqueId()))e.setCancelled(true);
+    }
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true) public void incursionTarget(EntityTargetEvent e){
+        if(arenaNpcs.containsKey(e.getEntity().getUniqueId())){e.setCancelled(true);return;}
         Integer at=allyTeam.get(e.getEntity().getUniqueId());
         if(at!=null&&e.getTarget() instanceof Player){
             Arena ar=worlds.get(e.getEntity().getWorld());

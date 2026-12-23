@@ -10,24 +10,82 @@ import java.util.*;
 public final class AlmaEmy {
     public enum CombatProfile { FAST, TACTICAL }
 
-    /** Real Base Forge scaling: Nv.0 normal, Nv.1 +50%, Nv.2 +100%, Nv.3 +100% + base Emerald (30s), Nv.4 +200% + base Emerald (20s). */
-    public static int forgeInterval(int baseInterval, int forgeLevel, boolean turbo) {
-        int lv = Math.max(0, Math.min(4, forgeLevel));
-        double speedMult = 1.0;
-        if (lv == 1) speedMult = 1.5;
-        else if (lv == 2 || lv == 3) speedMult = 2.0;
-        else if (lv >= 4) speedMult = 3.0;
-        if (turbo) speedMult *= 1.25;
-        return Math.max(1, (int) Math.round(baseInterval / speedMult));
+    /** Cosmetic island NPC themes selectable per team (compatible 1.8.8 / 1.21.4). */
+    public enum NpcTheme {
+        VILLAGER("VILLAGER"),
+        ZOMBIE("ZOMBIE"),
+        SKELETON("SKELETON"),
+        BLAZE("BLAZE"),
+        WITCH("WITCH"),
+        IRON_GOLEM("IRON_GOLEM");
+
+        public final String entityTypeName;
+        NpcTheme(String entityTypeName) { this.entityTypeName = entityTypeName; }
+
+        public static NpcTheme parse(String raw) {
+            if (raw == null) return VILLAGER;
+            String s = raw.trim().toUpperCase(Locale.ROOT);
+            if (s.equals("GOLEM") || s.equals("IRON_GOLEM")) return IRON_GOLEM;
+            for (NpcTheme t : values()) if (t.name().equals(s)) return t;
+            return VILLAGER;
+        }
     }
 
-    /** Base island Emerald interval unlocked at Forge level 3 (30s) and accelerated at level 4 (20s). */
+    /** Reserved Base Forge scaling: Nv.0 normal, Nv.1 +40%, Nv.2 +80%, Nv.3 +80% + Emerald (45s), Nv.4 +150% + Emerald (30s). */
+    public static double forgeIntervalSec(double baseIntervalSec, int forgeLevel, boolean turbo) {
+        int lv = Math.max(0, Math.min(4, forgeLevel));
+        double speedMult = 1.0;
+        if (lv == 1) speedMult = 1.4;
+        else if (lv == 2 || lv == 3) speedMult = 1.8;
+        else if (lv >= 4) speedMult = 2.5;
+        if (turbo) speedMult *= 1.25;
+        return Math.max(0.4, baseIntervalSec / speedMult);
+    }
+
+    /** Integer convenience overload. */
+    public static int forgeInterval(int baseInterval, int forgeLevel, boolean turbo) {
+        return Math.max(1, (int) Math.round(forgeIntervalSec(baseInterval, forgeLevel, turbo)));
+    }
+
+    /** Base island Emerald interval unlocked at Forge level 3 (45s) and accelerated at level 4 (30s). */
     public static int forgeBaseEmeraldInterval(int forgeLevel, boolean turbo) {
         if (forgeLevel < 3) return -1;
-        int base = forgeLevel >= 4 ? 20 : 30;
+        int base = forgeLevel >= 4 ? 30 : 45;
         if (turbo) base = Math.max(1, (int) Math.round(base / 1.25));
         return base;
     }
+
+    /** Reserved Diamond generator intervals: Nv.I 30s -> Nv.II 23s (5m) -> Nv.III 12s (11m). */
+    public static int diamondIntervalSec(int matchSeconds) {
+        if (matchSeconds >= 660) return 12;
+        if (matchSeconds >= 300) return 23;
+        return 30;
+    }
+
+    public static String diamondTierRoman(int matchSeconds) {
+        if (matchSeconds >= 660) return "III";
+        if (matchSeconds >= 300) return "II";
+        return "I";
+    }
+
+    /** Reserved Emerald generator intervals: Nv.I 65s -> Nv.II 45s (11m) -> Nv.III 30s (16m). */
+    public static int emeraldIntervalSec(int matchSeconds) {
+        if (matchSeconds >= 960) return 30;
+        if (matchSeconds >= 660) return 45;
+        return 65;
+    }
+
+    public static String emeraldTierRoman(int matchSeconds) {
+        if (matchSeconds >= 960) return "III";
+        if (matchSeconds >= 660) return "II";
+        return "I";
+    }
+
+    /** Reserved ground caps by team size (small = 1s/2s, large = 3s/4s). */
+    public static int groundCapIron(boolean large) { return large ? 40 : 32; }
+    public static int groundCapGold(boolean large) { return large ? 12 : 10; }
+    public static int groundCapDiamond(boolean large) { return large ? 8 : 4; }
+    public static int groundCapEmerald(boolean large) { return large ? 6 : 2; }
 
     /** Per-player tactical ping cooldown (3s) and active duration (4s). */
     public static final class TeamPing {

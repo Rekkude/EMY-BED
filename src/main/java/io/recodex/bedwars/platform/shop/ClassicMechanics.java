@@ -155,9 +155,9 @@ public final class ClassicMechanics {
     }
 
     public static final JumpProfile TNT_JUMP_DEFAULT = new JumpProfile(
-            5.8, 0.20, 1.58, 0.82, 1.65, 1.02, 4.0, 0.10, false);
+            6.2, 0.20, 1.82, 0.90, 1.90, 1.08, 4.0, 0.10, false);
     public static final JumpProfile FIREBALL_JUMP_DEFAULT = new JumpProfile(
-            4.8, 0.18, 1.42, 0.72, 1.50, 0.92, 3.0, 0.0, true);
+            5.2, 0.18, 1.62, 0.78, 1.70, 0.98, 3.0, 0.0, true);
 
     public static final double TNT_RADIUS = TNT_JUMP_DEFAULT.radius;
     public static final double TNT_MAX_HORIZ = TNT_JUMP_DEFAULT.maxHorizontal;

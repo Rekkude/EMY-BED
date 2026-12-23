@@ -45,17 +45,18 @@ final class ClassicEconomy {
         Method marker = null;
         try { marker = ArmorStand.class.getMethod("setMarker", boolean.class); } catch (Throwable ignored) {}
         setMarker = marker;
+        boolean largeTeams = arena.spawn.length <= 4 && arena.capacity >= 3;
         for (int team = 0; team < arena.generator.length; team++) {
             Location base = arena.generator[team];
-            // Team Iron/Gold forge: clean base block ONLY (NO hologram!), stack cap 48 Iron / 16 Gold.
-            sources.add(new Source(base, Material.IRON_INGOT, 2, 48, team, "H", null, Material.IRON_BLOCK));
-            sources.add(new Source(base, Material.GOLD_INGOT, 8, 16, team, "O", null, null));
+            // Team Iron/Gold forge: clean base block ONLY (NO hologram!), reserved timings & caps.
+            sources.add(new Source(base, Material.IRON_INGOT, 1.8, io.recodex.bedwars.platform.shop.AlmaEmy.groundCapIron(largeTeams), team, "H", null, Material.IRON_BLOCK));
+            sources.add(new Source(base, Material.GOLD_INGOT, 7.5, io.recodex.bedwars.platform.shop.AlmaEmy.groundCapGold(largeTeams), team, "O", null, null));
             if (arena.diamonds[team] != null) {
-                sources.add(new Source(arena.diamonds[team], Material.DIAMOND, 20, 4, team, "D", ChatColor.AQUA + "" + ChatColor.BOLD + "\u25c6 DIAMANTE " + ChatColor.DARK_GRAY + "\u2022 " + ChatColor.YELLOW + "Nv. I", Material.DIAMOND_BLOCK));
+                sources.add(new Source(arena.diamonds[team], Material.DIAMOND, 30.0, io.recodex.bedwars.platform.shop.AlmaEmy.groundCapDiamond(largeTeams), team, "D", ChatColor.AQUA + "" + ChatColor.BOLD + "\u25c6 DIAMANTE " + ChatColor.DARK_GRAY + "\u2022 " + ChatColor.YELLOW + "Nv. I", Material.DIAMOND_BLOCK));
             }
         }
         if (arena.relay != null) {
-            sources.add(new Source(arena.relay, Material.EMERALD, 30, 4, -1, "E", ChatColor.GREEN + "" + ChatColor.BOLD + "\u25c6 ESMERALDA " + ChatColor.DARK_GRAY + "\u2022 " + ChatColor.YELLOW + "Nv. I", Material.EMERALD_BLOCK));
+            sources.add(new Source(arena.relay, Material.EMERALD, 65.0, io.recodex.bedwars.platform.shop.AlmaEmy.groundCapEmerald(largeTeams), -1, "E", ChatColor.GREEN + "" + ChatColor.BOLD + "\u25c6 ESMERALDA " + ChatColor.DARK_GRAY + "\u2022 " + ChatColor.YELLOW + "Nv. I", Material.EMERALD_BLOCK));
         }
         placeBaseBlocksAndHolograms();
     }
@@ -80,7 +81,7 @@ final class ClassicEconomy {
                 source.spinner = spawnSpinner(source.position.clone().add(0, 0.35, 0), source.baseBlock);
                 source.holoTop = spawnHolo(source.position.clone().add(0, 2.25, 0), source.holoTitle);
                 source.holoTier = null;
-                source.holoTimer = spawnHolo(source.position.clone().add(0, 1.98, 0), progressBar(source.material, source.interval, source.interval));
+                source.holoTimer = spawnHolo(source.position.clone().add(0, 1.98, 0), progressBar(source.material, (int) Math.round(source.interval), (int) Math.round(source.interval)));
             }
         } finally {
             RecodexPlugin.spawningPluginEntity = false;
@@ -147,15 +148,24 @@ final class ClassicEconomy {
                 try { source.spinner.setHeadPose(new EulerAngle(0, angle, 0)); } catch (Throwable ignored) {}
             }
             int forgeLv = (source.team >= 0 && teamForgeLevels != null) ? teamForgeLevels.getOrDefault(source.team, 0) : 0;
-            int effInterval = source.team >= 0
-                    ? io.recodex.bedwars.platform.shop.AlmaEmy.forgeInterval(source.interval, forgeLv, turbo)
-                    : io.recodex.bedwars.platform.shop.AlmaEmy.forgeInterval(source.interval, 0, turbo);
+            double baseInt = source.interval;
+            if (source.material == Material.DIAMOND) baseInt = io.recodex.bedwars.platform.shop.AlmaEmy.diamondIntervalSec(seconds);
+            else if (source.material == Material.EMERALD && source.team < 0) baseInt = io.recodex.bedwars.platform.shop.AlmaEmy.emeraldIntervalSec(seconds);
+            double effDouble = source.team >= 0
+                    ? io.recodex.bedwars.platform.shop.AlmaEmy.forgeIntervalSec(baseInt, forgeLv, turbo)
+                    : io.recodex.bedwars.platform.shop.AlmaEmy.forgeIntervalSec(baseInt, 0, turbo);
+            int effInterval = Math.max(1, (int) Math.round(effDouble));
+            if (source.holoTop != null && source.holoTop.isValid()) {
+                if (source.material == Material.DIAMOND) source.holoTop.setCustomName(ChatColor.AQUA + "" + ChatColor.BOLD + "\u25c6 DIAMANTE " + ChatColor.DARK_GRAY + "\u2022 " + ChatColor.YELLOW + "Nv. " + io.recodex.bedwars.platform.shop.AlmaEmy.diamondTierRoman(seconds));
+                else if (source.material == Material.EMERALD) source.holoTop.setCustomName(ChatColor.GREEN + "" + ChatColor.BOLD + "\u25c6 ESMERALDA " + ChatColor.DARK_GRAY + "\u2022 " + ChatColor.YELLOW + "Nv. " + io.recodex.bedwars.platform.shop.AlmaEmy.emeraldTierRoman(seconds));
+            }
             if (source.holoTimer != null && source.holoTimer.isValid()) {
-                int rem = effInterval - (seconds % effInterval);
-                if (seconds > 0 && rem == effInterval) rem = 0;
+                int rem = Math.max(0, effInterval - (int) Math.floor(source.acc));
                 source.holoTimer.setCustomName(progressBar(source.material, rem, effInterval));
             }
-            if (seconds % effInterval != 0 || !source.position.getWorld().isChunkLoaded(source.position.getBlockX() >> 4, source.position.getBlockZ() >> 4)) continue;
+            source.acc += 1.0;
+            if (source.acc + 1e-6 < effDouble || !source.position.getWorld().isChunkLoaded(source.position.getBlockX() >> 4, source.position.getBlockZ() >> 4)) continue;
+            source.acc -= effDouble;
             spawnDrop(source);
             if (cues < GeneratorHud.MAX_CUES_PER_TICK) {
                 GeneratorFx.cue(source.position, source.material);
@@ -295,7 +305,8 @@ final class ClassicEconomy {
     private static final class Source {
         final Location position;
         final Material material;
-        final int interval;
+        final double interval;
+        double acc;
         final int cap;
         final int team;
         final String key;
@@ -307,7 +318,7 @@ final class ClassicEconomy {
         ArmorStand holoTier;
         ArmorStand holoTimer;
 
-        Source(Location position, Material material, int interval, int cap, int team, String key, String holoTitle, Material baseBlock) {
+        Source(Location position, Material material, double interval, int cap, int team, String key, String holoTitle, Material baseBlock) {
             this.position = position;
             this.material = material;
             this.interval = interval;

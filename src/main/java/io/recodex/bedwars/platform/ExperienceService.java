@@ -165,8 +165,15 @@ public final class ExperienceService {
             lines.add("\u00a77Observando la partida");
             lines.add("\u00a73");
         } else {
-            lines.add("\u00a77" + prettyMode(match.mode()) + " \u00a78\u2022 \u00a7f" + formatTime(match.seconds()) + (match.test() ? " \u00a78[T]" : ""));
-            lines.add("\u00a71");
+            String modeTag;
+            switch (match.mode()) {
+                case CLASSIC: modeTag = "\u00a77Modo: \u00a7bCl\u00e1sico"; break;
+                case BLITZ: modeTag = "\u00a77Modo: \u00a7eBlitz"; break;
+                case FRACTURE: modeTag = "\u00a77Modo: \u00a7dFracture"; break;
+                default: modeTag = "\u00a77Modo: \u00a7f" + prettyMode(match.mode()); break;
+            }
+            lines.add(modeTag);
+            lines.add("\u00a77" + formatTime(match.seconds()) + (match.test() ? " \u00a78[T]" : ""));
             switch (match.mode()) {
                 case CLASSIC: classicBody(lines, match, viewer, teams); break;
                 case BLITZ: blitzBody(lines, match, viewer, incursionPhase); break;
