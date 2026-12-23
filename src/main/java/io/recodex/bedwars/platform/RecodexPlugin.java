@@ -1073,17 +1073,18 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 if(ref[0]!=null)ref[0].cancel();
                 activeIntroTasks.remove(a.id);
                 for(UUID uid:participants){
-                    introActivePlayers.remove(uid);
+                    savedIntroBoards.remove(uid);
                     Player pl=Bukkit.getPlayer(uid);
                     if(pl!=null&&pl.isOnline()){
                         Match.Member mm=a.match.member(uid);
                         if(mm!=null&&mm.team>=0&&mm.team<a.spawn.length&&a.spawn[mm.team]!=null)teleport(pl,a.spawn[mm.team]);
-                        restoreIntroBoard(pl);
                         pl.setGameMode(GameMode.SURVIVAL);
                         pl.setCanPickupItems(true);
                     }
                 }
                 finish.run();
+                for(UUID uid:participants)introActivePlayers.remove(uid);
+                try{updateArena(a);}catch(Throwable ignored){}
                 return;
             }
             io.recodex.bedwars.platform.shop.ClassicMechanics.ArenaCameraService.IntroPhase phase=
