@@ -128,11 +128,13 @@ public final class ExperienceService {
         Match.State state = match.state();
         if (state == Match.State.WAITING) {
             int count = match.members().size();
+            int missing = Math.max(0, 2 - count);
             String playersText = maxPlayers > 0 ? (count + "/" + maxPlayers) : String.valueOf(count);
             lines.add("\u00a78  \u00a7f" + header);
             lines.add(sepTop);
             lines.add("\u00a7b\u25c6 \u00a7fEstado: \u00a7eEsperando");
             lines.add("\u00a78  \u00a77Jugadores: \u00a7f" + playersText);
+            lines.add("\u00a78  \u00a77Inicio: \u00a7e" + (missing == 0 ? "Listo" : ("Falta " + missing)));
             lines.add("\u00a78  \u00a77Tu equipo: \u00a7fE" + (viewer.team + 1));
             lines.add(sepBot);
             lines.add("\u00a78  \u00a77Salir: \u00a7f/leave");
@@ -237,7 +239,8 @@ public final class ExperienceService {
     }
 
     private static void classicBody(List<String> lines, Match match, Match.Member viewer, int teams, String generatorLine) {
-        lines.add("\u00a7b\u25c6 \u00a77Fase: \u00a7f" + classicPhase(match.classicPhase()));
+        lines.add("\u00a7b\u25c6 \u00a77Objetivo: \u00a7fProteger cama");
+        lines.add("\u00a78  \u00a77Fase: \u00a7f" + classicPhase(match.classicPhase()));
         if (generatorLine != null && !generatorLine.isEmpty()) lines.add("\u00a78  \u00a77Gen: \u00a7f" + generatorLine);
         int shown = Math.min(8, teams);
         for (int i = 0; i < shown; i++) {
@@ -256,6 +259,7 @@ public final class ExperienceService {
             Match match,
             Match.Member viewer,
             io.recodex.bedwars.core.Incursion.Phase incursionPhase) {
+        lines.add("\u00a7b\u25c6 \u00a77Objetivo: \u00a7fNexo y flujo");
         lines.add(row("Tiempo", formatTime(match.seconds())));
         lines.add(row("Flujo", fluxName(match.flux())));
         String inc = incursionLabel(incursionPhase);
@@ -265,6 +269,7 @@ public final class ExperienceService {
     }
 
     private static void fractureBody(List<String> lines, Match match, Match.Member viewer) {
+        lines.add("\u00a7b\u25c6 \u00a77Objetivo: \u00a7fN\u00facleo vivo");
         lines.add(row("Tiempo", formatTime(match.seconds())));
         io.recodex.bedwars.core.Fracture fracture = match.fracture();
         if (fracture != null) {

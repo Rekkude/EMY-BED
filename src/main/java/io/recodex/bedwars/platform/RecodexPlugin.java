@@ -149,6 +149,14 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 if(!(s instanceof Player))throw new IllegalArgumentException("Solo jugadores");
                 openMenu((Player)s,Menu.Kind.ADMIN);return true;
             }
+            if(sub.equals("start")){
+                if(!permissions.has(s,PermissionService.TEST))throw new IllegalArgumentException("Sin permiso");
+                Arena target=args.length>=2?required(args[1]):(s instanceof Player?arena((Player)s):null);
+                if(target==null)throw new IllegalArgumentException("/bed start <arena>");
+                startTest(target);
+                msg(s,"Partida de prueba iniciada en "+target.id);
+                return true;
+            }
             if(sub.equals("test")){
                 if(!permissions.has(s,PermissionService.TEST))throw new IllegalArgumentException("Sin permiso");
                 if(args.length!=3||!(args[1].equalsIgnoreCase("iniciar")||args[1].equalsIgnoreCase("fin")))throw new IllegalArgumentException("/bed test iniciar|fin <arena>");
@@ -789,12 +797,19 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                     if(!a.published||menu.arenaIds.size()>=45)continue;
                     if(mode!=null&&a.mode!=mode)continue;
                     menu.arenaIds.add(a.id);
-                    String state=a.match.state()+(a.match.test()?" TEST":"");
+                    String friendlyState;
+                    switch(a.match.state()){
+                        case WAITING: friendlyState="\u00a7eESPERANDO";break;
+                        case COUNTDOWN: friendlyState="\u00a7aINICIANDO";break;
+                        case LIVE: friendlyState="\u00a7cEN JUEGO";break;
+                        default: friendlyState="\u00a77FINALIZADA";break;
+                    }
+                    String cta=a.match.state()==Match.State.LIVE||a.match.state()==Match.State.FINISHED?"\u00a77Partida en curso":"\u00a7aClic para entrar";
                     int slot=menu.arenaIds.size()-1;
-                    menu.inv.setItem(slot,item(modeIcon(a.mode),a.id,
-                            a.mode+" \u00b7 "+state,
-                            a.match.members().size()+"/"+(a.capacity*a.spawn.length)+" jugadores",
-                            "Clic: entrar"));
+                    menu.inv.setItem(slot,item(modeIcon(a.mode),ExperienceService.prettyArenaName(a.id)+" ("+a.id+")",
+                            a.mode+" \u00b7 "+friendlyState+(a.match.test()?" \u00a7cTEST":""),
+                            "Jugadores: "+a.match.members().size()+"/"+(a.capacity*a.spawn.length),
+                            cta));
                 }
                 if(menu.arenaIds.isEmpty())menu.inv.setItem(22,item(Material.BARRIER,"Sin arenas publicadas",permissions.has(p,PermissionService.ADMIN)?"Crea una con /bed studio classic <id> <n>":"Vuelve en unos minutos"));
                 menu.inv.setItem(45,item(Material.COMPASS,"Actualizar","Recargar la lista"));
@@ -815,6 +830,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             case PREFS:
                 menu.inv.setItem(10,item(Material.PAPER,"HUD: "+visual(p),"Clic: cambiar perfil visual"));
                 menu.inv.setItem(12,item(Material.NOTE_BLOCK,"Sonido: "+sound(p),"Clic: cambiar perfil de sonido"));
+                menu.inv.setItem(14,item(Material.ENDER_PEARL,"C\u00e1mara / Efectos: "+(visual(p)==VisualProfile.COMPETITIVE?"Reducidos":"Activos"),"Clic: alternar efectos"));
                 menu.inv.setItem(26,item(Material.ARROW,"Volver","Al menu principal"));
                 break;
             case HELP:
@@ -871,6 +887,12 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                         String error=a.validate();
                         msg(p,a.id+": "+(error==null?"OK":error));
                     }
+                }else if(slot==14){
+                    VisualProfile next=visual(p)==VisualProfile.COMPETITIVE?VisualProfile.FULL:VisualProfile.COMPETITIVE;
+                    playerVisual.put(p.getUniqueId(),next);
+                    preferences.save(p.getUniqueId(),next,sound(p));
+                    experience.directorFor(p.getUniqueId(),40).setProfile(next);
+                    openMenu(p,Menu.Kind.PREFS);
                 }else if(slot==26)openMenu(p,Menu.Kind.MAIN);
                 else if(slot>=0&&slot<menu.arenaIds.size()){
                     Arena a=arenas.get(menu.arenaIds.get(slot));
@@ -899,6 +921,12 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                     io.recodex.bedwars.platform.audio.SoundDirector director=soundDirectors.get(p.getUniqueId());
                     if(director!=null)director.setProfile(next);
                     openMenu(p,Menu.Kind.PREFS);
+                }else if(slot==14){
+                    VisualProfile next=visual(p)==VisualProfile.COMPETITIVE?VisualProfile.FULL:VisualProfile.COMPETITIVE;
+                    playerVisual.put(p.getUniqueId(),next);
+                    preferences.save(p.getUniqueId(),next,sound(p));
+                    experience.directorFor(p.getUniqueId(),40).setProfile(next);
+                    openMenu(p,Menu.Kind.PREFS);
                 }else if(slot==26)openMenu(p,Menu.Kind.MAIN);
                 break;
             case HELP:
@@ -914,6 +942,12 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                     p.closeInventory();
                     msg(p,"Admin: /bed admin abre el panel; /bed test iniciar <arena> prueba solo o con pocos.");
                     msg(p,"Studio: /bed studio classic <id> <n> crea una arena jugable.");
+                }else if(slot==14){
+                    VisualProfile next=visual(p)==VisualProfile.COMPETITIVE?VisualProfile.FULL:VisualProfile.COMPETITIVE;
+                    playerVisual.put(p.getUniqueId(),next);
+                    preferences.save(p.getUniqueId(),next,sound(p));
+                    experience.directorFor(p.getUniqueId(),40).setProfile(next);
+                    openMenu(p,Menu.Kind.PREFS);
                 }else if(slot==26)openMenu(p,Menu.Kind.MAIN);
                 break;
         }
@@ -1416,9 +1450,17 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         getServer().getScheduler().runTask(this,()->{if(arena(p)==a){if(live(p,a))kit(p,a,m);else {Sessions.clear(p);p.setGameMode(GameMode.SPECTATOR);}}});
     }
     @EventHandler(ignoreCancelled=true) public void commands(PlayerCommandPreprocessEvent e){
-        if(arena(e.getPlayer())==null)return;
+        Arena a=arena(e.getPlayer());
+        if(a==null)return;
         String root=e.getMessage().split(" ",2)[0].toLowerCase(Locale.ROOT);
-        if(!Arrays.asList("/rx","/rxbw","/recodexbw","/bed").contains(root)){e.setCancelled(true);msg(e.getPlayer(),"Solo comandos del juego durante la partida");}
+        if(!Arrays.asList("/rx","/rxbw","/recodexbw","/bed","/leave","/salir").contains(root)){
+            e.setCancelled(true);
+            if(a.match.state()==Match.State.WAITING||a.match.state()==Match.State.COUNTDOWN){
+                msg(e.getPlayer(),"Usa /leave para salir o /bed para men\u00fa");
+            }else{
+                msg(e.getPlayer(),"Solo comandos del juego durante la partida");
+            }
+        }
     }
     private Location spawnAt(Arena a,Match.Member m){
         return a.geometry!=null&&a.match.fracture()!=null?a.geometry.spawnAt(a,m.team,a.match.fracture().core(m.team).socket()):a.spawn[m.team];
@@ -1915,6 +1957,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             int maxPlayers=a.capacity*a.spawn.length;
             List<String> desired=ExperienceService.sidebar(g,m,a.spawn.length,a.id,generators,a.incursion==null?null:a.incursion.phase(),maxPlayers);
             render(director,desired);
+            String title=ExperienceService.lobbyTitle(System.currentTimeMillis()/1000L);if(!title.equals(obj.getDisplayName()))obj.setDisplayName(title);
             flushNotifications(p);
         }
         void updateLobby(Player p,io.recodex.bedwars.platform.hud.HudDirector director,List<String> desired,String barLabel,double barFraction){

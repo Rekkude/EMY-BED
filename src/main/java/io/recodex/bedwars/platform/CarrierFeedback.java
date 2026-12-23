@@ -4,16 +4,29 @@ import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 /** Optional modern BossBar, reflected once; missing API never prevents gameplay. */
 final class CarrierFeedback {
-    private static Method create,title,progress,add,removeAll;
-    private static Object color,style,flags;
+    private static Method create,title,progress,add,removeAll,setColor;
+    private static Object color,style,flags,colBlue,colYellow,colRed,colGreen,colPurple;
     private static final java.util.Map<java.util.UUID,Object> playerBars=new java.util.HashMap<>();
     static {
         try{
             Class<?> bar=Class.forName("org.bukkit.boss.BossBar"),c=Class.forName("org.bukkit.boss.BarColor"),s=Class.forName("org.bukkit.boss.BarStyle"),f=Class.forName("org.bukkit.boss.BarFlag");
-            color=c.getField("PURPLE").get(null);style=s.getField("SOLID").get(null);flags=Array.newInstance(f,0);
+            colPurple=c.getField("PURPLE").get(null);
+            colBlue=c.getField("BLUE").get(null);
+            colYellow=c.getField("YELLOW").get(null);
+            colRed=c.getField("RED").get(null);
+            colGreen=c.getField("GREEN").get(null);
+            color=colBlue;style=s.getField("SOLID").get(null);flags=Array.newInstance(f,0);
             create=Bukkit.class.getMethod("createBossBar",String.class,c,s,flags.getClass());
             title=bar.getMethod("setTitle",String.class);progress=bar.getMethod("setProgress",double.class);add=bar.getMethod("addPlayer",Player.class);removeAll=bar.getMethod("removeAll");
+            setColor=bar.getMethod("setColor",c);
         }catch(Exception|LinkageError e){create=null;}
+    }
+    private static Object pickColor(String label){
+        if(label==null)return colPurple;
+        if(label.contains("Victoria")||label.contains("Empate"))return colGreen;
+        if(label.contains("Fase final")||label.contains("Borde cerrando")||label.contains("Sin reaparicion")||label.contains("Colapso")||label.contains("Incursion"))return colRed;
+        if(label.contains("Inicio en"))return colYellow;
+        return colBlue;
     }
     /** Idempotent: identical title/progress does not resend BossBar packets. */
     static void update(Arena a,String label,double fraction){
@@ -21,10 +34,14 @@ final class CarrierFeedback {
         fraction=Math.max(0,Math.min(1,fraction));
         if(a.carrierBar!=null&&label.equals(a.carrierBarLabel)&&Math.abs(fraction-a.carrierBarFraction)<1e-6)return;
         try{
+            Object wanted=pickColor(label);
             if(a.carrierBar==null){
-                a.carrierBar=create.invoke(null,label,color,style,flags);
+                a.carrierBar=create.invoke(null,label,wanted,style,flags);
                 for(io.recodex.bedwars.core.Match.Member m:a.match.members()){Player p=Bukkit.getPlayer(m.id);if(p!=null)add.invoke(a.carrierBar,p);}
-            }else title.invoke(a.carrierBar,label);
+            }else{
+                title.invoke(a.carrierBar,label);
+                if(setColor!=null)setColor.invoke(a.carrierBar,wanted);
+            }
             progress.invoke(a.carrierBar,fraction);
             a.carrierBarLabel=label;a.carrierBarFraction=fraction;
         }catch(Exception|LinkageError ignored){clear(a);}
