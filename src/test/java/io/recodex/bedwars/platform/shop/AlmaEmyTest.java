@@ -72,6 +72,33 @@ public final class AlmaEmyTest {
         check(ShopCatalog.byId("smoke_bomb") != null, "smoke_bomb in catalog");
         check(ShopCatalog.byId("slime_pad") != null, "slime_pad in catalog");
 
+        // 8. SpectatorSocial: 20s cheer cooldown, cheersSent/cheersReceived, Team Cam lock, mute toggle, titles <= 30
+        AlmaEmy.SpectatorSocial social = new AlmaEmy.SpectatorSocial();
+        check(AlmaEmy.SpectatorSocial.mustLockTeamCam(2), "Team Cam locked with 2 alive allies");
+        check(AlmaEmy.SpectatorSocial.mustLockTeamCam(1), "Team Cam locked with 1 alive ally");
+        check(!AlmaEmy.SpectatorSocial.mustLockTeamCam(0), "Team Cam unlocked when 0 alive allies");
+        check(AlmaEmy.SpectatorSocial.CHEER_MESSAGES.length == 3, "3 short cheer messages defined");
+        check(social.allowCheer(u1, 1000L), "first cheer allowed");
+        check(!social.allowCheer(u1, 15_000L), "cheer blocked inside 20s cooldown");
+        check(social.remainingCooldownSec(u1, 15_000L) == 6L, "remaining cooldown sec accurate");
+        check(social.allowCheer(u1, 21_000L), "cheer allowed after 20s");
+        check(!social.isMuted(u2), "cheers unmuted by default");
+        check(social.toggleMute(u2) && social.isMuted(u2), "toggleMute mutes target");
+        check(!social.toggleMute(u2) && !social.isMuted(u2), "toggleMute unmutes target");
+        awards.recordCheer(u1, u2);
+        awards.recordCheer(u1, u2);
+        check(awards.cheersSent(u1) == 2 && awards.cheersReceived(u2) == 2, "cheersSent/cheersReceived tracked");
+        check(awards.computeAwards(u1).stream().anyMatch(a -> a.title.equals("Compa\u00f1erismo") && a.winner.equals(u2)), "cheer award computed");
+        check(AlmaEmy.SpectatorSocial.formatCheerActionBar("ElRecode", "\u00a1Buen clutch!").equals("\u00a7b\u2726 ElRecode: \u00a7f\u00a1Buen clutch!"), "action bar cheer format");
+        for (String t : new String[]{
+                AlmaEmy.SpectatorSocial.TITLE_ALLIES,
+                AlmaEmy.SpectatorSocial.TITLE_CHEERS,
+                AlmaEmy.SpectatorSocial.TITLE_STYLE
+        }) {
+            check(t.length() <= AlmaEmy.SpectatorSocial.MAX_MENU_TITLE_188, "Spectator menu title <= 30 chars (len=" + t.length() + "): " + t);
+            check(t.startsWith("\u00a78"), "Spectator menu title uses dark EMY header");
+        }
+
         System.out.println("PASS AlmaEmyTest " + assertions + " assertions");
     }
 }

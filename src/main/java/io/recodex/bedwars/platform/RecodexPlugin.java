@@ -39,6 +39,8 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private final io.recodex.bedwars.platform.shop.ClassicMechanics.BountyTracker bounties=new io.recodex.bedwars.platform.shop.ClassicMechanics.BountyTracker();
     private final io.recodex.bedwars.platform.shop.AlmaEmy.TeamPing teamPings=new io.recodex.bedwars.platform.shop.AlmaEmy.TeamPing();
     private final io.recodex.bedwars.platform.shop.AlmaEmy.MatchAwardsTracker awardsTracker=new io.recodex.bedwars.platform.shop.AlmaEmy.MatchAwardsTracker();
+    private final io.recodex.bedwars.platform.shop.AlmaEmy.SpectatorSocial spectatorSocial=new io.recodex.bedwars.platform.shop.AlmaEmy.SpectatorSocial();
+    private final Map<UUID,UUID> spectatorTargets=new HashMap<>();
     private final Map<UUID,Long> recallCooldownMs=new HashMap<>();
     private final Map<UUID,Long> decoyCooldownMs=new HashMap<>();
     private final Map<UUID,Long> fallImmuneUntil=new HashMap<>();
@@ -432,6 +434,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         }
         if(studioPreviewTask!=null){studioPreviewTask.cancel();studioPreviewTask=null;}
         studioMatchEnderChests.clear();studioMatchTeamChests.clear();
+        spectatorSocial.clearAll();spectatorTargets.clear();
         getServer().getScheduler().cancelTasks(this);
         if(studioSessions!=null)for(Player p:Bukkit.getOnlinePlayers())studioSessions.release(p.getUniqueId());
         for(UUID id:new ArrayList<>(players.keySet())){Player p=Bukkit.getPlayer(id);if(p!=null)leave(p);}
@@ -614,6 +617,13 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                     Arena ag=arena(p);
                     if(ag!=null)broadcast(ag,ChatColor.GOLD+"\u2605 "+ChatColor.YELLOW+p.getName()+ChatColor.WHITE+": \u00a1GG!");
                     else msg(p,ChatColor.GREEN+"\u00a1GG!");
+                    break;
+                }
+                case "alientos": case "cheers": {
+                    if(p==null)throw new IllegalArgumentException("Solo jugadores");
+                    boolean muted=spectatorSocial.toggleMute(p.getUniqueId());
+                    MatchFeedback.action(p,muted?"\u00a7e\u2717 Alientos silenciados":"\u00a7a\u2713 Alientos activados");
+                    msg(p,muted?"\u00a7eAlientos silenciados. Usa /bed alientos para reactivarlos.":"\u00a7aAlientos activados en Action Bar.");
                     break;
                 }
                 case "ping": {
@@ -1861,6 +1871,9 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 director.setProfile(visual(p));h.update(p,a,m,director,scoreboardTitleAnim());
             }
             if(a.mode==Match.Mode.CLASSIC)updateClassicTablist(p,a,m);
+            if(a.match.state()==Match.State.LIVE&&!m.alive()&&p.getGameMode()==GameMode.SPECTATOR){
+                enforceSpectatorTeamCam(p,a,m);
+            }
             if(live(p,a)){
                 if(a.geometry==null&&a.match.team(m.team).path()==Match.Path.SURGE)p.addPotionEffect(new PotionEffect(PotionEffectType.SPEED,50,0),true);
                 if(a.match.fracture()!=null)cardEffects(p,a,m);
@@ -2261,7 +2274,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(activeSmokeClouds.isEmpty()&&smokeTask!=null){smokeTask.cancel();smokeTask=null;}
         for(Map.Entry<Arena.Cell,ArmorStand> en:new ArrayList<>(slimePadHolos.entrySet())){if(en.getValue()!=null&&en.getValue().isValid())en.getValue().remove();}
         slimePadHolos.clear();slimePadOwners.clear();bridgeAnchors.clear();firstBloodDone.remove(a.id);firstBedDone.remove(a.id);
-        awardsTracker.clearAll();teamPings.clearAll();prelobbies.remove(a.id);activeMatchMode.remove(a.id);activeMatchCombat.remove(a.id);
+        awardsTracker.clearAll();teamPings.clearAll();spectatorSocial.clearAll();spectatorTargets.clear();prelobbies.remove(a.id);activeMatchMode.remove(a.id);activeMatchCombat.remove(a.id);
         if(a.resetting)return;a.resetting=true;incursions.finish(a);experience.removeArena(a.id);clearProjectiles(a);clearArenaTnts(a);clearArenaUtilities(a);clearIslandNpcs(a);a.clearEconomy();CarrierFeedback.clear(a);
         for(Match.Member m:new ArrayList<>(a.match.members())){clearClassicPlayerState(m.id);Player p=Bukkit.getPlayer(m.id);if(p!=null)leave(p);else{players.remove(m.id,a);a.reconnectUntil.remove(m.id);a.match.leave(m.id);}}
         resets.put(a,a.placed.iterator());
@@ -2391,12 +2404,26 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         a.combatUntil.remove(p.getUniqueId());
         Sessions.clear(p);
         p.setGameMode(GameMode.SPECTATOR);
-        teleport(p,a.relay);
+        giveSpectatorHotbar(p,a);
+        Match.Member elimMember=a.match.member(p.getUniqueId());
+        List<Player> allies=elimMember==null?Collections.emptyList():aliveAllies(a,elimMember.team);
+        if(io.recodex.bedwars.platform.shop.AlmaEmy.SpectatorSocial.mustLockTeamCam(allies.size())){
+            Player target=allies.get(0);
+            spectatorTargets.put(p.getUniqueId(),target.getUniqueId());
+            teleport(p,target.getLocation());
+            try{p.setSpectatorTarget(target);}catch(Throwable ignored){}
+            MatchFeedback.action(p,"\u00a7bTeam Cam \u00a78\u25b8 \u00a7f"+target.getName()+" \u00a78(\u00a7eBr\u00fajula para cambiar\u00a78)");
+        }else{
+            spectatorTargets.remove(p.getUniqueId());
+            teleport(p,a.relay);
+        }
         try{p.getWorld().strikeLightningEffect(p.getLocation());}catch(Throwable ignored){}
         playCue(p,io.recodex.bedwars.platform.audio.SoundCue.FINAL_ELIM);
         MatchFeedback.title(p,ChatColor.RED+"Eliminado",a.mode==Match.Mode.CLASSIC?ChatColor.GRAY+"Tu cama fue destruida":ChatColor.GRAY+"Observando la partida");
-        msg(p,"Eliminado. Usa /leave para volver al lobby.");
-        if(visual(p)!=VisualProfile.COMPETITIVE&&a.relay!=null&&!studioTours.containsKey(p.getUniqueId())){
+        msg(p,io.recodex.bedwars.platform.shop.AlmaEmy.SpectatorSocial.mustLockTeamCam(allies.size())
+                ?"Eliminado. Equipo activo: vista restringida a tus aliados (anti-ghosting)."
+                :"Eliminado. Usa tu hotbar para volver al lobby o jugar de nuevo.");
+        if(!io.recodex.bedwars.platform.shop.AlmaEmy.SpectatorSocial.mustLockTeamCam(allies.size())&&visual(p)!=VisualProfile.COMPETITIVE&&a.relay!=null&&!studioTours.containsKey(p.getUniqueId())){
             try{beginTour(p,a,true);}catch(IllegalArgumentException ignored){}
         }
     }
@@ -2983,6 +3010,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     @EventHandler public void interact(PlayerInteractEvent e){
         Player p=e.getPlayer();
         if(handleStudioInteract(e))return;
+        if(handleSpectatorInteract(e))return;
         Arena a=worlds.get(p.getWorld());
         if((e.getAction()==Action.RIGHT_CLICK_AIR||e.getAction()==Action.RIGHT_CLICK_BLOCK)){
             ItemStack hand=p.getItemInHand();
@@ -3312,6 +3340,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         io.recodex.bedwars.platform.studio.StudioSession ss=studioProRegistry.close(id);
         if(ss!=null){restoreStudioPlayerState(p,ss);if(studioProRegistry.isEmpty()&&studioPreviewTask!=null){studioPreviewTask.cancel();studioPreviewTask=null;}}
         studioMatchEnderChests.remove(id);
+        spectatorSocial.remove(id);spectatorTargets.remove(id);
         if(a==null){clearClassicPlayerState(id);Hud lobbyHud=huds.remove(id);if(lobbyHud!=null)lobbyHud.notifications.clearAll();return;}
         a.classicBorderView.detach(p);
         if(a.mode==Match.Mode.CLASSIC&&live(p,a)&&safeReconnectPosition(p,a)
@@ -4172,6 +4201,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(!(e.getWhoClicked() instanceof Player))return;Player p=(Player)e.getWhoClicked();Arena a=arena(p);
         if(downed(p,a)){e.setCancelled(true);return;}if(a==null&&(isLobbyItem(e.getCurrentItem())||isLobbyItem(e.getCursor()))){e.setCancelled(true);return;}
         Inventory top=e.getView().getTopInventory();
+        if(top.getHolder() instanceof SpectatorMenu){e.setCancelled(true);handleSpectatorMenuClick(p,(SpectatorMenu)top.getHolder(),e);return;}
         if(top.getHolder() instanceof StudioProMenu){e.setCancelled(true);handleStudioMenuClick(p,(StudioProMenu)top.getHolder(),e);return;}
         if(studioProRegistry.isEditing(p.getUniqueId())&&e.getClickedInventory()==p.getInventory()){e.setCancelled(true);return;}
         if(top.getHolder() instanceof TeamsMenu){
@@ -4281,8 +4311,8 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             shopClick(p,(Shop)top.getHolder(),e);
         }else if(a!=null&&(e.getView().getTopInventory().getType()!=InventoryType.CRAFTING||e.getSlotType()==InventoryType.SlotType.CRAFTING||e.getSlotType()==InventoryType.SlotType.RESULT||!live(p,a)))e.setCancelled(true);
     }
-    @EventHandler(ignoreCancelled=true) public void drag(InventoryDragEvent e){if(e.getView().getTopInventory().getHolder() instanceof StudioProMenu||e.getView().getTopInventory().getHolder() instanceof Shop||e.getView().getTopInventory().getHolder() instanceof Wizard||e.getView().getTopInventory().getHolder() instanceof TemplateMenu||e.getView().getTopInventory().getHolder() instanceof Menu||e.getWhoClicked() instanceof Player&&arena((Player)e.getWhoClicked())!=null)e.setCancelled(true);}
-    @EventHandler(ignoreCancelled=true) public void inventoryOpen(InventoryOpenEvent e){if(e.getPlayer() instanceof Player&&arena((Player)e.getPlayer())!=null&&!(e.getInventory().getHolder() instanceof StudioProMenu)&&!(e.getInventory().getHolder() instanceof Shop)&&!(e.getInventory().getHolder() instanceof DraftMenu)&&!(e.getInventory().getHolder() instanceof DefenseMenu)&&!(e.getInventory().getHolder() instanceof UpgradesMenu)&&!(e.getInventory().getHolder() instanceof TeamsMenu)&&!(e.getInventory().getHolder() instanceof VotesMenu)&&!(e.getInventory().getHolder() instanceof Menu))e.setCancelled(true);}
+    @EventHandler(ignoreCancelled=true) public void drag(InventoryDragEvent e){if(e.getView().getTopInventory().getHolder() instanceof SpectatorMenu||e.getView().getTopInventory().getHolder() instanceof StudioProMenu||e.getView().getTopInventory().getHolder() instanceof Shop||e.getView().getTopInventory().getHolder() instanceof Wizard||e.getView().getTopInventory().getHolder() instanceof TemplateMenu||e.getView().getTopInventory().getHolder() instanceof Menu||e.getWhoClicked() instanceof Player&&arena((Player)e.getWhoClicked())!=null)e.setCancelled(true);}
+    @EventHandler(ignoreCancelled=true) public void inventoryOpen(InventoryOpenEvent e){if(e.getPlayer() instanceof Player&&arena((Player)e.getPlayer())!=null&&!(e.getInventory().getHolder() instanceof SpectatorMenu)&&!(e.getInventory().getHolder() instanceof StudioProMenu)&&!(e.getInventory().getHolder() instanceof Shop)&&!(e.getInventory().getHolder() instanceof DraftMenu)&&!(e.getInventory().getHolder() instanceof DefenseMenu)&&!(e.getInventory().getHolder() instanceof UpgradesMenu)&&!(e.getInventory().getHolder() instanceof TeamsMenu)&&!(e.getInventory().getHolder() instanceof VotesMenu)&&!(e.getInventory().getHolder() instanceof Menu))e.setCancelled(true);}
     private static final String[] HUD_ENTRIES={
             "\u00a70\u00a7r","\u00a71\u00a7r","\u00a72\u00a7r","\u00a73\u00a7r","\u00a74\u00a7r",
             "\u00a75\u00a7r","\u00a76\u00a7r","\u00a77\u00a7r","\u00a78\u00a7r","\u00a79\u00a7r",
@@ -5012,6 +5042,170 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             if(slot==11)exitStudioPro(p,true,false);
             else if(slot==13)exitStudioPro(p,true,true);
             else if(slot==15)exitStudioPro(p,false,false);
+        }
+    }
+
+    // ==================== ESPECTADOR SOCIAL (Anti-Ghosting + Aliento) ====================
+    private static final class SpectatorMenu implements InventoryHolder {
+        enum Kind { ALLIES, CHEERS, STYLE }
+        final Kind kind;
+        final Inventory inv;
+        final Arena arena;
+        final List<UUID> refs=new ArrayList<>();
+        SpectatorMenu(Kind kind,String title,int size,Arena arena){
+            this.kind=kind;this.arena=arena;
+            this.inv=Bukkit.createInventory(this,size,title);
+        }
+        @Override public Inventory getInventory(){return inv;}
+    }
+
+    private List<Player> aliveAllies(Arena a,int team){
+        List<Player> out=new ArrayList<>();
+        for(Match.Member m:a.match.members()){
+            if(m.team!=team||!m.alive())continue;
+            Player pl=Bukkit.getPlayer(m.id);
+            if(pl!=null&&pl.isOnline()&&arena(pl)==a)out.add(pl);
+        }
+        return out;
+    }
+
+    private void giveSpectatorHotbar(Player p,Arena a){
+        p.getInventory().clear();
+        p.getInventory().setItem(0,item(Material.COMPASS,"\u00a7b\u00a7lBr\u00fajula de Aliados","\u00a77Cambia entre compa\u00f1eros vivos"));
+        p.getInventory().setItem(1,item(Material.GOLD_INGOT,"\u00a7a\u00a7lAliento / Felicitar","\u00a77Env\u00eda un mensaje r\u00e1pido (cd 20s)"));
+        p.getInventory().setItem(7,item(Material.BOOK,"\u00a7e\u00a7lTu Tarjeta de Estilo","\u00a77Resumen de tus m\u00e9tricas"));
+        p.getInventory().setItem(8,item(Studio.material("OAK_DOOR","WOOD_DOOR"),"\u00a7c\u00a7lJugar de nuevo / Salir","\u00a77Volver al lobby o nueva partida"));
+        p.updateInventory();
+    }
+
+    private void enforceSpectatorTeamCam(Player p,Arena a,Match.Member m){
+        List<Player> allies=aliveAllies(a,m.team);
+        if(io.recodex.bedwars.platform.shop.AlmaEmy.SpectatorSocial.mustLockTeamCam(allies.size())){
+            UUID tid=spectatorTargets.get(p.getUniqueId());
+            Player target=tid==null?null:Bukkit.getPlayer(tid);
+            if(target==null||!target.isOnline()||arena(target)!=a||!allies.contains(target)){
+                target=allies.get(0);
+                spectatorTargets.put(p.getUniqueId(),target.getUniqueId());
+            }
+            if(p.getWorld().equals(target.getWorld())&&p.getLocation().distanceSquared(target.getLocation())>144){
+                teleport(p,target.getLocation());
+            }
+        }else{
+            if(spectatorTargets.remove(p.getUniqueId())!=null){
+                try{p.setSpectatorTarget(null);}catch(Throwable ignored){}
+                MatchFeedback.action(p,"\u00a7a\u2713 Equipo eliminado: vuelo libre activado");
+            }
+        }
+    }
+
+    private void openSpectatorAllies(Player p,Arena a){
+        Match.Member m=a.match.member(p.getUniqueId());
+        if(m==null)return;
+        SpectatorMenu menu=new SpectatorMenu(SpectatorMenu.Kind.ALLIES,io.recodex.bedwars.platform.shop.AlmaEmy.SpectatorSocial.TITLE_ALLIES,27,a);
+        fillStudioBorder(menu.inv);
+        List<Player> allies=aliveAllies(a,m.team);
+        int slot=10;
+        for(Player ally:allies){
+            if(slot>16)break;
+            int hp=(int)Math.ceil(Math.max(0.0,ally.getHealth()));
+            menu.inv.setItem(slot,item(Material.EMERALD,"\u00a7a"+ally.getName(),"\u00a77Vida: \u00a7c"+hp+" \u2764","\u00a7eClic para observar"));
+            menu.refs.add(ally.getUniqueId());
+            slot++;
+        }
+        if(allies.isEmpty()){
+            menu.inv.setItem(13,item(Material.FEATHER,"\u00a77Sin aliados vivos","\u00a7aVuelo libre habilitado"));
+        }
+        p.openInventory(menu.inv);
+    }
+
+    private void openSpectatorCheers(Player p,Arena a){
+        long rem=spectatorSocial.remainingCooldownSec(p.getUniqueId(),System.currentTimeMillis());
+        SpectatorMenu menu=new SpectatorMenu(SpectatorMenu.Kind.CHEERS,io.recodex.bedwars.platform.shop.AlmaEmy.SpectatorSocial.TITLE_CHEERS,27,a);
+        fillStudioBorder(menu.inv);
+        String[] msgs=io.recodex.bedwars.platform.shop.AlmaEmy.SpectatorSocial.CHEER_MESSAGES;
+        int[] slots={11,13,15};
+        for(int i=0;i<msgs.length&&i<slots.length;i++){
+            menu.inv.setItem(slots[i],item(rem>0?Material.IRON_INGOT:Material.GOLD_INGOT,"\u00a7e"+msgs[i],rem>0?"\u00a7cEspera "+rem+"s":"\u00a7aClic para enviar al equipo"));
+        }
+        p.openInventory(menu.inv);
+    }
+
+    private void openSpectatorStyle(Player p,Arena a){
+        Match.Member m=a.match.member(p.getUniqueId());
+        SpectatorMenu menu=new SpectatorMenu(SpectatorMenu.Kind.STYLE,io.recodex.bedwars.platform.shop.AlmaEmy.SpectatorSocial.TITLE_STYLE,27,a);
+        fillStudioBorder(menu.inv);
+        int kills=m==null?0:m.kills();
+        int beds=m==null?0:m.bedsBroken();
+        int sent=awardsTracker.cheersSent(p.getUniqueId());
+        int recv=awardsTracker.cheersReceived(p.getUniqueId());
+        String archetype=beds>=2?"Demoliciones":kills>=4?"Cazador":sent>=2?"Compa\u00f1ero":"Estratega";
+        menu.inv.setItem(13,item(Material.BOOK,"\u00a7e\u00a7l"+archetype,
+                "\u00a77Bajas: \u00a7f"+kills+" \u00a78| \u00a77Camas: \u00a7f"+beds,
+                "\u00a77Alientos enviados: \u00a7b"+sent,
+                "\u00a77Alientos recibidos: \u00a7a"+recv));
+        p.openInventory(menu.inv);
+    }
+
+    private boolean handleSpectatorInteract(PlayerInteractEvent e){
+        Player p=e.getPlayer();
+        Arena a=arena(p);
+        if(a==null||p.getGameMode()!=GameMode.SPECTATOR)return false;
+        Match.Member m=a.match.member(p.getUniqueId());
+        if(m==null||m.alive())return false;
+        int slot=p.getInventory().getHeldItemSlot();
+        e.setCancelled(true);
+        if(slot==0)openSpectatorAllies(p,a);
+        else if(slot==1)openSpectatorCheers(p,a);
+        else if(slot==7)openSpectatorStyle(p,a);
+        else if(slot==8){
+            if(a.match.state()==Match.State.FINISHED)p.performCommand("bed replay");
+            else leave(p);
+        }
+        return true;
+    }
+
+    private void handleSpectatorMenuClick(Player p,SpectatorMenu menu,InventoryClickEvent e){
+        int slot=e.getRawSlot();
+        Arena a=menu.arena;
+        Match.Member m=a==null?null:a.match.member(p.getUniqueId());
+        if(m==null)return;
+        if(menu.kind==SpectatorMenu.Kind.ALLIES){
+            int idx=slot-10;
+            if(idx>=0&&idx<menu.refs.size()){
+                Player target=Bukkit.getPlayer(menu.refs.get(idx));
+                if(target!=null&&target.isOnline()&&arena(target)==a){
+                    spectatorTargets.put(p.getUniqueId(),target.getUniqueId());
+                    teleport(p,target.getLocation());
+                    try{p.setSpectatorTarget(target);}catch(Throwable ignored){}
+                    MatchFeedback.action(p,"\u00a7bObservando a \u00a7f"+target.getName());
+                }
+                p.closeInventory();
+            }
+            return;
+        }
+        if(menu.kind==SpectatorMenu.Kind.CHEERS){
+            int msgIdx=slot==11?0:slot==13?1:slot==15?2:-1;
+            if(msgIdx<0)return;
+            long now=System.currentTimeMillis();
+            if(!spectatorSocial.allowCheer(p.getUniqueId(),now)){
+                long rem=spectatorSocial.remainingCooldownSec(p.getUniqueId(),now);
+                msg(p,"\u00a7cEspera "+rem+"s para enviar otro aliento.");
+                p.closeInventory();
+                return;
+            }
+            String text=io.recodex.bedwars.platform.shop.AlmaEmy.SpectatorSocial.CHEER_MESSAGES[msgIdx];
+            String bar=io.recodex.bedwars.platform.shop.AlmaEmy.SpectatorSocial.formatCheerActionBar(p.getName(),text);
+            Sound chime=resolveSound("ENTITY_EXPERIENCE_ORB_PICKUP","ORB_PICKUP");
+            List<Player> allies=aliveAllies(a,m.team);
+            for(Player ally:allies){
+                awardsTracker.recordCheer(p.getUniqueId(),ally.getUniqueId());
+                if(!spectatorSocial.isMuted(ally.getUniqueId())){
+                    MatchFeedback.action(ally,bar);
+                    if(chime!=null)ally.playSound(ally.getLocation(),chime,0.6f,1.3f);
+                }
+            }
+            MatchFeedback.action(p,"\u00a7a\u2713 Aliento enviado: \u00a7f"+text);
+            p.closeInventory();
         }
     }
 }

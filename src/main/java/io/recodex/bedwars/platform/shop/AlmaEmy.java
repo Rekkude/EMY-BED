@@ -157,6 +157,8 @@ public final class AlmaEmy {
         private final Map<UUID, Integer> blocksPlaced = new HashMap<>();
         private final Map<UUID, Integer> clutchKills = new HashMap<>();
         private final Map<UUID, Integer> shadowKills = new HashMap<>();
+        private final Map<UUID, Integer> cheersSent = new HashMap<>();
+        private final Map<UUID, Integer> cheersReceived = new HashMap<>();
         private final Set<UUID> ggSent = new HashSet<>();
 
         public void recordBed(UUID id) { if (id != null) beds.put(id, beds.getOrDefault(id, 0) + 1); }
@@ -164,6 +166,15 @@ public final class AlmaEmy {
         public void recordBlock(UUID id) { if (id != null) blocksPlaced.put(id, blocksPlaced.getOrDefault(id, 0) + 1); }
         public void recordClutch(UUID id) { if (id != null) clutchKills.put(id, clutchKills.getOrDefault(id, 0) + 1); }
         public void recordShadowKill(UUID id) { if (id != null) shadowKills.put(id, shadowKills.getOrDefault(id, 0) + 1); }
+        public void recordCheer(UUID sender, UUID receiver) {
+            if (sender != null) cheersSent.put(sender, cheersSent.getOrDefault(sender, 0) + 1);
+            if (receiver != null) cheersReceived.put(receiver, cheersReceived.getOrDefault(receiver, 0) + 1);
+        }
+        public int cheersSent(UUID id) { return id == null ? 0 : cheersSent.getOrDefault(id, 0); }
+        public int cheersReceived(UUID id) { return id == null ? 0 : cheersReceived.getOrDefault(id, 0); }
+        public int beds(UUID id) { return id == null ? 0 : beds.getOrDefault(id, 0); }
+        public int voidKills(UUID id) { return id == null ? 0 : voidKills.getOrDefault(id, 0); }
+        public int blocksPlaced(UUID id) { return id == null ? 0 : blocksPlaced.getOrDefault(id, 0); }
 
         public boolean claimGg(UUID id) { return id != null && ggSent.add(id); }
 
@@ -193,13 +204,77 @@ public final class AlmaEmy {
             if ((a = top("Arquitecto", blocksPlaced)) != null) out.add(a);
             if ((a = top("Sombra", shadowKills)) != null) out.add(a);
             if ((a = top("\u00a1CLUTCH!", clutchKills)) != null) out.add(a);
+            if ((a = top("Compa\u00f1erismo", cheersReceived)) != null) out.add(a);
             if (lastStanding != null) out.add(new Award("\u00daltimo en pie", lastStanding, 1));
             return out;
         }
 
         public void clearAll() {
             beds.clear(); voidKills.clear(); blocksPlaced.clear();
-            clutchKills.clear(); shadowKills.clear(); ggSent.clear();
+            clutchKills.clear(); shadowKills.clear();
+            cheersSent.clear(); cheersReceived.clear(); ggSent.clear();
+        }
+    }
+
+    /** Social spectator state: anti-ghosting Team Cam lock, 20s cheer cooldown, and mute toggle. */
+    public static final class SpectatorSocial {
+        public static final long CHEER_COOLDOWN_MS = 20_000L;
+        public static final int MAX_MENU_TITLE_188 = 30;
+        public static final String TITLE_ALLIES = "\u00a78EMY \u00a77\u25b8 \u00a7b\u00a7lALIADOS";
+        public static final String TITLE_CHEERS = "\u00a78EMY \u00a77\u25b8 \u00a7a\u00a7lALIENTO";
+        public static final String TITLE_STYLE = "\u00a78EMY \u00a77\u25b8 \u00a7e\u00a7lTU ESTILO";
+        public static final String[] CHEER_MESSAGES = {
+            "\u00a1Buen clutch!",
+            "\u00a1\u00c1nimo, t\u00fa puedes!",
+            "\u00a1Bien jugado!"
+        };
+
+        private final Map<UUID, Long> lastCheerMs = new HashMap<>();
+        private final Set<UUID> mutedCheers = new HashSet<>();
+
+        public static boolean mustLockTeamCam(int aliveAllies) {
+            return aliveAllies >= 1;
+        }
+
+        public static String formatCheerActionBar(String senderName, String message) {
+            return "\u00a7b\u2726 " + senderName + ": \u00a7f" + message;
+        }
+
+        public boolean allowCheer(UUID spectator, long nowMs) {
+            if (spectator == null) return false;
+            Long prev = lastCheerMs.get(spectator);
+            if (prev != null && nowMs - prev < CHEER_COOLDOWN_MS) return false;
+            lastCheerMs.put(spectator, nowMs);
+            return true;
+        }
+
+        public long remainingCooldownSec(UUID spectator, long nowMs) {
+            Long prev = lastCheerMs.get(spectator);
+            if (prev == null) return 0L;
+            long rem = CHEER_COOLDOWN_MS - (nowMs - prev);
+            return rem <= 0L ? 0L : (rem + 999L) / 1000L;
+        }
+
+        public boolean isMuted(UUID target) { return target != null && mutedCheers.contains(target); }
+
+        /** Toggle cheer muting; returns true if now MUTED, false if UNMUTED. */
+        public boolean toggleMute(UUID target) {
+            if (target == null) return false;
+            if (!mutedCheers.add(target)) {
+                mutedCheers.remove(target);
+                return false;
+            }
+            return true;
+        }
+
+        public void remove(UUID id) {
+            lastCheerMs.remove(id);
+            mutedCheers.remove(id);
+        }
+
+        public void clearAll() {
+            lastCheerMs.clear();
+            mutedCheers.clear();
         }
     }
 
