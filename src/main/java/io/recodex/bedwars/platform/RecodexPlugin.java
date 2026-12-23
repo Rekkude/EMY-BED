@@ -55,6 +55,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         ActiveTrapWeb(Arena arena,int team,List<Arena.Cell> cells,long endMs){this.arena=arena;this.team=team;this.cells=cells;this.endMs=endMs;}
     }
     private final io.recodex.bedwars.platform.shop.ClassicMechanics.TrapWebTracker trapWebTracker=new io.recodex.bedwars.platform.shop.ClassicMechanics.TrapWebTracker();
+    private final io.recodex.bedwars.platform.shop.ClassicMechanics.DeathDropGuard deathDropGuard=new io.recodex.bedwars.platform.shop.ClassicMechanics.DeathDropGuard();
     private final io.recodex.bedwars.platform.shop.AlmaEmy.CooldownTracker golemCooldowns=new io.recodex.bedwars.platform.shop.AlmaEmy.CooldownTracker(io.recodex.bedwars.platform.shop.AlmaEmy.GOLEM_COOLDOWN_MS);
     private final io.recodex.bedwars.platform.shop.AlmaEmy.CooldownTracker silverfishCooldowns=new io.recodex.bedwars.platform.shop.AlmaEmy.CooldownTracker(io.recodex.bedwars.platform.shop.AlmaEmy.SILVERFISH_COOLDOWN_MS);
     private final io.recodex.bedwars.platform.shop.AlmaEmy.CooldownTracker slimePadCooldowns=new io.recodex.bedwars.platform.shop.AlmaEmy.CooldownTracker(io.recodex.bedwars.platform.shop.AlmaEmy.SLIMEPAD_COOLDOWN_MS);
@@ -498,7 +499,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(studioSessions!=null)for(Player p:Bukkit.getOnlinePlayers())studioSessions.release(p.getUniqueId());
         for(UUID id:new ArrayList<>(players.keySet())){Player p=Bukkit.getPlayer(id);if(p!=null)leave(p);}
         for(Arena a:arenas.values())try{incursions.finish(a);clearProjectiles(a);clearArenaTnts(a);clearArenaUtilities(a);clearIslandNpcs(a);CarrierFeedback.clear(a);a.clearEconomy();Journal.recover(a);if(a.published&&a.restoreBeds())a.world.save();if(a.mode==Match.Mode.FRACTURE&&a.geometry!=null)a.geometry.restore(a);if(a.mode==Match.Mode.FRACTURE)a.world.save();}catch(Exception e){getLogger().severe("Journal retenido "+a.id+": "+e.getMessage());}
-        recalls.clear();bounties.clearAll();siegePulse.clearAll();trapWebTracker.clearAll();golemCooldowns.clearAll();silverfishCooldowns.clearAll();slimePadCooldowns.clearAll();clearArenaTrapWebs(null);for(ArmorStand bh:bedHolos.values())if(bh!=null&&bh.isValid())bh.remove();bedHolos.clear();bridgeAnchors.clear();teamBridgeAnchors.clear();slimePadOwners.clear();for(ArmorStand h:slimePadHolos.values())if(h!=null&&h.isValid())h.remove();slimePadHolos.clear();
+        recalls.clear();bounties.clearAll();siegePulse.clearAll();trapWebTracker.clearAll();deathDropGuard.clearAll();golemCooldowns.clearAll();silverfishCooldowns.clearAll();slimePadCooldowns.clearAll();clearArenaTrapWebs(null);for(ArmorStand bh:bedHolos.values())if(bh!=null&&bh.isValid())bh.remove();bedHolos.clear();bridgeAnchors.clear();teamBridgeAnchors.clear();slimePadOwners.clear();for(ArmorStand h:slimePadHolos.values())if(h!=null&&h.isValid())h.remove();slimePadHolos.clear();
         if(tntTask!=null){tntTask.cancel();tntTask=null;}
         if(trapWebTask!=null){trapWebTask.cancel();trapWebTask=null;}
         if(recallTask!=null){recallTask.cancel();recallTask=null;}
@@ -1906,6 +1907,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                         respawningUntil.remove(m.id);
                         if(a.match.team(m.team).anchor()){
                             p.setGameMode(GameMode.SURVIVAL);
+                            p.setCanPickupItems(true);
                             kit(p,a,m);
                             MatchFeedback.action(p,ChatColor.GREEN+"\u00a1De vuelta en tu base!");
                         }else{
@@ -2413,6 +2415,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         clearArenaTrapWebs(a);
         clearBedHolos(a);
         bedsDestroyedArenas.remove(a.id);
+        deathDropGuard.clearAll();
         applyUavRadarPulse(a,false);
         golemCooldowns.clearAll();silverfishCooldowns.clearAll();slimePadCooldowns.clearAll();
         for(Map.Entry<Arena.Cell,ArmorStand> en:new ArrayList<>(slimePadHolos.entrySet())){if(en.getValue()!=null&&en.getValue().isValid())en.getValue().remove();}
@@ -3185,9 +3188,20 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         boolean baseWood=dropped!=null&&dropped.getType().name().equals("WOODEN_SWORD")||dropped!=null&&dropped.getType().name().equals("WOOD_SWORD");
         if(!io.recodex.bedwars.platform.shop.ClassicMechanics.ClassicDropPolicy.canDrop(inLive,isSpec,isStudio,isLobby,baseWood)){
             e.setCancelled(true);
+            return;
+        }
+        if(a!=null&&a.mode==Match.Mode.CLASSIC&&dropped!=null&&io.recodex.bedwars.platform.shop.ClassicMechanics.DeathDropGuard.isResourceMaterial(dropped.getType().name())){
+            long lockMs=Math.max(1L,getConfig().getLong("classic.drops.death-lock-seconds",5L))*1000L;
+            deathDropGuard.recordDrop(e.getItemDrop().getUniqueId(),p.getUniqueId(),System.currentTimeMillis(),lockMs);
         }
     }
     @EventHandler(ignoreCancelled=true) public void pickup(PlayerPickupItemEvent e){
+        if(deathDropGuard.isBlocked(e.getItem().getUniqueId())){
+            e.setCancelled(true);
+            deathDropGuard.consumeBlocked(e.getItem().getUniqueId());
+            e.getItem().remove();
+            return;
+        }
         Arena a=worlds.get(e.getPlayer().getWorld());if(a==null)return;
         if(a.economy==null){if(arena(e.getPlayer())!=null)e.setCancelled(true);return;}
         if(arena(e.getPlayer())!=a||!live(e.getPlayer(),a)||!a.economy.owns(e.getItem())){e.setCancelled(true);return;}
@@ -3652,6 +3666,11 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     }
     @EventHandler public void death(PlayerDeathEvent e){
         Player p=e.getEntity();Arena a=arena(p);if(a==null)return;cancelRegen(p,a);e.getDrops().clear();e.setDroppedExp(0);e.setKeepInventory(true);
+        long lockMs=Math.max(1L,getConfig().getLong("classic.drops.death-lock-seconds",5L))*1000L;
+        List<UUID> inv=deathDropGuard.onOwnerDeath(p.getUniqueId(),System.currentTimeMillis(),lockMs);
+        if(!inv.isEmpty()&&a.world!=null){
+            for(UUID uid:inv){org.bukkit.entity.Entity en=resolveEntity(a,uid);if(en!=null)en.remove();}
+        }
         if(live(p,a)||downed(p,a)){a.match.defeat(p.getUniqueId(),p.getKiller()==null?null:p.getKiller().getUniqueId());syncGeometry(a);}
     }
     @EventHandler public void respawn(PlayerRespawnEvent e){

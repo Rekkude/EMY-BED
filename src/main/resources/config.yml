@@ -102,3 +102,5 @@ classic:
     self-damage-cap: 2.0
   hud:
     bossbar-always-visible: false
+  drops:
+    death-lock-seconds: 5

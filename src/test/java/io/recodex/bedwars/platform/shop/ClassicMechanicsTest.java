@@ -192,6 +192,20 @@ public final class ClassicMechanicsTest {
         check(!ClassicMechanics.ClassicDropPolicy.canDrop(true, false, false, true, false), "Q-drop blocked for lobby item");
         check(!ClassicMechanics.ClassicDropPolicy.canDrop(true, false, false, false, true), "Q-drop blocked for base wood sword");
 
+        // DeathDropGuard anti-abuse (<= 5s before death invalidates resource drops for everyone)
+        ClassicMechanics.DeathDropGuard ddg = new ClassicMechanics.DeathDropGuard();
+        UUID drop1 = UUID.randomUUID(), drop2 = UUID.randomUUID(), victim = UUID.randomUUID();
+        check(ClassicMechanics.DeathDropGuard.isResourceMaterial("IRON_INGOT") && ClassicMechanics.DeathDropGuard.isResourceMaterial("EMERALD"), "resource materials recognized");
+        check(!ClassicMechanics.DeathDropGuard.isResourceMaterial("WOOL"), "non-resource not locked");
+        ddg.recordDrop(drop1, victim, 10_000L, 5000L);
+        List<UUID> inv = ddg.onOwnerDeath(victim, 13_000L, 5000L);
+        check(inv.size() == 1 && inv.get(0).equals(drop1) && ddg.isBlocked(drop1), "drop <= 5s before death invalidated for everyone");
+        ddg.recordDrop(drop2, victim, 20_000L, 5000L);
+        List<UUID> invExpired = ddg.onOwnerDeath(victim, 26_000L, 5000L);
+        check(invExpired.isEmpty() && !ddg.isBlocked(drop2), "drop > 5s (alive) allowed normally");
+        ddg.clearAll();
+        check(!ddg.isBlocked(drop1), "DeathDropGuard cleared on abort/onDisable");
+
         System.out.println("PASS ClassicMechanicsTest " + assertions + " assertions");
     }
 }

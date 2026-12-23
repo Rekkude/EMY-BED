@@ -406,6 +406,68 @@ public final class ClassicMechanics {
         }
     }
 
+    /** Anti-abuse guard: invalidates resource drops thrown within 5s before player death. */
+    public static final class DeathDropGuard {
+        public static final long DEFAULT_LOCK_MS = 5000L;
+
+        private static final class TrackedDrop {
+            final UUID owner;
+            final long droppedAtMs;
+            TrackedDrop(UUID owner, long droppedAtMs) { this.owner = owner; this.droppedAtMs = droppedAtMs; }
+        }
+
+        private final Map<UUID, TrackedDrop> activeDrops = new HashMap<>();
+        private final Set<UUID> blockedItems = new HashSet<>();
+
+        public static boolean isResourceMaterial(String matName) {
+            if (matName == null) return false;
+            String m = matName.toUpperCase(Locale.ROOT);
+            return m.equals("IRON_INGOT") || m.equals("GOLD_INGOT") || m.equals("DIAMOND") || m.equals("EMERALD");
+        }
+
+        public void recordDrop(UUID itemId, UUID ownerId, long nowMs, long lockMs) {
+            if (itemId == null || ownerId == null) return;
+            pruneExpired(nowMs, lockMs);
+            activeDrops.put(itemId, new TrackedDrop(ownerId, nowMs));
+        }
+
+        public List<UUID> onOwnerDeath(UUID ownerId, long nowMs, long lockMs) {
+            if (ownerId == null) return Collections.emptyList();
+            List<UUID> invalidated = new ArrayList<>();
+            Iterator<Map.Entry<UUID, TrackedDrop>> it = activeDrops.entrySet().iterator();
+            while (it.hasNext()) {
+                Map.Entry<UUID, TrackedDrop> en = it.next();
+                if (nowMs - en.getValue().droppedAtMs > lockMs) {
+                    it.remove();
+                    continue;
+                }
+                if (ownerId.equals(en.getValue().owner)) {
+                    blockedItems.add(en.getKey());
+                    invalidated.add(en.getKey());
+                    it.remove();
+                }
+            }
+            return invalidated;
+        }
+
+        public boolean isBlocked(UUID itemId) {
+            return itemId != null && blockedItems.contains(itemId);
+        }
+
+        public void consumeBlocked(UUID itemId) {
+            blockedItems.remove(itemId);
+        }
+
+        private void pruneExpired(long nowMs, long lockMs) {
+            activeDrops.entrySet().removeIf(en -> (nowMs - en.getValue().droppedAtMs) > lockMs);
+        }
+
+        public void clearAll() {
+            activeDrops.clear();
+            blockedItems.clear();
+        }
+    }
+
     /** Idea 4: Clutch Pad temporary glass offsets (5-block cross beneath feet). */
     public static int[][] clutchPadOffsets() {
         return new int[][] { {0, -1, 0}, {1, -1, 0}, {-1, -1, 0}, {0, -1, 1}, {0, -1, -1} };
