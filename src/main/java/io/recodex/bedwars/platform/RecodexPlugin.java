@@ -416,7 +416,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private void leave(Player p){
         stopTour(p,false);
         Arena a=players.remove(p.getUniqueId());if(a!=null){a.shopLastPurchase.remove(p.getUniqueId());a.regenSessions.remove(p.getUniqueId());a.classicBorderView.detach(p);a.reconnectUntil.remove(p.getUniqueId());a.match.leave(p.getUniqueId());if(a.mode==Match.Mode.FRACTURE&&a.match.state()!=Match.State.WAITING)syncGeometry(a);CarrierFeedback.clear(a);}
-        Hud hud=huds.get(p.getUniqueId());if(hud!=null){hud.notifications.clearAll();hud.lastNotification=null;}experience.removePlayer(p.getUniqueId());soundDirectors.remove(p.getUniqueId());recover(p);if(!worlds.containsKey(p.getWorld()))giveLobbyHotbar(p);
+        Hud hud=huds.get(p.getUniqueId());if(hud!=null){hud.notifications.clearAll();hud.lastNotification=null;hud.lobbyBarLabel=null;hud.lobbyBarFraction=-1;}experience.removePlayer(p.getUniqueId());soundDirectors.remove(p.getUniqueId());recover(p);if(!worlds.containsKey(p.getWorld()))giveLobbyHotbar(p);
     }
     private void recover(Player p){
         if(!sessions.pending(p))return;
