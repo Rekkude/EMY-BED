@@ -150,6 +150,12 @@ public final class ClassicMechanicsTest {
         check(!ClassicMechanics.ClassicEndgame.isUavActive(784), "UAV off at t=784");
         check(ClassicMechanics.ClassicEndgame.isUavActive(805), "UAV repeats every 25s");
 
+        // Smart bed Action Bar reminder (no floating bed hologram)
+        check(ClassicMechanics.ClassicBedGuard.isExposed(true, 0), "exposed bed shows Action Bar");
+        check(!ClassicMechanics.ClassicBedGuard.isExposed(true, 1), "protected bed hides Action Bar");
+        check(!ClassicMechanics.ClassicBedGuard.isExposed(false, 0), "broken bed hides Action Bar");
+        check(ClassicMechanics.ClassicBedGuard.EXPOSED_ACTION_BAR.contains("Protege tu cama"), "clear bed reminder text");
+
         System.out.println("PASS ClassicMechanicsTest " + assertions + " assertions");
     }
 }

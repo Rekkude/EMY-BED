@@ -59,6 +59,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private final io.recodex.bedwars.platform.shop.AlmaEmy.CooldownTracker silverfishCooldowns=new io.recodex.bedwars.platform.shop.AlmaEmy.CooldownTracker(io.recodex.bedwars.platform.shop.AlmaEmy.SILVERFISH_COOLDOWN_MS);
     private final io.recodex.bedwars.platform.shop.AlmaEmy.CooldownTracker slimePadCooldowns=new io.recodex.bedwars.platform.shop.AlmaEmy.CooldownTracker(io.recodex.bedwars.platform.shop.AlmaEmy.SLIMEPAD_COOLDOWN_MS);
     private final Map<String,ArmorStand> bedHolos=new HashMap<>();
+    private final Map<String,Integer> bedDefenseCount=new HashMap<>();
     private final List<ActiveTrapWeb> activeTrapWebs=new ArrayList<>();
     private final Set<Arena.Cell> trapWebCells=new HashSet<>();
     private final Map<UUID,int[]> trapWebProjectiles=new HashMap<>(); // projectile UUID -> [team]
@@ -1173,16 +1174,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     }
     private void spawnBedHolos(Arena a){
         clearBedHolos(a);
-        if(a==null||a.world==null||a.mode!=Match.Mode.CLASSIC)return;
-        spawningPluginEntity=true;
-        try{
-            for(int t=0;t<a.anchor.length;t++){
-                Location loc=a.anchor[t];
-                if(loc==null)continue;
-                ArmorStand holo=spawnMemorialLine(loc.clone().add(0.5,1.45,0.5),"\u00a7cProtege tu cama");
-                if(holo!=null)bedHolos.put(tKey(a,t),holo);
-            }
-        }finally{spawningPluginEntity=false;}
+        // Floating bed hologram removed in favor of smart Action Bar while bed is exposed.
     }
     private void removeBedHolo(Arena a,int team){
         ArmorStand holo=bedHolos.remove(tKey(a,team));
@@ -1191,6 +1183,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private void clearBedHolos(Arena a){
         if(a==null)return;
         String prefix=a.id+":";
+        bedDefenseCount.entrySet().removeIf(en->en.getKey().startsWith(prefix));
         Iterator<Map.Entry<String,ArmorStand>> it=bedHolos.entrySet().iterator();
         while(it.hasNext()){
             Map.Entry<String,ArmorStand> en=it.next();
@@ -1220,8 +1213,10 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             kit(p,a,m);
             playCue(p,io.recodex.bedwars.platform.audio.SoundCue.MATCH_START);
             if(a.mode==Match.Mode.CLASSIC){
+                Hud startHud=huds.get(p.getUniqueId());
+                if(startHud!=null){startHud.lastNotification=null;startHud.notifications.clearAll();}
                 MatchFeedback.title(p,"\u00a7c\u00a7l\u00a1A PELEAR!","\u00a77Protege tu cama");
-                MatchFeedback.action(p,"\u00a7cProtege tu cama");
+                MatchFeedback.action(p,io.recodex.bedwars.platform.shop.ClassicMechanics.ClassicBedGuard.EXPOSED_ACTION_BAR);
                 p.sendMessage("\u00a78\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501");
                 p.sendMessage(" \u00a7b\u00a7lEMY \u00b7 BEDWARS \u00a78\u25b8 \u00a7fCl\u00e1sico");
                 p.sendMessage(" \u00a77Protege tu cama y elimina a los rivales.");
@@ -1984,6 +1979,13 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 director.setProfile(visual(p));h.update(p,a,m,director,scoreboardTitleAnim());
             }
             if(a.mode==Match.Mode.CLASSIC)updateClassicTablist(p,a,m);
+            if(a.mode==Match.Mode.CLASSIC&&a.match.state()==Match.State.LIVE&&m.alive()&&ticks%2==0){
+                int defCount=bedDefenseCount.getOrDefault(tKey(a,m.team),0);
+                boolean exposed=io.recodex.bedwars.platform.shop.ClassicMechanics.ClassicBedGuard.isExposed(a.match.team(m.team).anchor(),defCount);
+                if(exposed&&(h==null||h.notifications.active(System.currentTimeMillis())==null)){
+                    MatchFeedback.action(p,io.recodex.bedwars.platform.shop.ClassicMechanics.ClassicBedGuard.EXPOSED_ACTION_BAR);
+                }
+            }
             if(a.match.state()==Match.State.LIVE&&!m.alive()&&p.getGameMode()==GameMode.SPECTATOR){
                 enforceSpectatorTeamCam(p,a,m);
             }
@@ -2997,7 +2999,19 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 if(nb.getType().name().contains("WATER"))nb.setType(Material.AIR,false);
             }
         }
-        try{if(a.placed.add(cell))Journal.record(a,cell);}catch(IOException ex){a.placed.remove(cell);e.setCancelled(true);msg(e.getPlayer(),"Colocacion bloqueada: error de journal");}
+        try{
+            if(a.placed.add(cell)){
+                Journal.record(a,cell);
+                if(a.mode==Match.Mode.CLASSIC){
+                    Location bl=e.getBlock().getLocation();
+                    for(int i=0;i<a.anchor.length;i++){
+                        if(a.anchor[i]!=null&&a.anchor[i].getWorld().equals(a.world)&&a.anchor[i].distanceSquared(bl)<=9.0){
+                            String dk=tKey(a,i);bedDefenseCount.put(dk,bedDefenseCount.getOrDefault(dk,0)+1);
+                        }
+                    }
+                }
+            }
+        }catch(IOException ex){a.placed.remove(cell);e.setCancelled(true);msg(e.getPlayer(),"Colocacion bloqueada: error de journal");}
     }
     @EventHandler(ignoreCancelled=true) public void defensePressure(BlockDamageEvent e){
         Arena a=arena(e.getPlayer());if(a==null||!live(e.getPlayer(),a)||!e.getBlock().getWorld().equals(a.world))return;
@@ -3045,6 +3059,14 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 }
             }
             e.getBlock().setType(Material.AIR,false);a.temporary.remove(cell);a.placed.remove(cell);
+            if(a.mode==Match.Mode.CLASSIC){
+                Location bl=e.getBlock().getLocation();
+                for(int i=0;i<a.anchor.length;i++){
+                    if(a.anchor[i]!=null&&a.anchor[i].getWorld().equals(a.world)&&a.anchor[i].distanceSquared(bl)<=9.0){
+                        String dk=tKey(a,i);int cur=bedDefenseCount.getOrDefault(dk,0);if(cur>0)bedDefenseCount.put(dk,cur-1);
+                    }
+                }
+            }
         }
     }
     @EventHandler(ignoreCancelled=true) public void explode(EntityExplodeEvent e){

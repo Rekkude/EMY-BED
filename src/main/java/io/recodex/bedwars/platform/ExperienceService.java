@@ -177,12 +177,13 @@ public final class ExperienceService {
             lines.add("\u00a77Observando la partida");
             lines.add("\u00a73");
         } else {
+            String date = shortDate();
             String modeTag;
             switch (match.mode()) {
-                case CLASSIC: modeTag = "\u00a77Modo: \u00a7bCl\u00e1sico"; break;
-                case BLITZ: modeTag = "\u00a77Modo: \u00a7eBlitz"; break;
-                case FRACTURE: modeTag = "\u00a77Modo: \u00a7dFracture"; break;
-                default: modeTag = "\u00a77Modo: \u00a7f" + prettyMode(match.mode()); break;
+                case CLASSIC: modeTag = "\u00a77" + date + " \u00a78\u2022 \u00a7bCl\u00e1sico"; break;
+                case BLITZ: modeTag = "\u00a77" + date + " \u00a78\u2022 \u00a7eBlitz"; break;
+                case FRACTURE: modeTag = "\u00a77" + date + " \u00a78\u2022 \u00a7dFracture"; break;
+                default: modeTag = "\u00a77" + date + " \u00a78\u2022 \u00a7f" + prettyMode(match.mode()); break;
             }
             lines.add(modeTag);
             if (match.mode() != Match.Mode.CLASSIC) lines.add("\u00a77" + formatTime(match.seconds()) + (match.test() ? " \u00a78[T]" : ""));
@@ -615,6 +616,10 @@ public final class ExperienceService {
         lines.add("\u00a73");
         lines.add("\u00a7eemy-bed.local");
         return lines;
+    }
+
+    public static String shortDate() {
+        return new java.text.SimpleDateFormat("dd/MM/yy", Locale.ROOT).format(new Date());
     }
 
     public static String formatTime(int totalSeconds) {        int s = Math.max(0, totalSeconds);

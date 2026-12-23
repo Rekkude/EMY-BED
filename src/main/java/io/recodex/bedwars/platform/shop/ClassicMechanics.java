@@ -366,6 +366,16 @@ public final class ClassicMechanics {
         }
     }
 
+    /** Smart Action Bar reminder while team bed is exposed (replaces floating bed hologram). */
+    public static final class ClassicBedGuard {
+        public static final String EXPOSED_ACTION_BAR = "\u00a7e\u26a0 \u00a1Protege tu cama! \u00a77(coloca bloques alrededor)";
+
+        /** True only when the bed is alive and has 0 defense blocks placed on adjacent/top faces. */
+        public static boolean isExposed(boolean bedAlive, int adjacentDefenseBlocks) {
+            return bedAlive && adjacentDefenseBlocks <= 0;
+        }
+    }
+
     /** Idea 4: Clutch Pad temporary glass offsets (5-block cross beneath feet). */
     public static int[][] clutchPadOffsets() {
         return new int[][] { {0, -1, 0}, {1, -1, 0}, {-1, -1, 0}, {0, -1, 1}, {0, -1, -1} };
