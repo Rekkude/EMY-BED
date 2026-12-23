@@ -34,7 +34,8 @@ public final class ShopCatalog {
         BOW_POWER, BOW_POWER_PUNCH,
         POTION_SPEED, POTION_JUMP, POTION_INVIS, MAGIC_MILK,
         FIREBALL, TNT, ENDER_PEARL, WATER_BUCKET, SPONGE,
-        BRIDGE_EGG, POPUP_TOWER, BED_BUG, GOLEM, TRACKER
+        BRIDGE_EGG, POPUP_TOWER, BED_BUG, GOLEM, TRACKER,
+        CLUTCH_PAD, RECALL
     }
 
     public static final int[] GRID_SLOTS = {
@@ -138,7 +139,9 @@ public final class ShopCatalog {
         new OfferDef("popup_tower", Tab.UTILITY, -1, "Torre Compacta", "Utilidad \u2022 Defensa r\u00e1pida", "CHEST", "CHEST", 1, Currency.IRON, 24, 24, false, TierGroup.NONE, 0, SpecialType.POPUP_TOWER, false),
         new OfferDef("bed_bug", Tab.UTILITY, -1, "Pez de Plata", "Utilidad \u2022 Distracci\u00f3n", "SNOWBALL", "SNOW_BALL", 1, Currency.IRON, 40, 40, false, TierGroup.NONE, 0, SpecialType.BED_BUG, false),
         new OfferDef("golem", Tab.UTILITY, -1, "Golem Defensor", "Utilidad \u2022 Guardi\u00e1n", "IRON_GOLEM_SPAWN_EGG", "MONSTER_EGG", 1, Currency.IRON, 120, 120, false, TierGroup.NONE, 0, SpecialType.GOLEM, false),
-        new OfferDef("tracker", Tab.UTILITY, -1, "Br\u00fajula Rastreadora", "Utilidad \u2022 Caza final", "COMPASS", "COMPASS", 1, Currency.EMERALD, 2, 2, false, TierGroup.NONE, 0, SpecialType.TRACKER, false)
+        new OfferDef("tracker", Tab.UTILITY, -1, "Br\u00fajula Rastreadora", "Utilidad \u2022 Caza final", "COMPASS", "COMPASS", 1, Currency.EMERALD, 2, 2, false, TierGroup.NONE, 0, SpecialType.TRACKER, false),
+        new OfferDef("clutch_pad", Tab.UTILITY, -1, "Cristal de Emergencia", "Classic+ \u2022 Salvaci\u00f3n 3s", "GLASS", "GLASS", 1, Currency.GOLD, 5, 5, false, TierGroup.NONE, 0, SpecialType.CLUTCH_PAD, false),
+        new OfferDef("recall", Tab.UTILITY, -1, "Regreso a Base (4s)", "Classic+ \u2022 Canalizaci\u00f3n", "FEATHER", "FEATHER", 1, Currency.EMERALD, 1, 1, false, TierGroup.NONE, 0, SpecialType.RECALL, false)
     ));
 
     private ShopCatalog() {}

@@ -67,7 +67,8 @@ def main():
     sound=subprocess.run(["java","-cp",str(classes),"io.recodex.bedwars.audio.SoundEngineTest"],capture_output=True,text=True,check=True);print(sound.stdout,end="")
     exp=subprocess.run(["java","-cp",str(classes),"io.recodex.bedwars.platform.ExperienceServiceTest"],capture_output=True,text=True,check=True);print(exp.stdout,end="")
     shoptest=subprocess.run(["java","-cp",str(classes),"io.recodex.bedwars.platform.shop.ShopCatalogTest"],capture_output=True,text=True,check=True);print(shoptest.stdout,end="")
-    metrics=[proc.stdout.strip(),fracture.stdout.strip(),studio.stdout.strip(),secfuzz.stdout.strip(),interactive.stdout.strip(),hud.stdout.strip(),lens.stdout.strip(),defense.stdout.strip(),sound.stdout.strip(),exp.stdout.strip(),shoptest.stdout.strip(),packtest.stderr.strip()]
+    mechtest=subprocess.run(["java","-cp",str(classes),"io.recodex.bedwars.platform.shop.ClassicMechanicsTest"],capture_output=True,text=True,check=True);print(mechtest.stdout,end="")
+    metrics=[proc.stdout.strip(),fracture.stdout.strip(),studio.stdout.strip(),secfuzz.stdout.strip(),interactive.stdout.strip(),hud.stdout.strip(),lens.stdout.strip(),defense.stdout.strip(),sound.stdout.strip(),exp.stdout.strip(),shoptest.stdout.strip(),mechtest.stdout.strip(),packtest.stderr.strip()]
     versions=a.version or sorted(LOCK["apis"],key=lambda v:tuple(map(int,v.split("."))))
     hashes=[]
     for version in versions:

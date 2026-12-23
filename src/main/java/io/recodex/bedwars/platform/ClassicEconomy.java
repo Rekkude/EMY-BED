@@ -191,6 +191,35 @@ final class ClassicEconomy {
         return false;
     }
 
+    /** Idea 5: Gentle auto-collect pulls team base forge drops within ~2.2 blocks directly to the player. */
+    boolean autoCollect(org.bukkit.entity.Player player, int team) {
+        if (player == null || !player.isOnline()) return false;
+        Location pLoc = player.getLocation();
+        boolean collected = false;
+        for (Source source : sources) {
+            if (source.team != team || source.drop == null || !source.drop.isValid()) continue;
+            if (source.position == null || !source.position.getWorld().equals(pLoc.getWorld())) continue;
+            if (pLoc.distanceSquared(source.position) > 4.84) continue; // ~2.2 blocks
+            ItemStack st = source.drop.getItemStack();
+            if (st == null || st.getAmount() <= 0) continue;
+            Map<Integer, ItemStack> left = player.getInventory().addItem(st.clone());
+            if (left.isEmpty()) {
+                source.drop.remove();
+                source.drop = null;
+                collected = true;
+            } else {
+                int rem = 0;
+                for (ItemStack l : left.values()) rem += l.getAmount();
+                if (rem < st.getAmount()) {
+                    st.setAmount(rem);
+                    source.drop.setItemStack(st);
+                    collected = true;
+                }
+            }
+        }
+        return collected;
+    }
+
     void clear() {
         for (Source source : sources) {
             if (source.drop != null) source.drop.remove();
