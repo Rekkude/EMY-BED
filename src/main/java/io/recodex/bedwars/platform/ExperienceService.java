@@ -162,7 +162,7 @@ public final class ExperienceService {
             lines.add(sepBot);
             lines.add("\u00a77Observando la partida");
         } else {
-            lines.add("\u00a77" + prettyMode(match.mode()) + " \u00a78\u00b7 \u00a7f" + formatTime(match.seconds()) + (match.test() ? " \u00a7c[T]" : ""));
+            lines.add("\u00a77" + prettyMode(match.mode()) + " \u00a78\u00b7 \u00a7f" + formatTime(match.seconds()));
             lines.add(sepTop);
             switch (match.mode()) {
                 case CLASSIC: classicBody(lines, match, viewer, teams, generatorLine); break;
@@ -171,6 +171,7 @@ public final class ExperienceService {
                 default: evolutionBody(lines, match, viewer); break;
             }
             lines.add(sepBot);
+            if (match.test()) lines.add("\u00a78  \u00a7eModo prueba");
         }
         lines.add(footer);
         return lines;

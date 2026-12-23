@@ -209,6 +209,17 @@ public final class ExperienceServiceTest {
         check(waitClassic.state() == Match.State.COUNTDOWN, "2 players trigger countdown");
         BossBarArbiter.Entry waitCdBar = ExperienceService.classicBossBar(waitClassic);
         check(waitCdBar != null && waitCdBar.title.contains("Inicio en"), "countdown BossBar");
+        // 13. LIVE CLASSIC hides dead credits, no [T] clip, shows objective & Modo prueba cleanly
+        waitClassic.start();
+        List<String> liveClassic = ExperienceService.sidebar(waitClassic, waitClassic.member(p1), 2, "demo_classic", null, null, 4);
+        check(liveClassic.stream().noneMatch(l -> l.contains("Cr\u00e9d:")), "CLASSIC live hides dead credits");
+        check(liveClassic.stream().noneMatch(l -> l.contains("[T]")), "no clipped [T] tag in header");
+        check(liveClassic.stream().anyMatch(l -> l.contains("Proteger cama")), "CLASSIC live shows explicit bed objective");
+        Match testClassic = new Match(2, 2, Match.Mode.CLASSIC, 2L);
+        testClassic.join(p1);
+        testClassic.startTest();
+        List<String> testLines = ExperienceService.sidebar(testClassic, testClassic.member(p1), 2, "demo_classic", null, null, 4);
+        check(testLines.stream().anyMatch(l -> l.contains("Modo prueba")), "TEST match shows clean Modo prueba row");
         System.out.println("PASS ExperienceServiceTest " + assertions + " assertions");
     }
 }
