@@ -1995,22 +1995,42 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             }
         }
     }
+    private final Set<String> bedsDestroyedArenas=new HashSet<>();
+    private void destroyAllClassicBeds(Arena a){
+        if(a==null||!bedsDestroyedArenas.add(a.id))return;
+        for(int t=0;t<a.beds.length;t++){
+            if(a.beds[t]!=null)a.beds[t].remove();
+            removeBedHolo(a,t);
+        }
+        clearBedHolos(a);
+        broadcast(a,"\u00a7c\u00a7l\u00a1CAMAS DESTRUIDAS! \u00a77Ya no podr\u00e1s reaparecer.");
+        notifyHud(a,-1,"phase",io.recodex.bedwars.platform.hud.NotificationQueue.Priority.CRITICAL,"\u00a1Camas destruidas!",5000);
+        Sound cue=resolveSound("ENTITY_ENDER_DRAGON_GROAN","ENDERDRAGON_GROWL");
+        for(Match.Member m:a.match.members()){
+            Player pl=Bukkit.getPlayer(m.id);
+            if(pl==null)continue;
+            MatchFeedback.title(pl,"\u00a7c\u00a7l\u00a1CAMAS DESTRUIDAS!","\u00a77Ya no reaparecer\u00e1s");
+            if(cue!=null)pl.playSound(pl.getLocation(),cue,0.6f,1.0f);
+            else playCue(pl,io.recodex.bedwars.platform.audio.SoundCue.BED_DESTROYED);
+        }
+    }
     private void updateClassicEndgame(Arena a,Match.ClassicPhase previous){
         Match match=a.match;
         if(match.state()!=Match.State.LIVE)return;
         Match.ClassicPhase phase=match.classicPhase();
+        // Idempotent guard: destroy all beds even if a tick skipped directly past NO_RESPAWN.
+        if(match.anchorsExpired()||phase==Match.ClassicPhase.NO_RESPAWN||phase==Match.ClassicPhase.SHRINKING||phase==Match.ClassicPhase.FINAL){
+            destroyAllClassicBeds(a);
+        }
         if(phase!=previous){
             switch(phase){
-                case NO_RESPAWN:
-                    for(ClassicBed bed:a.beds)if(bed!=null)bed.remove();
-                    broadcast(a,"Colapso: todas las camas quedan destruidas.");
-                    notifyHud(a,-1,"phase",io.recodex.bedwars.platform.hud.NotificationQueue.Priority.ALERT,"Colapso: camas destruidas",4000);
-                    break;
                 case SHRINKING: broadcast(a,"El borde de la arena se cierra hacia el centro.");notifyHud(a,-1,"phase",io.recodex.bedwars.platform.hud.NotificationQueue.Priority.ALERT,"Borde cerr\u00e1ndose",4000);break;
                 case FINAL: broadcast(a,"Fase final: quedan 30 segundos.");notifyHud(a,-1,"phase",io.recodex.bedwars.platform.hud.NotificationQueue.Priority.CRITICAL,"Fase final: 30 s",5000);break;
                 default: break;
             }
-            for(Match.Member member:match.members()){Player player=Bukkit.getPlayer(member.id);if(player!=null)playCue(player,io.recodex.bedwars.platform.audio.SoundCue.PHASE_CHANGE);}
+            if(phase!=Match.ClassicPhase.NO_RESPAWN){
+                for(Match.Member member:match.members()){Player player=Bukkit.getPlayer(member.id);if(player!=null)playCue(player,io.recodex.bedwars.platform.audio.SoundCue.PHASE_CHANGE);}
+            }
         }
         if(phase!=Match.ClassicPhase.SHRINKING&&phase!=Match.ClassicPhase.FINAL)return;
         if(a.mode==Match.Mode.CLASSIC&&match.state()==Match.State.LIVE){
@@ -2391,6 +2411,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         for(int t=0;t<a.spawn.length;t++){String k=tKey(a,t);teamProtLevel.remove(k);teamSharpness.remove(k);teamHasteLevel.remove(k);teamForgeLevel.remove(k);teamHealPool.remove(k);teamTraps.remove(k);teamShopTheme.remove(k);teamUpgradeTheme.remove(k);teamBridgeAnchors.remove(k);siegePulse.clearTeam(k);teamSlimePads.remove(k);List<Entity> al=teamAllies.remove(k);if(al!=null)for(Entity en:al)if(en!=null&&en.isValid()){allyTeam.remove(en.getUniqueId());en.remove();}}
         clearArenaTrapWebs(a);
         clearBedHolos(a);
+        bedsDestroyedArenas.remove(a.id);
         applyUavRadarPulse(a,false);
         golemCooldowns.clearAll();silverfishCooldowns.clearAll();slimePadCooldowns.clearAll();
         for(Map.Entry<Arena.Cell,ArmorStand> en:new ArrayList<>(slimePadHolos.entrySet())){if(en.getValue()!=null&&en.getValue().isValid())en.getValue().remove();}

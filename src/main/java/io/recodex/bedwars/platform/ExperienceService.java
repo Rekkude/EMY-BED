@@ -261,11 +261,11 @@ public final class ExperienceService {
                             "\u00a7a\u00a7l\u25c6 ESMERALDA II \u00a78| \u00a7fMejora en \u00a7a" + formatTime(360 - elapsed),
                             (double) (360 - elapsed) / 180.0);
                 }
-                int toBeds = Math.max(0, remaining - 180);
+                int toBeds = Math.max(0, remaining - 120);
                 return new BossBarArbiter.Entry(
                         "classic", 20,
                         "\u00a7e\u00a7l\u25c6 CAMAS EXPUESTAS \u00a78| \u00a7fEn \u00a7e" + formatTime(toBeds),
-                        Math.min(1.0, (double) toBeds / Math.max(1, match.duration() - 360)));
+                        Math.min(1.0, (double) toBeds / Math.max(1, match.duration() - 480)));
             }
             case FINISHED:
                 return new BossBarArbiter.Entry(
@@ -357,8 +357,8 @@ public final class ExperienceService {
             baseColor = "\u00a7a";
         } else {
             label = "Camas";
-            left = Math.max(0, remaining - 180);
-            total = Math.max(1, match.duration() - 360);
+            left = Math.max(0, remaining - 120);
+            total = Math.max(1, match.duration() - 480);
             baseColor = "\u00a7e";
         }
         String timeColor = left < 5 ? "\u00a7c" : (left < 15 ? "\u00a7e" : baseColor);

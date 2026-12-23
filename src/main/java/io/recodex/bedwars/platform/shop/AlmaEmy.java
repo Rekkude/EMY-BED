@@ -31,13 +31,17 @@ public final class AlmaEmy {
         }
     }
 
-    /** Reserved Base Forge scaling: Nv.0 normal, Nv.1 +40%, Nv.2 +80%, Nv.3 +80% + Emerald (45s), Nv.4 +150% + Emerald (30s). */
+    /** Base Forge & Map generator constants (CLASSIC calmed rhythm). */
+    public static final double BASE_IRON_INTERVAL_SEC = 1.8;
+    public static final double BASE_GOLD_INTERVAL_SEC = 7.0;
+
+    /** Base Forge scaling: Nv.0 1.0x, Nv.1 +50%, Nv.2 +100%, Nv.3 +100% + Emerald (45s), Nv.4 +200% + Emerald (25s). */
     public static double forgeIntervalSec(double baseIntervalSec, int forgeLevel, boolean turbo) {
         int lv = Math.max(0, Math.min(4, forgeLevel));
         double speedMult = 1.0;
-        if (lv == 1) speedMult = 1.4;
-        else if (lv == 2 || lv == 3) speedMult = 1.8;
-        else if (lv >= 4) speedMult = 2.5;
+        if (lv == 1) speedMult = 1.5;
+        else if (lv == 2 || lv == 3) speedMult = 2.0;
+        else if (lv >= 4) speedMult = 3.0;
         if (turbo) speedMult *= 1.25;
         return Math.max(0.4, baseIntervalSec / speedMult);
     }
@@ -47,15 +51,21 @@ public final class AlmaEmy {
         return Math.max(1, (int) Math.round(forgeIntervalSec(baseInterval, forgeLevel, turbo)));
     }
 
-    /** Base island Emerald interval unlocked at Forge level 3 (45s) and accelerated at level 4 (30s). */
+    /** Forge upgrade diamond cost: 2/4/6/8 (Solo/Duos) or 4/8/12/16 (3v3/4v4). */
+    public static int forgeCostDiamonds(int nextLevel, boolean large) {
+        int lv = Math.max(1, Math.min(4, nextLevel));
+        return large ? lv * 4 : lv * 2;
+    }
+
+    /** Base island Emerald interval unlocked at Forge level 3 (45s) and accelerated at level 4 (25s). */
     public static int forgeBaseEmeraldInterval(int forgeLevel, boolean turbo) {
         if (forgeLevel < 3) return -1;
-        int base = forgeLevel >= 4 ? 30 : 45;
+        int base = forgeLevel >= 4 ? 25 : 45;
         if (turbo) base = Math.max(1, (int) Math.round(base / 1.25));
         return base;
     }
 
-    /** Reserved Diamond generator intervals: Nv.I 30s -> Nv.II 23s (5m) -> Nv.III 12s (11m). */
+    /** Diamond generator intervals: Nv.I 30s -> Nv.II 23s (5m) -> Nv.III 12s (11m). */
     public static int diamondIntervalSec(int matchSeconds) {
         if (matchSeconds >= 660) return 12;
         if (matchSeconds >= 300) return 23;
@@ -68,11 +78,11 @@ public final class AlmaEmy {
         return "I";
     }
 
-    /** Reserved Emerald generator intervals: Nv.I 65s -> Nv.II 45s (11m) -> Nv.III 30s (16m). */
+    /** Emerald (Mid) generator intervals: Nv.I 55s -> Nv.II 40s (11m) -> Nv.III 25s (16m). */
     public static int emeraldIntervalSec(int matchSeconds) {
-        if (matchSeconds >= 960) return 30;
-        if (matchSeconds >= 660) return 45;
-        return 65;
+        if (matchSeconds >= 960) return 25;
+        if (matchSeconds >= 660) return 40;
+        return 55;
     }
 
     public static String emeraldTierRoman(int matchSeconds) {
@@ -81,11 +91,11 @@ public final class AlmaEmy {
         return "I";
     }
 
-    /** Reserved ground caps by team size (small = 1s/2s, large = 3s/4s). */
+    /** Ground caps: Iron 32 (40 large), Gold 12, Diamond 4, Emerald 4. */
     public static int groundCapIron(boolean large) { return large ? 40 : 32; }
-    public static int groundCapGold(boolean large) { return large ? 12 : 10; }
-    public static int groundCapDiamond(boolean large) { return large ? 8 : 4; }
-    public static int groundCapEmerald(boolean large) { return large ? 6 : 2; }
+    public static int groundCapGold(boolean large) { return 12; }
+    public static int groundCapDiamond(boolean large) { return 4; }
+    public static int groundCapEmerald(boolean large) { return 4; }
 
     /** Per-player tactical ping cooldown (3s) and active duration (4s). */
     public static final class TeamPing {

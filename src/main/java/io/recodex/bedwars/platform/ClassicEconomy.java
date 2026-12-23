@@ -49,14 +49,14 @@ final class ClassicEconomy {
         for (int team = 0; team < arena.generator.length; team++) {
             Location base = arena.generator[team];
             // Team Iron/Gold forge: clean base block ONLY (NO hologram!), reserved timings & caps.
-            sources.add(new Source(base, Material.IRON_INGOT, 1.8, io.recodex.bedwars.platform.shop.AlmaEmy.groundCapIron(largeTeams), team, "H", null, Material.IRON_BLOCK));
-            sources.add(new Source(base, Material.GOLD_INGOT, 7.5, io.recodex.bedwars.platform.shop.AlmaEmy.groundCapGold(largeTeams), team, "O", null, null));
+            sources.add(new Source(base, Material.IRON_INGOT, io.recodex.bedwars.platform.shop.AlmaEmy.BASE_IRON_INTERVAL_SEC, io.recodex.bedwars.platform.shop.AlmaEmy.groundCapIron(largeTeams), team, "H", null, Material.IRON_BLOCK));
+            sources.add(new Source(base, Material.GOLD_INGOT, io.recodex.bedwars.platform.shop.AlmaEmy.BASE_GOLD_INTERVAL_SEC, io.recodex.bedwars.platform.shop.AlmaEmy.groundCapGold(largeTeams), team, "O", null, null));
             if (arena.diamonds[team] != null) {
                 sources.add(new Source(arena.diamonds[team], Material.DIAMOND, 30.0, io.recodex.bedwars.platform.shop.AlmaEmy.groundCapDiamond(largeTeams), team, "D", ChatColor.AQUA + "" + ChatColor.BOLD + "\u25c6 DIAMANTE " + ChatColor.DARK_GRAY + "\u2022 " + ChatColor.YELLOW + "Nv. I", Material.DIAMOND_BLOCK));
             }
         }
         if (arena.relay != null) {
-            sources.add(new Source(arena.relay, Material.EMERALD, 65.0, io.recodex.bedwars.platform.shop.AlmaEmy.groundCapEmerald(largeTeams), -1, "E", ChatColor.GREEN + "" + ChatColor.BOLD + "\u25c6 ESMERALDA " + ChatColor.DARK_GRAY + "\u2022 " + ChatColor.YELLOW + "Nv. I", Material.EMERALD_BLOCK));
+            sources.add(new Source(arena.relay, Material.EMERALD, 55.0, io.recodex.bedwars.platform.shop.AlmaEmy.groundCapEmerald(largeTeams), -1, "E", ChatColor.GREEN + "" + ChatColor.BOLD + "\u25c6 ESMERALDA " + ChatColor.DARK_GRAY + "\u2022 " + ChatColor.YELLOW + "Nv. I", Material.EMERALD_BLOCK));
         }
         placeBaseBlocksAndHolograms();
     }

@@ -12,21 +12,23 @@ public final class AlmaEmyTest {
     }
 
     public static void main(String[] args) {
-        // 1. Reserved Forge scaling 0 -> 4 + turbo + Diamond/Emerald tiers + caps + NpcTheme
-        check(Math.abs(AlmaEmy.forgeIntervalSec(1.8, 0, false) - 1.8) < 1e-6, "base iron 1.8s");
-        check(Math.abs(AlmaEmy.forgeIntervalSec(7.5, 0, false) - 7.5) < 1e-6, "base gold 7.5s");
-        check(AlmaEmy.forgeInterval(10, 1, false) == 7, "forge lv 1 +40%");
-        check(AlmaEmy.forgeInterval(9, 2, false) == 5, "forge lv 2 +80%");
-        check(AlmaEmy.forgeInterval(10, 4, false) == 4, "forge lv 4 +150%");
+        // 1. Calmed Forge scaling 0 -> 4 + costs + Diamond/Emerald tiers + caps + NpcTheme
+        check(Math.abs(AlmaEmy.forgeIntervalSec(AlmaEmy.BASE_IRON_INTERVAL_SEC, 0, false) - 1.8) < 1e-6, "base iron 1.8s");
+        check(Math.abs(AlmaEmy.forgeIntervalSec(AlmaEmy.BASE_GOLD_INTERVAL_SEC, 0, false) - 7.0) < 1e-6, "base gold 7.0s");
+        check(AlmaEmy.forgeInterval(9, 1, false) == 6, "forge lv 1 +50%");
+        check(AlmaEmy.forgeInterval(10, 2, false) == 5, "forge lv 2 +100%");
+        check(AlmaEmy.forgeInterval(12, 4, false) == 4, "forge lv 4 +200%");
+        check(AlmaEmy.forgeCostDiamonds(1, false) == 2 && AlmaEmy.forgeCostDiamonds(4, false) == 8, "forge costs solo/duo 2/4/6/8");
+        check(AlmaEmy.forgeCostDiamonds(1, true) == 4 && AlmaEmy.forgeCostDiamonds(4, true) == 16, "forge costs 3v3/4v4 4/8/12/16");
         check(AlmaEmy.forgeBaseEmeraldInterval(2, false) == -1, "no base emerald below lv 3");
         check(AlmaEmy.forgeBaseEmeraldInterval(3, false) == 45, "base emerald 45s at lv 3");
-        check(AlmaEmy.forgeBaseEmeraldInterval(4, false) == 30, "base emerald 30s at lv 4");
+        check(AlmaEmy.forgeBaseEmeraldInterval(4, false) == 25, "base emerald 25s at lv 4");
         check(AlmaEmy.diamondIntervalSec(0) == 30 && AlmaEmy.diamondIntervalSec(300) == 23 && AlmaEmy.diamondIntervalSec(660) == 12, "diamond tiers 30/23/12");
-        check(AlmaEmy.emeraldIntervalSec(0) == 65 && AlmaEmy.emeraldIntervalSec(660) == 45 && AlmaEmy.emeraldIntervalSec(960) == 30, "emerald tiers 65/45/30");
+        check(AlmaEmy.emeraldIntervalSec(0) == 55 && AlmaEmy.emeraldIntervalSec(660) == 40 && AlmaEmy.emeraldIntervalSec(960) == 25, "emerald tiers 55/40/25");
         check(AlmaEmy.groundCapIron(false) == 32 && AlmaEmy.groundCapIron(true) == 40, "iron caps 32/40");
-        check(AlmaEmy.groundCapGold(false) == 10 && AlmaEmy.groundCapGold(true) == 12, "gold caps 10/12");
-        check(AlmaEmy.groundCapDiamond(false) == 4 && AlmaEmy.groundCapDiamond(true) == 8, "diamond caps 4/8");
-        check(AlmaEmy.groundCapEmerald(false) == 2 && AlmaEmy.groundCapEmerald(true) == 6, "emerald caps 2/6");
+        check(AlmaEmy.groundCapGold(false) == 12 && AlmaEmy.groundCapGold(true) == 12, "gold cap 12");
+        check(AlmaEmy.groundCapDiamond(false) == 4 && AlmaEmy.groundCapDiamond(true) == 4, "diamond cap 4");
+        check(AlmaEmy.groundCapEmerald(false) == 4 && AlmaEmy.groundCapEmerald(true) == 4, "emerald cap 4");
         check(AlmaEmy.NpcTheme.parse("golem") == AlmaEmy.NpcTheme.IRON_GOLEM, "golem alias");
         check(AlmaEmy.NpcTheme.parse("blaze") == AlmaEmy.NpcTheme.BLAZE, "blaze theme");
         check(AlmaEmy.NpcTheme.parse("unknown") == AlmaEmy.NpcTheme.VILLAGER, "fallback villager");

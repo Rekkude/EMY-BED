@@ -156,6 +156,20 @@ public final class ClassicMechanicsTest {
         check(!ClassicMechanics.ClassicBedGuard.isExposed(false, 0), "broken bed hides Action Bar");
         check(ClassicMechanics.ClassicBedGuard.EXPOSED_ACTION_BAR.contains("Protege tu cama"), "clear bed reminder text");
 
+        // Mandatory Bed Destruction (00:00) synchronization & post-expiration final elimination
+        io.recodex.bedwars.core.Match bd = new io.recodex.bedwars.core.Match(2, 1, io.recodex.bedwars.core.Match.Mode.CLASSIC, 99L);
+        UUID bd1 = UUID.randomUUID(), bd2 = UUID.randomUUID();
+        bd.join(bd1); bd.join(bd2); bd.start();
+        for (int s = 0; s < 779; s++) bd.tick(java.util.Collections.<UUID>emptySet(), -1);
+        check(!bd.anchorsExpired() && bd.team(0).anchor() && bd.team(1).anchor(), "beds alive at 779s");
+        java.util.List<String> preExpireBoard = io.recodex.bedwars.platform.ExperienceService.sidebar(bd, bd.member(bd1), 2, "demo_classic");
+        check(preExpireBoard.get(1).contains("00:01"), "scoreboard timer synced to 00:01 at t=779s (no 60s desync)");
+        bd.tick(java.util.Collections.<UUID>emptySet(), -1);
+        check(bd.anchorsExpired() && !bd.team(0).anchor() && !bd.team(1).anchor(), "all beds destroyed at 780s (00:00)");
+        check(!ClassicMechanics.ClassicBedGuard.isExposed(bd.team(0).anchor(), 0), "exposed Action Bar turns off after Bed Destruction");
+        bd.defeat(bd2, bd1);
+        check(!bd.member(bd2).alive(), "death after Bed Destruction is final elimination");
+
         System.out.println("PASS ClassicMechanicsTest " + assertions + " assertions");
     }
 }

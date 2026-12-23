@@ -65,3 +65,22 @@ classic:
     uav-duration-seconds: 4
     base-fatigue-seconds: 25
     draw-limit-seconds: 900
+  generators:
+    island:
+      iron-interval-seconds: 1.8
+      iron-cap: 32
+      gold-interval-seconds: 7.0
+      gold-cap: 12
+      emerald-lv3-seconds: 45
+      emerald-lv4-seconds: 25
+      emerald-cap: 4
+    diamond:
+      tier1-seconds: 30
+      tier2-seconds: 23
+      tier3-seconds: 12
+      cap: 4
+    emerald:
+      tier1-seconds: 55
+      tier2-seconds: 40
+      tier3-seconds: 25
+      cap: 4

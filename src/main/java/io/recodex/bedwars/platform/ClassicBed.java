@@ -72,6 +72,8 @@ final class ClassicBed {
     }
 
     void remove() {
+        try { if (!foot.getChunk().isLoaded()) foot.getChunk().load(); } catch (Throwable ignored) {}
+        try { if (!head.getChunk().isLoaded()) head.getChunk().load(); } catch (Throwable ignored) {}
         foot.setType(Material.AIR, false);
         head.setType(Material.AIR, false);
     }
