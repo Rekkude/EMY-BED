@@ -206,6 +206,24 @@ public final class ClassicMechanicsTest {
         ddg.clearAll();
         check(!ddg.isBlocked(drop1), "DeathDropGuard cleared on abort/onDisable");
 
+        // ClassicPickupPolicy: free pickup in PLAYING (LIVE), blocked for spectators/respawning/prelobby
+        check(ClassicMechanics.ClassicPickupPolicy.canPickup(true, true, true), "PLAYING living player can pick up any item");
+        check(!ClassicMechanics.ClassicPickupPolicy.canPickup(true, false, true), "spectator or respawning blocked from pickup");
+        check(!ClassicMechanics.ClassicPickupPolicy.canPickup(false, true, true), "other arena / prelobby blocked from pickup");
+
+        // AutoLootTransfer: resource filter & formatting
+        check(ClassicMechanics.AutoLootTransfer.isLootMaterial("IRON_INGOT")
+                && ClassicMechanics.AutoLootTransfer.isLootMaterial("GOLD_INGOT")
+                && ClassicMechanics.AutoLootTransfer.isLootMaterial("DIAMOND")
+                && ClassicMechanics.AutoLootTransfer.isLootMaterial("EMERALD"), "auto-loot recognizes all 4 resources");
+        check(!ClassicMechanics.AutoLootTransfer.isLootMaterial("STONE_SWORD"), "auto-loot ignores non-resources");
+        ClassicMechanics.AutoLootTransfer emptyLoot = new ClassicMechanics.AutoLootTransfer(0, 0, 0, 0);
+        check(emptyLoot.isEmpty() && emptyLoot.formatActionBar().isEmpty(), "empty loot produces no message");
+        ClassicMechanics.AutoLootTransfer fullLoot = new ClassicMechanics.AutoLootTransfer(8, 3, 2, 1);
+        String msg = fullLoot.formatActionBar();
+        check(msg.contains("+8 Hierro") && msg.contains("+3 Oro") && msg.contains("+2 Diam.") && msg.contains("+1 Esm."),
+                "auto-loot formats non-zero resources");
+
         System.out.println("PASS ClassicMechanicsTest " + assertions + " assertions");
     }
 }

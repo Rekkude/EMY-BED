@@ -1909,6 +1909,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                             p.setGameMode(GameMode.SURVIVAL);
                             p.setCanPickupItems(true);
                             kit(p,a,m);
+                            getServer().getScheduler().runTaskLater(this,()->{if(p.isOnline()&&arena(p)==a&&live(p,a))p.setCanPickupItems(true);},1L);
                             MatchFeedback.action(p,ChatColor.GREEN+"\u00a1De vuelta en tu base!");
                         }else{
                             finishElimination(p,a);
@@ -2443,6 +2444,49 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         Match.Member member=a==null?null:a.match.member(player.getUniqueId());
         return member!=null&&member.downed();
     }
+    private io.recodex.bedwars.platform.shop.ClassicMechanics.AutoLootTransfer transferAutoLoot(Player victim,Player killer){
+        int iron=0,gold=0,diamond=0,emerald=0;
+        org.bukkit.inventory.PlayerInventory vInv=victim.getInventory();
+        for(int i=0;i<vInv.getSize();i++){
+            ItemStack st=vInv.getItem(i);
+            if(st==null)continue;
+            String n=st.getType().name();
+            if(!io.recodex.bedwars.platform.shop.ClassicMechanics.AutoLootTransfer.isLootMaterial(n))continue;
+            int amt=st.getAmount();
+            if("IRON_INGOT".equals(n))iron+=amt;
+            else if("GOLD_INGOT".equals(n))gold+=amt;
+            else if("DIAMOND".equals(n))diamond+=amt;
+            else if("EMERALD".equals(n))emerald+=amt;
+            vInv.setItem(i,null);
+        }
+        ItemStack cursor=victim.getItemOnCursor();
+        if(cursor!=null&&io.recodex.bedwars.platform.shop.ClassicMechanics.AutoLootTransfer.isLootMaterial(cursor.getType().name())){
+            String n=cursor.getType().name();
+            int amt=cursor.getAmount();
+            if("IRON_INGOT".equals(n))iron+=amt;
+            else if("GOLD_INGOT".equals(n))gold+=amt;
+            else if("DIAMOND".equals(n))diamond+=amt;
+            else if("EMERALD".equals(n))emerald+=amt;
+            victim.setItemOnCursor(null);
+        }
+        giveOrDropLoot(killer,Material.IRON_INGOT,iron);
+        giveOrDropLoot(killer,Material.GOLD_INGOT,gold);
+        giveOrDropLoot(killer,Material.DIAMOND,diamond);
+        giveOrDropLoot(killer,Material.EMERALD,emerald);
+        return new io.recodex.bedwars.platform.shop.ClassicMechanics.AutoLootTransfer(iron,gold,diamond,emerald);
+    }
+    private void giveOrDropLoot(Player killer,Material mat,int total){
+        if(total<=0)return;
+        int left=total;
+        while(left>0){
+            int chunk=Math.min(64,left);
+            left-=chunk;
+            Map<Integer,ItemStack> overflow=killer.getInventory().addItem(new ItemStack(mat,chunk));
+            for(ItemStack extra:overflow.values()){
+                if(extra!=null&&extra.getAmount()>0)killer.getWorld().dropItemNaturally(killer.getLocation(),extra);
+            }
+        }
+    }
     private void defeat(Player p,Arena a,UUID killer){
         defeat(p,a,killer,true);
     }
@@ -2460,6 +2504,10 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         // First Blood (once per match) + Clean Defense (<= 10 blocks from own living bed)
         if(a.mode==Match.Mode.CLASSIC&&resolvedKiller!=null&&!resolvedKiller.equals(p.getUniqueId())){
             Player kp=Bukkit.getPlayer(resolvedKiller);
+            if(kp!=null&&kp.isOnline()){
+                io.recodex.bedwars.platform.shop.ClassicMechanics.AutoLootTransfer loot=transferAutoLoot(p,kp);
+                if(!loot.isEmpty())MatchFeedback.action(kp,loot.formatActionBar());
+            }
             if(firstBloodDone.add(a.id)){
                 String kn=kp!=null?kp.getName():"?";
                 broadcast(a,ChatColor.RED+"\u2694 Primera sangre: "+ChatColor.WHITE+kn+ChatColor.GRAY+" ("+ExperienceService.formatTime(a.match.seconds())+")");
@@ -3190,21 +3238,11 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             e.setCancelled(true);
             return;
         }
-        if(a!=null&&a.mode==Match.Mode.CLASSIC&&dropped!=null&&io.recodex.bedwars.platform.shop.ClassicMechanics.DeathDropGuard.isResourceMaterial(dropped.getType().name())){
-            long lockMs=Math.max(1L,getConfig().getLong("classic.drops.death-lock-seconds",5L))*1000L;
-            deathDropGuard.recordDrop(e.getItemDrop().getUniqueId(),p.getUniqueId(),System.currentTimeMillis(),lockMs);
-        }
     }
     @EventHandler(ignoreCancelled=true) public void pickup(PlayerPickupItemEvent e){
-        if(deathDropGuard.isBlocked(e.getItem().getUniqueId())){
-            e.setCancelled(true);
-            deathDropGuard.consumeBlocked(e.getItem().getUniqueId());
-            e.getItem().remove();
-            return;
-        }
         Arena a=worlds.get(e.getPlayer().getWorld());if(a==null)return;
         if(a.economy==null){if(arena(e.getPlayer())!=null)e.setCancelled(true);return;}
-        if(arena(e.getPlayer())!=a||!live(e.getPlayer(),a)||!a.economy.owns(e.getItem())){e.setCancelled(true);return;}
+        if(!io.recodex.bedwars.platform.shop.ClassicMechanics.ClassicPickupPolicy.canPickup(arena(e.getPlayer())==a,live(e.getPlayer(),a),true)){e.setCancelled(true);return;}
         if(a.mode==Match.Mode.CLASSIC){
             ItemStack st=e.getItem().getItemStack();
             String pop=io.recodex.bedwars.platform.shop.AlmaEmy.lootPopText(st.getType().name(),st.getAmount());
@@ -3666,11 +3704,6 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     }
     @EventHandler public void death(PlayerDeathEvent e){
         Player p=e.getEntity();Arena a=arena(p);if(a==null)return;cancelRegen(p,a);e.getDrops().clear();e.setDroppedExp(0);e.setKeepInventory(true);
-        long lockMs=Math.max(1L,getConfig().getLong("classic.drops.death-lock-seconds",5L))*1000L;
-        List<UUID> inv=deathDropGuard.onOwnerDeath(p.getUniqueId(),System.currentTimeMillis(),lockMs);
-        if(!inv.isEmpty()&&a.world!=null){
-            for(UUID uid:inv){org.bukkit.entity.Entity en=resolveEntity(a,uid);if(en!=null)en.remove();}
-        }
         if(live(p,a)||downed(p,a)){a.match.defeat(p.getUniqueId(),p.getKiller()==null?null:p.getKiller().getUniqueId());syncGeometry(a);}
     }
     @EventHandler public void respawn(PlayerRespawnEvent e){

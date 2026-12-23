@@ -499,5 +499,51 @@ public final class ClassicMechanics {
         }
     }
 
+    /**
+     * Policy for item pickup in CLASSIC: any living player in PLAYING (LIVE)
+     * can pick up any item on the ground (generator drops, Q-drops from team or rivals).
+     * Spectators, RESPAWNING, and prelobby players are blocked.
+     */
+    public static final class ClassicPickupPolicy {
+        public static boolean canPickup(boolean sameArena, boolean isLive, boolean hasEconomy) {
+            return sameArena && isLive && hasEconomy;
+        }
+    }
+
+    /**
+     * Pure-Java auto-loot summary & resource filter for CLASSIC kills.
+     */
+    public static final class AutoLootTransfer {
+        public final int iron;
+        public final int gold;
+        public final int diamond;
+        public final int emerald;
+
+        public AutoLootTransfer(int iron, int gold, int diamond, int emerald) {
+            this.iron = Math.max(0, iron);
+            this.gold = Math.max(0, gold);
+            this.diamond = Math.max(0, diamond);
+            this.emerald = Math.max(0, emerald);
+        }
+
+        public boolean isEmpty() {
+            return iron == 0 && gold == 0 && diamond == 0 && emerald == 0;
+        }
+
+        public static boolean isLootMaterial(String materialName) {
+            return DeathDropGuard.isResourceMaterial(materialName);
+        }
+
+        public String formatActionBar() {
+            if (isEmpty()) return "";
+            StringBuilder sb = new StringBuilder("\u00a7e\u2726 Bot\u00edn:");
+            if (iron > 0) sb.append(" \u00a7f+").append(iron).append(" Hierro");
+            if (gold > 0) sb.append(" \u00a76+").append(gold).append(" Oro");
+            if (diamond > 0) sb.append(" \u00a7b+").append(diamond).append(" Diam.");
+            if (emerald > 0) sb.append(" \u00a72+").append(emerald).append(" Esm.");
+            return sb.toString();
+        }
+    }
+
     private ClassicMechanics() {}
 }
