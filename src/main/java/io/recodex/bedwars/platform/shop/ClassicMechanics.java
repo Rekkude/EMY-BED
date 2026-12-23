@@ -128,37 +128,96 @@ public final class ClassicMechanics {
         }
     }
 
-    public static final double TNT_RADIUS = 4.8;
-    public static final double TNT_MAX_HORIZ = 1.15;
-    public static final double TNT_MAX_VERT = 0.88;
-    public static final double TNT_EXTRA_Y = 0.28;
-    public static final double TNT_SELF_MAX_DMG = 4.0;
+    public static final class JumpProfile {
+        public final double radius;
+        public final double minFalloff;
+        public final double horizontalPower;
+        public final double verticalBoost;
+        public final double maxHorizontal;
+        public final double maxVertical;
+        public final double selfDamageCap;
+        public final double airborneBonus;
+        public final boolean useLookWhenUnderFeet;
 
-    public static final double FIREBALL_RADIUS = 3.8;
-    public static final double FIREBALL_MAX_HORIZ = 0.98;
-    public static final double FIREBALL_MAX_VERT = 0.78;
-    public static final double FIREBALL_EXTRA_Y = 0.24;
-    public static final double FIREBALL_SELF_MAX_DMG = 3.0;
+        public JumpProfile(double radius, double minFalloff, double horizontalPower, double verticalBoost,
+                           double maxHorizontal, double maxVertical, double selfDamageCap,
+                           double airborneBonus, boolean useLookWhenUnderFeet) {
+            this.radius = radius;
+            this.minFalloff = minFalloff;
+            this.horizontalPower = horizontalPower;
+            this.verticalBoost = verticalBoost;
+            this.maxHorizontal = maxHorizontal;
+            this.maxVertical = maxVertical;
+            this.selfDamageCap = selfDamageCap;
+            this.airborneBonus = airborneBonus;
+            this.useLookWhenUnderFeet = useLookWhenUnderFeet;
+        }
+    }
 
-    /** Linear falloff blast velocity and bounded damage (replaces velocity cleanly, never stacks unboundedly). */
+    public static final JumpProfile TNT_JUMP_DEFAULT = new JumpProfile(
+            5.2, 0.20, 1.35, 0.72, 1.42, 0.94, 4.0, 0.10, false);
+    public static final JumpProfile FIREBALL_JUMP_DEFAULT = new JumpProfile(
+            4.2, 0.18, 1.18, 0.60, 1.24, 0.86, 3.0, 0.0, true);
+
+    public static final double TNT_RADIUS = TNT_JUMP_DEFAULT.radius;
+    public static final double TNT_MAX_HORIZ = TNT_JUMP_DEFAULT.maxHorizontal;
+    public static final double TNT_MAX_VERT = TNT_JUMP_DEFAULT.maxVertical;
+    public static final double TNT_SELF_MAX_DMG = TNT_JUMP_DEFAULT.selfDamageCap;
+
+    public static final double FIREBALL_RADIUS = FIREBALL_JUMP_DEFAULT.radius;
+    public static final double FIREBALL_MAX_HORIZ = FIREBALL_JUMP_DEFAULT.maxHorizontal;
+    public static final double FIREBALL_MAX_VERT = FIREBALL_JUMP_DEFAULT.maxVertical;
+    public static final double FIREBALL_SELF_MAX_DMG = FIREBALL_JUMP_DEFAULT.selfDamageCap;
+
+    /** Legacy convenience overload using default profiles. */
     public static BlastVelocity computeBlastVelocity(boolean isFireball, double dx, double dy, double dz, boolean isSelf) {
-        double radius = isFireball ? FIREBALL_RADIUS : TNT_RADIUS;
-        double maxH = isFireball ? FIREBALL_MAX_HORIZ : TNT_MAX_HORIZ;
-        double maxV = isFireball ? FIREBALL_MAX_VERT : TNT_MAX_VERT;
-        double extraY = isFireball ? FIREBALL_EXTRA_Y : TNT_EXTRA_Y;
-        double selfCap = isFireball ? FIREBALL_SELF_MAX_DMG : TNT_SELF_MAX_DMG;
+        return computeBlastVelocity(isFireball ? FIREBALL_JUMP_DEFAULT : TNT_JUMP_DEFAULT, dx, dy, dz, 0.0, 0.0, true, isSelf);
+    }
+
+    /** Soft linear falloff blast velocity with NaN-free zero-distance handling and look-direction priority. */
+    public static BlastVelocity computeBlastVelocity(
+            JumpProfile p, double dx, double dy, double dz,
+            double lookX, double lookZ, boolean onGround, boolean isSelf) {
         double dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
-        if (dist >= radius) return new BlastVelocity(0, 0, 0, 0, false);
-        double falloff = Math.max(0.0, 1.0 - dist / radius);
-        double safeDist = Math.max(0.35, dist);
-        double nx = dx / safeDist;
-        double ny = dy / safeDist;
-        double nz = dz / safeDist;
-        double hScale = maxH * falloff;
-        double vx = clamp(nx * hScale, -maxH, maxH);
-        double vz = clamp(nz * hScale, -maxH, maxH);
-        double vy = clamp((ny * 0.45 + 0.55) * maxV * falloff + extraY * falloff, 0.0, maxV);
-        double dmg = isSelf ? clamp(selfCap * falloff, 0.0, selfCap) : clamp(7.0 * falloff + 1.0, 0.0, 8.0);
+        if (dist >= p.radius) return new BlastVelocity(0, 0, 0, 0, false);
+        double falloff = Math.max(p.minFalloff, 1.0 - dist / p.radius);
+        double distHoriz = Math.sqrt(dx * dx + dz * dz);
+        double lookHoriz = Math.sqrt(lookX * lookX + lookZ * lookZ);
+        double nx, nz;
+        if (dist < 0.05) {
+            if (lookHoriz > 1e-4) {
+                nx = (lookX / lookHoriz) * 0.35;
+                nz = (lookZ / lookHoriz) * 0.35;
+            } else {
+                nx = 0.0;
+                nz = 0.0;
+            }
+        } else if (p.useLookWhenUnderFeet && distHoriz < 0.35 && lookHoriz > 1e-4) {
+            nx = lookX / lookHoriz;
+            nz = lookZ / lookHoriz;
+        } else if (distHoriz < 0.05) {
+            nx = 0.0;
+            nz = 0.0;
+        } else {
+            nx = dx / distHoriz;
+            nz = dz / distHoriz;
+        }
+        double airMult = (!onGround && p.airborneBonus > 0.0) ? (1.0 + p.airborneBonus) : 1.0;
+        double hMag = Math.min(p.maxHorizontal, p.horizontalPower * falloff * airMult);
+        double vx = nx * hMag;
+        double vz = nz * hMag;
+        double curH = Math.sqrt(vx * vx + vz * vz);
+        if (curH > p.maxHorizontal && curH > 1e-6) {
+            double s = p.maxHorizontal / curH;
+            vx *= s;
+            vz *= s;
+        }
+        double vy = clamp(p.verticalBoost * (0.45 + 0.55 * falloff) * (dist < 0.05 ? 1.1 : 1.0), 0.0, p.maxVertical);
+        double rawFalloff = Math.max(0.0, 1.0 - dist / p.radius);
+        double dmg = isSelf ? clamp(p.selfDamageCap * rawFalloff, 0.0, p.selfDamageCap) : clamp(7.0 * rawFalloff + 1.0, 0.0, 8.0);
+        if (Double.isNaN(vx) || Double.isNaN(vy) || Double.isNaN(vz)) {
+            return new BlastVelocity(0.0, clamp(p.verticalBoost, 0.0, p.maxVertical), 0.0, dmg, true);
+        }
         return new BlastVelocity(vx, vy, vz, dmg, true);
     }
 
@@ -166,13 +225,20 @@ public final class ClassicMechanics {
         return Math.max(lo, Math.min(hi, v));
     }
 
-    /** Formats TNT countdown label for floating ArmorStand marker. */
+    /** Minimalist 1-line TNT countdown using exact fuseTicks * 50 ms (Locale.US dot decimal). */
     public static String tntCountdownLabel(int remainingTicks) {
-        double secs = Math.max(0.0, remainingTicks / 20.0);
-        if (secs > 1.8) return "\u00a7a\u00a7l" + String.format(Locale.ROOT, "%.1fs", secs);
-        if (secs > 1.2) return "\u00a7e\u00a7l" + String.format(Locale.ROOT, "%.1fs", secs);
-        if (secs > 0.7) return "\u00a76\u00a7l" + String.format(Locale.ROOT, "%.1fs", secs);
-        return "\u00a7c\u00a7l" + String.format(Locale.ROOT, "%.1fs", secs);
+        int safeTicks = Math.max(0, remainingTicks);
+        double secs = (safeTicks * 50L) / 1000.0;
+        String formatted = String.format(Locale.US, "%.2fs", secs);
+        if (secs > 1.50) return "\u00a7a" + formatted;
+        if (secs >= 0.75) return "\u00a7e" + formatted;
+        return "\u00a7c\u00a7l" + formatted;
+    }
+
+    /** Subtle fuse sound milestones only: 2.0s, 1.5s, 1.0s, 0.5s, 0.25s. */
+    public static boolean isTntFuseMilestone(int remainingTicks) {
+        return remainingTicks == 40 || remainingTicks == 30 || remainingTicks == 20
+                || remainingTicks == 10 || remainingTicks == 5;
     }
 
     /** Idea 2: Siege Pulse 2.5s per-team cooldown. */

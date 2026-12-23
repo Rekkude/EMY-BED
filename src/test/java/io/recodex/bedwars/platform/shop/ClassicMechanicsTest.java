@@ -40,29 +40,43 @@ public final class ClassicMechanicsTest {
         ClassicMechanics.AdaptivePlan pMax = ClassicMechanics.planAdaptiveDefense(maxShell, ppAll, blocked);
         check(pMax.isMaxed() && pMax.coveredCount == 8, "5/5 obsidian maxed");
 
-        // 2. TNT & Fireball linear falloff velocity caps
-        ClassicMechanics.BlastVelocity tntNear = ClassicMechanics.computeBlastVelocity(false, 0.2, 0.1, 0.0, true);
-        check(tntNear.hit && Math.hypot(tntNear.vx, tntNear.vz) <= ClassicMechanics.TNT_MAX_HORIZ + 1e-6, "TNT horiz capped");
-        check(tntNear.vy <= ClassicMechanics.TNT_MAX_VERT + 1e-6, "TNT vert capped");
-        check(tntNear.damage <= ClassicMechanics.TNT_SELF_MAX_DMG + 1e-6, "TNT self damage <= 4 HP");
-        ClassicMechanics.BlastVelocity tntOut = ClassicMechanics.computeBlastVelocity(false, 5.0, 0.0, 0.0, true);
-        check(!tntOut.hit && tntOut.damage == 0, "TNT outside 4.8 radius has 0 effect");
+        // 2. TNT & Fireball tuned jump profiles (soft minFalloff, look priority, airborne +10%, zero NaN, strict caps)
+        ClassicMechanics.BlastVelocity tntNear = ClassicMechanics.computeBlastVelocity(ClassicMechanics.TNT_JUMP_DEFAULT, 0.4, 0.1, 0.0, 1.0, 0.0, true, true);
+        check(tntNear.hit && Math.hypot(tntNear.vx, tntNear.vz) <= 1.42 + 1e-6, "TNT horiz <= 1.42");
+        check(tntNear.vy <= 0.94 + 1e-6, "TNT vert <= 0.94");
+        check(tntNear.damage <= 4.0 + 1e-6, "TNT self damage <= 4 HP");
+        ClassicMechanics.BlastVelocity tntAir = ClassicMechanics.computeBlastVelocity(ClassicMechanics.TNT_JUMP_DEFAULT, 2.0, 0.1, 0.0, 1.0, 0.0, false, true);
+        ClassicMechanics.BlastVelocity tntGnd = ClassicMechanics.computeBlastVelocity(ClassicMechanics.TNT_JUMP_DEFAULT, 2.0, 0.1, 0.0, 1.0, 0.0, true, true);
+        check(tntAir.vx > tntGnd.vx, "TNT airborne gives +10% horizontal boost");
+        ClassicMechanics.BlastVelocity tntEdge = ClassicMechanics.computeBlastVelocity(ClassicMechanics.TNT_JUMP_DEFAULT, 5.1, 0.0, 0.0, 0.0, 0.0, true, true);
+        check(tntEdge.hit && tntEdge.vx >= 1.35 * 0.20 - 1e-6, "TNT soft minFalloff 0.20 near edge");
+        ClassicMechanics.BlastVelocity tntOut = ClassicMechanics.computeBlastVelocity(ClassicMechanics.TNT_JUMP_DEFAULT, 5.3, 0.0, 0.0, 0.0, 0.0, true, true);
+        check(!tntOut.hit && tntOut.damage == 0, "TNT outside 5.2 radius has 0 effect");
+        ClassicMechanics.BlastVelocity tntZero = ClassicMechanics.computeBlastVelocity(ClassicMechanics.TNT_JUMP_DEFAULT, 0.0, 0.0, 0.0, 1.0, 0.0, true, true);
+        check(tntZero.hit && !Double.isNaN(tntZero.vx) && !Double.isNaN(tntZero.vy) && !Double.isNaN(tntZero.vz), "TNT dist==0 zero NaN");
 
-        ClassicMechanics.BlastVelocity fbNear = ClassicMechanics.computeBlastVelocity(true, 0.2, 0.1, 0.0, true);
-        check(fbNear.hit && Math.hypot(fbNear.vx, fbNear.vz) <= ClassicMechanics.FIREBALL_MAX_HORIZ + 1e-6, "FB horiz capped");
-        check(fbNear.vy <= ClassicMechanics.FIREBALL_MAX_VERT + 1e-6, "FB vert capped");
-        check(fbNear.damage <= ClassicMechanics.FIREBALL_SELF_MAX_DMG + 1e-6, "FB self damage <= 3 HP");
-        ClassicMechanics.BlastVelocity fbOut = ClassicMechanics.computeBlastVelocity(true, 4.0, 0.0, 0.0, true);
-        check(!fbOut.hit, "FB outside 3.8 radius has 0 effect");
+        ClassicMechanics.BlastVelocity fbNear = ClassicMechanics.computeBlastVelocity(ClassicMechanics.FIREBALL_JUMP_DEFAULT, 0.5, 0.1, 0.0, 1.0, 0.0, true, true);
+        check(fbNear.hit && Math.hypot(fbNear.vx, fbNear.vz) <= 1.24 + 1e-6, "FB horiz <= 1.24");
+        check(fbNear.vy <= 0.86 + 1e-6, "FB vert <= 0.86");
+        check(fbNear.damage <= 3.0 + 1e-6, "FB self damage <= 3 HP");
+        ClassicMechanics.BlastVelocity fbUnder = ClassicMechanics.computeBlastVelocity(ClassicMechanics.FIREBALL_JUMP_DEFAULT, -0.1, 0.1, 0.0, 0.0, 1.0, true, true);
+        check(fbUnder.vz > 0.5 && Math.abs(fbUnder.vx) < 1e-6, "FB distHoriz < 0.35 uses look direction");
+        ClassicMechanics.BlastVelocity fbEdge = ClassicMechanics.computeBlastVelocity(ClassicMechanics.FIREBALL_JUMP_DEFAULT, 4.1, 0.0, 0.0, 0.0, 0.0, true, true);
+        check(fbEdge.hit && fbEdge.vx >= 1.18 * 0.18 - 1e-6, "FB soft minFalloff 0.18 near edge");
+        ClassicMechanics.BlastVelocity fbOut = ClassicMechanics.computeBlastVelocity(ClassicMechanics.FIREBALL_JUMP_DEFAULT, 4.3, 0.0, 0.0, 0.0, 0.0, true, true);
+        check(!fbOut.hit, "FB outside 4.2 radius has 0 effect");
+        ClassicMechanics.BlastVelocity fbMid = ClassicMechanics.computeBlastVelocity(ClassicMechanics.FIREBALL_JUMP_DEFAULT, 2.0, 0.0, 0.0, 0.0, 0.0, true, true);
+        check(fbMid.vx < fbNear.vx, "FB linear falloff decreases with distance");
 
-        ClassicMechanics.BlastVelocity fbMid = ClassicMechanics.computeBlastVelocity(true, 2.0, 0.0, 0.0, true);
-        check(fbMid.vx < fbNear.vx && fbMid.vy < fbNear.vy, "FB linear falloff decreases with distance");
-
-        // 3. TNT countdown labels
-        check(ClassicMechanics.tntCountdownLabel(50).startsWith("\u00a7a\u00a7l2.5s"), "TNT label 2.5s green");
-        check(ClassicMechanics.tntCountdownLabel(30).startsWith("\u00a7e\u00a7l1.5s"), "TNT label 1.5s yellow");
-        check(ClassicMechanics.tntCountdownLabel(20).startsWith("\u00a76\u00a7l1.0s"), "TNT label 1.0s gold");
-        check(ClassicMechanics.tntCountdownLabel(10).startsWith("\u00a7c\u00a7l0.5s"), "TNT label 0.5s red");
+        // 3. Minimalist 0.00s TNT countdown (Locale.US, exact 50ms steps, color thresholds, milestones)
+        check(ClassicMechanics.tntCountdownLabel(50).equals("\u00a7a2.50s"), "TNT 50 ticks -> green 2.50s");
+        check(ClassicMechanics.tntCountdownLabel(49).equals("\u00a7a2.45s"), "TNT 49 ticks -> green 2.45s");
+        check(ClassicMechanics.tntCountdownLabel(30).equals("\u00a7e1.50s"), "TNT 30 ticks -> yellow 1.50s");
+        check(ClassicMechanics.tntCountdownLabel(15).equals("\u00a7e0.75s"), "TNT 15 ticks -> yellow 0.75s");
+        check(ClassicMechanics.tntCountdownLabel(14).equals("\u00a7c\u00a7l0.70s"), "TNT 14 ticks -> bold red 0.70s");
+        check(ClassicMechanics.tntCountdownLabel(1).equals("\u00a7c\u00a7l0.05s"), "TNT 1 tick -> bold red 0.05s");
+        check(ClassicMechanics.isTntFuseMilestone(40) && ClassicMechanics.isTntFuseMilestone(30) && ClassicMechanics.isTntFuseMilestone(20) && ClassicMechanics.isTntFuseMilestone(10) && ClassicMechanics.isTntFuseMilestone(5), "milestones at 2.0/1.5/1.0/0.5/0.25s");
+        check(!ClassicMechanics.isTntFuseMilestone(39) && !ClassicMechanics.isTntFuseMilestone(1), "no sound spam between milestones");
 
         // 4. Siege Pulse cooldown
         ClassicMechanics.SiegePulseCooldown sp = new ClassicMechanics.SiegePulseCooldown();

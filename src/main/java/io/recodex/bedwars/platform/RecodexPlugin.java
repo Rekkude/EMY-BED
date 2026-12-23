@@ -1997,15 +1997,31 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         }
         if(a.projectiles.containsKey(e.getEntity()))a.projectiles.put(e.getEntity(),ticks+1);
     }
+    private io.recodex.bedwars.platform.shop.ClassicMechanics.JumpProfile jumpProfile(boolean isFireball){
+        String p=isFireball?"classic.fireball-jump.":"classic.tnt-jump.";
+        io.recodex.bedwars.platform.shop.ClassicMechanics.JumpProfile d=isFireball
+                ?io.recodex.bedwars.platform.shop.ClassicMechanics.FIREBALL_JUMP_DEFAULT
+                :io.recodex.bedwars.platform.shop.ClassicMechanics.TNT_JUMP_DEFAULT;
+        return new io.recodex.bedwars.platform.shop.ClassicMechanics.JumpProfile(
+                getConfig().getDouble(p+"radius",d.radius),
+                getConfig().getDouble(p+"min-falloff",d.minFalloff),
+                getConfig().getDouble(p+"horizontal-power",d.horizontalPower),
+                getConfig().getDouble(p+"vertical-boost",d.verticalBoost),
+                getConfig().getDouble(p+"max-horizontal",d.maxHorizontal),
+                getConfig().getDouble(p+"max-vertical",d.maxVertical),
+                getConfig().getDouble(p+"self-damage-cap",d.selfDamageCap),
+                getConfig().getDouble(p+"airborne-bonus",d.airborneBonus),
+                getConfig().getBoolean(p+"use-look-under-feet",d.useLookWhenUnderFeet));
+    }
     private void customBlast(Arena a,Location center,Player source,boolean isFireball){
         if(a==null||center==null||center.getWorld()==null)return;
-        double radius=isFireball?2.4:3.6;
-        int r=(int)Math.ceil(radius);
+        double blockRadius=isFireball?2.4:3.6;
+        int r=(int)Math.ceil(blockRadius);
         // Water dampens block destruction (Anti-TNT mechanic)
         boolean inWater=center.getBlock().getType().name().contains("WATER");
         if(!inWater){
             for(int dx=-r;dx<=r;dx++)for(int dy=-r;dy<=r;dy++)for(int dz=-r;dz<=r;dz++){
-                if(dx*dx+dy*dy+dz*dz>radius*radius)continue;
+                if(dx*dx+dy*dy+dz*dz>blockRadius*blockRadius)continue;
                 Block b=center.getWorld().getBlockAt(center.getBlockX()+dx,center.getBlockY()+dy,center.getBlockZ()+dz);
                 Arena.Cell cell=new Arena.Cell(b);
                 if(!a.placed.contains(cell))continue;
@@ -2015,7 +2031,8 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             }
         }
         try{center.getWorld().playSound(center,resolveSound("ENTITY_GENERIC_EXPLODE","EXPLODE"),1.0f,1.0f);}catch(Throwable ignored){}
-        double knockRadius=isFireball?io.recodex.bedwars.platform.shop.ClassicMechanics.FIREBALL_RADIUS:io.recodex.bedwars.platform.shop.ClassicMechanics.TNT_RADIUS;
+        io.recodex.bedwars.platform.shop.ClassicMechanics.JumpProfile profile=jumpProfile(isFireball);
+        double knockRadius=profile.radius;
         int sourceTeam=source!=null&&a.match.member(source.getUniqueId())!=null?a.match.member(source.getUniqueId()).team:-1;
         for(Entity en:center.getWorld().getNearbyEntities(center,knockRadius,knockRadius,knockRadius)){
             if(!(en instanceof Player))continue;
@@ -2025,17 +2042,27 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             boolean isAlly=!isSelf&&sourceTeam>=0&&a.match.member(victim.getUniqueId()).team==sourceTeam;
             if(isAlly)continue;
             Location vLoc=victim.getLocation();
+            org.bukkit.util.Vector look=vLoc.getDirection();
+            boolean onGround=victim.isOnGround();
             io.recodex.bedwars.platform.shop.ClassicMechanics.BlastVelocity bv=io.recodex.bedwars.platform.shop.ClassicMechanics.computeBlastVelocity(
-                    isFireball,vLoc.getX()-center.getX(),vLoc.getY()-center.getY(),vLoc.getZ()-center.getZ(),isSelf);
+                    profile,vLoc.getX()-center.getX(),vLoc.getY()-center.getY(),vLoc.getZ()-center.getZ(),
+                    look.getX(),look.getZ(),onGround,isSelf);
             if(!bv.hit)continue;
-            // Clean replacement velocity (no unbounded accumulation)
-            victim.setVelocity(new org.bukkit.util.Vector(bv.vx,bv.vy,bv.vz));
             if(source!=null&&!isSelf){
                 lastDamager.put(victim.getUniqueId(),source.getUniqueId());
                 lastDamagerTick.put(victim.getUniqueId(),ticks);
             }
-            if(bv.damage>=victim.getHealth())defeat(victim,a,isSelf?null:(source==null?null:source.getUniqueId()),false);
-            else victim.damage(bv.damage);
+            boolean killed=bv.damage>=victim.getHealth();
+            if(killed){
+                defeat(victim,a,isSelf?null:(source==null?null:source.getUniqueId()),false);
+            }else{
+                victim.damage(bv.damage);
+                // Apply impulse 1 tick after damage so vanilla knockback never overrides calibrated jump arc
+                final org.bukkit.util.Vector vel=new org.bukkit.util.Vector(bv.vx,bv.vy,bv.vz);
+                getServer().getScheduler().runTask(this,()->{
+                    if(victim.isOnline()&&live(victim,a)&&!respawningUntil.containsKey(victim.getUniqueId()))victim.setVelocity(vel);
+                });
+            }
         }
     }
     private static Sound resolveSound(String modern,String legacy){
@@ -2107,13 +2134,16 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 }
                 int rem=at.tnt.getFuseTicks();
                 if(at.label!=null&&at.label.isValid()){
-                    at.label.teleport(at.tnt.getLocation().add(0,1.25,0));
+                    Location target=at.tnt.getLocation().add(0,1.0,0);
+                    if(at.label.getLocation().distanceSquared(target)>1e-4)at.label.teleport(target);
                     at.label.setCustomName(io.recodex.bedwars.platform.shop.ClassicMechanics.tntCountdownLabel(rem));
                 }
-                if(fuse!=null&&rem%10==0)at.tnt.getWorld().playSound(at.tnt.getLocation(),fuse,0.45f,1.2f);
+                if(fuse!=null&&io.recodex.bedwars.platform.shop.ClassicMechanics.isTntFuseMilestone(rem)){
+                    at.tnt.getWorld().playSound(at.tnt.getLocation(),fuse,0.4f,1.25f);
+                }
             }
             if(activeTnts.isEmpty()&&tntTask!=null){tntTask.cancel();tntTask=null;}
-        },1L,3L);
+        },1L,1L);
     }
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true) public void place(BlockPlaceEvent e){
         Arena a=worlds.get(e.getBlock().getWorld());if(a==null||editor(e.getPlayer(),a))return;
@@ -2130,16 +2160,17 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             Location spawnLoc=e.getBlock().getLocation().add(0.5,0.0,0.5);
             spawningPluginEntity=true;
             try{
+                int fuseTicks=Math.max(10,Math.min(200,getConfig().getInt("classic.tnt-jump.fuse-ticks",50)));
                 TNTPrimed tnt=spawnLoc.getWorld().spawn(spawnLoc,TNTPrimed.class);
-                tnt.setFuseTicks(50);
+                tnt.setFuseTicks(fuseTicks);
                 tnt.setYield(2.8f);
                 try{tnt.getClass().getMethod("setSource",Entity.class).invoke(tnt,p);}catch(Throwable ignored){}
                 ArmorStand label=null;
                 try{
-                    label=(ArmorStand)spawnLoc.getWorld().spawnEntity(spawnLoc.clone().add(0,1.25,0),EntityType.ARMOR_STAND);
+                    label=(ArmorStand)spawnLoc.getWorld().spawnEntity(spawnLoc.clone().add(0,1.0,0),EntityType.ARMOR_STAND);
                     label.setVisible(false);label.setGravity(false);label.setSmall(true);
                     label.setCustomNameVisible(true);
-                    label.setCustomName(io.recodex.bedwars.platform.shop.ClassicMechanics.tntCountdownLabel(50));
+                    label.setCustomName(io.recodex.bedwars.platform.shop.ClassicMechanics.tntCountdownLabel(fuseTicks));
                     try{label.getClass().getMethod("setMarker",boolean.class).invoke(label,Boolean.TRUE);}catch(Throwable ignored){}
                     try{label.getClass().getMethod("setPersistent",boolean.class).invoke(label,Boolean.FALSE);}catch(Throwable ignored){}
                 }catch(Throwable ignored){}
