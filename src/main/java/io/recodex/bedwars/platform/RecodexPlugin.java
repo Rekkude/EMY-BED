@@ -154,7 +154,6 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 Arena target=args.length>=2?required(args[1]):(s instanceof Player?arena((Player)s):null);
                 if(target==null)throw new IllegalArgumentException("/bed start <arena>");
                 startTest(target);
-                msg(s,"Partida de prueba iniciada en "+target.id);
                 return true;
             }
             if(sub.equals("test")){
@@ -424,7 +423,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(a.resetting||!a.published||!a.match.join(p.getUniqueId()))throw new IllegalArgumentException("Arena cerrada, llena o en partida");
         try{sessions.capture(p);}catch(IOException e){a.match.leave(p.getUniqueId());throw e;}
         players.put(p.getUniqueId(),a);
-        try{Sessions.clear(p);if(!teleport(p,a.relay))throw new IOException("Teleport fallido");Hud hud=huds.get(p.getUniqueId());if(hud==null){hud=new Hud(p);huds.put(p.getUniqueId(),hud);}CarrierFeedback.clear(p);giveWaitingHotbar(p);long now=System.currentTimeMillis();Long prev=lastJoinNoticeMs.put(p.getUniqueId(),now);if(prev==null||now-prev>3000L)msg(p,"Equipo "+(a.match.member(p.getUniqueId()).team+1)+" · Esperando jugadores");}
+        try{Sessions.clear(p);if(!teleport(p,a.relay))throw new IOException("Teleport fallido");Hud hud=huds.get(p.getUniqueId());if(hud==null){hud=new Hud(p);huds.put(p.getUniqueId(),hud);}CarrierFeedback.clear(p);giveWaitingHotbar(p);long now=System.currentTimeMillis();Long prev=lastJoinNoticeMs.put(p.getUniqueId(),now);if(prev==null||now-prev>3000L)msg(p,ExperienceService.teamName(a.match.member(p.getUniqueId()).team)+" \u00b7 Esperando jugadores");}
         catch(Exception e){leave(p);throw new IOException("Entrada cancelada: "+e.getMessage(),e);}
     }
     private boolean teleport(Player p,Location loc){internal.add(p.getUniqueId());try{return p.teleport(loc);}finally{internal.remove(p.getUniqueId());}}
@@ -539,9 +538,9 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             playCue(p,io.recodex.bedwars.platform.audio.SoundCue.MATCH_START);
             if(a.mode==Match.Mode.CLASSIC){
                 MatchFeedback.action(p,"Protege tu cama");
-                msg(p,"Protege tu cama y elimina a los equipos rivales. /bed tienda");
+                msg(p,"Protege tu cama y elimina a los equipos rivales.");
             }else{
-                msg(p,"Protege tu nexo, conquista el relevo y elige tu evolucion. /bed tienda");
+                msg(p,"Protege tu nexo, conquista el relevo y elige tu evolucion.");
             }
             if(a.lastBreath())msg(p,"Last Breath: tras perder la cama, haz clic derecho en un compa�ero derribado y qu�date quieto 3 s.");
             if(a.innerRegen())msg(p,"Inner Regen: mant�n Shift sin moverte. Tras 3 s, cada pulso cura un coraz�n y cuesta 2 puntos de hambre.");
@@ -667,9 +666,9 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         int team=a.match.member(p.getUniqueId()).team;
         String k=tKey(a,team);
         UpgradesMenu menu=new UpgradesMenu(a,p.getUniqueId());
-        menu.inv=Bukkit.createInventory(menu,36,ChatColor.DARK_AQUA+"EMY \u00b7 Mejoras y Trampas");
+        menu.inv=Bukkit.createInventory(menu,45,ChatColor.DARK_AQUA+"EMY \u00b7 Mejoras y Trampas");
         ItemStack border=glassPane(false);
-        for(int i=0;i<36;i++)menu.inv.setItem(i,border);
+        for(int i=0;i<45;i++)menu.inv.setItem(i,border);
         int dia=ShopPurchase.available(p.getInventory(),Material.DIAMOND);
         boolean sharp=Boolean.TRUE.equals(teamSharpness.get(k));
         int prot=teamProtLevel.getOrDefault(k,0);
@@ -677,28 +676,26 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         boolean heal=Boolean.TRUE.equals(teamHealPool.get(k));
         Material goldPick=Material.matchMaterial("GOLDEN_PICKAXE");if(goldPick==null)goldPick=Material.matchMaterial("GOLD_PICKAXE");if(goldPick==null)goldPick=Material.IRON_PICKAXE;
         Material rsTorch=Material.matchMaterial("REDSTONE_TORCH");if(rsTorch==null)rsTorch=Material.matchMaterial("REDSTONE_TORCH_ON");if(rsTorch==null)rsTorch=Material.REDSTONE;
-        menu.inv.setItem(10,item(Material.IRON_SWORD,ChatColor.AQUA+"Filo","Afilado I para espadas del equipo",sharp?ChatColor.GREEN+"Desbloqueado":(ChatColor.AQUA+"Coste: 4 Diamantes ("+dia+" disp.)")));
-        menu.inv.setItem(11,item(Material.IRON_CHESTPLATE,ChatColor.AQUA+"Protecci\u00f3n ("+prot+"/4)","Refuerza la armadura del equipo",prot>=4?ChatColor.GREEN+"Nivel m\u00e1ximo":(ChatColor.AQUA+"Coste: "+(2+prot*2)+" Diamantes ("+dia+" disp.)")));
-        menu.inv.setItem(12,item(goldPick,ChatColor.AQUA+"Prisa Minera ("+haste+"/2)","Pica bloques m\u00e1s r\u00e1pido",haste>=2?ChatColor.GREEN+"Nivel m\u00e1ximo":(ChatColor.AQUA+"Coste: "+(haste==0?2:4)+" Diamantes ("+dia+" disp.)")));
-        menu.inv.setItem(14,item(Material.BEACON,ChatColor.AQUA+"Piscina de Curaci\u00f3n","Regeneraci\u00f3n en tu isla",heal?ChatColor.GREEN+"Activa":(ChatColor.AQUA+"Coste: 1 Diamante ("+dia+" disp.)")));
-        menu.inv.setItem(15,item(Material.FURNACE,ChatColor.AQUA+"Forja de Base","Pr\u00f3ximamente en Fase B",ChatColor.GRAY+"Conserva recursos de base"));
+        menu.inv.setItem(11,item(Material.FURNACE,ChatColor.AQUA+"Forja de Base","Pr\u00f3ximamente en Fase B",ChatColor.GRAY+"Mejora de generador de isla"));
+        menu.inv.setItem(12,item(Material.BEACON,ChatColor.AQUA+"Piscina de Curaci\u00f3n","Regeneraci\u00f3n en tu isla",heal?ChatColor.GREEN+"Activa":(ChatColor.AQUA+"Coste: 1 Diamante ("+dia+" disp.)")));
+        menu.inv.setItem(13,item(goldPick,ChatColor.AQUA+"Prisa Minera ("+haste+"/2)","Pica bloques m\u00e1s r\u00e1pido",haste>=2?ChatColor.GREEN+"Nivel m\u00e1ximo":(ChatColor.AQUA+"Coste: "+(haste==0?2:4)+" Diamantes ("+dia+" disp.)")));
+        menu.inv.setItem(14,item(Material.IRON_CHESTPLATE,ChatColor.AQUA+"Protecci\u00f3n ("+prot+"/4)","Refuerza la armadura del equipo",prot>=4?ChatColor.GREEN+"Nivel m\u00e1ximo":(ChatColor.AQUA+"Coste: "+(2+prot*2)+" Diamantes ("+dia+" disp.)")));
+        menu.inv.setItem(15,item(Material.IRON_SWORD,ChatColor.AQUA+"Filo","Afilado I para espadas del equipo",sharp?ChatColor.GREEN+"Desbloqueado":(ChatColor.AQUA+"Coste: 4 Diamantes ("+dia+" disp.)")));
         List<String> q=teamTraps.getOrDefault(k,Collections.emptyList());
         int trapCost=q.size()+1;
-        menu.inv.setItem(19,item(Material.TRIPWIRE_HOOK,ChatColor.GOLD+"\u00a1Es una trampa!","Ceguera + Lentitud al intruso",q.size()>=3?ChatColor.RED+"Cola llena (3/3)":(ChatColor.AQUA+"Coste: "+trapCost+" Diamante(s)")));
-        menu.inv.setItem(20,item(Material.FEATHER,ChatColor.GOLD+"Contraataque","Velocidad + Salto en tu base",q.size()>=3?ChatColor.RED+"Cola llena (3/3)":(ChatColor.AQUA+"Coste: "+trapCost+" Diamante(s)")));
-        menu.inv.setItem(21,item(rsTorch,ChatColor.GOLD+"Alarma","Revela jugadores invisibles",q.size()>=3?ChatColor.RED+"Cola llena (3/3)":(ChatColor.AQUA+"Coste: "+trapCost+" Diamante(s)")));
-        menu.inv.setItem(22,item(Material.IRON_PICKAXE,ChatColor.GOLD+"Fatiga Minera","Ralentiza picado enemigo",q.size()>=3?ChatColor.RED+"Cola llena (3/3)":(ChatColor.AQUA+"Coste: "+trapCost+" Diamante(s)")));
-        for(int i=0;i<3;i++){
-            String active=i<q.size()?q.get(i):null;
-            menu.inv.setItem(28+i,active!=null?item(Material.EMERALD,ChatColor.GREEN+"Trampa #"+(i+1),active):item(glassPane(false).getType(),ChatColor.GRAY+"Espacio Trampa #"+(i+1),"Vac\u00edo (FIFO)"));
-        }
+        menu.inv.setItem(29,item(Material.TRIPWIRE_HOOK,ChatColor.GOLD+"\u00a1Es una trampa!","Ceguera + Lentitud al intruso",q.size()>=3?ChatColor.RED+"Cola llena (3/3)":(ChatColor.AQUA+"Coste: "+trapCost+" Diamante(s)")));
+        menu.inv.setItem(30,item(Material.FEATHER,ChatColor.GOLD+"Contraataque","Velocidad + Salto en tu base",q.size()>=3?ChatColor.RED+"Cola llena (3/3)":(ChatColor.AQUA+"Coste: "+trapCost+" Diamante(s)")));
+        menu.inv.setItem(31,item(rsTorch,ChatColor.GOLD+"Alarma","Revela invisibles + aviso al equipo",q.size()>=3?ChatColor.RED+"Cola llena (3/3)":(ChatColor.AQUA+"Coste: "+trapCost+" Diamante(s)")));
+        menu.inv.setItem(32,item(Material.IRON_PICKAXE,ChatColor.GOLD+"Fatiga Minera","Ralentiza picado enemigo (10s)",q.size()>=3?ChatColor.RED+"Cola llena (3/3)":(ChatColor.AQUA+"Coste: "+trapCost+" Diamante(s)")));
+        String qLore=q.isEmpty()?"Cola vac\u00eda (FIFO)":String.join(" \u2192 ",q);
+        menu.inv.setItem(34,item(Material.EMERALD,ChatColor.GREEN+"Trampas activas ("+q.size()+"/3)",qLore));
         Material bedIcon=Material.matchMaterial("RED_BED");if(bedIcon==null)bedIcon=Material.matchMaterial("BED");if(bedIcon==null)bedIcon=Material.BRICK;
-        menu.inv.setItem(31,item(bedIcon,ChatColor.AQUA+"Smart Defense","Abrir presets de defensa (8 bloques)"));
-        menu.inv.setItem(35,item(Material.BARRIER,ChatColor.RED+"Cerrar","Cerrar men\u00fa"));
+        menu.inv.setItem(36,item(bedIcon,ChatColor.AQUA+"Smart Defense","Abrir presets de defensa (8 bloques)"));
+        menu.inv.setItem(44,item(Material.BARRIER,ChatColor.RED+"Cerrar","Cerrar men\u00fa"));
         p.openInventory(menu.inv);
     }
     private boolean takeDiamonds(Player p,int cost){
-        if(ShopPurchase.available(p.getInventory(),Material.DIAMOND)<cost){playCue(p,io.recodex.bedwars.platform.audio.SoundCue.SHOP_DENY);msg(p,"Necesitas "+cost+" Diamante(s).");return false;}
+        if(ShopPurchase.available(p.getInventory(),Material.DIAMOND)<cost){playCue(p,io.recodex.bedwars.platform.audio.SoundCue.SHOP_DENY);MatchFeedback.action(p,ChatColor.RED+"\u2717 Necesitas "+cost+" Diamante(s)");return false;}
         int rem=cost;
         for(int slot=0;slot<36&&rem>0;slot++){
             ItemStack st=p.getInventory().getItem(slot);
@@ -717,7 +714,13 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private void autoDefend(Player p,Arena a,Material material){
         if(!canDefend(p,a)||!defenseMaterial(material)){msg(p,"Defensa disponible cerca de tu cama en CLASSIC.");return;}
         io.recodex.bedwars.platform.defense.SmartDefense.BuildPlan plan=defensePlan(p,a,material);
-        if(!plan.executable()){playCue(p,io.recodex.bedwars.platform.audio.SoundCue.SHOP_DENY);long now=System.currentTimeMillis();Long prev=lastDefenseMsgMs.put(p.getUniqueId(),now);if(prev==null||now-prev>800L)msg(p,plan.blockedReason==null?"Defensa completa (8/8)":"No disponible: "+plan.blockedReason);return;}
+        if(!plan.executable()){
+            playCue(p,io.recodex.bedwars.platform.audio.SoundCue.SHOP_DENY);
+            String matName=materialDisplayEs(material);
+            String reason=plan.blockedReason==null?"Defensa completa (8/8)":(plan.requiredMaterials>0&&defenseAvailable(p,material)<plan.requiredMaterials?("Faltan "+(plan.requiredMaterials-defenseAvailable(p,material))+" "+matName):plan.blockedReason);
+            MatchFeedback.action(p,ChatColor.RED+"\u2717 "+reason);
+            return;
+        }
         int budget=Math.max(8,Math.min(256,getConfig().getInt("defense.blocks-per-tick",64)));
         if(defenseBlocksThisTick+plan.requiredMaterials>budget){msg(p,"Defensa ocupada; vuelve a intentarlo.");return;}
         if(!defenseBudgetScheduled){defenseBudgetScheduled=true;getServer().getScheduler().runTask(this,()->{defenseBlocksThisTick=0;defenseBudgetScheduled=false;});}
@@ -749,7 +752,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         }
         int total=plan.alreadyProtected+placed;
         playCue(p,total==8?io.recodex.bedwars.platform.audio.SoundCue.DEFENSE_COMPLETE:io.recodex.bedwars.platform.audio.SoundCue.DEFENSE_PLACE);
-        MatchFeedback.action(p,"Defensa "+total+"/8");msg(p,"Defensa "+total+"/8: "+placed+" colocados; coste exacto.");
+        MatchFeedback.action(p,ChatColor.GREEN+"\u2713 Defensa instalada ("+total+"/8)");
     }
     private boolean live(Player p,Arena a){Match.Member m=a==null?null:a.match.member(p.getUniqueId());return m!=null&&m.active()&&a.match.state()==Match.State.LIVE;}
     private boolean canShop(Player p,Arena a){if(!live(p,a)||!p.getWorld().equals(a.world))return false;Match.Member m=a.match.member(p.getUniqueId());return p.getLocation().distanceSquared(a.spawn[m.team])<=64||a.match.fracture()!=null&&a.geometry!=null&&p.getLocation().distanceSquared(spawnAt(a,m))<=64;}
@@ -1992,6 +1995,8 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             return;
         }
         Shop holder=new Shop(a,id,profile);
+        holder.activeTab=0;
+        holder.profile.category=ShopProfile.Category.ALL;
         holder.inv=Bukkit.createInventory(holder,54,ChatColor.DARK_AQUA+"EMY SmartShop");
         renderShop(p,holder);
         p.openInventory(holder.inv);
@@ -2136,11 +2141,12 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             if(result==ShopPurchase.Result.BOUGHT){
                 a.shopLastPurchase.put(id,selected);
                 playCue(p,io.recodex.bedwars.platform.audio.SoundCue.SHOP_BUY);
-                msg(p,"Compra realizada: "+offer.label+(count==1?"":" \u00d7"+count));
+                MatchFeedback.action(p,ChatColor.GREEN+"\u2713 Compraste "+offer.label+(count==1?"":" \u00d7"+count));
             }else{
                 playCue(p,io.recodex.bedwars.platform.audio.SoundCue.SHOP_DENY);
-                msg(p,result==ShopPurchase.Result.SPACE?"Inventario lleno":result==ShopPurchase.Result.FUNDS
-                        ?"Recursos insuficientes":"Compra no disponible");
+                String deny=result==ShopPurchase.Result.SPACE?"Inventario lleno":result==ShopPurchase.Result.FUNDS
+                        ?("Faltan "+currencyDisplay(offer.price==null?null:offer.price.material)):"Compra no disponible";
+                MatchFeedback.action(p,ChatColor.RED+"\u2717 "+deny);
             }
         }
         renderShop(p,shop);
@@ -2152,18 +2158,18 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(top.getHolder() instanceof Menu){e.setCancelled(true);if(e.getWhoClicked()==p)menuClick(p,(Menu)top.getHolder(),e.getRawSlot(),e.getClick());return;}
         if(top.getHolder() instanceof UpgradesMenu){
             e.setCancelled(true);UpgradesMenu um=(UpgradesMenu)top.getHolder();int slot=e.getRawSlot();
-            if(slot==35){p.closeInventory();return;}
-            if(slot==31){p.closeInventory();defenseMenu(p,um.arena);return;}
+            if(slot==44){p.closeInventory();return;}
+            if(slot==36){p.closeInventory();defenseMenu(p,um.arena);return;}
             Arena ua=um.arena;if(!live(p,ua)||!um.owner.equals(p.getUniqueId()))return;
             int team=ua.match.member(p.getUniqueId()).team;String k=tKey(ua,team);
-            if(slot==10&&!Boolean.TRUE.equals(teamSharpness.get(k))&&takeDiamonds(p,4)){teamSharpness.put(k,true);broadcast(ua,ExperienceService.teamName(team)+" desbloque\u00f3 Filo I");}
-            else if(slot==11){int lv=teamProtLevel.getOrDefault(k,0);if(lv<4&&takeDiamonds(p,2+lv*2)){teamProtLevel.put(k,lv+1);broadcast(ua,ExperienceService.teamName(team)+" mejor\u00f3 Protecci\u00f3n "+(lv+1));}}
-            else if(slot==12){int lv=teamHasteLevel.getOrDefault(k,0);if(lv<2&&takeDiamonds(p,lv==0?2:4)){teamHasteLevel.put(k,lv+1);broadcast(ua,ExperienceService.teamName(team)+" mejor\u00f3 Prisa Minera "+(lv+1));}}
-            else if(slot==14&&!Boolean.TRUE.equals(teamHealPool.get(k))&&takeDiamonds(p,1)){teamHealPool.put(k,true);broadcast(ua,ExperienceService.teamName(team)+" activ\u00f3 Piscina de Curaci\u00f3n");}
-            else if(slot>=19&&slot<=22){
+            if(slot==15&&!Boolean.TRUE.equals(teamSharpness.get(k))&&takeDiamonds(p,4)){teamSharpness.put(k,true);MatchFeedback.action(p,ChatColor.GREEN+"\u2713 Filo I desbloqueado");}
+            else if(slot==14){int lv=teamProtLevel.getOrDefault(k,0);if(lv<4&&takeDiamonds(p,2+lv*2)){teamProtLevel.put(k,lv+1);MatchFeedback.action(p,ChatColor.GREEN+"\u2713 Protecci\u00f3n "+(lv+1));}}
+            else if(slot==13){int lv=teamHasteLevel.getOrDefault(k,0);if(lv<2&&takeDiamonds(p,lv==0?2:4)){teamHasteLevel.put(k,lv+1);MatchFeedback.action(p,ChatColor.GREEN+"\u2713 Prisa Minera "+(lv+1));}}
+            else if(slot==12&&!Boolean.TRUE.equals(teamHealPool.get(k))&&takeDiamonds(p,1)){teamHealPool.put(k,true);MatchFeedback.action(p,ChatColor.GREEN+"\u2713 Piscina de Curaci\u00f3n activa");}
+            else if(slot>=29&&slot<=32){
                 List<String> q=teamTraps.computeIfAbsent(k,x->new ArrayList<>());
                 String[] tn={"\u00a1Es una trampa!","Contraataque","Alarma","Fatiga Minera"};
-                if(q.size()<3&&takeDiamonds(p,q.size()+1)){q.add(tn[slot-19]);msg(p,"Trampa a\u00f1adida: "+tn[slot-19]);}
+                if(q.size()<3&&takeDiamonds(p,q.size()+1)){q.add(tn[slot-29]);MatchFeedback.action(p,ChatColor.GREEN+"\u2713 Trampa: "+tn[slot-29]);}
             }
             upgradesMenu(p,ua);
             return;
