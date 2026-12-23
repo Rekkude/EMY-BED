@@ -56,6 +56,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     }
     private final io.recodex.bedwars.platform.shop.ClassicMechanics.TrapWebTracker trapWebTracker=new io.recodex.bedwars.platform.shop.ClassicMechanics.TrapWebTracker();
     private final io.recodex.bedwars.platform.shop.ClassicMechanics.DeathDropGuard deathDropGuard=new io.recodex.bedwars.platform.shop.ClassicMechanics.DeathDropGuard();
+    private final io.recodex.bedwars.platform.shop.ClassicMechanics.EpicMessages epicMessages=new io.recodex.bedwars.platform.shop.ClassicMechanics.EpicMessages();
     private final io.recodex.bedwars.platform.shop.AlmaEmy.CooldownTracker golemCooldowns=new io.recodex.bedwars.platform.shop.AlmaEmy.CooldownTracker(io.recodex.bedwars.platform.shop.AlmaEmy.GOLEM_COOLDOWN_MS);
     private final io.recodex.bedwars.platform.shop.AlmaEmy.CooldownTracker silverfishCooldowns=new io.recodex.bedwars.platform.shop.AlmaEmy.CooldownTracker(io.recodex.bedwars.platform.shop.AlmaEmy.SILVERFISH_COOLDOWN_MS);
     private final io.recodex.bedwars.platform.shop.AlmaEmy.CooldownTracker slimePadCooldowns=new io.recodex.bedwars.platform.shop.AlmaEmy.CooldownTracker(io.recodex.bedwars.platform.shop.AlmaEmy.SLIMEPAD_COOLDOWN_MS);
@@ -2445,9 +2446,10 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         return member!=null&&member.downed();
     }
     private io.recodex.bedwars.platform.shop.ClassicMechanics.AutoLootTransfer transferAutoLoot(Player victim,Player killer){
-        int iron=0,gold=0,diamond=0,emerald=0;
+        int iron=0,gold=0,diamond=0,emerald=0,blocks=0,utilities=0;
         org.bukkit.inventory.PlayerInventory vInv=victim.getInventory();
-        for(int i=0;i<vInv.getSize();i++){
+        int maxSlot=Math.min(36,vInv.getSize());
+        for(int i=0;i<maxSlot;i++){
             ItemStack st=vInv.getItem(i);
             if(st==null)continue;
             String n=st.getType().name();
@@ -2457,6 +2459,9 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             else if("GOLD_INGOT".equals(n))gold+=amt;
             else if("DIAMOND".equals(n))diamond+=amt;
             else if("EMERALD".equals(n))emerald+=amt;
+            else if(io.recodex.bedwars.platform.shop.ClassicMechanics.AutoLootTransfer.isBlock(n))blocks+=amt;
+            else utilities+=amt;
+            giveOrDropLootItem(killer,st.clone());
             vInv.setItem(i,null);
         }
         ItemStack cursor=victim.getItemOnCursor();
@@ -2467,24 +2472,18 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             else if("GOLD_INGOT".equals(n))gold+=amt;
             else if("DIAMOND".equals(n))diamond+=amt;
             else if("EMERALD".equals(n))emerald+=amt;
+            else if(io.recodex.bedwars.platform.shop.ClassicMechanics.AutoLootTransfer.isBlock(n))blocks+=amt;
+            else utilities+=amt;
+            giveOrDropLootItem(killer,cursor.clone());
             victim.setItemOnCursor(null);
         }
-        giveOrDropLoot(killer,Material.IRON_INGOT,iron);
-        giveOrDropLoot(killer,Material.GOLD_INGOT,gold);
-        giveOrDropLoot(killer,Material.DIAMOND,diamond);
-        giveOrDropLoot(killer,Material.EMERALD,emerald);
-        return new io.recodex.bedwars.platform.shop.ClassicMechanics.AutoLootTransfer(iron,gold,diamond,emerald);
+        return new io.recodex.bedwars.platform.shop.ClassicMechanics.AutoLootTransfer(iron,gold,diamond,emerald,blocks,utilities);
     }
-    private void giveOrDropLoot(Player killer,Material mat,int total){
-        if(total<=0)return;
-        int left=total;
-        while(left>0){
-            int chunk=Math.min(64,left);
-            left-=chunk;
-            Map<Integer,ItemStack> overflow=killer.getInventory().addItem(new ItemStack(mat,chunk));
-            for(ItemStack extra:overflow.values()){
-                if(extra!=null&&extra.getAmount()>0)killer.getWorld().dropItemNaturally(killer.getLocation(),extra);
-            }
+    private void giveOrDropLootItem(Player killer,ItemStack item){
+        if(item==null||item.getAmount()<=0)return;
+        Map<Integer,ItemStack> overflow=killer.getInventory().addItem(item);
+        for(ItemStack extra:overflow.values()){
+            if(extra!=null&&extra.getAmount()>0)killer.getWorld().dropItemNaturally(killer.getLocation(),extra);
         }
     }
     private void defeat(Player p,Arena a,UUID killer){
@@ -3108,7 +3107,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         Arena a=worlds.get(e.getBlock().getWorld());if(a==null||editor(e.getPlayer(),a))return;
         e.setCancelled(true);Player p=e.getPlayer();if(!live(p,a))return;
         if(a.geometry!=null&&a.match.fracture()!=null){int socket=a.geometry.socket(new Arena.Cell(e.getBlock()));if(socket>=0){attackCore(p,a,socket);return;}}
-        int t=a.anchorAt(e.getBlock());if(t>=0){boolean bedMode=a.usesBeds()||a.mode==Match.Mode.CLASSIC;String tName=ExperienceService.teamName(t);if(a.match.destroy(p.getUniqueId(),t)){removeBedHolo(a,t);if(a.usesBeds()&&a.beds[t]!=null)a.beds[t].remove();if(bedMode&&a.mode==Match.Mode.CLASSIC)spawnBedMemorial(a,t,p.getName());awardsTracker.recordBed(p.getUniqueId());for(Match.Member m:a.match.members()){Player pl=Bukkit.getPlayer(m.id);if(pl!=null){playCue(pl,io.recodex.bedwars.platform.audio.SoundCue.BED_DESTROYED);if(bedMode&&m.team==t)MatchFeedback.title(pl,ChatColor.RED+"\u00a1Cama destruida!",ChatColor.GRAY+"Ya no reaparecer\u00e1s");}}if(bedMode)signal(a,"event",80,"\u00a7c\u00a7l\u2715 CAMA DESTRUIDA \u00a78| \u00a7f"+tName,1.0,4000L);broadcast(a,bedMode?"\u00a1Cama de "+tName+" destruida por "+p.getName()+"!":"Nexo de "+tName+" destruido por "+p.getName());notifyHud(a,-1,"bed",io.recodex.bedwars.platform.hud.NotificationQueue.Priority.ALERT,(bedMode?"Cama ":"Nexo ")+tName+" destruida",4000);}else msg(p,bedMode?"No puedes romper tu propia cama o ya cay\u00f3":"Nexo propio, inactivo o ya destruido");return;}
+        int t=a.anchorAt(e.getBlock());if(t>=0){boolean bedMode=a.usesBeds()||a.mode==Match.Mode.CLASSIC;String tName=ExperienceService.teamName(t);if(a.match.destroy(p.getUniqueId(),t)){removeBedHolo(a,t);if(a.usesBeds()&&a.beds[t]!=null)a.beds[t].remove();if(bedMode&&a.mode==Match.Mode.CLASSIC)spawnBedMemorial(a,t,p.getName());awardsTracker.recordBed(p.getUniqueId());for(Match.Member m:a.match.members()){Player pl=Bukkit.getPlayer(m.id);if(pl!=null){playCue(pl,io.recodex.bedwars.platform.audio.SoundCue.BED_DESTROYED);if(bedMode&&m.team==t)MatchFeedback.title(pl,ChatColor.RED+"\u00a1Cama destruida!",ChatColor.GRAY+"Ya no reaparecer\u00e1s");}}if(bedMode)signal(a,"event",80,"\u00a7c\u00a7l\u2715 CAMA DESTRUIDA \u00a78| \u00a7f"+tName,1.0,4000L);broadcast(a,bedMode?epicMessages.bedDestroyed(tName,p.getName()):"Nexo de "+tName+" destruido por "+p.getName());notifyHud(a,-1,"bed",io.recodex.bedwars.platform.hud.NotificationQueue.Priority.ALERT,(bedMode?"Cama ":"Nexo ")+tName+" destruida",4000);}else msg(p,bedMode?"No puedes romper tu propia cama o ya cay\u00f3":"Nexo propio, inactivo o ya destruido");return;}
         if(a.mode==Match.Mode.CLASSIC&&trapWebCells.contains(new Arena.Cell(e.getBlock()))){
             e.getBlock().setType(Material.AIR,false);
             trapWebCells.remove(new Arena.Cell(e.getBlock()));
@@ -3558,6 +3557,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         }
     }
     @EventHandler(ignoreCancelled=true) public void entityInteractAt(PlayerInteractAtEntityEvent e){
+        if(arenaNpcs.containsKey(e.getRightClicked().getUniqueId())){entityInteract(e);return;}
         Arena a=arena(e.getPlayer());
         if(a!=null&&a.lastBreath())entityInteract(e);
     }

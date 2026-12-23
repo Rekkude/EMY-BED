@@ -219,10 +219,27 @@ public final class ClassicMechanicsTest {
         check(!ClassicMechanics.AutoLootTransfer.isLootMaterial("STONE_SWORD"), "auto-loot ignores non-resources");
         ClassicMechanics.AutoLootTransfer emptyLoot = new ClassicMechanics.AutoLootTransfer(0, 0, 0, 0);
         check(emptyLoot.isEmpty() && emptyLoot.formatActionBar().isEmpty(), "empty loot produces no message");
-        ClassicMechanics.AutoLootTransfer fullLoot = new ClassicMechanics.AutoLootTransfer(8, 3, 2, 1);
+        ClassicMechanics.AutoLootTransfer fullLoot = new ClassicMechanics.AutoLootTransfer(8, 3, 2, 1, 16, 2);
         String msg = fullLoot.formatActionBar();
-        check(msg.contains("+8 Hierro") && msg.contains("+3 Oro") && msg.contains("+2 Diam.") && msg.contains("+1 Esm."),
-                "auto-loot formats non-zero resources");
+        check(msg.contains("+8 Hierro") && msg.contains("+3 Oro") && msg.contains("+2 Diam.") && msg.contains("+1 Esm.")
+                && msg.contains("+16 Bloq.") && msg.contains("+2 Util."),
+                "auto-loot formats non-zero resources, blocks, and utilities");
+        check(ClassicMechanics.AutoLootTransfer.isLootMaterial("WHITE_WOOL")
+                && ClassicMechanics.AutoLootTransfer.isLootMaterial("FIRE_CHARGE")
+                && ClassicMechanics.AutoLootTransfer.isLootMaterial("ENDER_PEARL")
+                && !ClassicMechanics.AutoLootTransfer.isLootMaterial("WOODEN_SWORD")
+                && !ClassicMechanics.AutoLootTransfer.isLootMaterial("WOODEN_PICKAXE"),
+                "auto-loot includes blocks & utilities and excludes base sword/tools");
+
+        ClassicMechanics.EpicMessages epic = new ClassicMechanics.EpicMessages();
+        String b1 = epic.bedDestroyed("\u00a7cRojo", "PlayerA");
+        String b2 = epic.bedDestroyed("\u00a7cRojo", "PlayerA");
+        check(!b1.equals(b2) && b1.contains("CAMA DESTRUIDA"), "bed destroyed rotates without consecutive duplicates");
+        String v1 = epic.voidSolo("\u00a79Azul", false);
+        String v2 = epic.voidSolo("\u00a79Azul", true);
+        check(!v1.equals(v2) && v2.contains("BAJA FINAL!"), "void solo rotates and highlights FINAL KILL");
+        String pvp1 = epic.pvpKill("\u00a79Azul", "\u00a7cRojo", true);
+        check(pvp1.contains("BAJA FINAL!"), "pvp final kill highlights BAJA FINAL!");
 
         System.out.println("PASS ClassicMechanicsTest " + assertions + " assertions");
     }

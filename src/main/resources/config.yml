@@ -96,8 +96,14 @@ classic:
   fireball:
     cooldown-seconds: 0
     radius: 5.0
-    horizontal: 2.0
-    vertical: 1.2
+    horizontal: 1.82
+    vertical: 1.10
+    min-falloff: 0.55
+    self-damage-cap: 2.0
+  tnt-jump:
+    radius: 5.0
+    horizontal: 1.85
+    vertical: 1.12
     min-falloff: 0.55
     self-damage-cap: 2.0
   hud:

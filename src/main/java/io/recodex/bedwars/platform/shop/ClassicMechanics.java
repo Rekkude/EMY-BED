@@ -511,27 +511,66 @@ public final class ClassicMechanics {
     }
 
     /**
-     * Pure-Java auto-loot summary & resource filter for CLASSIC kills.
+     * Pure-Java auto-loot summary & resource/block/utility filter for CLASSIC kills.
      */
     public static final class AutoLootTransfer {
         public final int iron;
         public final int gold;
         public final int diamond;
         public final int emerald;
+        public final int blocks;
+        public final int utilities;
 
         public AutoLootTransfer(int iron, int gold, int diamond, int emerald) {
+            this(iron, gold, diamond, emerald, 0, 0);
+        }
+
+        public AutoLootTransfer(int iron, int gold, int diamond, int emerald, int blocks, int utilities) {
             this.iron = Math.max(0, iron);
             this.gold = Math.max(0, gold);
             this.diamond = Math.max(0, diamond);
             this.emerald = Math.max(0, emerald);
+            this.blocks = Math.max(0, blocks);
+            this.utilities = Math.max(0, utilities);
         }
 
         public boolean isEmpty() {
-            return iron == 0 && gold == 0 && diamond == 0 && emerald == 0;
+            return iron == 0 && gold == 0 && diamond == 0 && emerald == 0 && blocks == 0 && utilities == 0;
+        }
+
+        public static boolean isResource(String materialName) {
+            return DeathDropGuard.isResourceMaterial(materialName);
+        }
+
+        public static boolean isBlock(String materialName) {
+            if (materialName == null) return false;
+            return materialName.equals("WOOL") || materialName.endsWith("_WOOL")
+                    || materialName.equals("WOOD") || materialName.equals("PLANKS") || materialName.endsWith("_PLANKS")
+                    || materialName.equals("SANDSTONE") || materialName.equals("END_STONE") || materialName.equals("ENDER_STONE")
+                    || materialName.equals("TERRACOTTA") || materialName.endsWith("_TERRACOTTA")
+                    || materialName.equals("HARD_CLAY") || materialName.equals("STAINED_CLAY")
+                    || materialName.equals("GLASS") || materialName.endsWith("_STAINED_GLASS")
+                    || materialName.equals("OBSIDIAN");
+        }
+
+        public static boolean isUtility(String materialName) {
+            if (materialName == null) return false;
+            return materialName.equals("FIREBALL") || materialName.equals("FIRE_CHARGE")
+                    || materialName.equals("TNT")
+                    || materialName.equals("SNOWBALL")
+                    || materialName.equals("SLIME_BLOCK")
+                    || materialName.equals("NETHER_STAR") || materialName.equals("PRISMARINE_SHARD")
+                    || materialName.equals("MONSTER_EGG") || materialName.endsWith("_SPAWN_EGG")
+                    || materialName.equals("EGG")
+                    || materialName.equals("CHEST")
+                    || materialName.equals("ENDER_PEARL")
+                    || materialName.equals("GOLDEN_APPLE")
+                    || materialName.equals("POTION") || materialName.equals("SPLASH_POTION")
+                    || materialName.equals("ARROW");
         }
 
         public static boolean isLootMaterial(String materialName) {
-            return DeathDropGuard.isResourceMaterial(materialName);
+            return isResource(materialName) || isBlock(materialName) || isUtility(materialName);
         }
 
         public String formatActionBar() {
@@ -541,7 +580,68 @@ public final class ClassicMechanics {
             if (gold > 0) sb.append(" \u00a76+").append(gold).append(" Oro");
             if (diamond > 0) sb.append(" \u00a7b+").append(diamond).append(" Diam.");
             if (emerald > 0) sb.append(" \u00a72+").append(emerald).append(" Esm.");
+            if (blocks > 0) sb.append(" \u00a77+").append(blocks).append(" Bloq.");
+            if (utilities > 0) sb.append(" \u00a7d+").append(utilities).append(" Util.");
             return sb.toString();
+        }
+    }
+
+    /**
+     * Rotating epic kill/bed/void messages without consecutive duplicates.
+     */
+    public static final class EpicMessages {
+        private int lastBed = -1;
+        private int lastVoidSolo = -1;
+        private int lastVoidPush = -1;
+        private int lastPvp = -1;
+
+        private static final String[] BED_TEMPLATES = {
+            "\u00a7c\u00a7l\u2716 CAMA DESTRUIDA \u00a78\u00bb \u00a7fLa cama de {TEAM} \u00a7ffue arrasada por {KILLER}\u00a77.",
+            "\u00a7c\u00a7l\u2716 CAMA DESTRUIDA \u00a78\u00bb \u00a7f{KILLER} \u00a7fdestroz\u00f3 la cama de {TEAM}\u00a77!",
+            "\u00a7c\u00a7l\u2716 CAMA DESTRUIDA \u00a78\u00bb \u00a7f{TEAM} \u00a7fperdi\u00f3 su cama ante {KILLER}\u00a77."
+        };
+        private static final String[] VOID_SOLO_TEMPLATES = {
+            "{VICTIM} \u00a77cay\u00f3 al vac\u00edo sin mirar atr\u00e1s.",
+            "{VICTIM} \u00a77prob\u00f3 la gravedad del vac\u00edo.",
+            "{VICTIM} \u00a77dio un paso en falso hacia el abismo."
+        };
+        private static final String[] VOID_PUSH_TEMPLATES = {
+            "{VICTIM} \u00a77fue enviado al vac\u00edo por {KILLER}\u00a77.",
+            "{KILLER} \u00a77despach\u00f3 a {VICTIM} \u00a77directo al abismo.",
+            "{VICTIM} \u00a77no sobrevivi\u00f3 al empuj\u00f3n de {KILLER}\u00a77."
+        };
+        private static final String[] PVP_TEMPLATES = {
+            "{VICTIM} \u00a77cay\u00f3 en combate ante {KILLER}\u00a77.",
+            "{KILLER} \u00a77elimin\u00f3 a {VICTIM}\u00a77.",
+            "{VICTIM} \u00a77fue superado por {KILLER}\u00a77."
+        };
+
+        private int nextIdx(int last, int len) {
+            int n = (last + 1) % len;
+            return n;
+        }
+
+        public String bedDestroyed(String teamDisplay, String killerDisplay) {
+            lastBed = nextIdx(lastBed, BED_TEMPLATES.length);
+            return BED_TEMPLATES[lastBed].replace("{TEAM}", teamDisplay).replace("{KILLER}", killerDisplay);
+        }
+
+        public String voidSolo(String victimDisplay, boolean finalKill) {
+            lastVoidSolo = nextIdx(lastVoidSolo, VOID_SOLO_TEMPLATES.length);
+            String base = VOID_SOLO_TEMPLATES[lastVoidSolo].replace("{VICTIM}", victimDisplay);
+            return finalKill ? base + " \u00a7b\u00a7lBAJA FINAL!" : base;
+        }
+
+        public String voidPush(String victimDisplay, String killerDisplay, boolean finalKill) {
+            lastVoidPush = nextIdx(lastVoidPush, VOID_PUSH_TEMPLATES.length);
+            String base = VOID_PUSH_TEMPLATES[lastVoidPush].replace("{VICTIM}", victimDisplay).replace("{KILLER}", killerDisplay);
+            return finalKill ? base + " \u00a7b\u00a7lBAJA FINAL!" : base;
+        }
+
+        public String pvpKill(String victimDisplay, String killerDisplay, boolean finalKill) {
+            lastPvp = nextIdx(lastPvp, PVP_TEMPLATES.length);
+            String base = PVP_TEMPLATES[lastPvp].replace("{VICTIM}", victimDisplay).replace("{KILLER}", killerDisplay);
+            return finalKill ? base + " \u00a7b\u00a7lBAJA FINAL!" : base;
         }
     }
 
