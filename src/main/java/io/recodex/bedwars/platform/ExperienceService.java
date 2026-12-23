@@ -120,6 +120,18 @@ public final class ExperienceService {
             String generatorLine,
             io.recodex.bedwars.core.Incursion.Phase incursionPhase,
             int maxPlayers) {
+        return sidebar(match, viewer, teams, arenaId, generatorLine, incursionPhase, maxPlayers, false);
+    }
+
+    public static List<String> sidebar(
+            Match match,
+            Match.Member viewer,
+            int teams,
+            String arenaId,
+            String generatorLine,
+            io.recodex.bedwars.core.Incursion.Phase incursionPhase,
+            int maxPlayers,
+            boolean compact188) {
         List<String> lines = new ArrayList<>();
         String footer = "\u00a7eemy-bed.local";
         String header = arenaHeader(match.mode(), arenaId);
@@ -175,12 +187,14 @@ public final class ExperienceService {
             lines.add(modeTag);
             if (match.mode() != Match.Mode.CLASSIC) lines.add("\u00a77" + formatTime(match.seconds()) + (match.test() ? " \u00a78[T]" : ""));
             switch (match.mode()) {
-                case CLASSIC: classicBody(lines, match, viewer, teams); break;
+                case CLASSIC: classicBody(lines, match, viewer, teams, compact188); break;
                 case BLITZ: blitzBody(lines, match, viewer, incursionPhase); break;
                 case FRACTURE: fractureBody(lines, match, viewer); break;
                 default: evolutionBody(lines, match, viewer); break;
             }
-            lines.add("\u00a72");
+            if (match.mode() != Match.Mode.CLASSIC || Math.min(8, teams) <= 4) {
+                lines.add("\u00a78\u00a7m\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500");
+            }
         }
         lines.add(footer);
         return lines;
@@ -280,45 +294,119 @@ public final class ExperienceService {
             case 0: return "\u00a7c\u00a7lR \u00a7fRojo";
             case 1: return "\u00a79\u00a7lA \u00a7fAzul";
             case 2: return "\u00a7a\u00a7lV \u00a7fVerde";
-            case 3: return "\u00a7e\u00a7lAm \u00a7fAmarillo";
-            case 4: return "\u00a7b\u00a7lAq \u00a7fAqua";
+            case 3: return "\u00a7e\u00a7lA \u00a7fAmarillo";
+            case 4: return "\u00a7b\u00a7lA \u00a7fAqua";
             case 5: return "\u00a7f\u00a7lB \u00a7fBlanco";
-            case 6: return "\u00a7d\u00a7lRs \u00a7fRosa";
+            case 6: return "\u00a7d\u00a7lR \u00a7fRosa";
             default: return "\u00a78\u00a7lG \u00a77Gris";
         }
     }
 
-    private static String nextEventLine(Match match) {
-        int elapsed = Math.max(0, match.seconds());
-        int remaining = Math.max(0, match.duration() - elapsed);
-        if (match.classicPhase() == Match.ClassicPhase.FINAL) return "\u00a7cMuerte s\u00fabita \u00a7f" + formatTime(remaining);
-        if (match.classicPhase() == Match.ClassicPhase.SHRINKING) return "\u00a7cBorde \u00a7f" + formatTime(remaining);
-        if (match.classicPhase() == Match.ClassicPhase.NO_RESPAWN) return "\u00a7cSin respawn \u00a7f" + formatTime(remaining);
-        if (elapsed < 180) {
-            int left = 180 - elapsed;
-            return "\u00a77Diam. II \u00a78\u25b8 " + (left < 15 ? "\u00a7e" : "\u00a7b") + formatTime(left);
-        }
-        if (elapsed < 360) {
-            int left = 360 - elapsed;
-            return "\u00a77Esm. II \u00a78\u25b8 " + (left < 15 ? "\u00a7e" : "\u00a7a") + formatTime(left);
-        }
-        int toBeds = Math.max(0, remaining - 180);
-        return "\u00a77Camas \u00a78\u25b8 " + (toBeds < 15 ? "\u00a7c" : "\u00a7e") + formatTime(toBeds);
+    /** 4-block progress bar for event timers (filled/empty). */
+    public static String miniBar(int left, int total, String activeColor) {
+        int safeTotal = Math.max(1, total);
+        double done = Math.max(0.0, Math.min(1.0, (double) (safeTotal - Math.max(0, left)) / safeTotal));
+        int filled = (int) Math.round(done * 4.0);
+        StringBuilder sb = new StringBuilder(20);
+        sb.append("\u00a78[").append(activeColor);
+        for (int i = 0; i < filled; i++) sb.append('\u25b0');
+        sb.append("\u00a77");
+        for (int i = filled; i < 4; i++) sb.append('\u25b1');
+        sb.append("\u00a78]");
+        return sb.toString();
     }
 
-    private static void classicBody(List<String> lines, Match match, Match.Member viewer, int teams) {
-        lines.add(nextEventLine(match));
+    private static String nextEventLine(Match match, boolean compact188) {
+        int elapsed = Math.max(0, match.seconds());
+        int remaining = Math.max(0, match.duration() - elapsed);
+        if (match.classicPhase() == Match.ClassicPhase.FINAL) {
+            return "\u00a7cS\u00fabita \u00a78\u25b8 \u00a7c" + formatTime(remaining);
+        }
+        if (match.classicPhase() == Match.ClassicPhase.SHRINKING) {
+            return "\u00a7cBorde \u00a78\u25b8 \u00a7c" + formatTime(remaining);
+        }
+        if (match.classicPhase() == Match.ClassicPhase.NO_RESPAWN) {
+            return "\u00a7cSin resp. \u00a78\u25b8 \u00a7c" + formatTime(remaining);
+        }
+        String label;
+        int left;
+        int total;
+        String baseColor;
+        if (elapsed < 180) {
+            label = "Diam. II";
+            left = 180 - elapsed;
+            total = 180;
+            baseColor = "\u00a7b";
+        } else if (elapsed < 360) {
+            label = "Esm. II";
+            left = 360 - elapsed;
+            total = 180;
+            baseColor = "\u00a7a";
+        } else {
+            label = "Camas";
+            left = Math.max(0, remaining - 180);
+            total = Math.max(1, match.duration() - 360);
+            baseColor = "\u00a7e";
+        }
+        String timeColor = left < 5 ? "\u00a7c" : (left < 15 ? "\u00a7e" : baseColor);
+        String core = "\u00a77" + label + " \u00a78\u25b8 " + timeColor + formatTime(left);
+        if (compact188) return core;
+        return core + " " + miniBar(left, total, timeColor);
+    }
+
+    private static void classicBody(List<String> lines, Match match, Match.Member viewer, int teams, boolean compact188) {
+        lines.add(nextEventLine(match, compact188));
+        lines.add("\u00a71");
         int shown = Math.min(8, teams);
-        if (shown <= 4) lines.add("\u00a73");
         for (int i = 0; i < shown; i++) {
             int alive = 0;
             for (Match.Member member : match.members()) if (member.alive() && member.team == i) alive++;
             boolean hasBed = match.team(i).anchor();
-            String status = hasBed ? "\u00a7a\u2713" : (alive > 0 ? ("\u00a7e" + alive) : "\u00a7c\u2717");
-            String selfTag = i == viewer.team ? " \u00a77(T\u00da)" : "";
-            lines.add(teamBadge(i) + "\u00a7f: " + status + selfTag);
+            String status = hasBed ? " \u00a7a\u2713" : (alive > 0 ? (" \u00a7c\u2717 \u00a7e" + alive) : " \u00a7c\u2717");
+            String selfTag = i == viewer.team ? (compact188 ? " \u00a77(T\u00da)" : " \u00a77\u25c4 T\u00da") : "";
+            lines.add(teamBadge(i) + status + selfTag);
         }
+        lines.add("\u00a72");
         lines.add("\u00a77Bajas: \u00a7f" + viewer.kills() + "  \u00a77Camas: \u00a7f" + viewer.bedsBroken());
+    }
+
+    /** Color-code-safe 1.8.8 splitter ensuring prefix <= 16 and suffix <= 16. */
+    public static String[] splitLegacy188(String line) {
+        if (line == null) return new String[]{"", ""};
+        if (line.length() <= 16) return new String[]{line, ""};
+        int split = 16;
+        if (line.charAt(split - 1) == '\u00a7') {
+            split = 15;
+        }
+        String pre = line.substring(0, split);
+        String carry = lastColors(pre);
+        String rest = carry + line.substring(split);
+        if (rest.length() > 16) {
+            int cut = 16;
+            if (rest.charAt(cut - 1) == '\u00a7') cut = 15;
+            rest = rest.substring(0, cut);
+        }
+        return new String[]{pre, rest};
+    }
+
+    private static String lastColors(String text) {
+        String color = "";
+        String format = "";
+        for (int i = 0; i < text.length() - 1; i++) {
+            if (text.charAt(i) != '\u00a7') continue;
+            char code = Character.toLowerCase(text.charAt(i + 1));
+            if (code == 'r') {
+                color = "";
+                format = "";
+            } else if ((code >= '0' && code <= '9') || (code >= 'a' && code <= 'f')) {
+                color = "\u00a7" + code;
+                format = "";
+            } else if (code == 'k' || code == 'l' || code == 'm' || code == 'n' || code == 'o') {
+                format = format + "\u00a7" + code;
+            }
+            i++;
+        }
+        return color + format;
     }
 
     private static void blitzBody(

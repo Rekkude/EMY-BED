@@ -217,9 +217,58 @@ public final class ExperienceServiceTest {
         check(liveClassic.stream().noneMatch(l -> l.contains("Cr\u00e9d:")), "CLASSIC live hides dead credits");
         check(liveClassic.stream().noneMatch(l -> l.contains("Gen:")), "CLASSIC live removes Gen clutter");
         check(liveClassic.stream().noneMatch(l -> l.contains("Objetivo:")), "CLASSIC live removes Objetivo clutter");
-        check(liveClassic.stream().anyMatch(l -> l.contains("Rojo") && l.contains("(T\u00da)")), "CLASSIC live shows colored team name Rojo (TU)");
+        check(liveClassic.stream().anyMatch(l -> l.contains("Rojo") && l.contains("\u25c4 T\u00da")), "CLASSIC live shows colored team name Rojo ◄ TU");
         check(liveClassic.stream().anyMatch(l -> l.contains("Azul")), "CLASSIC live shows colored team name Azul");
         check(liveClassic.stream().anyMatch(l -> l.contains("Bajas:") && l.contains("Camas:")), "CLASSIC live shows Bajas/Camas");
+        check(liveClassic.stream().noneMatch(l -> l.contains("B/F/C")), "CLASSIC live has no B/F/C abbreviation");
+        check(liveClassic.stream().anyMatch(l -> l.contains("[") && l.contains("]") && (l.contains("\u25b0") || l.contains("\u25b1"))), "modern event line shows mini-bar");
+        // Verify 1.8.8 compact mode omits mini-bar brackets and uses (TÚ)
+        List<String> liveClassic188 = ExperienceService.sidebar(waitClassic, waitClassic.member(p1), 2, "demo_classic", null, null, 4, true);
+        check(liveClassic188.stream().noneMatch(l -> l.contains("[") && l.contains("]")), "1.8.8 compact omits event mini-bar");
+        check(liveClassic188.stream().anyMatch(l -> l.contains("Rojo") && l.contains("(T\u00da)")), "1.8.8 compact uses (TU)");
+        // Verify 2, 4, and 8 team adaptive layouts + 1.8.8 splitLegacy188 prefix/suffix <= 16
+        for (int teamCount : new int[]{2, 4, 8}) {
+            Match m = new Match(teamCount, 2, Match.Mode.CLASSIC, 31L);
+            UUID firstPlayer = null;
+            for (int ti = 0; ti < teamCount * 2; ti++) {
+                UUID u = UUID.randomUUID();
+                if (firstPlayer == null) firstPlayer = u;
+                m.join(u);
+            }
+            m.start();
+            // Break Amarillo (or last team) bed to test broken bed + alive count
+            int targetTeam = teamCount > 3 ? 3 : 1;
+            m.destroy(firstPlayer, targetTeam);
+            List<String> mod = ExperienceService.sidebar(m, m.member(firstPlayer), teamCount, "demo_classic", null, null, teamCount * 2, false);
+            List<String> leg = ExperienceService.sidebar(m, m.member(firstPlayer), teamCount, "demo_classic", null, null, teamCount * 2, true);
+            check(mod.size() <= 15 && leg.size() <= 15, teamCount + " teams fit <= 15 lines");
+            boolean hasSep = mod.stream().anyMatch(l -> l.contains("\u2500\u2500"));
+            check(teamCount <= 4 ? hasSep : !hasSep, teamCount + " teams separator adaptive rule");
+            check(mod.stream().anyMatch(l -> l.contains("\u2713")), teamCount + " teams alive bed check");
+            check(mod.stream().anyMatch(l -> l.contains("\u2717") && l.contains("\u00a7e2")), teamCount + " teams broken bed alive count");
+            for (String line : mod) {
+                check(line.length() <= 40, "modern <= 40 chars (" + teamCount + "t, len=" + line.length() + "): " + line);
+                check(!line.contains("B/F/C"), "no B/F/C abbreviation");
+            }
+            for (String line : leg) {
+                check(line.length() <= 40, "1.8.8 <= 40 chars (" + teamCount + "t, len=" + line.length() + "): " + line);
+                String[] parts = ExperienceService.splitLegacy188(line);
+                check(parts[0].length() <= 16 && parts[1].length() <= 16, "1.8.8 prefix/suffix <= 16: " + parts[0] + " | " + parts[1]);
+                check(!parts[0].endsWith("\u00a7"), "1.8.8 prefix never ends with dangling section sign");
+            }
+        }
+        // Verify pulse color (< 15s yellow, < 5s red)
+        Match pulseMatch = new Match(2, 1, Match.Mode.CLASSIC, 41L);
+        UUID pu1 = UUID.randomUUID(), pu2 = UUID.randomUUID();
+        pulseMatch.join(pu1); pulseMatch.join(pu2); pulseMatch.start();
+        for (int s = 0; s < 170; s++) pulseMatch.tick(Collections.<UUID>emptySet(), -1);
+        List<String> pulse10 = ExperienceService.sidebar(pulseMatch, pulseMatch.member(pu1), 2, "demo_classic");
+        check(pulse10.stream().anyMatch(l -> l.contains("Diam. II") && l.contains("\u00a7e00:10")), "event pulses yellow < 15s");
+        for (int s = 0; s < 6; s++) pulseMatch.tick(Collections.<UUID>emptySet(), -1);
+        List<String> pulse4 = ExperienceService.sidebar(pulseMatch, pulseMatch.member(pu1), 2, "demo_classic");
+        check(pulse4.stream().anyMatch(l -> l.contains("Diam. II") && l.contains("\u00a7c00:04")), "event pulses red < 5s");
+        check(ExperienceService.miniBar(0, 180, "\u00a7b").contains("\u25b0\u25b0\u25b0\u25b0"), "miniBar full");
+        check(ExperienceService.miniBar(180, 180, "\u00a7b").contains("\u25b1\u25b1\u25b1\u25b1"), "miniBar empty");
         Match testClassic = new Match(2, 2, Match.Mode.CLASSIC, 2L);
         testClassic.join(p1);
         testClassic.startTest();

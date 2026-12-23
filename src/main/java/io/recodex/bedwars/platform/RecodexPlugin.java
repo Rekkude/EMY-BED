@@ -1734,7 +1734,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             else if(a.mode==Match.Mode.FRACTURE)fracture++;
         }
         int online=Bukkit.getOnlinePlayers().size();
-        io.recodex.bedwars.platform.hud.HudDirector director=experience.directorFor(p.getUniqueId(),io.recodex.bedwars.platform.ClassicBed.supported()?40:16);
+        io.recodex.bedwars.platform.hud.HudDirector director=experience.directorFor(p.getUniqueId(),40);
         director.setProfile(visual(p));
         String bar="EMY-BED \u00b7 "+online+(online==1?" jugador":" jugadores");
         double fraction=Math.min(1.0,(double)online/Math.max(1,getServer().getMaxPlayers()));
@@ -1835,8 +1835,8 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             InventoryHolder holder=p.getOpenInventory().getTopInventory().getHolder();
             if(holder instanceof Shop&&validShop(p,(Shop)holder))renderShop(p,(Shop)holder);
             Hud h=huds.get(m.id);if(h!=null){
-                io.recodex.bedwars.platform.hud.HudDirector director=experience.directorFor(m.id,io.recodex.bedwars.platform.ClassicBed.supported()?40:16);
-                director.setProfile(visual(p));h.update(p,a,m,director);
+                io.recodex.bedwars.platform.hud.HudDirector director=experience.directorFor(m.id,40);
+                director.setProfile(visual(p));h.update(p,a,m,director,scoreboardTitleAnim());
             }
             if(a.mode==Match.Mode.CLASSIC)updateClassicTablist(p,a,m);
             if(live(p,a)){
@@ -4260,7 +4260,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private boolean scoreboardTitleAnim(){return getConfig().getBoolean("scoreboard.title-animation",true);}
     private static final class Hud {
         final Scoreboard board;final Objective obj;final String[] old=new String[15];
-        final Team[] teams=new Team[15];final boolean[] shown=new boolean[15];
+        final Team[] teams=new Team[15];final boolean[] shown=new boolean[15];final int[] lastScore=new int[15];
         final boolean modernTeams=io.recodex.bedwars.platform.ClassicBed.supported();
         final io.recodex.bedwars.platform.hud.NotificationQueue notifications=new io.recodex.bedwars.platform.hud.NotificationQueue();
         String lastNotification;String lobbyBarLabel;double lobbyBarFraction=-1;
@@ -4306,15 +4306,9 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 if(!safe.equals(t.getPrefix()))t.setPrefix(safe);
                 if(!t.getSuffix().isEmpty())t.setSuffix("");
             }else{
-                String pre=line.length()<=16?line:line.substring(0,16);
-                String suf="";
-                if(line.length()>16){
-                    String carry=ChatColor.getLastColors(pre);
-                    String rest=carry+line.substring(16);
-                    suf=rest.length()<=16?rest:rest.substring(0,16);
-                }
-                if(!pre.equals(t.getPrefix()))t.setPrefix(pre);
-                if(!suf.equals(t.getSuffix()))t.setSuffix(suf);
+                String[] parts=ExperienceService.splitLegacy188(line);
+                if(!parts[0].equals(t.getPrefix()))t.setPrefix(parts[0]);
+                if(!parts[1].equals(t.getSuffix()))t.setSuffix(parts[1]);
             }
         }
         private void render(Player p,io.recodex.bedwars.platform.hud.HudDirector director,List<String> desired){
@@ -4326,13 +4320,14 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             for(int i=0;i<15;i++){
                 String line=i<lines.size()?lines.get(i):null;
                 if(line==null){
-                    if(shown[i]){board.resetScores(HUD_ENTRIES[i]);shown[i]=false;old[i]=null;}
+                    if(shown[i]){board.resetScores(HUD_ENTRIES[i]);shown[i]=false;old[i]=null;lastScore[i]=-1;}
                     continue;
                 }
                 int score=lines.size()-i;
-                if(!shown[i]){
+                if(!shown[i]||lastScore[i]!=score){
                     obj.getScore(HUD_ENTRIES[i]).setScore(score);
                     shown[i]=true;
+                    lastScore[i]=score;
                 }
                 if(!Objects.equals(line,old[i])){
                     applyTeamLine(i,line);
@@ -4349,13 +4344,13 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             String title=animate?ExperienceService.lobbyTitle(System.currentTimeMillis()/600L):ExperienceService.lobbyTitle(0);
             if(!title.equals(obj.getDisplayName()))obj.setDisplayName(title);
         }
-        void update(Player p,Arena a,Match.Member m,io.recodex.bedwars.platform.hud.HudDirector director){
+        void update(Player p,Arena a,Match.Member m,io.recodex.bedwars.platform.hud.HudDirector director,boolean animEnabled){
             Match g=a.match;
             String generators=a.economy==null?null:a.economy.summary(m.team);
             int maxPlayers=a.capacity*a.spawn.length;
-            List<String> desired=ExperienceService.sidebar(g,m,a.spawn.length,a.id,generators,a.incursion==null?null:a.incursion.phase(),maxPlayers);
+            List<String> desired=ExperienceService.sidebar(g,m,a.spawn.length,a.id,generators,a.incursion==null?null:a.incursion.phase(),maxPlayers,!modernTeams);
             render(p,director,desired);
-            updateTitle(true);
+            updateTitle(animEnabled);
             flushNotifications(p);
         }
         void updateLobby(Player p,io.recodex.bedwars.platform.hud.HudDirector director,List<String> desired,String barLabel,double barFraction,boolean animEnabled){
