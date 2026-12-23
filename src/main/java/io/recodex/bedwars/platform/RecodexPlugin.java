@@ -345,6 +345,13 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private io.recodex.bedwars.platform.studio.EditorSession.Registry studioSessions;
     private io.recodex.bedwars.platform.studio.StudioCommandRouter studioRouter;
     private StudioTemplates studioTemplates;
+    private final io.recodex.bedwars.platform.studio.StudioSession.Registry studioProRegistry=new io.recodex.bedwars.platform.studio.StudioSession.Registry();
+    private final Map<String,io.recodex.bedwars.platform.studio.StudioArenaState> studioProStates=new HashMap<>();
+    private final Map<UUID,Inventory> studioMatchEnderChests=new HashMap<>();
+    private final Map<String,Inventory> studioMatchTeamChests=new HashMap<>();
+    private File studioImportsDir;
+    private File studioTemplatesDir;
+    private org.bukkit.scheduler.BukkitTask studioPreviewTask;
     private final Map<UUID,io.recodex.bedwars.platform.audio.SoundDirector> soundDirectors=new HashMap<>();
     private final ExperienceService experience=new ExperienceService();
     private LobbyNpc lobbyNpcs;
@@ -386,8 +393,14 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         preferences=new io.recodex.bedwars.platform.hud.PreferenceStore(new File(getDataFolder(),"preferences"));
         permissions=new PermissionService(new File(getDataFolder(),"native-permissions.properties"));
         studioSessions=new io.recodex.bedwars.platform.studio.EditorSession.Registry();
+        studioImportsDir=new File(getDataFolder(),"imports");
+        studioTemplatesDir=new File(getDataFolder(),"templates");
         try{
-            io.recodex.bedwars.platform.studio.TemplateRepository templates=new io.recodex.bedwars.platform.studio.TemplateRepository(new File(getDataFolder(),"templates").toPath());
+            io.recodex.bedwars.platform.studio.MapImporter.ensureImportsDir(studioImportsDir.toPath());
+            java.nio.file.Files.createDirectories(studioTemplatesDir.toPath());
+        }catch(IOException e){getLogger().warning("No se pudo crear imports/templates: "+e.getMessage());}
+        try{
+            io.recodex.bedwars.platform.studio.TemplateRepository templates=new io.recodex.bedwars.platform.studio.TemplateRepository(studioTemplatesDir.toPath());
             studioRouter=new io.recodex.bedwars.platform.studio.StudioCommandRouter(studioSessions,templates);
             studioTemplates=new StudioTemplates(templates);
         }catch(IOException e){getLogger().warning("Studio 2.0 desactivado: "+e.getMessage());}
@@ -414,6 +427,11 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     }
     @Override public void onDisable(){
         for(Player p:Bukkit.getOnlinePlayers())stopTour(p,true);
+        for(io.recodex.bedwars.platform.studio.StudioSession ss:studioProRegistry.drainAll()){
+            Player p=Bukkit.getPlayer(ss.owner());if(p!=null)restoreStudioPlayerState(p,ss);
+        }
+        if(studioPreviewTask!=null){studioPreviewTask.cancel();studioPreviewTask=null;}
+        studioMatchEnderChests.clear();studioMatchTeamChests.clear();
         getServer().getScheduler().cancelTasks(this);
         if(studioSessions!=null)for(Player p:Bukkit.getOnlinePlayers())studioSessions.release(p.getUniqueId());
         for(UUID id:new ArrayList<>(players.keySet())){Player p=Bukkit.getPlayer(id);if(p!=null)leave(p);}
@@ -697,7 +715,11 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     }
     private Arena required(String id){Arena a=arenas.get(id.toLowerCase(Locale.ROOT));if(a==null)throw new IllegalArgumentException("Arena inexistente");return a;}
     private void studio(CommandSender s,String[] args)throws Exception{
-        if(args.length<2){msg(s,"Studio: fracture <id> | classic/quick/create/import <id> <2-8 equipos>, edit/exit/wizard/tour/validate/publish/unpublish <id>, mark <id> <spawn|anchor|generator|diamonds|relay> [equipo], options <id> <modo> <capacidad> <radio> <suelo>, start <id>");return;}
+        if(args.length<2){
+            if(s instanceof Player){openStudioMain((Player)s);return;}
+            msg(s,"Studio: fracture <id> | classic/quick/create/import <id> <2-8 equipos>, edit/exit/wizard/tour/validate/publish/unpublish <id>, mark <id> <spawn|anchor|generator|diamonds|relay> [equipo], options <id> <modo> <capacidad> <radio> <suelo>, start <id>");
+            return;
+        }
         String op=args[1].toLowerCase(Locale.ROOT);
         if(op.equals("bootstrap")){
             String[] names={"demo_classic","demo_blitz","demo_fracture"};
@@ -2803,6 +2825,8 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         e.setCancelled(true);Player p=e.getPlayer();if(!live(p,a))return;
         if(a.geometry!=null&&a.match.fracture()!=null){int socket=a.geometry.socket(new Arena.Cell(e.getBlock()));if(socket>=0){attackCore(p,a,socket);return;}}
         int t=a.anchorAt(e.getBlock());if(t>=0){boolean bedMode=a.usesBeds()||a.mode==Match.Mode.CLASSIC;String tName=ExperienceService.teamName(t);if(a.match.destroy(p.getUniqueId(),t)){if(a.usesBeds()&&a.beds[t]!=null)a.beds[t].remove();if(bedMode&&a.mode==Match.Mode.CLASSIC)spawnBedMemorial(a,t,p.getName());awardsTracker.recordBed(p.getUniqueId());for(Match.Member m:a.match.members()){Player pl=Bukkit.getPlayer(m.id);if(pl!=null){playCue(pl,io.recodex.bedwars.platform.audio.SoundCue.BED_DESTROYED);if(bedMode&&m.team==t)MatchFeedback.title(pl,ChatColor.RED+"\u00a1Cama destruida!",ChatColor.GRAY+"Ya no reaparecer\u00e1s");}}if(bedMode)signal(a,"event",80,"\u00a7c\u00a7l\u2715 CAMA DESTRUIDA \u00a78| \u00a7f"+tName,1.0,4000L);broadcast(a,bedMode?"\u00a1Cama de "+tName+" destruida por "+p.getName()+"!":"Nexo de "+tName+" destruido por "+p.getName());notifyHud(a,-1,"bed",io.recodex.bedwars.platform.hud.NotificationQueue.Priority.ALERT,(bedMode?"Cama ":"Nexo ")+tName+" destruida",4000);}else msg(p,bedMode?"No puedes romper tu propia cama o ya cay\u00f3":"Nexo propio, inactivo o ya destruido");return;}
+        if(a.mode==Match.Mode.CLASSIC&&isBoundChestBlock(a,e.getBlock())){msg(p,ChatColor.RED+"Este cofre est\u00e1 protegido.");return;}
+        if(a.mode==Match.Mode.CLASSIC&&isBoundChestBlock(a,e.getBlock())){msg(p,ChatColor.RED+"Este cofre est\u00e1 protegido.");return;}
         Arena.Cell cell=new Arena.Cell(e.getBlock());
         if(a.placed.contains(cell)&&(buildMaterial(e.getBlock().getType())||a.temporary.containsKey(cell))){
             Match.Member breaker=a.match.member(p.getUniqueId());
@@ -2899,7 +2923,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     @EventHandler(ignoreCancelled=true) public void blockSpread(BlockSpreadEvent e){Arena a=worlds.get(e.getBlock().getWorld());if(a!=null&&a.published)e.setCancelled(true);}
     @EventHandler public void redstone(BlockRedstoneEvent e){Arena a=worlds.get(e.getBlock().getWorld());if(a!=null&&a.published)e.setNewCurrent(e.getOldCurrent());}
     @EventHandler(ignoreCancelled=true) public void food(FoodLevelChangeEvent e){if(e.getEntity() instanceof Player&&arena((Player)e.getEntity())!=null)e.setCancelled(true);}
-    @EventHandler(ignoreCancelled=true) public void drop(PlayerDropItemEvent e){if(arena(e.getPlayer())!=null||isLobbyItem(e.getItemDrop().getItemStack()))e.setCancelled(true);}
+    @EventHandler(ignoreCancelled=true) public void drop(PlayerDropItemEvent e){if(studioProRegistry.isEditing(e.getPlayer().getUniqueId())||arena(e.getPlayer())!=null||isLobbyItem(e.getItemDrop().getItemStack()))e.setCancelled(true);}
     @EventHandler(ignoreCancelled=true) public void pickup(PlayerPickupItemEvent e){
         Arena a=worlds.get(e.getPlayer().getWorld());if(a==null)return;
         if(a.economy==null){if(arena(e.getPlayer())!=null)e.setCancelled(true);return;}
@@ -2957,7 +2981,9 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private boolean isClutchPad(ItemStack it){return it!=null&&it.getType()==Material.GLASS&&it.hasItemMeta()&&it.getItemMeta().hasDisplayName()&&it.getItemMeta().getDisplayName().contains("Emergencia");}
     private boolean isRecallItem(ItemStack it){return it!=null&&it.getType()==Material.FEATHER&&it.hasItemMeta()&&it.getItemMeta().hasDisplayName()&&it.getItemMeta().getDisplayName().contains("Regreso");}
     @EventHandler public void interact(PlayerInteractEvent e){
-        Player p=e.getPlayer();Arena a=worlds.get(p.getWorld());
+        Player p=e.getPlayer();
+        if(handleStudioInteract(e))return;
+        Arena a=worlds.get(p.getWorld());
         if((e.getAction()==Action.RIGHT_CLICK_AIR||e.getAction()==Action.RIGHT_CLICK_BLOCK)){
             ItemStack hand=p.getItemInHand();
             if(isLobbyItem(hand)){
@@ -3283,6 +3309,9 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         stopTour(p,true);soundDirectors.remove(id);experience.removePlayer(id);respawningUntil.remove(id);
         if(studioSessions!=null)studioSessions.release(id);
         if(studioTemplates!=null)studioTemplates.release(id);
+        io.recodex.bedwars.platform.studio.StudioSession ss=studioProRegistry.close(id);
+        if(ss!=null){restoreStudioPlayerState(p,ss);if(studioProRegistry.isEmpty()&&studioPreviewTask!=null){studioPreviewTask.cancel();studioPreviewTask=null;}}
+        studioMatchEnderChests.remove(id);
         if(a==null){clearClassicPlayerState(id);Hud lobbyHud=huds.remove(id);if(lobbyHud!=null)lobbyHud.notifications.clearAll();return;}
         a.classicBorderView.detach(p);
         if(a.mode==Match.Mode.CLASSIC&&live(p,a)&&safeReconnectPosition(p,a)
@@ -4143,6 +4172,8 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(!(e.getWhoClicked() instanceof Player))return;Player p=(Player)e.getWhoClicked();Arena a=arena(p);
         if(downed(p,a)){e.setCancelled(true);return;}if(a==null&&(isLobbyItem(e.getCurrentItem())||isLobbyItem(e.getCursor()))){e.setCancelled(true);return;}
         Inventory top=e.getView().getTopInventory();
+        if(top.getHolder() instanceof StudioProMenu){e.setCancelled(true);handleStudioMenuClick(p,(StudioProMenu)top.getHolder(),e);return;}
+        if(studioProRegistry.isEditing(p.getUniqueId())&&e.getClickedInventory()==p.getInventory()){e.setCancelled(true);return;}
         if(top.getHolder() instanceof TeamsMenu){
             e.setCancelled(true);TeamsMenu tm=(TeamsMenu)top.getHolder();int slot=e.getRawSlot();
             Arena ta=tm.arena;io.recodex.bedwars.platform.shop.PrelobbyState pre=prelobbyFor(ta);
@@ -4250,8 +4281,8 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             shopClick(p,(Shop)top.getHolder(),e);
         }else if(a!=null&&(e.getView().getTopInventory().getType()!=InventoryType.CRAFTING||e.getSlotType()==InventoryType.SlotType.CRAFTING||e.getSlotType()==InventoryType.SlotType.RESULT||!live(p,a)))e.setCancelled(true);
     }
-    @EventHandler(ignoreCancelled=true) public void drag(InventoryDragEvent e){if(e.getView().getTopInventory().getHolder() instanceof Shop||e.getView().getTopInventory().getHolder() instanceof Wizard||e.getView().getTopInventory().getHolder() instanceof TemplateMenu||e.getView().getTopInventory().getHolder() instanceof Menu||e.getWhoClicked() instanceof Player&&arena((Player)e.getWhoClicked())!=null)e.setCancelled(true);}
-    @EventHandler(ignoreCancelled=true) public void inventoryOpen(InventoryOpenEvent e){if(e.getPlayer() instanceof Player&&arena((Player)e.getPlayer())!=null&&!(e.getInventory().getHolder() instanceof Shop)&&!(e.getInventory().getHolder() instanceof DraftMenu)&&!(e.getInventory().getHolder() instanceof DefenseMenu)&&!(e.getInventory().getHolder() instanceof UpgradesMenu)&&!(e.getInventory().getHolder() instanceof TeamsMenu)&&!(e.getInventory().getHolder() instanceof VotesMenu)&&!(e.getInventory().getHolder() instanceof Menu))e.setCancelled(true);}
+    @EventHandler(ignoreCancelled=true) public void drag(InventoryDragEvent e){if(e.getView().getTopInventory().getHolder() instanceof StudioProMenu||e.getView().getTopInventory().getHolder() instanceof Shop||e.getView().getTopInventory().getHolder() instanceof Wizard||e.getView().getTopInventory().getHolder() instanceof TemplateMenu||e.getView().getTopInventory().getHolder() instanceof Menu||e.getWhoClicked() instanceof Player&&arena((Player)e.getWhoClicked())!=null)e.setCancelled(true);}
+    @EventHandler(ignoreCancelled=true) public void inventoryOpen(InventoryOpenEvent e){if(e.getPlayer() instanceof Player&&arena((Player)e.getPlayer())!=null&&!(e.getInventory().getHolder() instanceof StudioProMenu)&&!(e.getInventory().getHolder() instanceof Shop)&&!(e.getInventory().getHolder() instanceof DraftMenu)&&!(e.getInventory().getHolder() instanceof DefenseMenu)&&!(e.getInventory().getHolder() instanceof UpgradesMenu)&&!(e.getInventory().getHolder() instanceof TeamsMenu)&&!(e.getInventory().getHolder() instanceof VotesMenu)&&!(e.getInventory().getHolder() instanceof Menu))e.setCancelled(true);}
     private static final String[] HUD_ENTRIES={
             "\u00a70\u00a7r","\u00a71\u00a7r","\u00a72\u00a7r","\u00a73\u00a7r","\u00a74\u00a7r",
             "\u00a75\u00a7r","\u00a76\u00a7r","\u00a77\u00a7r","\u00a78\u00a7r","\u00a79\u00a7r",
@@ -4360,6 +4391,627 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 CarrierFeedback.update(p,barLabel,barFraction);lobbyBarLabel=barLabel;lobbyBarFraction=barFraction;
             }
             flushNotifications(p);
+        }
+    }
+
+    // ==================== EMY STUDIO PRO (Fase C.1 + Anexo Cofres) ====================
+    private static final class StudioSavedState {
+        final ItemStack[] contents;
+        final ItemStack[] armor;
+        final GameMode gameMode;
+        final Location location;
+        final boolean allowFlight;
+        final boolean flying;
+        StudioSavedState(Player p){
+            this.contents=p.getInventory().getContents().clone();
+            this.armor=p.getInventory().getArmorContents().clone();
+            this.gameMode=p.getGameMode();
+            this.location=p.getLocation().clone();
+            this.allowFlight=p.getAllowFlight();
+            this.flying=p.isFlying();
+        }
+    }
+
+    private static final class StudioProMenu implements InventoryHolder {
+        enum Kind { MAIN, IMPORTS, ARENAS, CAMERAS, SETTINGS, TEAMS, GENERATORS, PRELOBBY, AUTODETECT, CHECKLIST, EXIT }
+        final Kind kind;
+        final Inventory inv;
+        final List<String> refs=new ArrayList<>();
+        final String arenaId;
+        StudioProMenu(Kind kind,String title,int size,String arenaId){
+            this.kind=kind;this.arenaId=arenaId;
+            this.inv=Bukkit.createInventory(this,size,title);
+        }
+        @Override public Inventory getInventory(){return inv;}
+    }
+
+    private io.recodex.bedwars.platform.studio.StudioArenaState studioStateFor(Arena a){
+        return studioProStates.computeIfAbsent(a.id,id->{
+            io.recodex.bedwars.platform.studio.StudioArenaState st=new io.recodex.bedwars.platform.studio.StudioArenaState(id,a.mode.name());
+            st.status=a.published?io.recodex.bedwars.platform.studio.StudioArenaState.Status.ENABLED:io.recodex.bedwars.platform.studio.StudioArenaState.Status.DRAFT;
+            st.worldExists=a.world!=null;
+            st.minY=Math.max(0,a.floor);
+            st.maxBuildY=a.world!=null?Math.min(a.world.getMaxHeight()-4,Math.max(st.minY+40,120)):120;
+            st.versionMaxBuildY=a.world!=null?a.world.getMaxHeight()-1:319;
+            if(a.relay!=null)st.prelobbySpawn=toVec3i(a.relay);
+            st.minPlayers=2;
+            st.maxPlayers=Math.max(2,a.capacity*a.spawn.length);
+            st.teamSize=Math.max(1,a.capacity);
+            for(int i=0;i<a.spawn.length;i++){
+                io.recodex.bedwars.platform.studio.StudioArenaState.TeamMarkers tm=st.ensureTeam(i);
+                if(a.spawn[i]!=null)tm.spawn=toVec3i(a.spawn[i]);
+                if(i<a.anchor.length&&a.anchor[i]!=null)tm.bedHead=toVec3i(a.anchor[i]);
+                if(i<a.generator.length&&a.generator[i]!=null)tm.forge=toVec3i(a.generator[i]);
+            }
+            if(a.diamonds!=null)for(Location dl:a.diamonds)if(dl!=null)st.diamondGenerators.add(toVec3i(dl));
+            return st;
+        });
+    }
+
+    private static io.recodex.bedwars.platform.studio.Vec3i toVec3i(Location loc){
+        return new io.recodex.bedwars.platform.studio.Vec3i(loc.getBlockX(),loc.getBlockY(),loc.getBlockZ());
+    }
+
+    private boolean isBoundChestBlock(Arena a,Block b){
+        if(a==null||b==null)return false;
+        io.recodex.bedwars.platform.studio.StudioArenaState st=studioProStates.get(a.id);
+        if(st==null)return false;
+        io.recodex.bedwars.platform.studio.Vec3i v=new io.recodex.bedwars.platform.studio.Vec3i(b.getX(),b.getY(),b.getZ());
+        for(io.recodex.bedwars.platform.studio.StudioArenaState.TeamMarkers tm:st.teams.values()){
+            if(v.equals(tm.teamChest)||v.equals(tm.enderChest))return true;
+        }
+        return false;
+    }
+
+    private void clearMatchChests(Arena a){
+        if(a==null)return;
+        io.recodex.bedwars.platform.studio.StudioArenaState st=studioProStates.get(a.id);
+        if(st!=null)st.clearMatchChests();
+        for(int i=0;i<8;i++){
+            Inventory inv=studioMatchTeamChests.remove(a.id+":"+i);
+            if(inv!=null)inv.clear();
+        }
+        for(Match.Member m:a.match.members()){
+            Inventory ec=studioMatchEnderChests.remove(m.id);
+            if(ec!=null)ec.clear();
+        }
+    }
+
+    private void fillStudioBorder(Inventory inv){
+        Material m=Studio.material("BLACK_STAINED_GLASS_PANE","STAINED_GLASS_PANE");
+        if(m==null)return;
+        ItemStack pane=new ItemStack(m);
+        if(m.name().equals("STAINED_GLASS_PANE"))pane=new ItemStack(m,1,(short)15);
+        ItemMeta meta=pane.getItemMeta();
+        if(meta!=null){meta.setDisplayName(" ");setHideTooltip(meta);pane.setItemMeta(meta);}
+        for(int i=0;i<inv.getSize();i++)if(inv.getItem(i)==null)inv.setItem(i,pane);
+    }
+
+    private void openStudioMain(Player p){
+        StudioProMenu menu=new StudioProMenu(StudioProMenu.Kind.MAIN,io.recodex.bedwars.platform.studio.StudioArenaState.TITLE_MAIN,27,null);
+        fillStudioBorder(menu.inv);
+        int importsCount=0;
+        try{importsCount=io.recodex.bedwars.platform.studio.MapImporter.listCandidates(studioImportsDir.toPath()).size();}catch(IOException ignored){}
+        menu.inv.setItem(10,item(Studio.material("MAP","EMPTY_MAP"),"\u00a7a\u00a7lImportar / Crear Mapa","\u00a77Detectados en imports/: \u00a7f"+importsCount,"\u00a78ZIP o carpeta con level.dat","\u00a7eClic para abrir"));
+        menu.inv.setItem(12,item(Studio.material("BOOK","BOOK"),"\u00a7e\u00a7lArenas y Borradores","\u00a77Total registradas: \u00a7f"+arenas.size(),"\u00a78Editar, clonar o publicar","\u00a7eClic para abrir"));
+        menu.inv.setItem(14,item(Studio.material("SPYGLASS","COMPASS"),"\u00a7b\u00a7lC\u00e1maras y Miradores","\u00a77Rutas: INTRO / ESPECTADOR","\u00a78LOBBY_ORBIT / KILLCAM","\u00a7eClic para abrir"));
+        menu.inv.setItem(16,item(Studio.material("COMPARATOR","REDSTONE_COMPARATOR"),"\u00a76\u00a7lAjustes Globales","\u00a77Perfil: \u00a7f"+(getConfig().getString("classic.profile","PLUS").equalsIgnoreCase("PLUS")?"PLUS":"PURO"),"\u00a78Cambiar opciones sin YAML","\u00a7eClic para abrir"));
+        int enabled=0;for(Arena a:arenas.values())if(a.published)enabled++;
+        int tplCount=0;File[] tpls=studioTemplatesDir==null?null:studioTemplatesDir.listFiles(File::isDirectory);if(tpls!=null)tplCount=tpls.length;
+        boolean via=Bukkit.getPluginManager().getPlugin("ViaVersion")!=null;
+        menu.inv.setItem(22,item(Studio.material("NETHER_STAR","NETHER_STAR"),"\u00a73\u00a7lDiagn\u00f3stico r\u00e1pido","\u00a77API: \u00a7f"+(io.recodex.bedwars.platform.ClassicBed.supported()?"1.21.4 (modern)":"1.8.8 (legacy)"),"\u00a77Arenas listas: \u00a7a"+enabled+"\u00a77/\u00a7f"+arenas.size(),"\u00a77Plantillas: \u00a7f"+tplCount+" \u00a78| \u00a77Imports: \u00a7f"+importsCount,"\u00a77ViaVersion: "+(via?"\u00a7aActivo":"\u00a77No detectado")));
+        p.openInventory(menu.inv);
+    }
+
+    private void openStudioImports(Player p){
+        StudioProMenu menu=new StudioProMenu(StudioProMenu.Kind.IMPORTS,io.recodex.bedwars.platform.studio.StudioArenaState.TITLE_IMPORTS,27,null);
+        fillStudioBorder(menu.inv);
+        try{
+            List<io.recodex.bedwars.platform.studio.MapImporter.Candidate> cands=io.recodex.bedwars.platform.studio.MapImporter.listCandidates(studioImportsDir.toPath());
+            int slot=10;
+            for(io.recodex.bedwars.platform.studio.MapImporter.Candidate c:cands){
+                if(slot>16)break;
+                String kb=(Math.max(1,c.sizeBytes/1024))+" KB";
+                menu.inv.setItem(slot,item(Studio.material(c.zip?"PAPER":"CHEST",c.zip?"PAPER":"CHEST"),"\u00a7a"+c.name,"\u00a77Tipo: \u00a7f"+(c.zip?"ZIP":"Carpeta")+" \u00a78| \u00a7f"+kb,"\u00a77level.dat: "+(c.hasLevelDat?"\u00a7aS\u00cd":"\u00a7cNO"),c.hasLevelDat?"\u00a7eClic para importar":"§cInv\u00e1lido"));
+                menu.refs.add(c.name);
+                slot++;
+            }
+            if(cands.isEmpty()){
+                menu.inv.setItem(13,item(Studio.material("PAPER","PAPER"),"\u00a7eCarpeta imports/ vac\u00eda","\u00a77Coloca un .zip o carpeta","\u00a77con level.dat en:","\u00a7fplugins/EMY-BED/imports/"));
+            }
+        }catch(IOException ex){
+            menu.inv.setItem(13,item(Material.BARRIER,"\u00a7cError leyendo imports/","\u00a77"+ex.getMessage()));
+        }
+        menu.inv.setItem(20,item(Studio.material("GLASS","GLASS"),"\u00a7b\u00a7lMundo Vac\u00edo (Void)","\u00a77Crea una arena vac\u00eda con","\u00a77plataforma segura inicial.","\u00a7eClic para crear"));
+        menu.inv.setItem(22,item(Studio.material("ARROW","ARROW"),"\u00a77Volver","\u00a7eClic para regresar"));
+        p.openInventory(menu.inv);
+    }
+
+    private void openStudioArenas(Player p){
+        StudioProMenu menu=new StudioProMenu(StudioProMenu.Kind.ARENAS,io.recodex.bedwars.platform.studio.StudioArenaState.TITLE_ARENAS,27,null);
+        fillStudioBorder(menu.inv);
+        int slot=10;
+        for(Arena a:arenas.values()){
+            if(slot>16)break;
+            io.recodex.bedwars.platform.studio.StudioArenaState st=studioStateFor(a);
+            if(a.match.state()==Match.State.LIVE||a.match.state()==Match.State.COUNTDOWN)st.status=io.recodex.bedwars.platform.studio.StudioArenaState.Status.IN_USE;
+            else if(a.published)st.status=io.recodex.bedwars.platform.studio.StudioArenaState.Status.ENABLED;
+            else if(st.validate().blockerCount>0)st.status=io.recodex.bedwars.platform.studio.StudioArenaState.Status.INCOMPLETE;
+            else st.status=io.recodex.bedwars.platform.studio.StudioArenaState.Status.DRAFT;
+            menu.inv.setItem(slot,item(Studio.material("GRASS_BLOCK","GRASS"),"\u00a7f\u00a7l"+a.id,st.status.badge,"\u00a77Modo: \u00a7b"+a.mode.name(),"\u00a77Equipos: \u00a7f"+a.spawn.length,"\u00a7eClic izq.: Editar en Studio","\u00a7eClic der.: Publicar/Deshab."));
+            menu.refs.add(a.id);
+            slot++;
+        }
+        menu.inv.setItem(22,item(Studio.material("ARROW","ARROW"),"\u00a77Volver"));
+        p.openInventory(menu.inv);
+    }
+
+    private void openStudioSettings(Player p){
+        StudioProMenu menu=new StudioProMenu(StudioProMenu.Kind.SETTINGS,io.recodex.bedwars.platform.studio.StudioArenaState.TITLE_SETTINGS,27,null);
+        fillStudioBorder(menu.inv);
+        boolean plus=getConfig().getString("classic.profile","PLUS").equalsIgnoreCase("PLUS");
+        menu.inv.setItem(11,item(Studio.material("COMPASS","COMPASS"),"\u00a76Perfil CLASSIC: \u00a7f"+(plus?"PLUS":"PURO"),"\u00a77Alterna entre PURO y PLUS","\u00a7eClic para cambiar"));
+        menu.inv.setItem(15,item(Studio.material("DIAMOND_SWORD","DIAMOND_SWORD"),"\u00a7bAnimaci\u00f3n Scoreboard: \u00a7f"+(scoreboardTitleAnim()?"ON":"OFF"),"\u00a77Toggle en vivo sin YAML","\u00a7eClic para cambiar"));
+        menu.inv.setItem(22,item(Studio.material("ARROW","ARROW"),"\u00a77Volver"));
+        p.openInventory(menu.inv);
+    }
+
+    private void enterStudioPro(Player p,Arena a){
+        if(a.match.state()==Match.State.LIVE||a.match.state()==Match.State.COUNTDOWN){
+            msg(p,ChatColor.RED+"Arena en partida activa. Usa una copia o finaliza la partida primero.");
+            return;
+        }
+        io.recodex.bedwars.platform.studio.StudioArenaState st=studioStateFor(a);
+        StudioSavedState saved=new StudioSavedState(p);
+        io.recodex.bedwars.platform.studio.StudioSession ss;
+        try{
+            ss=studioProRegistry.open(p.getUniqueId(),a.id,st,saved);
+        }catch(IllegalStateException ex){
+            msg(p,ChatColor.RED+ex.getMessage());
+            return;
+        }
+        p.closeInventory();
+        p.setGameMode(GameMode.CREATIVE);
+        p.setAllowFlight(true);
+        giveStudioHotbar(p,ss);
+        if(a.relay!=null&&!p.getWorld().equals(a.world))teleport(p,a.relay);
+        ensureStudioPreviewTask();
+        MatchFeedback.action(p,"\u00a7bStudio \u00a78\u25b8 \u00a7f"+a.id+" \u00a78| \u00a7aModo edici\u00f3n activo");
+    }
+
+    private void exitStudioPro(Player p,boolean saveChanges,boolean publishAfter){
+        io.recodex.bedwars.platform.studio.StudioSession ss=studioProRegistry.get(p.getUniqueId());
+        if(ss==null)return;
+        if(publishAfter){
+            io.recodex.bedwars.platform.studio.StudioArenaState.ChecklistReport rep=ss.state().validate();
+            if(!rep.canPublish()){
+                msg(p,ChatColor.RED+"No se puede publicar: "+rep.blockerCount+" bloqueante(s) pendientes.");
+                openStudioChecklist(p,ss);
+                return;
+            }
+        }
+        if(saveChanges){
+            Arena a=arenas.get(ss.arenaId());
+            studioProStates.put(ss.arenaId(),ss.state().copy());
+            if(a!=null&&publishAfter){
+                a.published=true;
+                ss.state().status=io.recodex.bedwars.platform.studio.StudioArenaState.Status.ENABLED;
+                msg(p,ChatColor.GREEN+"\u2713 Arena "+a.id+" guardada y publicada.");
+            }else{
+                msg(p,ChatColor.YELLOW+"\u2713 Borrador guardado: "+ss.arenaId());
+            }
+        }else{
+            msg(p,ChatColor.GRAY+"Cambios descartados en "+ss.arenaId()+".");
+        }
+        studioProRegistry.close(p.getUniqueId());
+        restoreStudioPlayerState(p,ss);
+        if(studioProRegistry.isEmpty()&&studioPreviewTask!=null){
+            studioPreviewTask.cancel();
+            studioPreviewTask=null;
+        }
+    }
+
+    private void restoreStudioPlayerState(Player p,io.recodex.bedwars.platform.studio.StudioSession ss){
+        Object raw=ss.savedPlayerState();
+        if(!(raw instanceof StudioSavedState))return;
+        StudioSavedState saved=(StudioSavedState)raw;
+        p.getInventory().setContents(saved.contents);
+        p.getInventory().setArmorContents(saved.armor);
+        p.setGameMode(saved.gameMode);
+        p.setAllowFlight(saved.allowFlight);
+        try{p.setFlying(saved.flying&&saved.allowFlight);}catch(Throwable ignored){}
+        if(saved.location!=null&&saved.location.getWorld()!=null)teleport(p,saved.location);
+        p.updateInventory();
+        ss.clearSavedPlayerState();
+    }
+
+    private void giveStudioHotbar(Player p,io.recodex.bedwars.platform.studio.StudioSession ss){
+        p.getInventory().clear();
+        p.getInventory().setItem(0,item(Studio.material("RED_WOOL","WOOL"),"\u00a7a\u00a7lEquipos","\u00a77Activo: \u00a7f"+ExperienceService.teamName(ss.activeTeam()),"\u00a7eClic: seleccionar/marcar"));
+        p.getInventory().setItem(1,item(Material.DIAMOND,"\u00a7b\u00a7lGeneradores","\u00a77Otorgar funci\u00f3n a bloque","\u00a7eClic der.: tipo | izq.: fijar"));
+        p.getInventory().setItem(2,item(Material.NETHER_STAR,"\u00a7d\u00a7lPrelobby y L\u00edmites","\u00a77Spawn, minY, maxBuildY, pos1/2"));
+        p.getInventory().setItem(3,item(Material.COMPASS,"\u00a7e\u00a7lAuto-Detectar Mapa","\u00a77Escanea camas, diam., esm., cofres"));
+        p.getInventory().setItem(4,item(Studio.material("CLOCK","WATCH"),"\u00a73\u00a7lC\u00e1maras","\u00a77Clic der.: +keyframe","\u00a7eShift+Clic der.: men\u00fa"));
+        p.getInventory().setItem(6,item(Material.FEATHER,"\u00a76\u00a7lDeshacer / Rehacer","\u00a77Undo: \u00a7f"+ss.undoCount()+" \u00a78| \u00a77Redo: \u00a7f"+ss.redoCount()));
+        p.getInventory().setItem(7,item(Material.EMERALD,"\u00a7a\u00a7lChecklist / Publicar","\u00a77Validador pre-publicaci\u00f3n"));
+        p.getInventory().setItem(8,item(Studio.material("OAK_DOOR","WOOD_DOOR"),"\u00a7c\u00a7lGuardar y Salir","\u00a77Guardar, publicar o descartar"));
+        p.updateInventory();
+    }
+
+    private void ensureStudioPreviewTask(){
+        if(studioPreviewTask!=null)return;
+        studioPreviewTask=getServer().getScheduler().runTaskTimer(this,()->{
+            if(studioProRegistry.isEmpty()){
+                if(studioPreviewTask!=null){studioPreviewTask.cancel();studioPreviewTask=null;}
+                return;
+            }
+            for(io.recodex.bedwars.platform.studio.StudioSession ss:studioProRegistry.all()){
+                Player p=Bukkit.getPlayer(ss.owner());
+                if(p==null||!p.isOnline())continue;
+                Arena a=arenas.get(ss.arenaId());
+                if(a==null||!p.getWorld().equals(a.world))continue;
+                io.recodex.bedwars.platform.studio.StudioArenaState st=ss.state();
+                if(st.prelobbySpawn!=null)spawnStudioDot(p,a.world,st.prelobbySpawn,0.9,studioEffect("PORTAL",Effect.ENDER_SIGNAL));
+                for(io.recodex.bedwars.platform.studio.StudioArenaState.TeamMarkers tm:st.teams.values()){
+                    if(tm.spawn!=null)spawnStudioDot(p,a.world,tm.spawn,0.6,studioEffect("HAPPY_VILLAGER",Effect.MOBSPAWNER_FLAMES));
+                    if(tm.bedHead!=null)spawnStudioDot(p,a.world,tm.bedHead,1.0,studioEffect("HEART",Effect.SMOKE));
+                    if(tm.forge!=null)spawnStudioDot(p,a.world,tm.forge,0.7,studioEffect("FLAME",Effect.MOBSPAWNER_FLAMES));
+                    if(tm.teamChest!=null)spawnStudioDot(p,a.world,tm.teamChest,1.2,studioEffect("CRIT",Effect.SMOKE));
+                    if(tm.enderChest!=null)spawnStudioDot(p,a.world,tm.enderChest,1.2,studioEffect("PORTAL",Effect.ENDER_SIGNAL));
+                }
+                for(io.recodex.bedwars.platform.studio.Vec3i d:st.diamondGenerators)spawnStudioDot(p,a.world,d,1.2,studioEffect("WATERDRIP",Effect.SMOKE));
+                for(io.recodex.bedwars.platform.studio.Vec3i em:st.emeraldGenerators)spawnStudioDot(p,a.world,em,1.2,studioEffect("HAPPY_VILLAGER",Effect.MOBSPAWNER_FLAMES));
+                for(io.recodex.bedwars.platform.lens.CameraPoint cp:st.cameras.track(ss.activeTrack()).points()){
+                    Location loc=new Location(a.world,cp.x,cp.y,cp.z);
+                    p.playEffect(loc,Effect.SMOKE,0);
+                }
+                MatchFeedback.action(p,"\u00a7bStudio \u00a78\u25b8 \u00a7f"+ss.arenaId()+" \u00a78| \u00a7e"+ss.subTool().label+" \u00a78| \u00a7c"+ExperienceService.teamName(ss.activeTeam()));
+            }
+        },16L,16L);
+    }
+
+    private static Effect studioEffect(String name,Effect fallback){
+        try{return Effect.valueOf(name);}catch(Throwable ignored){return fallback;}
+    }
+    private void spawnStudioDot(Player viewer,World w,io.recodex.bedwars.platform.studio.Vec3i v,double yOff,Effect effect){
+        if(viewer==null||w==null||v==null)return;
+        Location loc=new Location(w,v.x+0.5,v.y+yOff,v.z+0.5);
+        if(viewer.getLocation().distanceSquared(loc)>6400)return;
+        try{viewer.playEffect(loc,effect,0);}catch(Throwable ignored){}
+    }
+
+    private void openStudioTeams(Player p,io.recodex.bedwars.platform.studio.StudioSession ss){
+        StudioProMenu menu=new StudioProMenu(StudioProMenu.Kind.TEAMS,io.recodex.bedwars.platform.studio.StudioArenaState.TITLE_TEAMS,27,ss.arenaId());
+        fillStudioBorder(menu.inv);
+        for(int i=0;i<8;i++){
+            String name=ExperienceService.teamName(i);
+            boolean active=(ss.activeTeam()==i);
+            menu.inv.setItem(i,item(Studio.material(active?"LIME_WOOL":"WHITE_WOOL","WOOL"),(active?"\u00a7a\u00a7l":"\u00a7f")+name,"\u00a77Clic para seleccionar"));
+        }
+        menu.inv.setItem(18,item(Studio.material("RED_BED","BED"),"\u00a7aSub: Spawn","\u00a77Guarda tu posici\u00f3n actual"));
+        menu.inv.setItem(19,item(Studio.material("RED_BED","BED"),"\u00a7cSub: Cama","\u00a77Vincula bloque cama"));
+        menu.inv.setItem(20,item(Studio.material("EMERALD","EMERALD"),"\u00a7eSub: NPC TIENDA"));
+        menu.inv.setItem(21,item(Studio.material("DIAMOND","DIAMOND"),"\u00a7bSub: NPC MEJORAS"));
+        menu.inv.setItem(22,item(Studio.material("ANVIL","ANVIL"),"\u00a76Sub: Forja de Isla"));
+        menu.inv.setItem(23,item(Material.CHEST,"\u00a7eSub: Cofre de Equipo","\u00a77Vincula sin destruir bloque"));
+        menu.inv.setItem(24,item(Material.ENDER_CHEST,"\u00a7dSub: Ender Chest","\u00a77Vincula sin destruir bloque"));
+        p.openInventory(menu.inv);
+    }
+
+    private void openStudioGenerators(Player p,io.recodex.bedwars.platform.studio.StudioSession ss){
+        StudioProMenu menu=new StudioProMenu(StudioProMenu.Kind.GENERATORS,io.recodex.bedwars.platform.studio.StudioArenaState.TITLE_GENERATORS,27,ss.arenaId());
+        fillStudioBorder(menu.inv);
+        menu.inv.setItem(11,item(Material.IRON_INGOT,"\u00a76Forja de Isla","\u00a77Equipo: \u00a7f"+ExperienceService.teamName(ss.activeTeam()),"\u00a7eSpawn a y + 0.5"));
+        menu.inv.setItem(13,item(Material.DIAMOND,"\u00a7bGenerador Diamante","\u00a7eSpawn a y + 1.0"));
+        menu.inv.setItem(15,item(Material.EMERALD,"\u00a7aGenerador Esmeralda","\u00a7eSpawn a y + 1.0"));
+        p.openInventory(menu.inv);
+    }
+
+    private void openStudioPrelobby(Player p,io.recodex.bedwars.platform.studio.StudioSession ss){
+        io.recodex.bedwars.platform.studio.StudioArenaState st=ss.state();
+        StudioProMenu menu=new StudioProMenu(StudioProMenu.Kind.PRELOBBY,io.recodex.bedwars.platform.studio.StudioArenaState.TITLE_PRELOBBY,27,ss.arenaId());
+        fillStudioBorder(menu.inv);
+        menu.inv.setItem(10,item(Material.NETHER_STAR,"\u00a7dFijar Prelobby aqu\u00ed","\u00a77Actual: \u00a7f"+(st.prelobbySpawn==null?"Sin definir":st.prelobbySpawn)));
+        menu.inv.setItem(12,item(Material.BEDROCK,"\u00a7cFijar minY aqu\u00ed","\u00a77Actual: \u00a7f"+st.minY));
+        menu.inv.setItem(14,item(Studio.material("FEATHER","FEATHER"),"\u00a7bFijar maxBuildY aqu\u00ed","\u00a77Actual: \u00a7f"+st.maxBuildY));
+        menu.inv.setItem(15,item(Studio.material("STICK","STICK"),"\u00a7eFijar pos1 aqu\u00ed","\u00a77Actual: \u00a7f"+(st.pos1==null?"Auto":st.pos1)));
+        menu.inv.setItem(16,item(Studio.material("STICK","STICK"),"\u00a7eFijar pos2 aqu\u00ed","\u00a77Actual: \u00a7f"+(st.pos2==null?"Auto":st.pos2)));
+        p.openInventory(menu.inv);
+    }
+
+    private void runStudioAutoDetect(Player p,io.recodex.bedwars.platform.studio.StudioSession ss){
+        Arena a=arenas.get(ss.arenaId());
+        if(a==null||a.world==null){msg(p,ChatColor.RED+"Mundo no disponible.");return;}
+        Location c=p.getLocation();
+        int rad=Math.min(48,io.recodex.bedwars.platform.studio.StudioAutoDetector.MAX_SCAN_RADIUS);
+        List<io.recodex.bedwars.platform.studio.StudioAutoDetector.ScannedBlock> found=new ArrayList<>();
+        int cx0=c.getBlockX()-rad,cx1=c.getBlockX()+rad;
+        int cz0=c.getBlockZ()-rad,cz1=c.getBlockZ()+rad;
+        int cy0=Math.max(0,c.getBlockY()-24),cy1=Math.min(a.world.getMaxHeight()-1,c.getBlockY()+24);
+        for(int x=cx0;x<=cx1;x++){
+            for(int z=cz0;z<=cz1;z++){
+                if(!a.world.isChunkLoaded(x>>4,z>>4))continue;
+                for(int y=cy0;y<=cy1;y++){
+                    Material t=a.world.getBlockAt(x,y,z).getType();
+                    String tn=t.name();
+                    io.recodex.bedwars.platform.studio.Vec3i pos=new io.recodex.bedwars.platform.studio.Vec3i(x,y,z);
+                    if(tn.endsWith("_BED")||tn.equals("BED_BLOCK")){
+                        found.add(new io.recodex.bedwars.platform.studio.StudioAutoDetector.ScannedBlock(pos,io.recodex.bedwars.platform.studio.StudioAutoDetector.BlockKind.BED,-1));
+                    }else if(t==Material.DIAMOND_BLOCK){
+                        found.add(new io.recodex.bedwars.platform.studio.StudioAutoDetector.ScannedBlock(pos,io.recodex.bedwars.platform.studio.StudioAutoDetector.BlockKind.DIAMOND_BLOCK,-1));
+                    }else if(t==Material.EMERALD_BLOCK){
+                        found.add(new io.recodex.bedwars.platform.studio.StudioAutoDetector.ScannedBlock(pos,io.recodex.bedwars.platform.studio.StudioAutoDetector.BlockKind.EMERALD_BLOCK,-1));
+                    }else if(t==Material.CHEST){
+                        found.add(new io.recodex.bedwars.platform.studio.StudioAutoDetector.ScannedBlock(pos,io.recodex.bedwars.platform.studio.StudioAutoDetector.BlockKind.CHEST,-1));
+                    }else if(t==Material.ENDER_CHEST){
+                        found.add(new io.recodex.bedwars.platform.studio.StudioAutoDetector.ScannedBlock(pos,io.recodex.bedwars.platform.studio.StudioAutoDetector.BlockKind.ENDER_CHEST,-1));
+                    }
+                }
+            }
+        }
+        Map<Integer,io.recodex.bedwars.platform.studio.Vec3i> existingBeds=new LinkedHashMap<>();
+        for(Map.Entry<Integer,io.recodex.bedwars.platform.studio.StudioArenaState.TeamMarkers> e:ss.state().teams.entrySet()){
+            if(e.getValue().bedHead!=null)existingBeds.put(e.getKey(),e.getValue().bedHead);
+        }
+        io.recodex.bedwars.platform.studio.StudioAutoDetector.DetectionProposal prop=io.recodex.bedwars.platform.studio.StudioAutoDetector.analyze(found,Math.max(2,a.spawn.length),existingBeds);
+        ss.setPendingProposal(prop);
+        StudioProMenu menu=new StudioProMenu(StudioProMenu.Kind.AUTODETECT,io.recodex.bedwars.platform.studio.StudioArenaState.TITLE_AUTODETECT,27,ss.arenaId());
+        fillStudioBorder(menu.inv);
+        menu.inv.setItem(13,item(Material.COMPASS,"\u00a7e\u00a7lPropuesta de detecci\u00f3n","\u00a7f"+prop.summary(),"\u00a77Radio: \u00a7f"+rad+" blq (chunks cargados)","\u00a78Nada se sobrescribe sin confirmar"));
+        menu.inv.setItem(11,item(Studio.material("LIME_WOOL","WOOL"),"\u00a7a\u00a7lAPLICAR PROPUESTA","\u00a77Clic para guardar en borrador"));
+        menu.inv.setItem(15,item(Studio.material("RED_WOOL","WOOL"),"\u00a7c\u00a7lOMITIR","\u00a77No modificar la arena"));
+        p.openInventory(menu.inv);
+    }
+
+    private void openStudioCameras(Player p,io.recodex.bedwars.platform.studio.StudioSession ss){
+        io.recodex.bedwars.platform.studio.StudioCameraEditor.Track tr=ss.activeTrack();
+        io.recodex.bedwars.platform.studio.StudioCameraEditor.TrackData td=ss.state().cameras.track(tr);
+        StudioProMenu menu=new StudioProMenu(StudioProMenu.Kind.CAMERAS,io.recodex.bedwars.platform.studio.StudioArenaState.TITLE_CAMERAS,27,ss==null?null:ss.arenaId());
+        fillStudioBorder(menu.inv);
+        menu.inv.setItem(10,item(Material.COMPASS,"\u00a73Pista: \u00a7f"+tr.label,"\u00a77Puntos: \u00a7f"+td.points().size(),"\u00a7eClic para rotar pista"));
+        menu.inv.setItem(11,item(Studio.material("CLOCK","WATCH"),"\u00a7bDuraci\u00f3n: \u00a7f"+td.durationSeconds()+"s","\u00a7eClic: +1s (3-15s)"));
+        menu.inv.setItem(12,item(Material.FEATHER,"\u00a7aTransici\u00f3n: \u00a7f"+td.easing().name(),"\u00a7eClic: LINEAL / SUAVE"));
+        menu.inv.setItem(14,item(Material.EMERALD,"\u00a7a\u00a7lPrevisualizar ruta","\u00a77Solo visible para ti"));
+        menu.inv.setItem(15,item(Material.ARROW,"\u00a7eInvertir ruta"));
+        menu.inv.setItem(16,item(Material.BARRIER,"\u00a7cBorrar \u00faltimo punto"));
+        menu.inv.setItem(22,item(Studio.material("OAK_DOOR","WOOD_DOOR"),"\u00a77Volver"));
+        p.openInventory(menu.inv);
+    }
+
+    private void openStudioChecklist(Player p,io.recodex.bedwars.platform.studio.StudioSession ss){
+        io.recodex.bedwars.platform.studio.StudioArenaState.ChecklistReport rep=ss.state().validate();
+        StudioProMenu menu=new StudioProMenu(StudioProMenu.Kind.CHECKLIST,io.recodex.bedwars.platform.studio.StudioArenaState.TITLE_CHECKLIST,27,ss.arenaId());
+        fillStudioBorder(menu.inv);
+        int slot=0;
+        for(io.recodex.bedwars.platform.studio.StudioArenaState.CheckItem ci:rep.items){
+            if(slot>=18)break;
+            String color=ci.level==io.recodex.bedwars.platform.studio.StudioArenaState.Level.OK?"\u00a7a\u2713 ":ci.level==io.recodex.bedwars.platform.studio.StudioArenaState.Level.WARN?"\u00a7e\u26a0 ":"\u00a7c\u2717 ";
+            menu.inv.setItem(slot++,item(ci.level==io.recodex.bedwars.platform.studio.StudioArenaState.Level.OK?Material.EMERALD:ci.level==io.recodex.bedwars.platform.studio.StudioArenaState.Level.WARN?Material.GOLD_INGOT:Material.BARRIER,color+ci.code,"\u00a77"+ci.message));
+        }
+        menu.inv.setItem(22,rep.canPublish()
+                ?item(Studio.material("LIME_WOOL","WOOL"),"\u00a7a\u00a7lPUBLICAR ARENA","\u00a770 bloqueantes | "+rep.warnCount+" aviso(s)")
+                :item(Material.BARRIER,"\u00a7c\u00a7lBLOQUEADA","\u00a77"+rep.blockerCount+" bloqueante(s) pendientes"));
+        p.openInventory(menu.inv);
+    }
+
+    private void openStudioExit(Player p,io.recodex.bedwars.platform.studio.StudioSession ss){
+        StudioProMenu menu=new StudioProMenu(StudioProMenu.Kind.EXIT,io.recodex.bedwars.platform.studio.StudioArenaState.TITLE_EXIT,27,ss.arenaId());
+        fillStudioBorder(menu.inv);
+        menu.inv.setItem(11,item(Material.GOLD_INGOT,"\u00a7e\u00a7lGuardar borrador y salir","\u00a77Restaura tu inventario previo"));
+        menu.inv.setItem(13,item(Material.EMERALD,"\u00a7a\u00a7lGuardar y publicar","\u00a77Solo si 0 bloqueantes"));
+        menu.inv.setItem(15,item(Material.BARRIER,"\u00a7c\u00a7lDescartar cambios","\u00a77Sale sin guardar"));
+        p.openInventory(menu.inv);
+    }
+
+    private boolean handleStudioInteract(PlayerInteractEvent e){
+        Player p=e.getPlayer();
+        io.recodex.bedwars.platform.studio.StudioSession ss=studioProRegistry.get(p.getUniqueId());
+        if(ss==null)return false;
+        int slot=p.getInventory().getHeldItemSlot();
+        Action act=e.getAction();
+        boolean right=(act==Action.RIGHT_CLICK_AIR||act==Action.RIGHT_CLICK_BLOCK);
+        boolean left=(act==Action.LEFT_CLICK_AIR||act==Action.LEFT_CLICK_BLOCK);
+        if(!right&&!left)return false;
+        e.setCancelled(true);
+        Block clicked=e.getClickedBlock();
+        if(slot==0){
+            if(clicked!=null&&right){
+                io.recodex.bedwars.platform.studio.Vec3i pos=new io.recodex.bedwars.platform.studio.Vec3i(clicked.getX(),clicked.getY(),clicked.getZ());
+                ss.checkpoint();
+                io.recodex.bedwars.platform.studio.StudioArenaState.TeamMarkers tm=ss.state().ensureTeam(ss.activeTeam());
+                switch(ss.subTool()){
+                    case SPAWN: tm.spawn=toVec3i(p.getLocation());msg(p,"\u00a7a\u2713 Spawn fijado para "+ExperienceService.teamName(ss.activeTeam()));break;
+                    case BED: tm.bedHead=pos;msg(p,"\u00a7a\u2713 Cama vinculada para "+ExperienceService.teamName(ss.activeTeam()));break;
+                    case SHOP: tm.shopNpc=pos;msg(p,"\u00a7a\u2713 NPC TIENDA marcado para "+ExperienceService.teamName(ss.activeTeam()));break;
+                    case UPGRADES: tm.upgradesNpc=pos;msg(p,"\u00a7a\u2713 NPC MEJORAS marcado para "+ExperienceService.teamName(ss.activeTeam()));break;
+                    case FORGE: tm.forge=pos;msg(p,"\u00a7a\u2713 Forja vinculada para "+ExperienceService.teamName(ss.activeTeam()));break;
+                    case TEAM_CHEST:
+                        if(ss.state().assignTeamChest(ss.activeTeam(),pos))msg(p,"\u00a7a\u2713 Cofre de Equipo vinculado (bloque intacto)");
+                        else msg(p,"\u00a7c\u2717 Ese cofre ya pertenece a otro equipo.");
+                        break;
+                    case ENDER_CHEST:
+                        if(ss.state().assignEnderChest(ss.activeTeam(),pos))msg(p,"\u00a7a\u2713 Ender Chest vinculado (bloque intacto)");
+                        else msg(p,"\u00a7c\u2717 Ese Ender Chest ya pertenece a otro equipo.");
+                        break;
+                    default: openStudioTeams(p,ss);break;
+                }
+            }else openStudioTeams(p,ss);
+            return true;
+        }
+        if(slot==1){
+            if(right){openStudioGenerators(p,ss);return true;}
+            if(clicked!=null){
+                io.recodex.bedwars.platform.studio.Vec3i pos=new io.recodex.bedwars.platform.studio.Vec3i(clicked.getX(),clicked.getY(),clicked.getZ());
+                ss.checkpoint();
+                if(ss.subTool()==io.recodex.bedwars.platform.studio.StudioSession.SubTool.EMERALD){
+                    if(!ss.state().emeraldGenerators.contains(pos))ss.state().emeraldGenerators.add(pos);
+                    msg(p,"\u00a7a\u2713 Generador Esmeralda otorgado (bloque intacto, y+1.0)");
+                }else if(ss.subTool()==io.recodex.bedwars.platform.studio.StudioSession.SubTool.FORGE){
+                    ss.state().ensureTeam(ss.activeTeam()).forge=pos;
+                    msg(p,"\u00a7a\u2713 Forja de Isla otorgada (y+0.5)");
+                }else{
+                    if(!ss.state().diamondGenerators.contains(pos))ss.state().diamondGenerators.add(pos);
+                    msg(p,"\u00a7b\u2713 Generador Diamante otorgado (bloque intacto, y+1.0)");
+                }
+            }
+            return true;
+        }
+        if(slot==2){openStudioPrelobby(p,ss);return true;}
+        if(slot==3){runStudioAutoDetect(p,ss);return true;}
+        if(slot==4){
+            if(p.isSneaking())openStudioCameras(p,ss);
+            else{
+                Location l=p.getLocation();
+                ss.checkpoint();
+                boolean added=ss.state().cameras.addPoint(ss.activeTrack(),new io.recodex.bedwars.platform.lens.CameraPoint(l.getX(),l.getY(),l.getZ(),l.getYaw(),l.getPitch(),40));
+                msg(p,added?"\u00a73\u2713 Keyframe a\u00f1adido a "+ss.activeTrack().label:"\u00a7cL\u00edmite de keyframes alcanzado.");
+            }
+            return true;
+        }
+        if(slot==6){
+            if(left){boolean ok=ss.undo();msg(p,ok?"\u00a76\u21b6 Deshecho":"\u00a77Nada que deshacer");giveStudioHotbar(p,ss);}
+            else{boolean ok=ss.redo();msg(p,ok?"\u00a76\u21b7 Rehecho":"\u00a77Nada que rehacer");giveStudioHotbar(p,ss);}
+            return true;
+        }
+        if(slot==7){openStudioChecklist(p,ss);return true;}
+        if(slot==8){openStudioExit(p,ss);return true;}
+        return true;
+    }
+
+    private void handleStudioMenuClick(Player p,StudioProMenu menu,InventoryClickEvent e){
+        int slot=e.getRawSlot();
+        io.recodex.bedwars.platform.studio.StudioSession ss=studioProRegistry.get(p.getUniqueId());
+        if(menu.kind==StudioProMenu.Kind.MAIN){
+            if(slot==10)openStudioImports(p);
+            else if(slot==12)openStudioArenas(p);
+            else if(slot==14){if(ss!=null)openStudioCameras(p,ss);else msg(p,"\u00a7eEntra a editar una arena en 'Arenas y Borradores' para editar c\u00e1maras.");}
+            else if(slot==16)openStudioSettings(p);
+            return;
+        }
+        if(menu.kind==StudioProMenu.Kind.IMPORTS){
+            if(slot==22){openStudioMain(p);return;}
+            if(slot==20){
+                p.closeInventory();
+                msg(p,"\u00a7bPara crear una arena Void usa: \u00a7f/bed studio classic <id> 2");
+                return;
+            }
+            int idx=slot-10;
+            if(idx>=0&&idx<menu.refs.size()){
+                String name=menu.refs.get(idx);
+                String safeId=io.recodex.bedwars.platform.studio.MapImporter.safeArenaId(name);
+                File src=new File(studioImportsDir,name);
+                File dst=new File(studioTemplatesDir,safeId);
+                try{
+                    io.recodex.bedwars.platform.studio.MapImporter.ImportResult res=name.toLowerCase(Locale.ROOT).endsWith(".zip")
+                            ?io.recodex.bedwars.platform.studio.MapImporter.importZip(src.toPath(),dst.toPath(),io.recodex.bedwars.platform.studio.MapImporter.DEFAULT_MAX_BYTES,io.recodex.bedwars.platform.studio.MapImporter.DEFAULT_MAX_ENTRIES)
+                            :io.recodex.bedwars.platform.studio.MapImporter.importDirectory(src.toPath(),dst.toPath(),io.recodex.bedwars.platform.studio.MapImporter.DEFAULT_MAX_BYTES,io.recodex.bedwars.platform.studio.MapImporter.DEFAULT_MAX_ENTRIES);
+                    msg(p,(res.ok?"\u00a7a\u2713 ":"\u00a7c\u2717 ")+res.message+(res.ok?" \u00a78-> \u00a7ftemplates/"+safeId:""));
+                }catch(IOException ex){msg(p,"\u00a7c\u2717 Error importando: "+ex.getMessage());}
+                p.closeInventory();
+            }
+            return;
+        }
+        if(menu.kind==StudioProMenu.Kind.ARENAS){
+            if(slot==22){openStudioMain(p);return;}
+            int idx=slot-10;
+            if(idx>=0&&idx<menu.refs.size()){
+                Arena a=arenas.get(menu.refs.get(idx));
+                if(a==null)return;
+                if(e.isRightClick()){
+                    a.published=!a.published;
+                    msg(p,(a.published?"\u00a7a\u2713 Habilitada: ":"\u00a7e\u25cf Deshabilitada: ")+a.id);
+                    openStudioArenas(p);
+                }else enterStudioPro(p,a);
+            }
+            return;
+        }
+        if(menu.kind==StudioProMenu.Kind.SETTINGS){
+            if(slot==22){openStudioMain(p);return;}
+            if(slot==11){
+                String next=getConfig().getString("classic.profile","PLUS").equalsIgnoreCase("PLUS")?"PURO":"PLUS";
+                getConfig().set("classic.profile",next);saveConfig();
+                msg(p,"\u00a7a\u2713 Perfil CLASSIC: \u00a7f"+next);openStudioSettings(p);
+            }else if(slot==15){
+                boolean next=!scoreboardTitleAnim();
+                getConfig().set("scoreboard.title-animation",next);saveConfig();
+                msg(p,"\u00a7a\u2713 Animaci\u00f3n Scoreboard: \u00a7f"+(next?"ON":"OFF"));openStudioSettings(p);
+            }
+            return;
+        }
+        if(ss==null)return;
+        if(menu.kind==StudioProMenu.Kind.TEAMS){
+            if(slot>=0&&slot<8){ss.setActiveTeam(slot);openStudioTeams(p,ss);return;}
+            if(slot==18)ss.setSubTool(io.recodex.bedwars.platform.studio.StudioSession.SubTool.SPAWN);
+            else if(slot==19)ss.setSubTool(io.recodex.bedwars.platform.studio.StudioSession.SubTool.BED);
+            else if(slot==20)ss.setSubTool(io.recodex.bedwars.platform.studio.StudioSession.SubTool.SHOP);
+            else if(slot==21)ss.setSubTool(io.recodex.bedwars.platform.studio.StudioSession.SubTool.UPGRADES);
+            else if(slot==22)ss.setSubTool(io.recodex.bedwars.platform.studio.StudioSession.SubTool.FORGE);
+            else if(slot==23)ss.setSubTool(io.recodex.bedwars.platform.studio.StudioSession.SubTool.TEAM_CHEST);
+            else if(slot==24)ss.setSubTool(io.recodex.bedwars.platform.studio.StudioSession.SubTool.ENDER_CHEST);
+            msg(p,"\u00a7aHerramienta: \u00a7f"+ss.subTool().label+" \u00a78| \u00a7f"+ExperienceService.teamName(ss.activeTeam()));
+            p.closeInventory();return;
+        }
+        if(menu.kind==StudioProMenu.Kind.GENERATORS){
+            if(slot==11)ss.setSubTool(io.recodex.bedwars.platform.studio.StudioSession.SubTool.FORGE);
+            else if(slot==13)ss.setSubTool(io.recodex.bedwars.platform.studio.StudioSession.SubTool.DIAMOND);
+            else if(slot==15)ss.setSubTool(io.recodex.bedwars.platform.studio.StudioSession.SubTool.EMERALD);
+            msg(p,"\u00a7bGenerador activo: \u00a7f"+ss.subTool().label);p.closeInventory();return;
+        }
+        if(menu.kind==StudioProMenu.Kind.PRELOBBY){
+            ss.checkpoint();
+            Location l=p.getLocation();
+            if(slot==10)ss.state().prelobbySpawn=toVec3i(l);
+            else if(slot==12)ss.state().minY=l.getBlockY();
+            else if(slot==14)ss.state().maxBuildY=l.getBlockY();
+            else if(slot==15)ss.state().pos1=toVec3i(l);
+            else if(slot==16)ss.state().pos2=toVec3i(l);
+            openStudioPrelobby(p,ss);return;
+        }
+        if(menu.kind==StudioProMenu.Kind.AUTODETECT){
+            if(slot==11){
+                io.recodex.bedwars.platform.studio.StudioAutoDetector.DetectionProposal prop=ss.pendingProposal();
+                if(prop!=null){ss.checkpoint();prop.apply(ss.state());msg(p,"\u00a7a\u2713 Propuesta aplicada: "+prop.summary());}
+                ss.setPendingProposal(null);p.closeInventory();
+            }else if(slot==15){
+                ss.setPendingProposal(null);msg(p,"\u00a77Propuesta omitida.");p.closeInventory();
+            }
+            return;
+        }
+        if(menu.kind==StudioProMenu.Kind.CAMERAS){
+            io.recodex.bedwars.platform.studio.StudioCameraEditor.Track tr=ss.activeTrack();
+            io.recodex.bedwars.platform.studio.StudioCameraEditor.TrackData td=ss.state().cameras.track(tr);
+            if(slot==10){
+                io.recodex.bedwars.platform.studio.StudioCameraEditor.Track[] vals=io.recodex.bedwars.platform.studio.StudioCameraEditor.Track.values();
+                ss.setActiveTrack(vals[(tr.ordinal()+1)%vals.length]);openStudioCameras(p,ss);
+            }else if(slot==11){
+                int next=td.durationSeconds()>=15?3:td.durationSeconds()+1;td.setDurationSeconds(next);openStudioCameras(p,ss);
+            }else if(slot==12){
+                td.setEasing(td.easing()==io.recodex.bedwars.platform.studio.StudioCameraEditor.Easing.SUAVE?io.recodex.bedwars.platform.studio.StudioCameraEditor.Easing.LINEAL:io.recodex.bedwars.platform.studio.StudioCameraEditor.Easing.SUAVE);
+                openStudioCameras(p,ss);
+            }else if(slot==14){
+                try{
+                    io.recodex.bedwars.platform.lens.CameraPath path=ss.state().cameras.buildPath(ss.arenaId(),tr);
+                    p.closeInventory();
+                    Arena a=arenas.get(ss.arenaId());
+                    if(a!=null&&a.world!=null){
+                        io.recodex.bedwars.platform.lens.CameraPoint first=path.sampleAt(0);
+                        teleport(p,new Location(a.world,first.x,first.y,first.z,first.yaw,first.pitch));
+                        msg(p,"\u00a73\u2713 Vista previa iniciada ("+path.points().size()+" puntos, "+td.durationSeconds()+"s).");
+                    }
+                }catch(IllegalStateException ex){msg(p,"\u00a7c"+ex.getMessage());}
+            }else if(slot==15){ss.checkpoint();ss.state().cameras.reverse(tr);openStudioCameras(p,ss);}
+            else if(slot==16){ss.checkpoint();ss.state().cameras.removeLast(tr);openStudioCameras(p,ss);}
+            else if(slot==22)p.closeInventory();
+            return;
+        }
+        if(menu.kind==StudioProMenu.Kind.CHECKLIST){
+            if(slot==22)exitStudioPro(p,true,true);
+            return;
+        }
+        if(menu.kind==StudioProMenu.Kind.EXIT){
+            if(slot==11)exitStudioPro(p,true,false);
+            else if(slot==13)exitStudioPro(p,true,true);
+            else if(slot==15)exitStudioPro(p,false,false);
         }
     }
 }

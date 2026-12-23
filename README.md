@@ -34,6 +34,12 @@ La UI de cartas funciona en Java. Floodgate se intenta usar por integración opc
 `/rx list` · `/rx status` · `/rx stats` · `/rx help`
 
 ## Arena Studio
+### EMY STUDIO PRO (`/bed studio`, 3 pasos)
+1. **Importar:** coloca tu mapa (`.zip` o carpeta con `level.dat`) en `plugins/EMY-BED/imports/` y abre `/bed studio` → **Importar / Crear Mapa**. Se limpian automáticamente `uid.dat`, `session.lock` y `playerdata/`.
+2. **Editar:** entra a la arena en **Arenas y Borradores** para usar la hotbar visual (Equipos, Generadores `Otorgar` sin destruir bloques, Cofre de Equipo / Ender Chest, Prelobby/Límites, Auto-Detectar con confirmación, Cámaras y `Undo/Redo`).
+3. **Validar y Publicar:** abre **Checklist / Publicar**; cuando haya `0` bloqueantes, pulsa **PUBLICAR ARENA**. Al salir se restaura tu inventario, gamemode y posición previa.
+
+### Comandos CLI legados
 - `/rx studio create cosmos 4` genera un borrador radial original con cuatro bases y una estética derivada del ID.
 - `/rx studio edit cosmos` abre el mundo para edición administrativa. En creativo puedes construir tus propias islas o cambiar las existentes.
 - `/rx studio wizard cosmos`: menú de marcadores. Párate en cada spawn/generador/centro; para el nexo apunta al bloque sólido a menos de seis bloques. Cada marcador se guarda en YAML.
