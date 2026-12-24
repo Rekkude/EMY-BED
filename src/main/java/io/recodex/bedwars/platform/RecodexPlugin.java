@@ -2067,7 +2067,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             equipFullArmor(p,l.armorTier(),m.team,prot);
             if(l.pickaxeTier()>=1)p.getInventory().addItem(makePickaxe(l.pickaxeTier()));
             if(l.axeTier()>=1)p.getInventory().addItem(makeAxe(l.axeTier()));
-            if(l.hasShears())p.getInventory().addItem(makeShears());
+            if(l.hasShears()&&ClassicPolishRules.isPermanentGear("SHEARS"))p.getInventory().addItem(makeShears());
             applyAttackSpeed(p,currentPvpProfile().attackSpeed);
         }else{
             p.getInventory().addItem(new ItemStack(Material.STONE_SWORD),new ItemStack(bridge(),a.match.card(m.id,PowerDraft.Card.TINKER)?48:32));
@@ -3201,7 +3201,9 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 String ek=tKey(a,t);
                 List<String> q=teamTraps.get(ek);
                 if(q==null||q.isEmpty())continue;
-                String trap=q.remove(0);
+                String trap=ClassicPolishRules.consumeTrapFifo(new java.util.LinkedList<>(q),System.currentTimeMillis(),0L,ClassicPolishRules.DEFAULT_TRAP_COOLDOWN_MS);
+                if(trap==null)continue;
+                q.remove(0);
                 if(trap.contains("trampa")){
                     if(blindType!=null)p.addPotionEffect(new PotionEffect(blindType,160,0,false),true);
                     if(slowType!=null)p.addPotionEffect(new PotionEffect(slowType,160,0,false),true);
@@ -3357,7 +3359,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         int oldPick=loadouts.get(p.getUniqueId()).pickaxeTier(),oldAxe=loadouts.get(p.getUniqueId()).axeTier();
         if(a.mode==Match.Mode.CLASSIC){
             loadouts.get(p.getUniqueId()).onDeath();
-            int newPick=loadouts.get(p.getUniqueId()).pickaxeTier(),newAxe=loadouts.get(p.getUniqueId()).axeTier();
+            int newPick=ClassicPolishRules.downgradeToolTier(oldPick),newAxe=ClassicPolishRules.downgradeToolTier(oldAxe);
             if(newPick<oldPick||newAxe<oldAxe){
                 String which=newPick<oldPick?"Pico":"Hacha";
                 MatchFeedback.action(p,ChatColor.GRAY+"Equipamiento: "+ChatColor.YELLOW+which+ChatColor.DARK_GRAY+" (-1 nivel)");
@@ -3762,7 +3764,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 if(dx*dx+dy*dy+dz*dz>blockRadius*blockRadius)continue;
                 Block b=center.getWorld().getBlockAt(center.getBlockX()+dx,center.getBlockY()+dy,center.getBlockZ()+dz);
                 Arena.Cell cell=new Arena.Cell(b);
-                if(!a.placed.contains(cell)||bridgeAnchors.contains(cell))continue;
+                if(!a.placed.contains(cell)||bridgeAnchors.contains(cell)||ClassicPolishRules.isBlastProofGlass(b.getType().name()))continue;
                 if(io.recodex.bedwars.platform.shop.ShopCatalog.explosionBreaks(isFireball,b.getType().name())){
                     b.setType(Material.AIR,false);a.placed.remove(cell);a.temporary.remove(cell);
                 }
@@ -3790,11 +3792,12 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 lastDamager.put(victim.getUniqueId(),source.getUniqueId());
                 lastDamagerTick.put(victim.getUniqueId(),ticks);
             }
-            boolean killed=bv.damage>=victim.getHealth();
+            double blastDamage=isSelf?ClassicPolishRules.capSelfExplosionDamage(bv.damage):bv.damage;
+            boolean killed=blastDamage>=victim.getHealth();
             if(killed){
                 defeat(victim,a,isSelf?null:(source==null?null:source.getUniqueId()),false);
             }else{
-                victim.damage(bv.damage);
+                victim.damage(blastDamage);
                 // Apply impulse 1 tick after damage so vanilla knockback never overrides calibrated jump arc
                 final org.bukkit.util.Vector vel=new org.bukkit.util.Vector(bv.vx,bv.vy,bv.vz);
                 getServer().getScheduler().runTask(this,()->{
@@ -3819,6 +3822,12 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             Player vic=(Player)e.getEntity(),atk=(Player)((EntityDamageByEntityEvent)e).getDamager();
             Arena pa=arena(vic);
             if(pa!=null&&pa==arena(atk)&&pa.match.state()==Match.State.LIVE&&live(vic,pa)&&live(atk,pa)){
+                PotionEffectType invDmg=effectType("INVISIBILITY","INVISIBILITY");
+                boolean isEnemy=pa.match.member(vic.getUniqueId()).team!=pa.match.member(atk.getUniqueId()).team;
+                if(invDmg!=null&&ClassicPolishRules.shouldRevealInvisibilityOnDamage(vic.hasPotionEffect(invDmg),isEnemy)){
+                    vic.removePotionEffect(invDmg);
+                    revealInvisArmor(vic,pa);
+                }
                 ItemStack hand=atk.getItemInHand();
                 boolean isKbStick=hand!=null&&hand.getType()==Material.STICK;
                 if(!isKbStick){
@@ -5201,7 +5210,8 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         for(int i=0;i<visible.size()&&i<grid.length;i++){
             io.recodex.bedwars.platform.shop.ShopCatalog.OfferDef def=visible.get(i);
             boolean deferred=classicDeferred(def.specialType);
-            int cost=classicOfferCost(def,l,large);
+            int baseCost=classicOfferCost(def,l,large);
+            int cost=baseCost>0?yamlShopPrice(a.mode.name().toLowerCase(Locale.ROOT),def.id,baseCost):baseCost;
             Material curMat=classicOfferCurrency(def,l);
             int have=curMat==null?0:ShopPurchase.available(p.getInventory(),curMat);
             boolean maxed=cost<0||(def.tierGroup!=io.recodex.bedwars.platform.shop.ShopCatalog.TierGroup.NONE&&!l.canBuy(def.tierGroup,def.tierWeight));
@@ -5470,7 +5480,8 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             MatchFeedback.action(p,ChatColor.GRAY+"Pr\u00f3ximamente: "+def.title);
             return;
         }
-        int cost=classicOfferCost(def,l,large);
+        int baseCost=classicOfferCost(def,l,large);
+        int cost=baseCost>0?yamlShopPrice(a.mode.name().toLowerCase(Locale.ROOT),def.id,baseCost):baseCost;
         Material curMat=classicOfferCurrency(def,l);
         if(cost<0||curMat==null||(def.tierGroup!=io.recodex.bedwars.platform.shop.ShopCatalog.TierGroup.NONE&&!l.canBuy(def.tierGroup,def.tierWeight))){
             playCue(p,io.recodex.bedwars.platform.audio.SoundCue.SHOP_DENY);
