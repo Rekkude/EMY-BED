@@ -399,6 +399,7 @@ def build_prelobby(blocks: BlockMap) -> dict:
 def generate_arena_yaml(teams_data: List[dict], diamonds_data: List[dict]) -> str:
     lines = [
         "schema: 1",
+        'display-name: "Aurelia"',
         "teams: 6",
         "capacity: 1",
         f"radius: {ARENA_RADIUS}",

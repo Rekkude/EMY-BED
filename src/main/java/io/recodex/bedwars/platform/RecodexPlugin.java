@@ -1048,7 +1048,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         final List<UUID> participants=new ArrayList<>();
         final org.bukkit.scoreboard.Scoreboard blank=getBlankScoreboard();
         final String modeLabel=a.mode==Match.Mode.CLASSIC?"Cl\u00e1sico":(a.mode==Match.Mode.BLITZ?"Blitz":a.mode.name());
-        final String mapTitle=(a.mode==Match.Mode.BLITZ?ChatColor.YELLOW:ChatColor.AQUA)+""+ChatColor.BOLD+io.recodex.bedwars.platform.shop.ClassicMechanics.ArenaCameraService.formatDisplayName(a.id,null);
+        final String mapTitle=(a.mode==Match.Mode.BLITZ?ChatColor.YELLOW:ChatColor.AQUA)+""+ChatColor.BOLD+io.recodex.bedwars.platform.shop.ClassicMechanics.ArenaCameraService.formatDisplayName(a.id,a.displayName);
         final String mapSub=a.mode==Match.Mode.BLITZ
                 ?(ChatColor.YELLOW+"Blitz"+ChatColor.DARK_GRAY+" \u2022 "+ChatColor.GRAY+"\u00a1R\u00e1pido y agresivo!")
                 :(ChatColor.WHITE+modeLabel+ChatColor.DARK_GRAY+" \u2022 "+ChatColor.GRAY+"\u00a1A defender la cama!");

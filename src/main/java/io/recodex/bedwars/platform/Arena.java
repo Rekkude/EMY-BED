@@ -28,6 +28,7 @@ final class Arena {
     Location relay;
     int capacity=2, radius=80, floor=95;
     Match.Mode mode=Match.Mode.EVOLUTION;
+    String displayName;
     boolean published,resetting;
     Match match;
     IncursionRules incursionRules;
@@ -105,6 +106,7 @@ final class Arena {
         put(y,"relay",relay);for(int i=0;i<spawn.length;i++){put(y,"team."+i+".spawn",spawn[i]);put(y,"team."+i+".anchor",anchor[i]);put(y,"team."+i+".generator",generator[i]);}
         for(int i=0;i<beds.length;i++)if(beds[i]!=null)y.set("team."+i+".bed",beds[i].descriptor());
         y.set("physical-economy",physicalEconomy);
+        if(displayName!=null&&!displayName.trim().isEmpty())y.set("display-name",displayName.trim());
         if(innerRegenTest)y.set("inner-regen-test",true);
         if(lastBreathTest)y.set("last-breath-test",true);
         for(int i=0;i<diamonds.length;i++)put(y,"team."+i+".diamonds",diamonds[i]);
@@ -122,6 +124,7 @@ final class Arena {
         for(int i=0;i<n;i++){a.spawn[i]=get(y,"team."+i+".spawn",w);a.anchor[i]=get(y,"team."+i+".anchor",w);a.generator[i]=get(y,"team."+i+".generator",w);}
         for(int i=0;i<n;i++)if(y.contains("team."+i+".bed"))a.beds[i]=ClassicBed.parse(a.anchor[i],y.getString("team."+i+".bed"));
         a.physicalEconomy=y.getBoolean("physical-economy");
+        String dn=y.getString("display-name",null);if(dn!=null&&!dn.trim().isEmpty())a.displayName=dn.trim();
         for(int i=0;i<n;i++)a.diamonds[i]=get(y,"team."+i+".diamonds",w);
         if(y.contains("fracture"))a.geometry=FractureMap.load(a,y);
         a.innerRegenTest=y.getBoolean("inner-regen-test",false);
