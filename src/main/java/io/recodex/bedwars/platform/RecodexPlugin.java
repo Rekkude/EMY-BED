@@ -3276,13 +3276,12 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                     int entCount=sweepTemporaryEntities(a);
                     a.restoreBeds();
                     for(int bt=0;bt<a.beds.length;bt++){
-                        if(a.beds[bt]==null||a.world==null)continue;
+                        ClassicBed cbed=a.beds[bt];
+                        if(cbed==null||a.world==null)continue;
                         String bColor=yamlBedColor(bt);
-                        String bMatName=BedMaterialAdapter.materialName(bColor,false);
-                        Material bMat=Material.matchMaterial(bMatName);
+                        Material bMat=Material.matchMaterial(BedMaterialAdapter.modernBedMaterial(bColor));
                         if(bMat!=null){
-                            for(Arena.Cell bc:a.beds[bt]){
-                                Block blk=bc.block(a.world);
+                            for(Block blk:new Block[]{cbed.head,cbed.foot}){
                                 if(blk!=null&&blk.getType().name().endsWith("_BED")&&blk.getType()!=bMat){
                                     blk.setType(bMat,false);
                                 }
