@@ -66,6 +66,24 @@ public final class BlitzMechanicsTest {
             check(ph.effect.length() <= 42, "phase effect <= 42 chars: " + ph.name());
         }
 
+        // 8. ModeHandler isolation, parseMode default CLASSIC, 3-beat cinematic, <= 44 visible chars
+        check(io.recodex.bedwars.platform.ModeHandler.parseMode(null) == io.recodex.bedwars.core.Match.Mode.CLASSIC, "null mode defaults to CLASSIC");
+        check(io.recodex.bedwars.platform.ModeHandler.parseMode("blitz") == io.recodex.bedwars.core.Match.Mode.BLITZ, "parseMode BLITZ");
+        check(io.recodex.bedwars.platform.ModeHandler.parseMode("FRACTURE") == io.recodex.bedwars.core.Match.Mode.FRACTURE, "parseMode FRACTURE");
+        io.recodex.bedwars.platform.ModeHandler.Spec blitzSpec = io.recodex.bedwars.platform.ModeHandler.BLITZ;
+        String blitzAll = (blitzSpec.defendPrompt + " " + blitzSpec.setupPrompt + " " + blitzSpec.introSubtitle1 + " " + blitzSpec.introSubtitle2).toLowerCase();
+        check(!blitzAll.contains("classic") && !blitzAll.contains("cama"), "BLITZ ModeHandler never leaks CLASSIC or cama");
+        check(io.recodex.bedwars.platform.ModeHandler.CLASSIC.setupPrompt.contains("Cama"), "CLASSIC setup asks for Cama");
+        check(blitzSpec.setupPrompt.contains("Nexo"), "BLITZ setup asks for Nexo");
+        check(io.recodex.bedwars.platform.ModeHandler.beatAt(0.5, 8.0) == io.recodex.bedwars.platform.ModeHandler.IntroBeat.MID_OVERVIEW, "beat 1 MID_OVERVIEW");
+        check(io.recodex.bedwars.platform.ModeHandler.beatAt(3.5, 8.0) == io.recodex.bedwars.platform.ModeHandler.IntroBeat.ISLAND_OBJECTIVE, "beat 2 ISLAND_OBJECTIVE");
+        check(io.recodex.bedwars.platform.ModeHandler.beatAt(6.5, 8.0) == io.recodex.bedwars.platform.ModeHandler.IntroBeat.SPAWN_DESCENT, "beat 3 SPAWN_DESCENT");
+        for (io.recodex.bedwars.platform.ModeHandler.Spec sp : new io.recodex.bedwars.platform.ModeHandler.Spec[]{
+                io.recodex.bedwars.platform.ModeHandler.CLASSIC, blitzSpec, io.recodex.bedwars.platform.ModeHandler.FRACTURE}) {
+            check(sp.introSubtitle1.replaceAll("\u00a7[0-9a-fk-or]", "").length() <= 44, sp.displayName + " sub1 <= 44");
+            check(sp.introSubtitle2.replaceAll("\u00a7[0-9a-fk-or]", "").length() <= 44, sp.displayName + " sub2 <= 44");
+        }
+
         System.out.println("PASS BlitzMechanicsTest " + assertions + " assertions");
     }
 }

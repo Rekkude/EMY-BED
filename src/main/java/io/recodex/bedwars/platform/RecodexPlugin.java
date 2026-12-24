@@ -1170,11 +1170,10 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         final Map<UUID,Location> reuseLoc=new HashMap<>();
         final List<UUID> participants=new ArrayList<>();
         final org.bukkit.scoreboard.Scoreboard blank=getBlankScoreboard();
-        final String modeLabel=a.mode==Match.Mode.CLASSIC?"Cl\u00e1sico":(a.mode==Match.Mode.BLITZ?"Blitz":a.mode.name());
-        final String mapTitle=(a.mode==Match.Mode.BLITZ?ChatColor.YELLOW:ChatColor.AQUA)+""+ChatColor.BOLD+io.recodex.bedwars.platform.shop.ClassicMechanics.ArenaCameraService.formatDisplayName(a.id,a.displayName);
-        final String mapSub=a.mode==Match.Mode.BLITZ
-                ?(ChatColor.YELLOW+"Blitz"+ChatColor.DARK_GRAY+" \u2022 "+ChatColor.GRAY+"\u00a1R\u00e1pido y agresivo!")
-                :(ChatColor.WHITE+modeLabel+ChatColor.DARK_GRAY+" \u2022 "+ChatColor.GRAY+"\u00a1A defender la cama!");
+        final ModeHandler.Spec modeSpec=ModeHandler.forMode(a.mode);
+        final String mapTitle=modeSpec.introTitle;
+        final String mapSub=modeSpec.introSubtitle1;
+        final ModeHandler.IntroBeat[] lastBeat={ModeHandler.IntroBeat.MID_OVERVIEW};
         for(Match.Member m:a.match.members()){
             Player pl=Bukkit.getPlayer(m.id);
             if(pl!=null&&pl.isOnline()){
@@ -1214,6 +1213,16 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 for(UUID uid:participants)introActivePlayers.remove(uid);
                 try{updateArena(a);}catch(Throwable ignored){}
                 return;
+            }
+            ModeHandler.IntroBeat beat=ModeHandler.beatAt(elapsed[0],durationSec);
+            if(beat!=lastBeat[0]){
+                lastBeat[0]=beat;
+                for(UUID uid:participants){
+                    Player pl=Bukkit.getPlayer(uid);
+                    if(pl==null||!pl.isOnline())continue;
+                    if(beat==ModeHandler.IntroBeat.ISLAND_OBJECTIVE)MatchFeedback.titleDuration(pl,modeSpec.introTitle,modeSpec.introSubtitle2,4,45,8);
+                    else if(beat==ModeHandler.IntroBeat.SPAWN_DESCENT)MatchFeedback.titleDuration(pl,"\u00a7a\u00a7l\u00a1A JUGAR!",ChatColor.WHITE+modeSpec.prelobbyBadge,4,30,10);
+                }
             }
             io.recodex.bedwars.platform.shop.ClassicMechanics.ArenaCameraService.IntroPhase phase=
                     io.recodex.bedwars.platform.shop.ClassicMechanics.ArenaCameraService.introPhaseAt(elapsed[0],durationSec);
@@ -2021,7 +2030,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         return have;
     }
     private void defenseMenu(Player p,Arena a){
-        if(!canDefend(p,a)){playCue(p,io.recodex.bedwars.platform.audio.SoundCue.SHOP_DENY);MatchFeedback.action(p,ChatColor.RED+(a.mode==Match.Mode.BLITZ?"\u2717 Ac\u00e9rcate a tu Nexo activo":"\u2717 Ac\u00e9rcate a tu cama activa"));return;}
+        if(!canDefend(p,a)){playCue(p,io.recodex.bedwars.platform.audio.SoundCue.SHOP_DENY);MatchFeedback.action(p,ChatColor.RED+ModeHandler.forMode(a.mode).defendPrompt);return;}
         List<Material> materials=Arrays.asList(bridge(),Material.GLASS,Studio.material("OAK_PLANKS","WOOD"),Studio.material("END_STONE","ENDER_STONE"),Material.OBSIDIAN);
         DefenseMenu menu=new DefenseMenu(a,p.getUniqueId(),materials);
         menu.inv=Bukkit.createInventory(menu,36,"\u00a78EMY \u00a77\u25b8 \u00a7a\u00a7lDEFENSA SMART");
@@ -2107,7 +2116,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         return new ItemStack(layerMaterial(layer),amount);
     }
     private void adaptiveDefend(Player p,Arena a){
-        if(!canDefend(p,a)){playCue(p,io.recodex.bedwars.platform.audio.SoundCue.SHOP_DENY);MatchFeedback.action(p,ChatColor.RED+(a.mode==Match.Mode.BLITZ?"\u2717 Ac\u00e9rcate a tu Nexo activo":"\u2717 Ac\u00e9rcate a tu cama activa"));return;}
+        if(!canDefend(p,a)){playCue(p,io.recodex.bedwars.platform.audio.SoundCue.SHOP_DENY);MatchFeedback.action(p,ChatColor.RED+ModeHandler.forMode(a.mode).defendPrompt);return;}
         int team=a.match.member(p.getUniqueId()).team;
         ClassicBed bed=a.beds[team];
         io.recodex.bedwars.platform.shop.ClassicMechanics.AdaptivePlan plan=computeAdaptivePlan(a,team);

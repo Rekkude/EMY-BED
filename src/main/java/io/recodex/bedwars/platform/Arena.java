@@ -27,7 +27,7 @@ final class Arena {
     final ClassicBorderView classicBorderView=new ClassicBorderView();
     Location relay;
     int capacity=2, radius=80, floor=95;
-    Match.Mode mode=Match.Mode.EVOLUTION;
+    Match.Mode mode=Match.Mode.CLASSIC;
     String displayName;
     boolean published,resetting;
     Match match;
@@ -120,7 +120,7 @@ final class Arena {
         int n=y.getInt("teams");if(n<2||n>8)throw new IOException("teams invalido");
         Arena a=new Arena(id,w,file,n);a.capacity=y.getInt("capacity",2);a.radius=y.getInt("radius",80);a.floor=y.getInt("floor",95);
         if(a.capacity<1||a.capacity>4||a.radius<16||a.radius>256)throw new IOException("limites invalidos");
-        a.mode=Match.Mode.valueOf(y.getString("mode","EVOLUTION"));a.published=y.getBoolean("published");a.relay=get(y,"relay",w);
+        a.mode=Match.Mode.valueOf(y.getString("mode","CLASSIC"));a.published=y.getBoolean("published");a.relay=get(y,"relay",w);
         for(int i=0;i<n;i++){a.spawn[i]=get(y,"team."+i+".spawn",w);a.anchor[i]=get(y,"team."+i+".anchor",w);a.generator[i]=get(y,"team."+i+".generator",w);}
         for(int i=0;i<n;i++)if(y.contains("team."+i+".bed"))a.beds[i]=ClassicBed.parse(a.anchor[i],y.getString("team."+i+".bed"));
         a.physicalEconomy=y.getBoolean("physical-economy");
