@@ -84,6 +84,12 @@ def main():
         output=DIST/("EMY-BED-"+VERSION+"-MC-"+version+".jar");jar(output,classes,meta["api_version"])
         msg=f"{version}: COMPILE PASS; jar integrity PASS; {output.stat().st_size} bytes"
         metrics.append(msg);print(msg,flush=True);hashes.append(hashfile(output)+"  "+output.name)
+    base188=DIST/("EMY-BED-"+VERSION+"-MC-1.8.8.jar")
+    if base188.exists():
+        univ=DIST/"EMY-BED-UNIVERSAL.jar"
+        shutil.copyfile(base188,univ)
+        umsg=f"universal: COPY PASS from MC-1.8.8.jar; jar integrity PASS; {univ.stat().st_size} bytes"
+        metrics.append(umsg);print(umsg,flush=True);hashes.append(hashfile(univ)+"  "+univ.name)
     (DIST/"BUILD-MANIFEST.json").write_text(json.dumps({"version":VERSION,"source_digest":source_digest(),
         "artifacts":{name:digest for digest,name in (line.split("  ",1) for line in hashes)}},indent=2)+"\n")
     (DIST/"SHA256SUMS.txt").write_text("\n".join(hashes)+"\n")

@@ -1260,5 +1260,22 @@ public final class ClassicMechanics {
         }
     }
 
+    /**
+     * Logical containment boundary for WAITING / PRELOBBY platforms (1.8.8 and 1.21.4+).
+     */
+    public static final class PrelobbyBounds {
+        public static final double DEFAULT_MAX_RADIUS = 18.0;
+        public static final double DEFAULT_MAX_DROP = 3.0;
+        public static final double DEFAULT_MAX_RISE = 10.0;
+
+        public static boolean isOutOfBounds(double px, double py, double pz,
+                                            double cx, double cy, double cz,
+                                            double maxRadius, double maxDrop, double maxRise) {
+            if (py < cy - maxDrop || py > cy + maxRise) return true;
+            double dx = px - cx, dz = pz - cz;
+            return (dx * dx + dz * dz) > (maxRadius * maxRadius);
+        }
+    }
+
     private ClassicMechanics() {}
 }

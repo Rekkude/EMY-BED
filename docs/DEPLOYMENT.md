@@ -4,6 +4,7 @@ EMY-BED genera un JAR independiente por versión de servidor (compilado con byte
 
 | JAR | Servidor objetivo | Java mínimo | Notas |
 |---|---|---|---|
+| `EMY-BED-UNIVERSAL.jar` | **Universal (`1.8.8` → `1.21.4`+)** | Java 8+ | Compilado sobre base `1.8.8` (`major version: 52`) con detección por reflexión para APIs modernas (`BlockData`, `sendBlockChange`, `attack-speed`, `hidePlayer`, `PRELOBBY`) |
 | `EMY-BED-0.3.0-preview-dev-MC-1.8.8.jar` | Spigot / PaperSpigot **`1.8.8`** dedicado | Java 8+ | Sin dependencias modernas; `PvpKnockbackPolicy` y camas con fallback legacy |
 | `EMY-BED-0.3.0-preview-dev-MC-1.21.4.jar` | Purpur / Paper **`1.21.x`**+ | Java 21+ | Soporta `ViaVersion`/`ViaBackwards`, `attack-speed` configurable (`pvp.preset`), `Bed` `BlockData` con sync de cliente |
 

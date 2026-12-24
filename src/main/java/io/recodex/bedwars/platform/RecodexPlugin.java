@@ -2517,7 +2517,27 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private void signal(Arena a,String channel,int priority,String title,double progress,long ttlMillis){
         experience.arbiterFor(a.id).put(channel,priority,title,progress,ttlMillis);
     }
+    private void keepPlayersInPrelobby(Arena a){
+        if(a==null||a.world==null||(a.match.state()!=Match.State.WAITING&&a.match.state()!=Match.State.COUNTDOWN))return;
+        Location center=findPrelobbyPlatform(a);
+        if(center==null)return;
+        for(Match.Member m:a.match.members()){
+            if(introActivePlayers.contains(m.id))continue;
+            Player pl=Bukkit.getPlayer(m.id);
+            if(pl==null||!pl.isOnline())continue;
+            Location l=pl.getLocation();
+            if(l.getWorld()!=a.world||io.recodex.bedwars.platform.shop.ClassicMechanics.PrelobbyBounds.isOutOfBounds(
+                    l.getX(),l.getY(),l.getZ(),center.getX(),center.getY(),center.getZ(),
+                    io.recodex.bedwars.platform.shop.ClassicMechanics.PrelobbyBounds.DEFAULT_MAX_RADIUS,
+                    io.recodex.bedwars.platform.shop.ClassicMechanics.PrelobbyBounds.DEFAULT_MAX_DROP,
+                    io.recodex.bedwars.platform.shop.ClassicMechanics.PrelobbyBounds.DEFAULT_MAX_RISE)){
+                pl.setFallDistance(0f);
+                teleport(pl,center);
+            }
+        }
+    }
     private void renderBossBar(Arena a){
+        keepPlayersInPrelobby(a);
         if(!introActivePlayers.isEmpty()){
             for(Match.Member m:a.match.members()){if(introActivePlayers.contains(m.id)){CarrierFeedback.clear(a);return;}}
         }
@@ -3453,6 +3473,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private Player attacker(Entity e){if(e instanceof Player)return (Player)e;if(e instanceof Projectile&&((Projectile)e).getShooter() instanceof Player)return (Player)((Projectile)e).getShooter();return null;}
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=false) public void damage(EntityDamageEvent e){
         if(e.getEntity() instanceof Player&&introActivePlayers.contains(e.getEntity().getUniqueId())){e.setCancelled(true);return;}
+        if(e.getEntity() instanceof Player){Arena da=arena((Player)e.getEntity());if(da!=null&&(da.match.state()==Match.State.WAITING||da.match.state()==Match.State.COUNTDOWN)){e.setCancelled(true);return;}}
         if(e.getEntity() instanceof Player)blitzState.recordDamage(e.getEntity().getUniqueId(),System.currentTimeMillis());
         if(e instanceof EntityDamageByEntityEvent&&e.getEntity() instanceof Player&&((EntityDamageByEntityEvent)e).getDamager() instanceof Player){
             Player vic=(Player)e.getEntity(),atk=(Player)((EntityDamageByEntityEvent)e).getDamager();

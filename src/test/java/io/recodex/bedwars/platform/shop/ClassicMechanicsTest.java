@@ -392,6 +392,12 @@ public final class ClassicMechanicsTest {
         check(ClassicMechanics.DynamicTeamActivationPolicy.bedStatusGlyph(0, active6, true).contains("\u2713"), "active living bed shows check");
         check(ClassicMechanics.DynamicTeamActivationPolicy.bedStatusGlyph(2, active6, true).contains("\u2717"), "empty team shows muted X");
 
+        // PrelobbyBounds containment (no escape / fall from PRELOBBY)
+        check(!ClassicMechanics.PrelobbyBounds.isOutOfBounds(0, 140, 0, 0, 140, 0, 18.0, 3.0, 10.0), "center of prelobby is in bounds");
+        check(ClassicMechanics.PrelobbyBounds.isOutOfBounds(0, 136, 0, 0, 140, 0, 18.0, 3.0, 10.0), "dropping below y-3 triggers pullback");
+        check(ClassicMechanics.PrelobbyBounds.isOutOfBounds(20, 140, 0, 0, 140, 0, 18.0, 3.0, 10.0), "leaving prelobby radius triggers pullback");
+        check(ClassicMechanics.PrelobbyBounds.isOutOfBounds(0, 152, 0, 0, 140, 0, 18.0, 3.0, 10.0), "climbing above prelobby ceiling triggers pullback");
+
         System.out.println("PASS ClassicMechanicsTest " + assertions + " assertions");
     }
 }
