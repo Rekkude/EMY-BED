@@ -395,11 +395,15 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     }
     private static final String[] YAML_RESOURCES={
         "pvp.yml","messages.yml","sounds.yml","beds.yml","npcs.yml",
-        "prelobby.yml","cameras.yml","scoreboards.yml","tab.yml",
+        "prelobby.yml","cameras.yml","scoreboards.yml","tab.yml","cosmetics.yml",
         "shops/classic.yml","shops/blitz.yml","shops/fracture.yml",
         "upgrades/classic.yml","upgrades/blitz.yml","upgrades/fracture.yml",
         "events/classic.yml","events/blitz.yml","events/fracture.yml"
     };
+    private final PartyService partyService=new PartyService();
+    private final RejoinAndSpectatorService rejoinService=new RejoinAndSpectatorService();
+    private final StatsRepository statsRepo=new StatsRepository();
+    private final DeltaRollbackService deltaRollback=new DeltaRollbackService();
     private final Map<String,org.bukkit.configuration.file.YamlConfiguration> yamlStore=new HashMap<>();
     private org.bukkit.configuration.file.YamlConfiguration yaml(String rel){return yamlStore.get(rel);}
     private String yamlText(String rel,String path,String fallback){
@@ -641,6 +645,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(recallTask!=null){recallTask.cancel();recallTask=null;}
         for(String vid:new ArrayList<>(victoryTasks.keySet()))cancelVictoryEffects(vid);
         victoryFireworkIds.clear();introAlreadyPlayed.clear();
+        partyService.clearAll();rejoinService.clearAll();deltaRollback.clearAll();
     }
     private void register(Arena a){
         arenas.put(a.id,a);worlds.put(a.world,a);
@@ -676,6 +681,30 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(c.getName().equalsIgnoreCase("leave")){
             if(!(s instanceof Player)){msg(s,"Solo jugadores");return true;}
             leave((Player)s);
+            return true;
+        }
+        if(args.length>=1&&args[0].equalsIgnoreCase("party")){
+            if(!(s instanceof Player)){msg(s,"Solo jugadores");return true;}
+            Player pl=(Player)s;
+            String pSub=args.length>=2?args[1].toLowerCase(Locale.ROOT):"list";
+            long pNow=System.currentTimeMillis();
+            if(pSub.equals("invite")&&args.length>=3){
+                Player tgt=Bukkit.getPlayer(args[2]);
+                if(tgt==null||!tgt.isOnline()){msg(pl,"\u00a7cJugador no encontrado.");return true;}
+                if(partyService.invite(pl.getUniqueId(),tgt.getUniqueId(),pNow)){msg(pl,"\u00a7a\u2713 Invitaci\u00f3n enviada a "+tgt.getName());msg(tgt,"\u00a7e"+pl.getName()+" te invit\u00f3 a su party. Usa \u00a7f/bed party accept");}
+                else msg(pl,"\u00a7cNo puedes invitarte a ti mismo.");
+            }else if(pSub.equals("accept")){
+                msg(pl,partyService.accept(pl.getUniqueId(),pNow)?"\u00a7a\u2713 Te uniste a la party.":"\u00a7cNo tienes invitaciones pendientes.");
+            }else if(pSub.equals("leave")){
+                msg(pl,partyService.leave(pl.getUniqueId())?"\u00a77Saliste de la party.":"\u00a77No est\u00e1s en ninguna party.");
+            }else if(pSub.equals("kick")&&args.length>=3){
+                Player tgt=Bukkit.getPlayer(args[2]);
+                msg(pl,tgt!=null&&partyService.kick(pl.getUniqueId(),tgt.getUniqueId())?"\u00a7eExpulsado: "+tgt.getName():"\u00a7cSolo el l\u00edder puede expulsar miembros.");
+            }else{
+                PartyService.Party pt=partyService.partyOf(pl.getUniqueId());
+                if(pt==null)msg(pl,"\u00a77Sin party. Usa \u00a7f/bed party invite <jugador>");
+                else{StringBuilder sb=new StringBuilder("\u00a7bParty ("+pt.members.size()+"): \u00a7f");for(UUID mid:pt.members){OfflinePlayer op=Bukkit.getOfflinePlayer(mid);sb.append(op.getName()!=null?op.getName():"?").append(" ");}msg(pl,sb.toString().trim());}
+            }
             return true;
         }
         if(args.length>=1&&args[0].equalsIgnoreCase("pings")){

@@ -1,0 +1,17 @@
+# EMY-BED - Cosmeticos y efectos configurables (1.8.8-safe, cero dependencias externas)
+victory:
+  fireworks-enabled: true
+  fireworks-count: 6
+  fireworks-interval-ticks: 14
+  title: "&6&l¡VICTORIA!"
+  sound: ENTITY_FIREWORK_ROCKET_BLAST
+
+bed-break:
+  sound: ENTITY_WITHER_DEATH
+  particles-enabled: true
+  particle-type: EXPLOSION_NORMAL
+
+elimination:
+  sound: ENTITY_EXPERIENCE_ORB_PICKUP
+  final-sound: ENTITY_PLAYER_LEVELUP
+  particles-enabled: true
