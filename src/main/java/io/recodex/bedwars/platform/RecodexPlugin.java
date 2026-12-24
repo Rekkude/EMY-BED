@@ -419,6 +419,8 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     }
     private void restoreAttackSpeed(Player p){applyAttackSpeed(p,4.0);}
     private final Map<UUID,Long> genNoBuildWarnUntil=new HashMap<>();
+    private final Map<UUID,Long> lastBlitzRespawnMsgMs=new HashMap<>();
+    private final Map<String,io.recodex.bedwars.platform.blitz.BlitzMechanics.BlitzPhase> lastBlitzPhase=new HashMap<>();
     private boolean isInsideGeneratorNoBuild(Arena a,Block b){
         if(a==null||b==null||!getConfig().getBoolean("protection.generator-no-build.enabled",true))return false;
         int radius=Math.max(0,getConfig().getInt("protection.generator-no-build.radius",io.recodex.bedwars.platform.shop.ClassicMechanics.GeneratorNoBuild.DEFAULT_RADIUS));
@@ -2019,7 +2021,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         return have;
     }
     private void defenseMenu(Player p,Arena a){
-        if(!canDefend(p,a)){playCue(p,io.recodex.bedwars.platform.audio.SoundCue.SHOP_DENY);MatchFeedback.action(p,ChatColor.RED+"\u2717 Ac\u00e9rcate a tu cama activa en CLASSIC");return;}
+        if(!canDefend(p,a)){playCue(p,io.recodex.bedwars.platform.audio.SoundCue.SHOP_DENY);MatchFeedback.action(p,ChatColor.RED+(a.mode==Match.Mode.BLITZ?"\u2717 Ac\u00e9rcate a tu Nexo activo":"\u2717 Ac\u00e9rcate a tu cama activa"));return;}
         List<Material> materials=Arrays.asList(bridge(),Material.GLASS,Studio.material("OAK_PLANKS","WOOD"),Studio.material("END_STONE","ENDER_STONE"),Material.OBSIDIAN);
         DefenseMenu menu=new DefenseMenu(a,p.getUniqueId(),materials);
         menu.inv=Bukkit.createInventory(menu,36,"\u00a78EMY \u00a77\u25b8 \u00a7a\u00a7lDEFENSA SMART");
@@ -2105,7 +2107,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         return new ItemStack(layerMaterial(layer),amount);
     }
     private void adaptiveDefend(Player p,Arena a){
-        if(!canDefend(p,a)){playCue(p,io.recodex.bedwars.platform.audio.SoundCue.SHOP_DENY);MatchFeedback.action(p,ChatColor.RED+"\u2717 Ac\u00e9rcate a tu cama activa en CLASSIC");return;}
+        if(!canDefend(p,a)){playCue(p,io.recodex.bedwars.platform.audio.SoundCue.SHOP_DENY);MatchFeedback.action(p,ChatColor.RED+(a.mode==Match.Mode.BLITZ?"\u2717 Ac\u00e9rcate a tu Nexo activo":"\u2717 Ac\u00e9rcate a tu cama activa"));return;}
         int team=a.match.member(p.getUniqueId()).team;
         ClassicBed bed=a.beds[team];
         io.recodex.bedwars.platform.shop.ClassicMechanics.AdaptivePlan plan=computeAdaptivePlan(a,team);
@@ -2224,7 +2226,18 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         menu.inv.setItem(14,levelItem(Material.BEACON,heal?1:1,ChatColor.GREEN+""+ChatColor.BOLD+"Curaci\u00f3n","Regeneraci\u00f3n en tu isla",levelBar(heal?1:0,1),heal?ChatColor.GREEN+"\u2713 Activa":(ChatColor.AQUA+"Coste: "+hlc+" Diam.")));
         menu.inv.setItem(15,colorPane("BLACK_STAINED_GLASS_PANE",(short)15));
         io.recodex.bedwars.platform.shop.ClassicMechanics.AdaptivePlan adp=a.mode==Match.Mode.CLASSIC?computeAdaptivePlan(a,team):null;
-        if(adp==null||adp.isMaxed()){
+        if(a.mode==Match.Mode.BLITZ){
+            boolean nexusAlive=a.match.team(team).anchor();
+            menu.inv.setItem(16,item(Material.BEACON,ChatColor.AQUA+""+ChatColor.BOLD+"Defensa de Nexo",
+                    ChatColor.WHITE+"Estado: "+(nexusAlive?ChatColor.GREEN+"Activo":ChatColor.RED+"Destruido"),
+                    ChatColor.GRAY+"Protege el Nexo con bloques",
+                    nexusAlive?ChatColor.YELLOW+"Capa base: 0/8":ChatColor.RED+"Nexo ca\u00eddo"));
+        }else if(adp==null){
+            menu.inv.setItem(16,item(resolveMat("WHITE_WOOL","WOOL"),ChatColor.GREEN+""+ChatColor.BOLD+"Defensa Adaptativa",
+                    ChatColor.WHITE+"Capa: "+ChatColor.AQUA+"0/8",
+                    ChatColor.WHITE+"Siguiente: "+ChatColor.YELLOW+"Lana",
+                    ChatColor.GRAY+"Coloca o compra bloques"));
+        }else if(adp.isMaxed()){
             menu.inv.setItem(16,item(Material.OBSIDIAN,ChatColor.GREEN+""+ChatColor.BOLD+"Defensa Adaptativa",
                     ChatColor.WHITE+"Capa: "+ChatColor.AQUA+"8/8 Obsidiana",ChatColor.WHITE+"Siguiente: "+ChatColor.GREEN+"Ninguna",ChatColor.GREEN+"\u2713 M\u00e1xima"));
         }else{
@@ -2468,7 +2481,34 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             int incStart=getConfig().getInt("modes.blitz.incursion.incursion-start-seconds",120);
             double incRad=getConfig().getDouble("modes.blitz.incursion.radius",12.0);
             double incRadSq=incRad*incRad;
-            boolean regOn=getConfig().getBoolean("modes.blitz.inner-regen.enabled",true);
+            boolean regOn=getConfig().getBoolean("modes.blitz.inner-regen.enabled",true)&&!io.recodex.bedwars.platform.blitz.BlitzMechanics.BlitzFlow.isRegenDisabled(elapsed);
+            io.recodex.bedwars.platform.blitz.BlitzMechanics.BlitzPhase bPhase=io.recodex.bedwars.platform.blitz.BlitzMechanics.BlitzFlow.phaseAt(elapsed);
+            io.recodex.bedwars.platform.blitz.BlitzMechanics.BlitzPhase prevBPhase=lastBlitzPhase.put(a.id,bPhase);
+            if(prevBPhase!=null&&prevBPhase!=bPhase){
+                String pTitle=bPhase.color+""+ChatColor.BOLD+bPhase.display.toUpperCase(Locale.ROOT);
+                for(Match.Member m:a.match.members()){
+                    Player pl=Bukkit.getPlayer(m.id);
+                    if(pl!=null&&pl.isOnline()){
+                        MatchFeedback.titleDuration(pl,pTitle,ChatColor.WHITE+bPhase.effect,5,35,10);
+                        pl.sendMessage(bPhase.color+"\u00bb "+ChatColor.BOLD+bPhase.display+": "+ChatColor.WHITE+bPhase.effect);
+                    }
+                }
+            }else if(io.recodex.bedwars.platform.blitz.BlitzMechanics.BlitzFlow.isPreWarnDue(elapsed)){
+                io.recodex.bedwars.platform.blitz.BlitzMechanics.BlitzPhase nxt=io.recodex.bedwars.platform.blitz.BlitzMechanics.BlitzFlow.nextPhase(bPhase);
+                if(nxt!=null){
+                    String warn="\u00a7e\u00bb Pr\u00f3ximo evento: "+nxt.color+nxt.display+" \u00a7fen 10s";
+                    for(Match.Member m:a.match.members()){
+                        Player pl=Bukkit.getPlayer(m.id);
+                        if(pl!=null&&pl.isOnline()){pl.sendMessage(warn);MatchFeedback.action(pl,warn);}
+                    }
+                }
+            }
+            signal(a,"blitz-phase",30,bPhase.color+bPhase.display+" \u00a77\u2022 \u00a7f"+ExperienceService.formatTime(io.recodex.bedwars.platform.blitz.BlitzMechanics.BlitzFlow.secondsToNext(elapsed)),
+                    io.recodex.bedwars.platform.blitz.BlitzMechanics.BlitzFlow.phaseProgress(elapsed),2500L);
+            if(io.recodex.bedwars.platform.blitz.BlitzMechanics.BlitzFlow.isHardClose(elapsed)){
+                broadcast(a,"\u00a7c\u00a1Tiempo l\u00edmite alcanzado (06:00)! Cerrando partida BLITZ.");
+                abort(a);return;
+            }
             double regRad=getConfig().getDouble("modes.blitz.inner-regen.radius",10.0);
             double regRadSq=regRad*regRad;
             long lockMs=getConfig().getLong("modes.blitz.inner-regen.combat-lock-seconds",4L)*1000L;
@@ -3022,7 +3062,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         }
     }
     private void abort(Arena a){
-        cancelVictoryEffects(a.id);introAlreadyPlayed.remove(a.id);
+        cancelVictoryEffects(a.id);introAlreadyPlayed.remove(a.id);lastBlitzPhase.remove(a.id);
         for(int t=0;t<a.spawn.length;t++){String k=tKey(a,t);teamProtLevel.remove(k);teamSharpness.remove(k);teamHasteLevel.remove(k);teamForgeLevel.remove(k);teamHealPool.remove(k);teamTraps.remove(k);teamShopTheme.remove(k);teamUpgradeTheme.remove(k);teamBridgeAnchors.remove(k);siegePulse.clearTeam(k);teamSlimePads.remove(k);List<Entity> al=teamAllies.remove(k);if(al!=null)for(Entity en:al)if(en!=null&&en.isValid()){allyTeam.remove(en.getUniqueId());en.remove();}}
         clearArenaTrapWebs(a);
         clearBedHolos(a);
@@ -3212,8 +3252,13 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 }else{
                     kit(p,a,member);
                     playCue(p,io.recodex.bedwars.platform.audio.SoundCue.PHASE_CHANGE);
-                    MatchFeedback.title(p,ChatColor.RED+"Has ca\u00eddo",ChatColor.GRAY+"Nexo activo \u00b7 Reapareciendo");
-                    msg(p,"Nexo activo: reaparicion y perdida de mitad de creditos");
+                    MatchFeedback.titleDuration(p,ChatColor.RED+"Has ca\u00eddo",ChatColor.GRAY+"Nexo activo \u00b7 Reapareciendo",3,22,8);
+                    long nowR=System.currentTimeMillis();
+                    Long prevR=lastBlitzRespawnMsgMs.get(p.getUniqueId());
+                    if(prevR==null||nowR-prevR>=1500L){
+                        lastBlitzRespawnMsgMs.put(p.getUniqueId(),nowR);
+                        msg(p,"Nexo activo: reaparici\u00f3n y p\u00e9rdida de mitad de cr\u00e9ditos.");
+                    }
                 }
                 break;
             case DOWNED:

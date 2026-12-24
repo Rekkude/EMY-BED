@@ -103,8 +103,13 @@ public final class ExperienceServiceTest {
         List<String> blitzLines = ExperienceService.sidebar(blitz, blitz.member(b1), 2, "demo_blitz_2");
         check(blitzLines.stream().anyMatch(l -> l.contains("\u00a78\u2022 \u00a7eBlitz")), "blitz date • mode identity");
         check(blitzLines.stream().noneMatch(l -> l.contains("Modo:")), "blitz omits Modo: label");
-        check(blitzLines.stream().anyMatch(l -> l.contains("Flujo")), "blitz flux body");
-        check(blitzLines.stream().anyMatch(l -> l.contains("Tu nexo")), "blitz anchor body");
+        check(blitzLines.stream().anyMatch(l -> l.contains("Calma") && l.contains("01:30")), "blitz phase countdown body");
+        check(blitzLines.stream().anyMatch(l -> l.contains("\u25c6") && l.contains("T\u00da")), "blitz nexus badge body");
+        check(blitzLines.stream().anyMatch(l -> l.contains("Bajas:") && l.contains("Cre:")), "blitz compact summary body");
+        for (String bl : blitzLines) {
+            String[] sp = ExperienceService.splitLegacy188(bl);
+            check(sp[0].length() <= 16 && sp[1].length() <= 16, "blitz splitLegacy188 <= 16: " + bl);
+        }
 
         Match fracture = new Match(2, 2, Match.Mode.FRACTURE, 7L);
         UUID f1 = UUID.randomUUID(); fracture.join(f1); fracture.join(UUID.randomUUID()); fracture.start();
@@ -176,11 +181,11 @@ public final class ExperienceServiceTest {
 
         // 9. V3 BLITZ sidebar shows real Incursion phase only when active/warning/retreat
         List<String> blitzWarn = ExperienceService.sidebar(blitz, blitz.member(b1), 2, "demo_blitz_2", null, io.recodex.bedwars.core.Incursion.Phase.WARNING);
-        check(blitzWarn.stream().anyMatch(l -> l.contains("Incursion!")), "V3 WARNING row");
+        check(blitzWarn.stream().anyMatch(l -> l.contains("Calma")), "V3 WARNING keeps compact phase row");
         List<String> blitzActive = ExperienceService.sidebar(blitz, blitz.member(b1), 2, "demo_blitz_2", null, io.recodex.bedwars.core.Incursion.Phase.ACTIVE);
-        check(blitzActive.stream().anyMatch(l -> l.contains("Evento") && l.contains("Incursion")), "V3 ACTIVE row");
+        check(blitzActive.stream().anyMatch(l -> l.contains("Bajas:") && l.contains("Cre:")), "V3 ACTIVE keeps compact summary");
         List<String> blitzRetreat = ExperienceService.sidebar(blitz, blitz.member(b1), 2, "demo_blitz_2", null, io.recodex.bedwars.core.Incursion.Phase.RETREAT);
-        check(blitzRetreat.stream().anyMatch(l -> l.contains("Retirada")), "V3 RETREAT row");
+        check(blitzRetreat.stream().anyMatch(l -> l.contains("\u25c6")), "V3 RETREAT keeps nexus badge");
         List<String> blitzIdle = ExperienceService.sidebar(blitz, blitz.member(b1), 2, "demo_blitz_2", null, io.recodex.bedwars.core.Incursion.Phase.WAITING);
         check(blitzIdle.stream().noneMatch(l -> l.contains("Evento")), "V3 WAITING hides event row");
 

@@ -423,13 +423,31 @@ public final class ExperienceService {
             Match match,
             Match.Member viewer,
             io.recodex.bedwars.core.Incursion.Phase incursionPhase) {
-        lines.add("\u00a7b\u25c6 \u00a77Objetivo: \u00a7fNexo y flujo");
-        lines.add(row("Tiempo", formatTime(match.seconds())));
-        lines.add(row("Flujo", fluxName(match.flux())));
-        String inc = incursionLabel(incursionPhase);
-        if (inc != null) lines.add(row("Evento", inc));
-        lines.add(row("Tu nexo", anchor(match.team(viewer.team).anchor())));
-        lines.add(row("Tus bajas", viewer.kills() + " \u00a78| \u00a77Creditos \u00a7f" + viewer.credits()));
+        int elapsed = Math.max(0, match.seconds());
+        io.recodex.bedwars.platform.blitz.BlitzMechanics.BlitzPhase ph =
+                io.recodex.bedwars.platform.blitz.BlitzMechanics.BlitzFlow.phaseAt(elapsed);
+        int left = io.recodex.bedwars.platform.blitz.BlitzMechanics.BlitzFlow.secondsToNext(elapsed);
+        lines.add("\u00a71");
+        lines.add("\u00a7e\u25b8 " + ph.color + ph.display + "  \u00a7f" + formatTime(left));
+        lines.add("\u00a72");
+        int teams = match.teamCount();
+        int shown = Math.min(8, teams);
+        for (int i = 0; i < shown; i++) {
+            boolean hasMember = false;
+            int alive = 0;
+            for (Match.Member member : match.members()) {
+                if (member.team == i) {
+                    hasMember = true;
+                    if (member.alive()) alive++;
+                }
+            }
+            boolean hasNexus = hasMember && match.team(i).anchor();
+            String status = hasNexus ? " \u00a7b\u25c6" : (alive > 0 ? (" \u00a7e" + alive) : " \u00a7c\u2717");
+            String selfTag = i == viewer.team ? " \u00a77\u2022 T\u00da" : "";
+            lines.add(teamBadge(i) + status + selfTag);
+        }
+        lines.add("\u00a73");
+        lines.add("\u00a7fBajas: \u00a7a" + viewer.kills() + "  \u00a7fCre: \u00a7e" + viewer.credits());
     }
 
     private static void fractureBody(List<String> lines, Match match, Match.Member viewer) {

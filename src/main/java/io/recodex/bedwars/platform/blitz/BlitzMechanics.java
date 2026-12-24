@@ -8,6 +8,78 @@ import java.util.*;
  */
 public final class BlitzMechanics {
 
+    public enum BlitzPhase {
+        CALMA("Calma", "\u00a7a", 0, 90, "Econom\u00eda base y Nexos protegidos"),
+        RELEVO("Relevo", "\u00a7e", 90, 180, "Bonus de cr\u00e9ditos en Mid"),
+        ASCENSO("Ascenso", "\u00a76", 180, 270, "Sin regen \u00b7 Respawn +2s"),
+        RUPTURA("Ruptura", "\u00a7c", 270, 360, "Nexos expuestos \u00b7 Cierre en 1:30");
+
+        public final String display;
+        public final String color;
+        public final int startSec;
+        public final int endSec;
+        public final String effect;
+
+        BlitzPhase(String display, String color, int startSec, int endSec, String effect) {
+            this.display = display;
+            this.color = color;
+            this.startSec = startSec;
+            this.endSec = endSec;
+            this.effect = effect;
+        }
+    }
+
+    public static final class BlitzFlow {
+        public static final int HARD_CLOSE_SEC = 360;
+        public static final int PRE_WARN_SEC = 10;
+
+        private BlitzFlow() {}
+
+        public static BlitzPhase phaseAt(int elapsedSec) {
+            int s = Math.max(0, elapsedSec);
+            if (s < 90) return BlitzPhase.CALMA;
+            if (s < 180) return BlitzPhase.RELEVO;
+            if (s < 270) return BlitzPhase.ASCENSO;
+            return BlitzPhase.RUPTURA;
+        }
+
+        public static int secondsToNext(int elapsedSec) {
+            BlitzPhase p = phaseAt(elapsedSec);
+            return Math.max(0, p.endSec - Math.max(0, elapsedSec));
+        }
+
+        public static double phaseProgress(int elapsedSec) {
+            BlitzPhase p = phaseAt(elapsedSec);
+            double span = Math.max(1.0, p.endSec - p.startSec);
+            return Math.max(0.0, Math.min(1.0, secondsToNext(elapsedSec) / span));
+        }
+
+        public static BlitzPhase nextPhase(BlitzPhase p) {
+            if (p == BlitzPhase.CALMA) return BlitzPhase.RELEVO;
+            if (p == BlitzPhase.RELEVO) return BlitzPhase.ASCENSO;
+            if (p == BlitzPhase.ASCENSO) return BlitzPhase.RUPTURA;
+            return null;
+        }
+
+        public static boolean isPreWarnDue(int elapsedSec) {
+            BlitzPhase p = phaseAt(elapsedSec);
+            return nextPhase(p) != null && secondsToNext(elapsedSec) == PRE_WARN_SEC;
+        }
+
+        public static boolean isMidBonusActive(int elapsedSec) {
+            return phaseAt(elapsedSec) == BlitzPhase.RELEVO;
+        }
+
+        public static boolean isRegenDisabled(int elapsedSec) {
+            BlitzPhase p = phaseAt(elapsedSec);
+            return p == BlitzPhase.ASCENSO || p == BlitzPhase.RUPTURA;
+        }
+
+        public static boolean isHardClose(int elapsedSec) {
+            return elapsedSec >= HARD_CLOSE_SEC;
+        }
+    }
+
     public static final class ResourcePulsePolicy {
         public static final int DEFAULT_INTERVAL_SEC = 35;
         public static final String ACTION_BAR = "\u00a7b\u25b8 Pulso de Recursos \u00a7f\u00a1Aprovecha los generadores!";

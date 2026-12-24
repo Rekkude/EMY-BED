@@ -52,6 +52,20 @@ public final class BlitzMechanicsTest {
         state.clearAll();
         check(!state.hasIncursion("demo_blitz") && state.msSinceLastDamage(pId, 20_000L) == Long.MAX_VALUE, "clearAll leaves zero residual state");
 
+        // 7. BlitzFlow deterministic 4 phases (00:00, 01:30, 03:00, 04:30, hard close 06:00)
+        check(BlitzMechanics.BlitzFlow.phaseAt(0) == BlitzMechanics.BlitzPhase.CALMA, "00:00 is CALMA");
+        check(BlitzMechanics.BlitzFlow.phaseAt(89) == BlitzMechanics.BlitzPhase.CALMA, "01:29 is CALMA");
+        check(BlitzMechanics.BlitzFlow.phaseAt(90) == BlitzMechanics.BlitzPhase.RELEVO, "01:30 is RELEVO");
+        check(BlitzMechanics.BlitzFlow.phaseAt(180) == BlitzMechanics.BlitzPhase.ASCENSO, "03:00 is ASCENSO");
+        check(BlitzMechanics.BlitzFlow.phaseAt(270) == BlitzMechanics.BlitzPhase.RUPTURA, "04:30 is RUPTURA");
+        check(!BlitzMechanics.BlitzFlow.isMidBonusActive(60) && BlitzMechanics.BlitzFlow.isMidBonusActive(120), "Mid bonus active ONLY in RELEVO");
+        check(!BlitzMechanics.BlitzFlow.isRegenDisabled(120) && BlitzMechanics.BlitzFlow.isRegenDisabled(180) && BlitzMechanics.BlitzFlow.isRegenDisabled(300), "regen disabled in ASCENSO/RUPTURA");
+        check(BlitzMechanics.BlitzFlow.isPreWarnDue(80) && !BlitzMechanics.BlitzFlow.isPreWarnDue(350), "10s pre-warn fires before transitions only");
+        check(!BlitzMechanics.BlitzFlow.isHardClose(359) && BlitzMechanics.BlitzFlow.isHardClose(360), "hard close triggers at 06:00");
+        for (BlitzMechanics.BlitzPhase ph : BlitzMechanics.BlitzPhase.values()) {
+            check(ph.effect.length() <= 42, "phase effect <= 42 chars: " + ph.name());
+        }
+
         System.out.println("PASS BlitzMechanicsTest " + assertions + " assertions");
     }
 }
