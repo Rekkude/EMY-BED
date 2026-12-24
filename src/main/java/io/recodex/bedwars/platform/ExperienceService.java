@@ -186,7 +186,7 @@ public final class ExperienceService {
                 default: modeTag = "\u00a77" + date + " \u00a78\u2022 \u00a7f" + prettyMode(match.mode()); break;
             }
             lines.add(modeTag);
-            if (match.mode() != Match.Mode.CLASSIC) lines.add("\u00a77" + formatTime(match.seconds()) + (match.test() ? " \u00a78[T]" : ""));
+            if (match.mode() != Match.Mode.CLASSIC && match.mode() != Match.Mode.BLITZ) lines.add("\u00a77" + formatTime(match.seconds()) + (match.test() ? " \u00a78[T]" : ""));
             switch (match.mode()) {
                 case CLASSIC: classicBody(lines, match, viewer, teams, compact188); break;
                 case BLITZ: blitzBody(lines, match, viewer, incursionPhase); break;

@@ -104,6 +104,7 @@ public final class ExperienceServiceTest {
         check(blitzLines.stream().anyMatch(l -> l.contains("\u00a78\u2022 \u00a7eBlitz")), "blitz date • mode identity");
         check(blitzLines.stream().noneMatch(l -> l.contains("Modo:")), "blitz omits Modo: label");
         check(blitzLines.stream().anyMatch(l -> l.contains("Calma") && l.contains("01:30")), "blitz phase countdown body");
+        check(blitzLines.stream().noneMatch(l -> l.contains("[T]")), "blitz omits duplicate [T] clock row");
         check(blitzLines.stream().anyMatch(l -> l.contains("\u25c6") && l.contains("T\u00da")), "blitz nexus badge body");
         check(blitzLines.stream().anyMatch(l -> l.contains("Bajas:") && l.contains("Cre:")), "blitz compact summary body");
         for (String bl : blitzLines) {

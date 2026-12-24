@@ -318,7 +318,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         @Override public Inventory getInventory(){return inv;}
     }
     private void openTeamsMenu(Player p,Arena a){
-        if(a==null||a.mode!=Match.Mode.CLASSIC||(a.match.state()!=Match.State.WAITING&&a.match.state()!=Match.State.COUNTDOWN))return;
+        if(a==null||(a.match.state()!=Match.State.WAITING&&a.match.state()!=Match.State.COUNTDOWN))return;
         io.recodex.bedwars.platform.shop.PrelobbyState pre=prelobbyFor(a);
         TeamsMenu menu=new TeamsMenu(a,p.getUniqueId());
         menu.inv=Bukkit.createInventory(menu,27,io.recodex.bedwars.platform.shop.PrelobbyState.TEAMS_TITLE);
@@ -354,7 +354,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         p.openInventory(menu.inv);
     }
     private void openVotesMenu(Player p,Arena a){
-        if(a==null||a.mode!=Match.Mode.CLASSIC||(a.match.state()!=Match.State.WAITING&&a.match.state()!=Match.State.COUNTDOWN))return;
+        if(a==null||(a.match.state()!=Match.State.WAITING&&a.match.state()!=Match.State.COUNTDOWN))return;
         io.recodex.bedwars.platform.shop.PrelobbyState pre=prelobbyFor(a);
         VotesMenu menu=new VotesMenu(a,p.getUniqueId());
         menu.inv=Bukkit.createInventory(menu,27,io.recodex.bedwars.platform.shop.PrelobbyState.VOTES_TITLE);
@@ -4079,9 +4079,14 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             if(isLobbyItem(hand)){
                 String name=hand.getItemMeta().getDisplayName();
                 if(a!=null&&(a.match.state()==Match.State.WAITING||a.match.state()==Match.State.COUNTDOWN)){
-                    if(name.contains("Salir")){e.setCancelled(true);leave(p);return;}
-                    if(name.contains("Equipo")){e.setCancelled(true);openTeamsMenu(p,a);return;}
-                    if(name.contains("Votaciones")){e.setCancelled(true);openVotesMenu(p,a);return;}
+                    e.setCancelled(true);
+                    e.setUseInteractedBlock(Event.Result.DENY);
+                    e.setUseItemInHand(Event.Result.DENY);
+                    if(name.contains("Salir")){leave(p);return;}
+                    if(name.contains("Equipo")){openTeamsMenu(p,a);return;}
+                    if(name.contains("Votaciones")){openVotesMenu(p,a);return;}
+                    getLogger().info("[EMY-BED] Prelobby item click: "+name+" action="+e.getAction()+" arena="+a.id);
+                    return;
                 }
                 if(a==null){
                     e.setCancelled(true);
