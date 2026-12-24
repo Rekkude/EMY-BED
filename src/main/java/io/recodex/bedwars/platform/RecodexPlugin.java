@@ -376,6 +376,31 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         String raw=getConfig().getString("classic.combat-profile","FAST");
         return "TACTICAL".equalsIgnoreCase(raw)?io.recodex.bedwars.platform.shop.AlmaEmy.CombatProfile.TACTICAL:io.recodex.bedwars.platform.shop.AlmaEmy.CombatProfile.FAST;
     }
+    private io.recodex.bedwars.platform.shop.PvpKnockbackPolicy.Profile currentPvpProfile(){
+        io.recodex.bedwars.platform.shop.PvpKnockbackPolicy.Profile def=
+                io.recodex.bedwars.platform.shop.PvpKnockbackPolicy.preset(getConfig().getString("pvp.preset","bedwars_classic"));
+        return new io.recodex.bedwars.platform.shop.PvpKnockbackPolicy.Profile(
+                def.name,
+                getConfig().getDouble("pvp.horizontal",def.horizontal),
+                getConfig().getDouble("pvp.vertical",def.vertical),
+                getConfig().getDouble("pvp.vertical-limit",def.verticalLimit),
+                getConfig().getDouble("pvp.extra-horizontal",def.extraHorizontal),
+                getConfig().getDouble("pvp.extra-vertical",def.extraVertical),
+                getConfig().getDouble("pvp.friction",def.friction),
+                getConfig().getInt("pvp.no-damage-ticks",def.noDamageTicks),
+                getConfig().getDouble("pvp.attack-speed",def.attackSpeed));
+    }
+    private void applyPvpProfileToLivePlayers(){
+        double spd=currentPvpProfile().attackSpeed;
+        for(Arena ar:arenas.values()){
+            if(ar.match.state()!=Match.State.LIVE)continue;
+            for(Match.Member m:ar.match.members()){
+                if(!m.active())continue;
+                Player pl=Bukkit.getPlayer(m.id);
+                if(pl!=null&&pl.isOnline())applyAttackSpeed(pl,spd);
+            }
+        }
+    }
     private void applyAttackSpeed(Player p,double value){
         if(p==null)return;
         try{
@@ -594,11 +619,13 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                     getConfig().set("pvp.no-damage-ticks",pr.noDamageTicks);
                     getConfig().set("pvp.attack-speed",pr.attackSpeed);
                     saveConfig();
+                    applyPvpProfileToLivePlayers();
                     msg(s,"\u00a7aPreset PvP actualizado a \u00a7f"+pr.name);
                     return true;
                 }
                 if(args.length>=2&&args[1].equalsIgnoreCase("reload")){
                     reloadConfig();
+                    applyPvpProfileToLivePlayers();
                     msg(s,"\u00a7aConfig PvP recargada (preset: \u00a7f"+getConfig().getString("pvp.preset","bedwars_classic")+"\u00a7a).");
                     return true;
                 }
@@ -1776,7 +1803,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             if(l.pickaxeTier()>=1)p.getInventory().addItem(makePickaxe(l.pickaxeTier()));
             if(l.axeTier()>=1)p.getInventory().addItem(makeAxe(l.axeTier()));
             if(l.hasShears())p.getInventory().addItem(makeShears());
-            applyAttackSpeed(p,combatProfile()==io.recodex.bedwars.platform.shop.AlmaEmy.CombatProfile.FAST?16.0:4.0);
+            applyAttackSpeed(p,currentPvpProfile().attackSpeed);
         }else{
             p.getInventory().addItem(new ItemStack(Material.STONE_SWORD),new ItemStack(bridge(),a.match.card(m.id,PowerDraft.Card.TINKER)?48:32));
             p.getInventory().setChestplate(new ItemStack(Material.LEATHER_CHESTPLATE));
@@ -3427,6 +3454,27 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=false) public void damage(EntityDamageEvent e){
         if(e.getEntity() instanceof Player&&introActivePlayers.contains(e.getEntity().getUniqueId())){e.setCancelled(true);return;}
         if(e.getEntity() instanceof Player)blitzState.recordDamage(e.getEntity().getUniqueId(),System.currentTimeMillis());
+        if(e instanceof EntityDamageByEntityEvent&&e.getEntity() instanceof Player&&((EntityDamageByEntityEvent)e).getDamager() instanceof Player){
+            Player vic=(Player)e.getEntity(),atk=(Player)((EntityDamageByEntityEvent)e).getDamager();
+            Arena pa=arena(vic);
+            if(pa!=null&&pa==arena(atk)&&pa.match.state()==Match.State.LIVE&&live(vic,pa)&&live(atk,pa)){
+                ItemStack hand=atk.getItemInHand();
+                boolean isKbStick=hand!=null&&hand.getType()==Material.STICK;
+                if(!isKbStick){
+                    final io.recodex.bedwars.platform.shop.PvpKnockbackPolicy.Profile prof=currentPvpProfile();
+                    try{vic.setMaximumNoDamageTicks(prof.noDamageTicks);}catch(Throwable ignored){}
+                    final double dx=vic.getLocation().getX()-atk.getLocation().getX();
+                    final double dz=vic.getLocation().getZ()-atk.getLocation().getZ();
+                    final boolean sprint=atk.isSprinting();
+                    getServer().getScheduler().runTask(this,()->{
+                        if(!vic.isOnline()||vic.isDead())return;
+                        org.bukkit.util.Vector cur=vic.getVelocity();
+                        double[] next=io.recodex.bedwars.platform.shop.PvpKnockbackPolicy.computeVelocity(dx,dz,cur.getX(),cur.getY(),cur.getZ(),sprint,prof);
+                        vic.setVelocity(new org.bukkit.util.Vector(next[0],next[1],next[2]));
+                    });
+                }
+            }
+        }
         UUID clickedNpc=resolveArenaNpcId(e.getEntity().getUniqueId());
         if(clickedNpc!=null){
             e.setCancelled(true);
