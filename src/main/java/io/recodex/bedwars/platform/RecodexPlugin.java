@@ -263,17 +263,31 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         try{p.getClass().getMethod("setPlayerListHeaderFooter",String.class,String.class).invoke(p,header,footer);}catch(Throwable ignored){}
     }
     private void updateClassicTablist(Player p,Arena a,Match.Member m){
-        if(p==null||a==null||a.mode!=Match.Mode.CLASSIC||m==null)return;
+        if(p==null||a==null||m==null)return;
+        org.bukkit.configuration.file.YamlConfiguration ty=yaml("tab.yml");
+        boolean respectExt=ty!=null&&ty.getBoolean("respect-external-tab",false);
+        if(respectExt)return;
         String modeTag=effectiveMode(a).name();
         String mapName=ExperienceService.prettyArenaName(a.id);
-        setTabHeaderFooter(p,
-                "\u00a7b\u00a7lEMY \u00a7f\u00b7 \u00a73\u00a7lBEDWARS",
-                "\u00a77Cl\u00e1sico \u2022 "+mapName+" \u2022 "+modeTag+" \u00a78| \u00a7femy-bed.local");
-        String[] codes={"\u00a7c[R] ","\u00a79[A] ","\u00a7a[V] ","\u00a7e[Am] ","\u00a7b[Aq] ","\u00a7f[B] ","\u00a7d[Rs] ","\u00a77[G] "};
-        String badge=codes[Math.floorMod(m.team,8)];
+        Map<String,String> tv=new HashMap<>();
+        tv.put("arena",mapName);tv.put("mode",modeTag);tv.put("player",p.getName());
+        tv.put("kills",String.valueOf(m.kills()));tv.put("beds",String.valueOf(m.bedsBroken()));
+        tv.put("server_ip",yamlText("scoreboards.yml","server-ip","emy-bed.local"));
+        tv.put("event_name",a.mode==Match.Mode.BLITZ?io.recodex.bedwars.platform.blitz.BlitzMechanics.BlitzFlow.phaseAt(a.match.seconds()).display:"BedWars");
+        tv.put("event_time",ExperienceService.formatTime(a.match.seconds()));
+        List<String> hdrList=ty!=null?ty.getStringList("ingame.header"):Collections.emptyList();
+        List<String> ftrList=ty!=null?ty.getStringList("ingame.footer"):Collections.emptyList();
+        String header=hdrList.isEmpty()?"\u00a7b\u00a7lEMY \u00a7f\u00b7 \u00a73\u00a7lBEDWARS":String.join("\n",HudAndTabEngine.renderLines(hdrList,tv,null));
+        String footer=ftrList.isEmpty()?"\u00a77"+mapName+" \u2022 "+modeTag+" \u00a78| \u00a7femy-bed.local":String.join("\n",HudAndTabEngine.renderLines(ftrList,tv,null));
+        setTabHeaderFooter(p,header,footer);
+        String[] codes={"\u00a7c","\u00a79","\u00a7a","\u00a7e","\u00a7b","\u00a7f","\u00a7d","\u00a77"};
+        String[] init={"R","A","V","Am","Aq","B","Rs","G"};
+        tv.put("team_color",codes[Math.floorMod(m.team,8)]);
+        tv.put("team_initial",init[Math.floorMod(m.team,8)]);
+        String fmt=ty!=null?ty.getString("formats.alive","{team_color}{team_initial} {player}"):"{team_color}{team_initial} {player}";
         String bounty=bounties.hasBounty(p.getUniqueId())?"\u00a76\u2605 ":"";
         int ping=playerPingMs(p);
-        String listName=bounty+badge+"\u00a7f"+p.getName()+" \u00a78"+ping+"ms";
+        String listName=bounty+HudAndTabEngine.formatTabEntry(false,fmt,tv,p.getName())+" \u00a78"+ping+"ms";
         try{p.setPlayerListName(listName);}catch(Throwable ignored){}
     }
     private void clearTablist(Player p){
@@ -1666,6 +1680,11 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             int cx=oriented.getBlockX()>>4,cz=oriented.getBlockZ()>>4;
             if(!oriented.getWorld().isChunkLoaded(cx,cz))oriented.getWorld().loadChunk(cx,cz);
             EntityType type=EntityType.VILLAGER;
+            String npcKey=upgrades?"upgrades":"shop";
+            String cfgNpc=yamlText("npcs.yml",npcKey+".entity","");
+            if(!cfgNpc.isEmpty()){
+                try{type=EntityType.valueOf(cfgNpc.toUpperCase(Locale.ROOT));}catch(Throwable ignored){type=EntityType.VILLAGER;}
+            }
             if(theme!=null&&theme!=io.recodex.bedwars.platform.shop.AlmaEmy.NpcTheme.VILLAGER){
                 try{type=EntityType.valueOf(theme.entityTypeName);}catch(Throwable ignored){type=EntityType.VILLAGER;}
             }
@@ -2289,7 +2308,9 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         int team=a.match.member(p.getUniqueId()).team;
         String k=tKey(a,team);
         UpgradesMenu menu=new UpgradesMenu(a,p.getUniqueId());
-        menu.inv=Bukkit.createInventory(menu,36,"\u00a78EMY \u00a77\u25b8 \u00a73\u00a7lMEJORAS");
+        String upgModeKey=a.mode==Match.Mode.BLITZ?"blitz":(a.mode==Match.Mode.FRACTURE?"fracture":"classic");
+        String upgTitle=yamlText("upgrades/"+upgModeKey+".yml","title","\u00a78EMY \u00a77\u25b8 \u00a73\u00a7lMEJORAS");
+        menu.inv=Bukkit.createInventory(menu,36,upgTitle);
         ItemStack border=glassPane(false);
         for(int i=0;i<36;i++)menu.inv.setItem(i,border);
         int dia=ShopPurchase.available(p.getInventory(),Material.DIAMOND);
@@ -2590,8 +2611,11 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             }
             signal(a,"blitz-phase",30,bPhase.color+bPhase.display+" \u00a77\u2022 \u00a7f"+ExperienceService.formatTime(io.recodex.bedwars.platform.blitz.BlitzMechanics.BlitzFlow.secondsToNext(elapsed)),
                     io.recodex.bedwars.platform.blitz.BlitzMechanics.BlitzFlow.phaseProgress(elapsed),2500L);
-            if(io.recodex.bedwars.platform.blitz.BlitzMechanics.BlitzFlow.isHardClose(elapsed)){
-                broadcast(a,"\u00a7c\u00a1Tiempo l\u00edmite alcanzado (06:00)! Cerrando partida BLITZ.");
+            String bEvKey="events/"+bPhase.name().toLowerCase(Locale.ROOT);
+            org.bukkit.configuration.file.YamlConfiguration blitzEvCfg=yaml("events/blitz.yml");
+            int hardCloseSec=blitzEvCfg!=null?blitzEvCfg.getInt("hard-close-seconds",io.recodex.bedwars.platform.blitz.BlitzMechanics.BlitzFlow.HARD_CLOSE_SEC):io.recodex.bedwars.platform.blitz.BlitzMechanics.BlitzFlow.HARD_CLOSE_SEC;
+            if(elapsed>=hardCloseSec){
+                broadcast(a,"\u00a7c\u00a1Tiempo l\u00edmite alcanzado ("+ExperienceService.formatTime(hardCloseSec)+")! Cerrando partida BLITZ.");
                 abort(a);return;
             }
             double regRad=getConfig().getDouble("modes.blitz.inner-regen.radius",10.0);
@@ -2768,16 +2792,17 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(a==null||a.world==null||(a.match.state()!=Match.State.WAITING&&a.match.state()!=Match.State.COUNTDOWN))return;
         Location center=findPrelobbyPlatform(a);
         if(center==null)return;
+        org.bukkit.configuration.file.YamlConfiguration preYaml=yaml("prelobby.yml");
+        double pRad=preYaml!=null?preYaml.getDouble("max-radius",io.recodex.bedwars.platform.shop.ClassicMechanics.PrelobbyBounds.DEFAULT_MAX_RADIUS):io.recodex.bedwars.platform.shop.ClassicMechanics.PrelobbyBounds.DEFAULT_MAX_RADIUS;
+        double pDrop=preYaml!=null?preYaml.getDouble("anti-void-drop",io.recodex.bedwars.platform.shop.ClassicMechanics.PrelobbyBounds.DEFAULT_MAX_DROP):io.recodex.bedwars.platform.shop.ClassicMechanics.PrelobbyBounds.DEFAULT_MAX_DROP;
+        double pRise=preYaml!=null?preYaml.getDouble("max-rise",io.recodex.bedwars.platform.shop.ClassicMechanics.PrelobbyBounds.DEFAULT_MAX_RISE):io.recodex.bedwars.platform.shop.ClassicMechanics.PrelobbyBounds.DEFAULT_MAX_RISE;
         for(Match.Member m:a.match.members()){
             if(introActivePlayers.contains(m.id))continue;
             Player pl=Bukkit.getPlayer(m.id);
             if(pl==null||!pl.isOnline())continue;
             Location l=pl.getLocation();
             if(l.getWorld()!=a.world||io.recodex.bedwars.platform.shop.ClassicMechanics.PrelobbyBounds.isOutOfBounds(
-                    l.getX(),l.getY(),l.getZ(),center.getX(),center.getY(),center.getZ(),
-                    io.recodex.bedwars.platform.shop.ClassicMechanics.PrelobbyBounds.DEFAULT_MAX_RADIUS,
-                    io.recodex.bedwars.platform.shop.ClassicMechanics.PrelobbyBounds.DEFAULT_MAX_DROP,
-                    io.recodex.bedwars.platform.shop.ClassicMechanics.PrelobbyBounds.DEFAULT_MAX_RISE)){
+                    l.getX(),l.getY(),l.getZ(),center.getX(),center.getY(),center.getZ(),pRad,pDrop,pRise)){
                 pl.setFallDistance(0f);
                 teleport(pl,center);
             }
@@ -3342,7 +3367,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                     Long prevR=lastBlitzRespawnMsgMs.get(p.getUniqueId());
                     if(prevR==null||nowR-prevR>=1500L){
                         lastBlitzRespawnMsgMs.put(p.getUniqueId(),nowR);
-                        msg(p,"Nexo activo: reaparici\u00f3n y p\u00e9rdida de mitad de cr\u00e9ditos.");
+                        msg(p,yamlText("messages.yml","actionbars.blitz-respawn","Nexo activo: reaparici\u00f3n y p\u00e9rdida de mitad de cr\u00e9ditos."));
                     }
                 }
                 break;
@@ -4265,7 +4290,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 recallCooldownMs.put(p.getUniqueId(),nowMs+io.recodex.bedwars.platform.shop.ClassicMechanics.RecallChannel.COOLDOWN_MS);
                 Location l=p.getLocation();
                 recalls.put(p.getUniqueId(),new io.recodex.bedwars.platform.shop.ClassicMechanics.RecallChannel(l.getX(),l.getY(),l.getZ(),nowMs));
-                MatchFeedback.action(p,ChatColor.AQUA+"Mantente quieto (5 s) para volver a la base.");
+                MatchFeedback.action(p,yamlText("messages.yml","actionbars.recall-start",ChatColor.AQUA+"Mantente quieto (5 s) para volver a la base."));
                 startRecallTask();
                 return;
             }
@@ -4912,7 +4937,9 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         Shop holder=new Shop(a,id,profile);
         holder.activeTab=0;
         holder.profile.category=ShopProfile.Category.ALL;
-        holder.inv=Bukkit.createInventory(holder,54,"\u00a78EMY \u00a77\u25b8 \u00a71\u00a7lTIENDA");
+        String shopModeKey=a.mode==Match.Mode.BLITZ?"blitz":(a.mode==Match.Mode.FRACTURE?"fracture":"classic");
+        String shopTitle=yamlText("shops/"+shopModeKey+".yml","title","\u00a78EMY \u00a77\u25b8 \u00a71\u00a7lTIENDA");
+        holder.inv=Bukkit.createInventory(holder,54,shopTitle);
         renderShop(p,holder);
         p.openInventory(holder.inv);
     }

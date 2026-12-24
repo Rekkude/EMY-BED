@@ -14,7 +14,7 @@ public final class SoundAdapter {
     private static final Map<String, String> LEGACY_TO_MODERN;
 
     static {
-        Map<String, String> m = new HashMap<>();
+        Map<String, String> m = new java.util.LinkedHashMap<>();
         m.put("ENTITY_PLAYER_LEVELUP", "LEVEL_UP");
         m.put("ENTITY_FIREWORK_ROCKET_BLAST", "FIREWORK_BLAST");
         m.put("ENTITY_FIREWORK_ROCKET_LAUNCH", "FIREWORK_LAUNCH");
