@@ -1,0 +1,7 @@
+# EMY-BED - Mejoras FRACTURE (base limpia CLASSIC + identidad de Nucleo)
+mode: FRACTURE
+inherit: classic
+title: "&8EMY &7▸ &d&lMEJORAS"
+size: 36
+adaptive-defense-base-level: 0
+objective-label: "Núcleo"

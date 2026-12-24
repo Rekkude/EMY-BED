@@ -1,0 +1,34 @@
+# EMY-BED - Mejoras CLASSIC
+mode: CLASSIC
+title: "&8EMY &7▸ &a&lMEJORAS"
+size: 36
+adaptive-defense-base-level: 0
+upgrades:
+  sharpness:
+    slot: 10
+    max-level: 1
+    cost-small: 4
+    cost-large: 8
+  protection:
+    slot: 11
+    max-level: 4
+    costs-small: [2, 4, 8, 16]
+    costs-large: [4, 8, 16, 24]
+  haste:
+    slot: 12
+    max-level: 2
+    costs-small: [2, 4]
+    costs-large: [4, 6]
+  forge:
+    slot: 13
+    max-level: 4
+    costs-small: [2, 4, 6, 8]
+    costs-large: [4, 8, 12, 16]
+  heal-pool:
+    slot: 14
+    max-level: 1
+    cost-small: 1
+    cost-large: 3
+traps:
+  max-queue: 3
+  costs: [1, 2, 4]

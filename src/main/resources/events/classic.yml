@@ -1,0 +1,43 @@
+# EMY-BED - Linea temporal de eventos CLASSIC
+mode: CLASSIC
+events:
+  - id: diamond_2
+    name: "Diamante II"
+    at-seconds: 240
+    warn-before-seconds: 15
+    type: GENERATOR_UPGRADE
+    bossbar-color: BLUE
+    title: "&b&lDIAMANTE II"
+    subtitle: "&fGeneradores de Diamante mejorados"
+  - id: emerald_2
+    name: "Esmeralda II"
+    at-seconds: 480
+    warn-before-seconds: 15
+    type: GENERATOR_UPGRADE
+    bossbar-color: GREEN
+    title: "&a&lESMERALDA II"
+    subtitle: "&fGeneradores de Mid mejorados"
+  - id: diamond_3
+    name: "Diamante III"
+    at-seconds: 720
+    warn-before-seconds: 15
+    type: GENERATOR_UPGRADE
+    bossbar-color: BLUE
+    title: "&b&lDIAMANTE III"
+    subtitle: "&fVelocidad máxima de Diamante"
+  - id: emerald_3
+    name: "Esmeralda III"
+    at-seconds: 960
+    warn-before-seconds: 15
+    type: GENERATOR_UPGRADE
+    bossbar-color: GREEN
+    title: "&a&lESMERALDA III"
+    subtitle: "&fVelocidad máxima de Esmeralda"
+  - id: beds_gone
+    name: "Camas Destruidas"
+    at-seconds: 1200
+    warn-before-seconds: 45
+    type: DESTROY_BEDS
+    bossbar-color: RED
+    title: "&c&lSIN CAMAS"
+    subtitle: "&fTodas las camas han caído"

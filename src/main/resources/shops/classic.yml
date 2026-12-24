@@ -1,0 +1,36 @@
+# EMY-BED - Tienda CLASSIC (54 slots, compatible 1.8.8 <-> 1.21.4)
+mode: CLASSIC
+title: "&8EMY &7▸ &b&lTIENDA"
+size: 54
+max-lore-width: 32
+quick-buy-enabled: true
+categories:
+  - slot: 0
+    id: QUICK_BUY
+    name: "Compra Rápida"
+  - slot: 1
+    id: BLOCKS
+    name: "Bloques"
+  - slot: 2
+    id: MELEE
+    name: "Armas"
+  - slot: 3
+    id: ARMOR
+    name: "Armaduras"
+  - slot: 4
+    id: TOOLS
+    name: "Herramientas"
+  - slot: 5
+    id: RANGED
+    name: "A distancia"
+  - slot: 6
+    id: POTIONS
+    name: "Pociones"
+  - slot: 7
+    id: UTILITY
+    name: "Utilidades"
+currencies:
+  - IRON
+  - GOLD
+  - DIAMOND
+  - EMERALD

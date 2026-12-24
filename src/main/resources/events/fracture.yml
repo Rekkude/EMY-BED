@@ -1,0 +1,29 @@
+# EMY-BED - Linea temporal base de FRACTURE
+mode: FRACTURE
+events:
+  - id: inicial
+    name: "Inicial"
+    at-seconds: 0
+    duration: 180
+    type: BASE
+    bossbar-color: PURPLE
+    title: "&d&lINICIAL"
+    subtitle: "&fPrepara tu equipo"
+  - id: fractura
+    name: "Fractura"
+    at-seconds: 180
+    duration: 180
+    warn-before-seconds: 10
+    type: FRACTURE
+    bossbar-color: YELLOW
+    title: "&e&lFRACTURA"
+    subtitle: "&fNúcleos vulnerables"
+  - id: colapso
+    name: "Colapso"
+    at-seconds: 360
+    duration: 180
+    warn-before-seconds: 10
+    type: COLLAPSE
+    bossbar-color: RED
+    title: "&c&lCOLAPSO"
+    subtitle: "&fDesenlace final"

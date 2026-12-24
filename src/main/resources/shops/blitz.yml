@@ -1,0 +1,13 @@
+# EMY-BED - Tienda BLITZ (hereda el mismo layout completo de 54 slots de CLASSIC)
+mode: BLITZ
+inherit: classic
+title: "&8EMY &7▸ &e&lTIENDA"
+size: 54
+max-lore-width: 32
+quick-buy-enabled: true
+currencies:
+  - IRON
+  - GOLD
+  - DIAMOND
+  - EMERALD
+  - CREDITS

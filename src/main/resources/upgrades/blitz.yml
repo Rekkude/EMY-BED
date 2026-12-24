@@ -1,0 +1,7 @@
+# EMY-BED - Mejoras BLITZ (base limpia CLASSIC + identidad de Nexo)
+mode: BLITZ
+inherit: classic
+title: "&8EMY &7▸ &e&lMEJORAS"
+size: 36
+adaptive-defense-base-level: 0
+objective-label: "Nexo"

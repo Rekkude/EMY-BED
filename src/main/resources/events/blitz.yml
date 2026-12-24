@@ -1,0 +1,42 @@
+# EMY-BED - 4 fases deterministas de BLITZ (cierre duro en 06:00)
+mode: BLITZ
+hard-close-seconds: 360
+events:
+  - id: calma
+    name: "Calma"
+    at-seconds: 0
+    duration: 90
+    warn-before-seconds: 0
+    type: BASE
+    bossbar-color: GREEN
+    title: "&a&lCALMA"
+    subtitle: "&fEconomía base y Nexos protegidos"
+  - id: relevo
+    name: "Relevo"
+    at-seconds: 90
+    duration: 90
+    warn-before-seconds: 10
+    type: MID_BONUS
+    mid-multiplier: 1.5
+    bossbar-color: YELLOW
+    title: "&e&lRELEVO"
+    subtitle: "&fBonus de créditos en Mid"
+  - id: ascenso
+    name: "Ascenso"
+    at-seconds: 180
+    duration: 90
+    warn-before-seconds: 10
+    type: NO_REGEN
+    respawn-penalty-seconds: 2
+    bossbar-color: YELLOW
+    title: "&6&lASCENSO"
+    subtitle: "&fSin regen · Respawn +2s"
+  - id: ruptura
+    name: "Ruptura"
+    at-seconds: 270
+    duration: 90
+    warn-before-seconds: 10
+    type: NEXUS_EXPOSED
+    bossbar-color: RED
+    title: "&c&lRUPTURA"
+    subtitle: "&fNexos expuestos · Cierre en 1:30"

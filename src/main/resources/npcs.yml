@@ -1,0 +1,15 @@
+# EMY-BED - NPCs de isla configurables (1.8.8-safe: VILLAGER, BLAZE, IRON_GOLEM, etc.)
+look-at-player: true
+click-radius: 5.0
+
+shop:
+  entity: VILLAGER
+  hologram:
+    - "&e&lTIENDA"
+    - "&7Clic derecho"
+
+upgrades:
+  entity: VILLAGER
+  hologram:
+    - "&b&lMEJORAS"
+    - "&7Diamantes y trampas"

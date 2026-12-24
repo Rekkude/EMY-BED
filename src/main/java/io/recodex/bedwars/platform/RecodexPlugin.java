@@ -379,11 +379,34 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         String raw=getConfig().getString("classic.combat-profile","FAST");
         return "TACTICAL".equalsIgnoreCase(raw)?io.recodex.bedwars.platform.shop.AlmaEmy.CombatProfile.TACTICAL:io.recodex.bedwars.platform.shop.AlmaEmy.CombatProfile.FAST;
     }
+    private static final String[] YAML_RESOURCES={
+        "pvp.yml","messages.yml","sounds.yml","beds.yml","npcs.yml",
+        "shops/classic.yml","shops/blitz.yml","shops/fracture.yml",
+        "upgrades/classic.yml","upgrades/blitz.yml","upgrades/fracture.yml",
+        "events/classic.yml","events/blitz.yml","events/fracture.yml"
+    };
+    private final Map<String,org.bukkit.configuration.file.YamlConfiguration> yamlStore=new HashMap<>();
     private org.bukkit.configuration.file.YamlConfiguration pvpConfig;
+    private void saveAllDefaultYamls(){
+        for(String rel:YAML_RESOURCES){
+            File f=new File(getDataFolder(),rel);
+            if(!f.exists()){
+                try{
+                    File parent=f.getParentFile();
+                    if(parent!=null&&!parent.exists())parent.mkdirs();
+                    saveResource(rel,false);
+                }catch(Throwable ignored){}
+            }
+        }
+    }
     private void loadPvpConfig(){
-        File f=new File(getDataFolder(),"pvp.yml");
-        if(!f.exists()){try{saveResource("pvp.yml",false);}catch(Throwable ignored){}}
-        pvpConfig=f.exists()?org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(f):null;
+        saveAllDefaultYamls();
+        yamlStore.clear();
+        for(String rel:YAML_RESOURCES){
+            File f=new File(getDataFolder(),rel);
+            if(f.exists())yamlStore.put(rel,org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(f));
+        }
+        pvpConfig=yamlStore.get("pvp.yml");
     }
     private io.recodex.bedwars.platform.shop.PvpKnockbackPolicy.Profile currentPvpProfile(){
         String presetName=pvpConfig!=null?pvpConfig.getString("preset",getConfig().getString("pvp.preset","bedwars_classic")):getConfig().getString("pvp.preset","bedwars_classic");
@@ -5734,19 +5757,26 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
 
     private CommandSurface.ReloadResult reloadAllConfigsAtomic(){
         File cfgFile=new File(getDataFolder(),"config.yml");
-        File pvpFile=new File(getDataFolder(),"pvp.yml");
         org.bukkit.configuration.file.YamlConfiguration newCfg=new org.bukkit.configuration.file.YamlConfiguration();
-        org.bukkit.configuration.file.YamlConfiguration newPvp=new org.bukkit.configuration.file.YamlConfiguration();
         if(cfgFile.exists()){
             try{newCfg.load(cfgFile);}catch(Exception ex){return new CommandSurface.ReloadResult(false,"config.yml",ex.getMessage());}
         }
-        if(pvpFile.exists()){
-            try{newPvp.load(pvpFile);}catch(Exception ex){return new CommandSurface.ReloadResult(false,"pvp.yml",ex.getMessage());}
+        Map<String,org.bukkit.configuration.file.YamlConfiguration> nextStore=new HashMap<>();
+        int count=cfgFile.exists()?1:0;
+        for(String rel:YAML_RESOURCES){
+            File f=new File(getDataFolder(),rel);
+            if(!f.exists())continue;
+            org.bukkit.configuration.file.YamlConfiguration yc=new org.bukkit.configuration.file.YamlConfiguration();
+            try{yc.load(f);}catch(Exception ex){return new CommandSurface.ReloadResult(false,rel,ex.getMessage());}
+            nextStore.put(rel,yc);
+            count++;
         }
         reloadConfig();
-        pvpConfig=pvpFile.exists()?newPvp:null;
+        yamlStore.clear();
+        yamlStore.putAll(nextStore);
+        pvpConfig=yamlStore.get("pvp.yml");
         applyPvpProfileToLivePlayers();
-        return new CommandSurface.ReloadResult(true,"","config.yml, pvp.yml");
+        return new CommandSurface.ReloadResult(true,"",count+" YAMLs validados");
     }
     private void openStudioMain(Player p){
         StudioProMenu menu=new StudioProMenu(StudioProMenu.Kind.MAIN,io.recodex.bedwars.platform.studio.StudioArenaState.TITLE_MAIN,27,null);

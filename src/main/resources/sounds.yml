@@ -1,0 +1,13 @@
+# EMY-BED - Sonidos logicos mapeados via SoundAdapter (1.8.8 <-> 1.21.4)
+cues:
+  match-start: ENTITY_PLAYER_LEVELUP
+  victory: ENTITY_FIREWORK_ROCKET_BLAST
+  victory-launch: ENTITY_FIREWORK_ROCKET_LAUNCH
+  bed-destroyed: ENTITY_WITHER_DEATH
+  countdown-tick: BLOCK_NOTE_BLOCK_PLING
+  defense-alert: BLOCK_NOTE_BLOCK_BASS
+  pickup-rare: ENTITY_EXPERIENCE_ORB_PICKUP
+  shop-deny: ENTITY_VILLAGER_NO
+  shop-buy: ENTITY_EXPERIENCE_ORB_PICKUP
+  tnt-fuse: ENTITY_TNT_PRIMED
+  recall-done: ENTITY_ENDERMAN_TELEPORT

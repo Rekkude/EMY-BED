@@ -1,0 +1,17 @@
+# EMY-BED - Configuracion de camas por equipo (BedMaterialAdapter: 1.8.8 <-> 1.21.4)
+protection-radius: 3
+empty-team-omit-bed: true
+restore-on-reset: true
+break-sound: ENTITY_WITHER_DEATH
+particles: true
+
+# En 1.21.4 coloca <color>_BED; en 1.8.8 usa BED_BLOCK con color de lana/particulas.
+team-colors:
+  0: RED
+  1: BLUE
+  2: LIME
+  3: YELLOW
+  4: LIGHT_BLUE
+  5: WHITE
+  6: PINK
+  7: GRAY
