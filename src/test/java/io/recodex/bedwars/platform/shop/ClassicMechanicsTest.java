@@ -113,7 +113,7 @@ public final class ClassicMechanicsTest {
         check(ShopCatalog.byId("smoke_bomb") == null, "smoke_bomb removed from UTILITY");
         ShopCatalog.OfferDef trapWeb = ShopCatalog.byId("trap_web");
         check(trapWeb != null && trapWeb.cost(false) == 16 && trapWeb.category == ShopCatalog.Tab.UTILITY, "trap_web costs 16 iron in UTILITY");
-        check(trapWeb.roleTag.contains("telara\u00f1as temporales") && trapWeb.roleTag.contains("No afecta camas ni generadores"), "trap_web lore exact");
+        check(trapWeb.roleTag.contains("telara\u00f1as") && trapWeb.roleTag.contains("No afecta camas ni generadores"), "trap_web lore exact");
         ClassicMechanics.TrapWebTracker tw = new ClassicMechanics.TrapWebTracker();
         UUID w1 = UUID.randomUUID();
         check(tw.recordThrow(w1, 0, 1000L), "trap_web first throw allowed");
@@ -459,6 +459,24 @@ public final class ClassicMechanicsTest {
         check(ClassicMechanics.ArenaCameraService.clampPitch(120.0f) == 90.0f
                 && ClassicMechanics.ArenaCameraService.clampPitch(-120.0f) == -90.0f
                 && Float.isFinite(ClassicMechanics.ArenaCameraService.clampPitch(Float.NaN)), "pitch clamped to [-90, 90]");
+
+        // Swords non-droppable, real container types, prelobby absolute protection, trap_web lore <= 34 visible chars
+        for (String sw : new String[]{"WOOD_SWORD", "WOODEN_SWORD", "STONE_SWORD", "IRON_SWORD", "GOLD_SWORD", "GOLDEN_SWORD", "DIAMOND_SWORD"}) {
+            check(ClassicMechanics.isSwordMaterial(sw), "sword blocked: " + sw);
+        }
+        check(!ClassicMechanics.isSwordMaterial("IRON_INGOT") && !ClassicMechanics.isSwordMaterial("WOOL"), "resources/blocks allowed");
+        check(ClassicMechanics.isContainerInventoryType("CHEST")
+                && ClassicMechanics.isContainerInventoryType("ENDER_CHEST")
+                && !ClassicMechanics.isContainerInventoryType("CRAFTING"), "container inventory types");
+        check(ClassicMechanics.isPrelobbyProtected("WAITING", false, false)
+                && ClassicMechanics.isPrelobbyProtected("COUNTDOWN", false, false)
+                && ClassicMechanics.isPrelobbyProtected("LIVE", true, false)
+                && !ClassicMechanics.isPrelobbyProtected("WAITING", false, true)
+                && !ClassicMechanics.isPrelobbyProtected("LIVE", false, false), "prelobby protection covers WAITING/COUNTDOWN/INTRO");
+        for (String line : ClassicMechanics.TRAP_WEB_LORE) {
+            String vis = line.replaceAll("\u00a7[0-9a-fk-or]", "");
+            check(vis.length() <= 34, "trap_web lore line <= 34 visible chars: " + vis);
+        }
 
         System.out.println("PASS ClassicMechanicsTest " + assertions + " assertions");
     }

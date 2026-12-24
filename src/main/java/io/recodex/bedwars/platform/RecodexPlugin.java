@@ -3732,7 +3732,14 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         },1L,1L);
     }
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true) public void place(BlockPlaceEvent e){
-        Arena a=worlds.get(e.getBlock().getWorld());if(a==null||editor(e.getPlayer(),a))return;
+        Arena a=worlds.get(e.getBlock().getWorld());
+        if(a==null){
+            if(!Bukkit.getWorlds().isEmpty()&&e.getBlock().getWorld()==Bukkit.getWorlds().get(0)&&!studioProRegistry.isEditing(e.getPlayer().getUniqueId())&&e.getPlayer().getGameMode()!=GameMode.CREATIVE)e.setCancelled(true);
+            return;
+        }
+        boolean isEdit=editor(e.getPlayer(),a)||studioProRegistry.isEditing(e.getPlayer().getUniqueId());
+        if(io.recodex.bedwars.platform.shop.ClassicMechanics.isPrelobbyProtected(a.match.state().name(),introActivePlayers.contains(e.getPlayer().getUniqueId()),isEdit)){e.setCancelled(true);return;}
+        if(editor(e.getPlayer(),a))return;
         if(live(e.getPlayer(),a)&&isInsideGeneratorNoBuild(a,e.getBlock())){e.setCancelled(true);warnGeneratorNoBuild(e.getPlayer());return;}
         if(a.mode==Match.Mode.CLASSIC&&live(e.getPlayer(),a)&&e.getBlock().getType()==Material.TNT){
             if(!a.inside(e.getBlock().getLocation())){e.setCancelled(true);return;}
@@ -3809,7 +3816,14 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         }
     }
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true) public void blockBreak(BlockBreakEvent e){
-        Arena a=worlds.get(e.getBlock().getWorld());if(a==null||editor(e.getPlayer(),a))return;
+        Arena a=worlds.get(e.getBlock().getWorld());
+        if(a==null){
+            if(!Bukkit.getWorlds().isEmpty()&&e.getBlock().getWorld()==Bukkit.getWorlds().get(0)&&!studioProRegistry.isEditing(e.getPlayer().getUniqueId())&&e.getPlayer().getGameMode()!=GameMode.CREATIVE)e.setCancelled(true);
+            return;
+        }
+        boolean isEdit=editor(e.getPlayer(),a)||studioProRegistry.isEditing(e.getPlayer().getUniqueId());
+        if(io.recodex.bedwars.platform.shop.ClassicMechanics.isPrelobbyProtected(a.match.state().name(),introActivePlayers.contains(e.getPlayer().getUniqueId()),isEdit)){e.setCancelled(true);return;}
+        if(editor(e.getPlayer(),a))return;
         e.setCancelled(true);Player p=e.getPlayer();if(!live(p,a))return;
         if(a.geometry!=null&&a.match.fracture()!=null){int socket=a.geometry.socket(new Arena.Cell(e.getBlock()));if(socket>=0){attackCore(p,a,socket);return;}}
         int t=a.anchorAt(e.getBlock());if(t>=0){boolean bedMode=a.usesBeds()||a.mode==Match.Mode.CLASSIC;String tName=ExperienceService.teamName(t);if(a.match.destroy(p.getUniqueId(),t)){removeBedHolo(a,t);if(a.usesBeds()&&a.beds[t]!=null)a.beds[t].remove();if(bedMode&&a.mode==Match.Mode.CLASSIC)spawnBedMemorial(a,t,p.getName());awardsTracker.recordBed(p.getUniqueId());for(Match.Member m:a.match.members()){Player pl=Bukkit.getPlayer(m.id);if(pl!=null){playCue(pl,io.recodex.bedwars.platform.audio.SoundCue.BED_DESTROYED);if(bedMode&&m.team==t){MatchFeedback.title(pl,ChatColor.RED+"\u00a1Cama destruida!",ChatColor.GRAY+"Ya no reaparecer\u00e1s");pl.sendMessage(epicMessages.bedDestroyedOwn());if(a.mode==Match.Mode.BLITZ&&getConfig().getBoolean("modes.blitz.last-breath.enabled",true)&&blitzState.lastBreath.triggerOnce(a.id,t,System.currentTimeMillis(),getConfig().getLong("modes.blitz.last-breath.last-breath-seconds",6L)*1000L)){int lbTicks=(int)(getConfig().getLong("modes.blitz.last-breath.last-breath-seconds",6L)*20L);PotionEffectType spd=effectType("SPEED","SPEED");if(spd!=null)pl.addPotionEffect(new PotionEffect(spd,lbTicks,0));PotionEffectType abs=effectType("ABSORPTION","ABSORPTION");if(abs!=null)pl.addPotionEffect(new PotionEffect(abs,lbTicks,0));MatchFeedback.action(pl,io.recodex.bedwars.platform.blitz.BlitzMechanics.LastBreathPolicy.ACTION_BAR);}}}}if(bedMode)signal(a,"event",80,"\u00a7c\u00a7l\u2715 CAMA DESTRUIDA \u00a78| \u00a7f"+tName,1.0,4000L);broadcastRaw(a,bedMode?epicMessages.bedDestroyed(teamColorCode(t)+tName,p.getName()):"Nexo de "+tName+" destruido por "+p.getName());notifyHud(a,-1,"bed",io.recodex.bedwars.platform.hud.NotificationQueue.Priority.ALERT,(bedMode?"Cama ":"Nexo ")+tName+" destruida",4000);}else msg(p,bedMode?"No puedes romper tu propia cama o ya cay\u00f3":"Nexo propio, inactivo o ya destruido");return;}
@@ -3947,8 +3961,8 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         boolean isLobby=isLobbyItem(dropped);
         boolean isSpec=a!=null&&p.getGameMode()==GameMode.SPECTATOR;
         boolean inLive=a!=null&&live(p,a);
-        boolean baseWood=dropped!=null&&dropped.getType().name().equals("WOODEN_SWORD")||dropped!=null&&dropped.getType().name().equals("WOOD_SWORD");
-        if(!io.recodex.bedwars.platform.shop.ClassicMechanics.ClassicDropPolicy.canDrop(inLive,isSpec,isStudio,isLobby,baseWood)){
+        boolean baseSword=dropped!=null&&io.recodex.bedwars.platform.shop.ClassicMechanics.isSwordMaterial(dropped.getType().name());
+        if(!io.recodex.bedwars.platform.shop.ClassicMechanics.ClassicDropPolicy.canDrop(inLive,isSpec,isStudio,isLobby,baseSword)){
             e.setCancelled(true);
             return;
         }
@@ -4116,6 +4130,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 recallCooldownMs.put(p.getUniqueId(),nowMs+io.recodex.bedwars.platform.shop.ClassicMechanics.RecallChannel.COOLDOWN_MS);
                 Location l=p.getLocation();
                 recalls.put(p.getUniqueId(),new io.recodex.bedwars.platform.shop.ClassicMechanics.RecallChannel(l.getX(),l.getY(),l.getZ(),nowMs));
+                MatchFeedback.action(p,ChatColor.AQUA+"Mantente quieto (5 s) para volver a la base.");
                 startRecallTask();
                 return;
             }
@@ -4805,7 +4820,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             }
             case RECALL: {
                 ItemStack st=new ItemStack(Material.FEATHER,1);
-                ItemMeta m=st.getItemMeta();if(m!=null){m.setDisplayName(ChatColor.AQUA+"Regreso a Base");m.setLore(Collections.singletonList(ChatColor.GRAY+"Clic derecho: quieto 4s"));st.setItemMeta(m);}
+                ItemMeta m=st.getItemMeta();if(m!=null){m.setDisplayName(ChatColor.AQUA+"Regreso a Base");m.setLore(Arrays.asList(ChatColor.GRAY+"Mantente quieto (5 s)",ChatColor.DARK_GRAY+"Se cancela al moverte o daño."));st.setItemMeta(m);}
                 return st;
             }
             case POPUP_TOWER: {
@@ -4825,7 +4840,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             }
             case TRAP_WEB: {
                 ItemStack st=new ItemStack(resolveMat("SNOWBALL","SNOW_BALL"),1);
-                ItemMeta m=st.getItemMeta();if(m!=null){m.setDisplayName(ChatColor.AQUA+"Red de Retenci\u00f3n");m.setLore(Collections.singletonList(ChatColor.GRAY+"Al impactar crea 2\u20133 telara\u00f1as (3s)"));st.setItemMeta(m);}
+                ItemMeta m=st.getItemMeta();if(m!=null){m.setDisplayName(ChatColor.AQUA+"Red de Retenci\u00f3n");m.setLore(Arrays.asList(io.recodex.bedwars.platform.shop.ClassicMechanics.TRAP_WEB_LORE));st.setItemMeta(m);}
                 return st;
             }
             case SLIME_PAD: {
@@ -5391,9 +5406,32 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         }
         if(top.getHolder() instanceof Shop){
             shopClick(p,(Shop)top.getHolder(),e);
-        }else if(a!=null&&(e.getView().getTopInventory().getType()!=InventoryType.CRAFTING||e.getSlotType()==InventoryType.SlotType.CRAFTING||e.getSlotType()==InventoryType.SlotType.RESULT||!live(p,a)))e.setCancelled(true);
+        }else if(a!=null){
+            InventoryType tt=e.getView().getTopInventory().getType();
+            boolean isContainer=live(p,a)&&io.recodex.bedwars.platform.shop.ClassicMechanics.isContainerInventoryType(tt.name());
+            if(isContainer){
+                // Protect swords from being stashed/lost inside chests; allow all resources/blocks/consumables
+                ItemStack cur=e.getCurrentItem();
+                if(cur!=null&&io.recodex.bedwars.platform.shop.ClassicMechanics.isSwordMaterial(cur.getType().name())){e.setCancelled(true);return;}
+                if(e.getCursor()!=null&&io.recodex.bedwars.platform.shop.ClassicMechanics.isSwordMaterial(e.getCursor().getType().name())&&e.getRawSlot()<top.getSize()){e.setCancelled(true);return;}
+                return;
+            }
+            if(tt!=InventoryType.CRAFTING||e.getSlotType()==InventoryType.SlotType.CRAFTING||e.getSlotType()==InventoryType.SlotType.RESULT||!live(p,a))e.setCancelled(true);
+        }
     }
-    @EventHandler(ignoreCancelled=true) public void drag(InventoryDragEvent e){if(e.getView().getTopInventory().getHolder() instanceof SpectatorMenu||e.getView().getTopInventory().getHolder() instanceof StudioProMenu||e.getView().getTopInventory().getHolder() instanceof Shop||e.getView().getTopInventory().getHolder() instanceof Wizard||e.getView().getTopInventory().getHolder() instanceof TemplateMenu||e.getView().getTopInventory().getHolder() instanceof Menu||e.getWhoClicked() instanceof Player&&arena((Player)e.getWhoClicked())!=null)e.setCancelled(true);}
+    @EventHandler(ignoreCancelled=true) public void drag(InventoryDragEvent e){
+        Inventory top=e.getView().getTopInventory();
+        InventoryHolder h=top.getHolder();
+        if(h instanceof SpectatorMenu||h instanceof StudioProMenu||h instanceof Shop||h instanceof Wizard||h instanceof TemplateMenu||h instanceof Menu){e.setCancelled(true);return;}
+        if(e.getWhoClicked() instanceof Player){
+            Player dp=(Player)e.getWhoClicked();
+            Arena da=arena(dp);
+            if(da!=null){
+                boolean isContainer=live(dp,da)&&io.recodex.bedwars.platform.shop.ClassicMechanics.isContainerInventoryType(top.getType().name());
+                if(!isContainer)e.setCancelled(true);
+            }
+        }
+    }
     @EventHandler(ignoreCancelled=true) public void inventoryOpen(InventoryOpenEvent e){
         if(!(e.getPlayer() instanceof Player))return;
         Player pl=(Player)e.getPlayer();

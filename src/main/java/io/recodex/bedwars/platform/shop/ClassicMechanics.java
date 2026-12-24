@@ -1341,6 +1341,29 @@ public final class ClassicMechanics {
         return team >= 0 && activeTeams != null && !activeTeams.contains(team);
     }
 
+    /** True for any sword material across 1.8.8 and 1.21.4+ (cannot be dropped in LIVE). */
+    public static boolean isSwordMaterial(String matName) {
+        return matName != null && matName.endsWith("_SWORD");
+    }
+
+    /** True for real block container inventory types allowed in LIVE. */
+    public static boolean isContainerInventoryType(String typeName) {
+        return "CHEST".equals(typeName) || "ENDER_CHEST".equals(typeName);
+    }
+
+    /** Absolute protection for WAITING / COUNTDOWN / INTRO (even OP / CREATIVE unless editing). */
+    public static boolean isPrelobbyProtected(String stateName, boolean introActive, boolean isEditing) {
+        if (isEditing) return false;
+        return introActive || "WAITING".equals(stateName) || "COUNTDOWN".equals(stateName);
+    }
+
+    /** Wrapped lore lines (<= 32 visible chars each) for Red de Retencion (1.8.9 safe). */
+    public static final String[] TRAP_WEB_LORE = {
+        "\u00a77Crea 2-3 telara\u00f1as por \u00a7e3 s",
+        "\u00a77para frenar enemigos.",
+        "\u00a78No afecta camas ni generadores."
+    };
+
     /**
      * Pure-Java smooth animation math for Diamond/Emerald floating generator icons.
      */
