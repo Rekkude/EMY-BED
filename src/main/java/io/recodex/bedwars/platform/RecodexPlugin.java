@@ -379,9 +379,28 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         String raw=getConfig().getString("classic.combat-profile","FAST");
         return "TACTICAL".equalsIgnoreCase(raw)?io.recodex.bedwars.platform.shop.AlmaEmy.CombatProfile.TACTICAL:io.recodex.bedwars.platform.shop.AlmaEmy.CombatProfile.FAST;
     }
+    private org.bukkit.configuration.file.YamlConfiguration pvpConfig;
+    private void loadPvpConfig(){
+        File f=new File(getDataFolder(),"pvp.yml");
+        if(!f.exists()){try{saveResource("pvp.yml",false);}catch(Throwable ignored){}}
+        pvpConfig=f.exists()?org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(f):null;
+    }
     private io.recodex.bedwars.platform.shop.PvpKnockbackPolicy.Profile currentPvpProfile(){
+        String presetName=pvpConfig!=null?pvpConfig.getString("preset",getConfig().getString("pvp.preset","bedwars_classic")):getConfig().getString("pvp.preset","bedwars_classic");
         io.recodex.bedwars.platform.shop.PvpKnockbackPolicy.Profile def=
-                io.recodex.bedwars.platform.shop.PvpKnockbackPolicy.preset(getConfig().getString("pvp.preset","bedwars_classic"));
+                io.recodex.bedwars.platform.shop.PvpKnockbackPolicy.preset(presetName);
+        if(pvpConfig!=null){
+            return new io.recodex.bedwars.platform.shop.PvpKnockbackPolicy.Profile(
+                    def.name,
+                    pvpConfig.getDouble("horizontal",def.horizontal),
+                    pvpConfig.getDouble("vertical",def.vertical),
+                    pvpConfig.getDouble("vertical-limit",def.verticalLimit),
+                    pvpConfig.getDouble("extra-horizontal",def.extraHorizontal),
+                    pvpConfig.getDouble("extra-vertical",def.extraVertical),
+                    pvpConfig.getDouble("friction",def.friction),
+                    pvpConfig.getInt("no-damage-ticks",def.noDamageTicks),
+                    pvpConfig.getDouble("attack-speed",def.attackSpeed));
+        }
         return new io.recodex.bedwars.platform.shop.PvpKnockbackPolicy.Profile(
                 def.name,
                 getConfig().getDouble("pvp.horizontal",def.horizontal),
@@ -504,7 +523,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private static final int COMBAT_RECONNECT_LOCK_SECONDS=8;
     private static final String PREFIX=io.recodex.bedwars.platform.shop.ClassicMechanics.EpicMessages.PREFIX_SYSTEM;
     @Override public void onEnable(){
-        saveDefaultConfig();nativeDraft=new FloodgatePresenter(this);maxArenas=Math.max(1,Math.min(64,getConfig().getInt("max-arenas",16)));maxPlaced=Math.max(100,Math.min(40000,getConfig().getInt("max-placed-blocks",10000)));
+        saveDefaultConfig();loadPvpConfig();nativeDraft=new FloodgatePresenter(this);maxArenas=Math.max(1,Math.min(64,getConfig().getInt("max-arenas",16)));maxPlaced=Math.max(100,Math.min(40000,getConfig().getInt("max-placed-blocks",10000)));
         try{visualProfile=VisualProfile.valueOf(getConfig().getString("experience.visual-profile","FULL").toUpperCase(Locale.ROOT));}
         catch(IllegalArgumentException invalid){getLogger().warning("Invalid visual profile; using FULL");}
         try{soundProfile=io.recodex.bedwars.platform.audio.SoundDirector.Profile.valueOf(getConfig().getString("experience.sound-profile","NORMAL").toUpperCase(Locale.ROOT));}
@@ -651,7 +670,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                     return true;
                 }
                 if(args.length>=2&&args[1].equalsIgnoreCase("reload")){
-                    reloadConfig();
+                    reloadConfig();loadPvpConfig();
                     applyPvpProfileToLivePlayers();
                     msg(s,"\u00a7aConfig PvP recargada (preset: \u00a7f"+getConfig().getString("pvp.preset","bedwars_classic")+"\u00a7a).");
                     return true;
