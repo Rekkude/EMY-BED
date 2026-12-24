@@ -5108,7 +5108,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         shopSlot(shop,45,Material.GOLD_INGOT,ChatColor.YELLOW+"Tu Cartera",
                 ChatColor.WHITE+"Hierro: "+iron+"\n"+ChatColor.GOLD+"Oro: "+gold+"\n"+ChatColor.AQUA+"Diamante: "+dia+"\n"+ChatColor.GREEN+"Esmeralda: "+eme);
         shopSlot(shop,49,Material.BARRIER,ChatColor.RED+"Cerrar","Clic para cerrar la tienda");
-        if(a.mode==Match.Mode.CLASSIC){
+        if(a.mode==Match.Mode.CLASSIC||a.mode==Match.Mode.BLITZ){
             renderClassicShop(p,shop);
             return;
         }
@@ -5211,14 +5211,14 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             renderShop(p,shop);
             return;
         }
-        if(a.mode!=Match.Mode.CLASSIC&&slot>=21&&slot<=23&&click==ClickType.LEFT){
+        if(a.mode!=Match.Mode.CLASSIC&&a.mode!=Match.Mode.BLITZ&&slot>=21&&slot<=23&&click==ClickType.LEFT){
             Match.Path path=slot==21?Match.Path.FORGE:slot==22?Match.Path.AEGIS:Match.Path.SURGE;
             if(a.match.evolve(id,path))broadcast(a,"Equipo "+(a.match.member(id).team+1)+" evoluciona hacia "+path);
             else msg(p,"Resonancia insuficiente o evolucion ya elegida");
             renderShop(p,shop);
             return;
         }
-        if(a.mode==Match.Mode.CLASSIC){
+        if(a.mode==Match.Mode.CLASSIC||a.mode==Match.Mode.BLITZ){
             handleClassicShopClick(p,shop,slot,click);
             return;
         }
