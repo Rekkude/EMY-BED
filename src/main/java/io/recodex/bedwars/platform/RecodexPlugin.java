@@ -634,11 +634,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             return true;
         }
         if(args[0].equalsIgnoreCase("help")||args[0].equalsIgnoreCase("ayuda")){
-            msg(s,ChatColor.AQUA+""+ChatColor.BOLD+"EMY-BED "+ChatColor.GRAY+"comandos");
-            msg(s,ChatColor.GRAY+"Jugar: "+ChatColor.WHITE+"/bed lista | /bed jugar <arena> | /bed salir");
-            msg(s,ChatColor.GRAY+"Partida: "+ChatColor.WHITE+"/bed tienda | /bed defensa [menu] | /bed poder [1-3] | /bed estado");
-            msg(s,ChatColor.GRAY+"Perfil: "+ChatColor.WHITE+"/bed stats | /bed camara");
-            if(permissions.has(s,PermissionService.ADMIN))msg(s,ChatColor.GRAY+"Admin: "+ChatColor.WHITE+"/bed studio (crear, editar, validar, publicar)");
+            for(String line:CommandSurface.helpLines(permissions.has(s,PermissionService.ADMIN)))msg(s,line);
             return true;
         }
         String sub=args[0].toLowerCase(Locale.ROOT);
@@ -647,7 +643,22 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             if(sub.equals("admin")){
                 if(!permissions.has(s,PermissionService.ADMIN))throw new IllegalArgumentException("Sin permiso");
                 if(!(s instanceof Player))throw new IllegalArgumentException("Solo jugadores");
-                openMenu((Player)s,Menu.Kind.ADMIN);return true;
+                openStudioMain((Player)s);return true;
+            }
+            if(sub.equals("setup")){
+                if(!permissions.has(s,PermissionService.SETUP))throw new IllegalArgumentException("Sin permiso");
+                if(!(s instanceof Player))throw new IllegalArgumentException("Solo jugadores");
+                if(args.length<2)throw new IllegalArgumentException("Uso: /bed setup <arena>");
+                Arena target=arenas.get(args[1].toLowerCase(Locale.ROOT));
+                if(target==null)throw new IllegalArgumentException("Arena no encontrada: "+args[1]);
+                enterStudioPro((Player)s,target);
+                return true;
+            }
+            if(sub.equals("reload")){
+                if(!permissions.has(s,PermissionService.ADMIN))throw new IllegalArgumentException("Sin permiso");
+                CommandSurface.ReloadResult rr=reloadAllConfigsAtomic();
+                msg(s,rr.format());
+                return true;
             }
             if(sub.equals("pvp")){
                 if(!permissions.has(s,PermissionService.ADMIN))throw new IllegalArgumentException("Sin permiso");
@@ -1038,7 +1049,8 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     }
     @Override public List<String> onTabComplete(CommandSender s,Command cmd,String alias,String[] a){
         Collection<String> options=Collections.emptyList();
-        if(a.length==1)options=permissions.has(s,PermissionService.ADMIN)?Arrays.asList("help","list","menu","join","leave","shop","draft","status","stats","studio","test","admin","permisos"):Arrays.asList("help","list","menu","join","leave","shop","draft","status","stats");
+        if(a.length==1)options=CommandSurface.rootCompletions(permissions.has(s,PermissionService.ADMIN));
+        else if(a.length==2&&a[0].equalsIgnoreCase("setup")&&permissions.has(s,PermissionService.SETUP))options=arenas.keySet();
         else if(a.length==2&&(a[0].equalsIgnoreCase("join")||a[0].equalsIgnoreCase("jugar"))){List<String> p=new ArrayList<>();for(Arena ar:arenas.values())if(ar.published)p.add(ar.id);options=p;}
         else if(a.length==2&&(a[0].equalsIgnoreCase("defensa")||a[0].equalsIgnoreCase("defense")))options=Arrays.asList("menu");
         else if(a.length==2&&a[0].equalsIgnoreCase("poder"))options=Arrays.asList("1","2","3");
@@ -5720,6 +5732,22 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         for(int i=0;i<inv.getSize();i++)if(inv.getItem(i)==null)inv.setItem(i,pane);
     }
 
+    private CommandSurface.ReloadResult reloadAllConfigsAtomic(){
+        File cfgFile=new File(getDataFolder(),"config.yml");
+        File pvpFile=new File(getDataFolder(),"pvp.yml");
+        org.bukkit.configuration.file.YamlConfiguration newCfg=new org.bukkit.configuration.file.YamlConfiguration();
+        org.bukkit.configuration.file.YamlConfiguration newPvp=new org.bukkit.configuration.file.YamlConfiguration();
+        if(cfgFile.exists()){
+            try{newCfg.load(cfgFile);}catch(Exception ex){return new CommandSurface.ReloadResult(false,"config.yml",ex.getMessage());}
+        }
+        if(pvpFile.exists()){
+            try{newPvp.load(pvpFile);}catch(Exception ex){return new CommandSurface.ReloadResult(false,"pvp.yml",ex.getMessage());}
+        }
+        reloadConfig();
+        pvpConfig=pvpFile.exists()?newPvp:null;
+        applyPvpProfileToLivePlayers();
+        return new CommandSurface.ReloadResult(true,"","config.yml, pvp.yml");
+    }
     private void openStudioMain(Player p){
         StudioProMenu menu=new StudioProMenu(StudioProMenu.Kind.MAIN,io.recodex.bedwars.platform.studio.StudioArenaState.TITLE_MAIN,27,null);
         fillStudioBorder(menu.inv);
@@ -5732,7 +5760,9 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         int enabled=0;for(Arena a:arenas.values())if(a.published)enabled++;
         int tplCount=0;File[] tpls=studioTemplatesDir==null?null:studioTemplatesDir.listFiles(File::isDirectory);if(tpls!=null)tplCount=tpls.length;
         boolean via=Bukkit.getPluginManager().getPlugin("ViaVersion")!=null;
+        menu.inv.setItem(20,item(Material.BEACON,"\u00a7d\u00a7lFijar Lobby aqu\u00ed","\u00a77Actualiza el spawn principal","\u00a7e1 clic para guardar"));
         menu.inv.setItem(22,item(Studio.material("NETHER_STAR","NETHER_STAR"),"\u00a73\u00a7lDiagn\u00f3stico r\u00e1pido","\u00a77API: \u00a7f"+(io.recodex.bedwars.platform.ClassicBed.supported()?"1.21.4 (modern)":"1.8.8 (legacy)"),"\u00a77Arenas listas: \u00a7a"+enabled+"\u00a77/\u00a7f"+arenas.size(),"\u00a77Plantillas: \u00a7f"+tplCount+" \u00a78| \u00a77Imports: \u00a7f"+importsCount,"\u00a77ViaVersion: "+(via?"\u00a7aActivo":"\u00a77No detectado")));
+        menu.inv.setItem(24,item(Material.EMERALD,"\u00a7a\u00a7lRecargar Configs","\u00a77Valida config.yml y pvp.yml","\u00a7eRecarga at\u00f3mica"));
         p.openInventory(menu.inv);
     }
 
@@ -6119,6 +6149,14 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             else if(slot==12)openStudioArenas(p);
             else if(slot==14){if(ss!=null)openStudioCameras(p,ss);else msg(p,"\u00a7eEntra a editar una arena en 'Arenas y Borradores' para editar c\u00e1maras.");}
             else if(slot==16)openStudioSettings(p);
+            else if(slot==20){
+                Location l=p.getLocation();
+                World w=l.getWorld();
+                if(w!=null&&!worlds.containsKey(w)){w.setSpawnLocation(l.getBlockX(),l.getBlockY(),l.getBlockZ());ensureMainLobbyPlatform();msg(p,"\u00a7a\u2713 Lobby principal fijado en "+w.getName()+" ("+l.getBlockX()+","+l.getBlockY()+","+l.getBlockZ()+")");}
+                else msg(p,"\u00a7c\u2717 No puedes fijar el Lobby dentro de una arena.");
+            }else if(slot==24){
+                msg(p,reloadAllConfigsAtomic().format());
+            }
             return;
         }
         if(menu.kind==StudioProMenu.Kind.IMPORTS){
