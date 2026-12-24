@@ -63,6 +63,8 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private final io.recodex.bedwars.platform.shop.ClassicMechanics.ArenaCameraService cameraService=new io.recodex.bedwars.platform.shop.ClassicMechanics.ArenaCameraService();
     private final io.recodex.bedwars.platform.blitz.BlitzMechanics.BlitzState blitzState=new io.recodex.bedwars.platform.blitz.BlitzMechanics.BlitzState();
     private final Map<UUID,Location> cameraReturnLoc=new HashMap<>();
+    private final ActionBarRouter actionBarRouter=new ActionBarRouter();
+    private final TacticalEmyRules tacticalEmyRules=new TacticalEmyRules();
     private static final Set<UUID> introActivePlayers=new HashSet<>();
     private final Set<String> introAlreadyPlayed=new HashSet<>();
     private final Set<UUID> victoryFireworkIds=new HashSet<>();
@@ -662,7 +664,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(studioSessions!=null)for(Player p:Bukkit.getOnlinePlayers())studioSessions.release(p.getUniqueId());
         for(UUID id:new ArrayList<>(players.keySet())){Player p=Bukkit.getPlayer(id);if(p!=null)leave(p);}
         for(Arena a:arenas.values())try{incursions.finish(a);clearProjectiles(a);clearArenaTnts(a);clearArenaUtilities(a);clearIslandNpcs(a);CarrierFeedback.clear(a);a.clearEconomy();Journal.recover(a);if(a.published&&a.restoreBeds())a.world.save();if(a.mode==Match.Mode.FRACTURE&&a.geometry!=null)a.geometry.restore(a);if(a.mode==Match.Mode.FRACTURE)a.world.save();}catch(Exception e){getLogger().severe("Journal retenido "+a.id+": "+e.getMessage());}
-        recalls.clear();bounties.clearAll();siegePulse.clearAll();trapWebTracker.clearAll();deathDropGuard.clearAll();teamPingService.clearAll();clutchPulse.clearAll();underdogBalance.clearAll();cameraService.clearAll();blitzState.clearAll();cameraReturnLoc.clear();for(org.bukkit.scheduler.BukkitTask it:activeIntroTasks.values())it.cancel();activeIntroTasks.clear();for(UUID uid:new ArrayList<>(savedIntroBoards.keySet()))restoreIntroBoard(Bukkit.getPlayer(uid));savedIntroBoards.clear();introActivePlayers.clear();golemCooldowns.clearAll();silverfishCooldowns.clearAll();slimePadCooldowns.clearAll();clearArenaTrapWebs(null);for(ArmorStand bh:bedHolos.values())if(bh!=null&&bh.isValid())bh.remove();bedHolos.clear();bridgeAnchors.clear();teamBridgeAnchors.clear();slimePadOwners.clear();for(ArmorStand h:slimePadHolos.values())if(h!=null&&h.isValid())h.remove();slimePadHolos.clear();
+        recalls.clear();bounties.clearAll();siegePulse.clearAll();trapWebTracker.clearAll();deathDropGuard.clearAll();teamPingService.clearAll();clutchPulse.clearAll();underdogBalance.clearAll();cameraService.clearAll();actionBarRouter.clearAll();tacticalEmyRules.clearAll();blitzState.clearAll();cameraReturnLoc.clear();for(org.bukkit.scheduler.BukkitTask it:activeIntroTasks.values())it.cancel();activeIntroTasks.clear();for(UUID uid:new ArrayList<>(savedIntroBoards.keySet()))restoreIntroBoard(Bukkit.getPlayer(uid));savedIntroBoards.clear();introActivePlayers.clear();golemCooldowns.clearAll();silverfishCooldowns.clearAll();slimePadCooldowns.clearAll();clearArenaTrapWebs(null);for(ArmorStand bh:bedHolos.values())if(bh!=null&&bh.isValid())bh.remove();bedHolos.clear();bridgeAnchors.clear();teamBridgeAnchors.clear();slimePadOwners.clear();for(ArmorStand h:slimePadHolos.values())if(h!=null&&h.isValid())h.remove();slimePadHolos.clear();
         if(tntTask!=null){tntTask.cancel();tntTask=null;}
         if(trapWebTask!=null){trapWebTask.cancel();trapWebTask=null;}
         if(recallTask!=null){recallTask.cancel();recallTask=null;}
@@ -1530,7 +1532,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         respawningUntil.remove(id);permanentArmor.remove(id);pickaxeTier.remove(id);axeTier.remove(id);
         loadouts.remove(id);magicMilkUntil.remove(id);lastDamager.remove(id);lastDamagerTick.remove(id);
         fireballCooldownMs.remove(id);lastClassicOffer.remove(id);classicQuickFavs.remove(id);
-        bounties.remove(id);recalls.remove(id);recallCooldownMs.remove(id);decoyCooldownMs.remove(id);fallImmuneUntil.remove(id);teamPings.remove(id);teamPingService.removePlayer(id);clutchPulse.clearPlayer(id);blitzState.clearPlayer(id);cameraService.exitCamera(id);cameraReturnLoc.remove(id);restoreIntroBoard(Bukkit.getPlayer(id));introActivePlayers.remove(id);npcReactionMs.remove(id);invisHidden.remove(id);
+        bounties.remove(id);recalls.remove(id);recallCooldownMs.remove(id);decoyCooldownMs.remove(id);fallImmuneUntil.remove(id);teamPings.remove(id);teamPingService.removePlayer(id);clutchPulse.clearPlayer(id);blitzState.clearPlayer(id);cameraService.exitCamera(id);actionBarRouter.clearPlayer(id);tacticalEmyRules.clearPlayer(id);cameraReturnLoc.remove(id);restoreIntroBoard(Bukkit.getPlayer(id));introActivePlayers.remove(id);npcReactionMs.remove(id);invisHidden.remove(id);
         Player pl=Bukkit.getPlayer(id);if(pl!=null){restoreAttackSpeed(pl);try{pl.setPlayerListName(pl.getName());}catch(Throwable ignored){}}
     }
     private static boolean giveOrDrop(Player p,ItemStack stack){
@@ -5515,7 +5517,13 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             return;
         }
         if(def.tierGroup==io.recodex.bedwars.platform.shop.ShopCatalog.TierGroup.ARMOR){
-            if(ShopPurchase.available(p.getInventory(),curMat)<cost){playCue(p,io.recodex.bedwars.platform.audio.SoundCue.SHOP_DENY);MatchFeedback.action(p,ChatColor.RED+"\u2717 Faltan "+currencyDisplay(curMat));return;}
+            if(ShopPurchase.available(p.getInventory(),curMat)<cost){
+                playCue(p,io.recodex.bedwars.platform.audio.SoundCue.SHOP_DENY);
+                String deny=ChatColor.RED+"\u2717 Faltan "+currencyDisplay(curMat);
+                actionBarRouter.pushAlert(id,deny,System.currentTimeMillis());
+                MatchFeedback.action(p,actionBarRouter.resolve(id,deny,System.currentTimeMillis()));
+                return;
+            }
             takeCurrencyExact(p.getInventory(),curMat,cost);
             l.applyBuy(def.tierGroup,def.tierWeight);
             permanentArmor.put(id,def.tierWeight);
@@ -5525,7 +5533,13 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             renderShop(p,shop);return;
         }
         if(def.tierGroup==io.recodex.bedwars.platform.shop.ShopCatalog.TierGroup.SWORD||def.tierGroup==io.recodex.bedwars.platform.shop.ShopCatalog.TierGroup.PICKAXE||def.tierGroup==io.recodex.bedwars.platform.shop.ShopCatalog.TierGroup.AXE){
-            if(ShopPurchase.available(p.getInventory(),curMat)<cost){playCue(p,io.recodex.bedwars.platform.audio.SoundCue.SHOP_DENY);MatchFeedback.action(p,ChatColor.RED+"\u2717 Faltan "+currencyDisplay(curMat));return;}
+            if(ShopPurchase.available(p.getInventory(),curMat)<cost){
+                playCue(p,io.recodex.bedwars.platform.audio.SoundCue.SHOP_DENY);
+                String deny=ChatColor.RED+"\u2717 Faltan "+currencyDisplay(curMat);
+                actionBarRouter.pushAlert(id,deny,System.currentTimeMillis());
+                MatchFeedback.action(p,actionBarRouter.resolve(id,deny,System.currentTimeMillis()));
+                return;
+            }
             takeCurrencyExact(p.getInventory(),curMat,cost);
             ItemStack replacement=buildClassicOfferItem(def,team,l,sharp,prot);
             l.applyBuy(def.tierGroup,def.tierWeight);
@@ -5535,7 +5549,13 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             renderShop(p,shop);return;
         }
         if(def.tierGroup==io.recodex.bedwars.platform.shop.ShopCatalog.TierGroup.SHEARS){
-            if(ShopPurchase.available(p.getInventory(),curMat)<cost){playCue(p,io.recodex.bedwars.platform.audio.SoundCue.SHOP_DENY);MatchFeedback.action(p,ChatColor.RED+"\u2717 Faltan "+currencyDisplay(curMat));return;}
+            if(ShopPurchase.available(p.getInventory(),curMat)<cost){
+                playCue(p,io.recodex.bedwars.platform.audio.SoundCue.SHOP_DENY);
+                String deny=ChatColor.RED+"\u2717 Faltan "+currencyDisplay(curMat);
+                actionBarRouter.pushAlert(id,deny,System.currentTimeMillis());
+                MatchFeedback.action(p,actionBarRouter.resolve(id,deny,System.currentTimeMillis()));
+                return;
+            }
             takeCurrencyExact(p.getInventory(),curMat,cost);
             l.applyBuy(def.tierGroup,def.tierWeight);
             p.getInventory().addItem(makeShears());
