@@ -144,11 +144,8 @@ final class ClassicEconomy {
 
     void tick(int seconds, Map<Integer, Integer> teamForgeLevels, boolean turbo) {
         int cues = 0;
-        double angle = (seconds * 0.45) % (Math.PI * 2);
         for (Source source : sources) {
-            if (source.spinner != null && source.spinner.isValid()) {
-                try { source.spinner.setHeadPose(new EulerAngle(0, angle, 0)); } catch (Throwable ignored) {}
-            }
+            if (source.team >= 0 && activeTeams != null && !activeTeams.contains(source.team)) continue;
             int forgeLv = (source.team >= 0 && teamForgeLevels != null) ? teamForgeLevels.getOrDefault(source.team, 0) : 0;
             double baseInt = source.interval;
             if (source.material == Material.DIAMOND) baseInt = io.recodex.bedwars.platform.shop.AlmaEmy.diamondIntervalSec(seconds);
@@ -196,6 +193,37 @@ final class ClassicEconomy {
 
     private boolean fairSplitEnabled = true;
     private int splitCursor = 0;
+    private Set<Integer> activeTeams;
+    private org.bukkit.scheduler.BukkitTask spinnerTask;
+    private long spinnerTick = 0L;
+    private float spinnerYaw = 0.0f;
+
+    void setActiveTeams(Set<Integer> teams) {
+        this.activeTeams = teams == null ? null : new HashSet<>(teams);
+    }
+
+    void startSpinnerTask(org.bukkit.plugin.Plugin plugin) {
+        if (spinnerTask != null) { spinnerTask.cancel(); spinnerTask = null; }
+        if (plugin == null) return;
+        spinnerTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            if (arena.match.state() != io.recodex.bedwars.core.Match.State.LIVE) return;
+            if (arena.world == null || arena.world.getPlayers().isEmpty()) return;
+            spinnerTick += 2L;
+            spinnerYaw = io.recodex.bedwars.platform.shop.ClassicMechanics.GeneratorAnim.nextYaw(
+                    spinnerYaw, io.recodex.bedwars.platform.shop.ClassicMechanics.GeneratorAnim.DEFAULT_YAW_STEP);
+            double rad = Math.toRadians(spinnerYaw);
+            double bob = io.recodex.bedwars.platform.shop.ClassicMechanics.GeneratorAnim.bobOffsetY(spinnerTick);
+            for (Source source : sources) {
+                if (source.spinner == null || !source.spinner.isValid() || source.position == null) continue;
+                if (!arena.world.isChunkLoaded(source.position.getBlockX() >> 4, source.position.getBlockZ() >> 4)) continue;
+                try {
+                    source.spinner.setHeadPose(new EulerAngle(0, rad, 0));
+                    Location base = source.position.clone().add(0, 0.35 + bob, 0);
+                    source.spinner.teleport(base);
+                } catch (Throwable ignored) {}
+            }
+        }, 2L, 2L);
+    }
 
     void setFairSplitEnabled(boolean enabled) {
         this.fairSplitEnabled = enabled;
@@ -284,6 +312,7 @@ final class ClassicEconomy {
     }
 
     void clear() {
+        if (spinnerTask != null) { spinnerTask.cancel(); spinnerTask = null; }
         for (Source source : sources) {
             if (source.drop != null) source.drop.remove();
             source.drop = null;

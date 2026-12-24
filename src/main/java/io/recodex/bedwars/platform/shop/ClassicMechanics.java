@@ -1305,5 +1305,34 @@ public final class ClassicMechanics {
         }
     }
 
+    /**
+     * Pure-Java container interaction check (CHEST / TRAPPED_CHEST / ENDER_CHEST allowed in LIVE).
+     */
+    public static boolean isContainerMaterial(String matName) {
+        return "CHEST".equals(matName) || "TRAPPED_CHEST".equals(matName) || "ENDER_CHEST".equals(matName);
+    }
+
+    /**
+     * Pure-Java smooth animation math for Diamond/Emerald floating generator icons.
+     */
+    public static final class GeneratorAnim {
+        public static final float DEFAULT_YAW_STEP = 7.0f;
+        public static final double BOB_FREQUENCY = 0.12;
+        public static final double BOB_AMPLITUDE = 0.18;
+
+        private GeneratorAnim() {}
+
+        public static float nextYaw(float currentYaw, float stepDeg) {
+            if (!Float.isFinite(currentYaw)) return 0.0f;
+            float next = (currentYaw + stepDeg) % 360.0f;
+            return next < 0.0f ? next + 360.0f : next;
+        }
+
+        public static double bobOffsetY(long tick) {
+            double off = Math.sin(tick * BOB_FREQUENCY) * BOB_AMPLITUDE;
+            return Double.isFinite(off) ? off : 0.0;
+        }
+    }
+
     private ClassicMechanics() {}
 }

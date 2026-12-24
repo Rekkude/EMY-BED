@@ -350,7 +350,7 @@ public final class ExperienceService {
             label = "Camas"; left = Math.max(0, 1200 - elapsed);
         }
         String timeColor = left < 5 ? "\u00a7c" : (left < 15 ? "\u00a7e" : "\u00a7f");
-        lines.add("\u00a7e\u25b8 " + label + " \u00a77\u00b7 " + timeColor + formatTime(left));
+        lines.add("\u00a7e\u25b8 " + label + "  " + timeColor + formatTime(left));
     }
 
     private static void classicBody(List<String> lines, Match match, Match.Member viewer, int teams, boolean compact188) {
@@ -359,9 +359,15 @@ public final class ExperienceService {
         addEventLines(lines, match, compact188);
         lines.add("\u00a72");
         for (int i = 0; i < shown; i++) {
+            boolean hasMember = false;
             int alive = 0;
-            for (Match.Member member : match.members()) if (member.alive() && member.team == i) alive++;
-            boolean hasBed = match.team(i).anchor();
+            for (Match.Member member : match.members()) {
+                if (member.team == i) {
+                    hasMember = true;
+                    if (member.alive()) alive++;
+                }
+            }
+            boolean hasBed = hasMember && match.team(i).anchor();
             String status = hasBed ? " \u00a7a\u2713" : (alive > 0 ? (" \u00a7e" + alive) : " \u00a7c\u2717");
             String selfTag = i == viewer.team ? (compact188 ? " \u00a77(T\u00da)" : " \u00a77\u2022 T\u00da") : "";
             lines.add(teamBadge(i) + status + selfTag);

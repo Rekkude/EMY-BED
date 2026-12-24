@@ -12,12 +12,12 @@ public final class PvpKnockbackTest {
         PvpKnockbackPolicy.Profile classic = PvpKnockbackPolicy.preset("bedwars_classic");
         PvpKnockbackPolicy.Profile hy = PvpKnockbackPolicy.preset("hy_smooth");
         PvpKnockbackPolicy.Profile van = PvpKnockbackPolicy.preset("vanilla");
-        check("bedwars_classic".equals(classic.name) && classic.attackSpeed >= 16.0, "bedwars_classic preset loaded with high attack speed");
+        check("bedwars_classic".equals(classic.name) && classic.attackSpeed >= 1024.0, "bedwars_classic preset loaded with attack-speed 1024.0");
+        check("hy_smooth".equals(hy.name) && hy.attackSpeed >= 1024.0, "hy_smooth preset loaded with attack-speed 1024.0");
         check(classic.horizontal >= 0.30 && classic.horizontal <= 0.33, "bedwars_classic horizontal tuned smooth (0.30-0.33)");
         check(classic.vertical >= 0.28 && classic.vertical <= 0.31 && classic.verticalLimit <= 0.36, "bedwars_classic vertical tuned smooth");
         check(classic.extraHorizontal >= 0.12 && classic.extraHorizontal <= 0.16, "bedwars_classic sprint extra tuned smooth");
-        check("hy_smooth".equals(hy.name) && hy.friction == 2.1, "hy_smooth preset loaded");
-        check("vanilla".equals(van.name) && van.noDamageTicks == 20, "vanilla preset loaded");
+        check(van.attackSpeed == 4.0 && van.noDamageTicks == 20, "vanilla preset restores attack-speed 4.0");
         check(PvpKnockbackPolicy.isValidPreset("bedwars_classic") && !PvpKnockbackPolicy.isValidPreset("unknown"), "preset validation works");
 
         double[] base = PvpKnockbackPolicy.computeVelocity(1.0, 0.0, 0.0, 0.0, 0.0, false, classic);

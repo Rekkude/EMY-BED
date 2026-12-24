@@ -172,7 +172,7 @@ pvp:
   extra-vertical: 0.04
   friction: 2.0
   no-damage-ticks: 10
-  attack-speed: 20.0
+  attack-speed: 1024.0
 protection:
   generator-no-build:
     enabled: true

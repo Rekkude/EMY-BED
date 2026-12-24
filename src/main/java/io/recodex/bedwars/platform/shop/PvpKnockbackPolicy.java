@@ -32,9 +32,9 @@ public final class PvpKnockbackPolicy {
     }
 
     public static final Profile BEDWARS_CLASSIC = new Profile(
-            "bedwars_classic", 0.31, 0.29, 0.36, 0.14, 0.04, 2.0, 10, 20.0);
+            "bedwars_classic", 0.31, 0.29, 0.36, 0.14, 0.04, 2.0, 10, 1024.0);
     public static final Profile HY_SMOOTH = new Profile(
-            "hy_smooth", 0.29, 0.28, 0.35, 0.12, 0.03, 2.1, 10, 24.0);
+            "hy_smooth", 0.29, 0.28, 0.35, 0.12, 0.03, 2.1, 10, 1024.0);
     public static final Profile VANILLA = new Profile(
             "vanilla", 0.40, 0.40, 0.40, 0.50, 0.10, 2.0, 20, 4.0);
 

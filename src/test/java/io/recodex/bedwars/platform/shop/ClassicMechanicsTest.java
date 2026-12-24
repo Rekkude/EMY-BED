@@ -416,6 +416,26 @@ public final class ClassicMechanicsTest {
         }
         check(ClassicMechanics.GeneratorNoBuild.WARNING_TEXT.contains("generador"), "generator no-build warning mentions generador");
 
+        // Container interaction allowed in LIVE
+        check(ClassicMechanics.isContainerMaterial("CHEST")
+                && ClassicMechanics.isContainerMaterial("TRAPPED_CHEST")
+                && ClassicMechanics.isContainerMaterial("ENDER_CHEST")
+                && !ClassicMechanics.isContainerMaterial("TNT"), "container check allows CHEST/TRAPPED_CHEST/ENDER_CHEST only");
+
+        // GeneratorAnim: bounded yaw [0,360) and smooth finite bob offset
+        float yaw = 355.0f;
+        yaw = ClassicMechanics.GeneratorAnim.nextYaw(yaw, ClassicMechanics.GeneratorAnim.DEFAULT_YAW_STEP);
+        check(Float.isFinite(yaw) && yaw >= 0.0f && yaw < 360.0f && Math.abs(yaw - 2.0f) < 0.01f, "generator yaw wraps cleanly in [0,360)");
+        check(Float.isFinite(ClassicMechanics.GeneratorAnim.nextYaw(Float.NaN, 7.0f)), "generator yaw sanitizes NaN");
+        double bobMin = 10.0, bobMax = -10.0;
+        for (long t = 0; t < 100; t += 2) {
+            double b = ClassicMechanics.GeneratorAnim.bobOffsetY(t);
+            check(Double.isFinite(b) && Math.abs(b) <= ClassicMechanics.GeneratorAnim.BOB_AMPLITUDE + 1e-6, "bob offset finite and bounded");
+            if (b < bobMin) bobMin = b;
+            if (b > bobMax) bobMax = b;
+        }
+        check(bobMax > 0.1 && bobMin < -0.1, "bob offset oscillates smoothly");
+
         System.out.println("PASS ClassicMechanicsTest " + assertions + " assertions");
     }
 }

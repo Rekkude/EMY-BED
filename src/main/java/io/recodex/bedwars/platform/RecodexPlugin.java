@@ -1647,7 +1647,16 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 pre.clearAll();
             }
         }
-        if(a.physical()){a.economy=new ClassicEconomy(a);a.economy.setFairSplitEnabled(getConfig().getBoolean("classic.generators.fair-split-enabled",true));getLogger().info("[EMY-BED] Generadores/hologramas activos en "+a.id+": "+a.economy.hologramCount());}
+        if(a.physical()){
+            List<Integer> memberTeamsEco=new ArrayList<>();
+            for(Match.Member mm:a.match.members())memberTeamsEco.add(mm.team);
+            Set<Integer> activeTeamsEco=io.recodex.bedwars.platform.shop.ClassicMechanics.DynamicTeamActivationPolicy.computeActiveTeams(memberTeamsEco);
+            a.economy=new ClassicEconomy(a);
+            a.economy.setActiveTeams(activeTeamsEco);
+            a.economy.setFairSplitEnabled(getConfig().getBoolean("classic.generators.fair-split-enabled",true));
+            a.economy.startSpinnerTask(this);
+            getLogger().info("[EMY-BED] Generadores/hologramas activos en "+a.id+": "+a.economy.hologramCount()+" (equipos activos="+activeTeamsEco.size()+")");
+        }
         if(a.usesBeds()){
             List<Integer> memberTeams=new ArrayList<>();
             for(Match.Member mm:a.match.members())memberTeams.add(mm.team);
@@ -4194,6 +4203,11 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             }
         }
         if(e.getClickedBlock()!=null&&e.getAction()==Action.RIGHT_CLICK_BLOCK){
+            Material ct=e.getClickedBlock().getType();
+            if(live(p,a)&&io.recodex.bedwars.platform.shop.ClassicMechanics.isContainerMaterial(ct.name())){
+                e.setUseInteractedBlock(Event.Result.ALLOW);
+                return;
+            }
             e.setUseInteractedBlock(Event.Result.DENY);
             if(canDefend(p,a)&&a.anchorAt(e.getClickedBlock())==a.match.member(p.getUniqueId()).team&&p.isSneaking()){
                 e.setCancelled(true);upgradesMenu(p,a);
@@ -5386,15 +5400,9 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         }
         private void applyTeamLine(int i,String line){
             Team t=teams[i];
-            if(modernTeams){
-                String safe=line.length()>64?line.substring(0,64):line;
-                if(!safe.equals(t.getPrefix()))t.setPrefix(safe);
-                if(!t.getSuffix().isEmpty())t.setSuffix("");
-            }else{
-                String[] parts=ExperienceService.splitLegacy188(line);
-                if(!parts[0].equals(t.getPrefix()))t.setPrefix(parts[0]);
-                if(!parts[1].equals(t.getSuffix()))t.setSuffix(parts[1]);
-            }
+            String[] parts=ExperienceService.splitLegacy188(line);
+            if(!parts[0].equals(t.getPrefix()))t.setPrefix(parts[0]);
+            if(!parts[1].equals(t.getSuffix()))t.setSuffix(parts[1]);
         }
         private void render(Player p,io.recodex.bedwars.platform.hud.HudDirector director,List<String> desired){
             if(introActivePlayers.contains(p.getUniqueId()))return;
