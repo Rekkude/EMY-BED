@@ -1295,9 +1295,11 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         initClassicWaystones(a);
         getLogger().info("[EMY-BED] Intro iniciada en "+a.id+": "+(a.mode==Match.Mode.BLITZ?getConfig().getDouble("cameras.blitz-intro-seconds",5.0):getConfig().getDouble("cameras.intro.duration-seconds",8.0))+"s, "+a.match.members().size()+" jugadores, "+cameraService.waystones(a.id).size()+" waystones");
         org.bukkit.configuration.file.YamlConfiguration camCfg=yaml("cameras.yml");
-        final double durationSec=a.mode==Match.Mode.BLITZ
-                ?Math.max(1.0,getConfig().getDouble("cameras.blitz-intro-seconds",5.0))
-                :Math.max(1.0,camCfg!=null?camCfg.getDouble("duration-seconds",8.0):getConfig().getDouble("cameras.intro.duration-seconds",8.0));
+        final String modeKeyDur=a.mode==Match.Mode.BLITZ?"blitz":(a.mode==Match.Mode.FRACTURE?"fracture":"classic");
+        final double defaultDur=CameraCurves.introDurationForMode(a.mode.name());
+        final double durationSec=Math.max(1.0,camCfg!=null?camCfg.getDouble("intro.durations."+modeKeyDur,camCfg.getDouble("duration-seconds",defaultDur)):defaultDur);
+        final CameraCurves.Curve introCurve=CameraCurves.parseCurve(camCfg!=null?camCfg.getString("intro.curve",camCfg.getString("curve","CATMULL_ROM")):"CATMULL_ROM");
+        final long introStartedMs=System.currentTimeMillis();
         final long stepTicks=Math.max(1L,camCfg!=null?camCfg.getLong("step-ticks",1L):getConfig().getLong("cameras.intro.step-ticks",1L));
         final int fadeIn=getConfig().getInt("cameras.intro.title.fade-in",10);
         final int stay=getConfig().getInt("cameras.intro.title.stay",50);
@@ -1338,7 +1340,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             for(io.recodex.bedwars.platform.shop.ClassicMechanics.ArenaCameraService.IntroCue c:cues){
                 for(UUID uid:participants){Player pl=Bukkit.getPlayer(uid);if(pl!=null&&pl.isOnline())playIntroCue(pl,c);}
             }
-            if(elapsed[0]>=durationSec){
+            if(elapsed[0]>=durationSec||CameraCurves.isWatchdogExpired(introStartedMs,System.currentTimeMillis(),durationSec)){
                 if(ref[0]!=null)ref[0].cancel();
                 activeIntroTasks.remove(a.id);
                 for(UUID uid:participants){
@@ -1379,8 +1381,18 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 for(io.recodex.bedwars.platform.shop.ClassicMechanics.ArenaCameraService.CameraPoint pt:wps){
                     if(("team_island_"+mm.team).equals(pt.id)){isl=pt;break;}
                 }
-                double[] pose=io.recodex.bedwars.platform.shop.ClassicMechanics.ArenaCameraService.sampleIntroPose(
-                        elapsed[0],durationSec,mid,isl,sp.getX(),sp.getY(),sp.getZ());
+                double[] pose;
+                if(introCurve==CameraCurves.Curve.CATMULL_ROM&&mid!=null){
+                    double prog=Math.max(0.0,Math.min(1.0,elapsed[0]/Math.max(0.1,durationSec)));
+                    double[] objPt=isl!=null?new double[]{isl.x,isl.y,isl.z}:new double[]{sp.getX(),sp.getY(),sp.getZ()};
+                    double[] pos=CameraCurves.catmullRom(CameraCurves.autoGenerateIntroPath(
+                            new double[]{mid.x,mid.y,mid.z},objPt,new double[]{sp.getX(),sp.getY(),sp.getZ()}),prog);
+                    float[] ang=CameraCurves.lookAt(pos,prog<0.5?new double[]{mid.x,mid.y,mid.z}:objPt);
+                    pose=new double[]{pos[0],pos[1],pos[2],ang[0],ang[1]};
+                }else{
+                    pose=io.recodex.bedwars.platform.shop.ClassicMechanics.ArenaCameraService.sampleIntroPose(
+                            elapsed[0],durationSec,mid,isl,sp.getX(),sp.getY(),sp.getZ());
+                }
                 double[] safe=io.recodex.bedwars.platform.shop.ClassicMechanics.ArenaCameraService.adjustForObstruction(
                         pose[0],pose[1],pose[2],a.relay.getX(),a.relay.getZ(),
                         c->a.world.getBlockAt((int)Math.floor(c[0]),(int)Math.floor(c[1]),(int)Math.floor(c[2])).getType().isSolid());
@@ -3602,8 +3614,9 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             return false;
         }
     }
-    @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true)
+    @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=false)
     public void concentrate(PlayerToggleSneakEvent event){
+        if(introActivePlayers.contains(event.getPlayer().getUniqueId())){event.setCancelled(true);return;}
         if(modernRegenInput)return;
         Player player=event.getPlayer();
         Arena a=arena(player);
