@@ -1,10 +1,32 @@
-# EMY-BED - Camaras y cinematica INTRO (portable 1.8.8 <-> 1.21.4)
+# EMY-BED - Camaras y cinematica INTRO v2 (portable 1.8.8 <-> 1.21.4)
 enabled: true
-duration-seconds: 8.0
+duration-seconds: 6.5
 step-ticks: 1
-curve: SMOOTHSTEP
+curve: CATMULL_ROM
 height-offset: 0.0
 pan-speed: 1.0
+
+engine:
+  use-armorstand-anchor: true
+  anti-clipping: true
+  allow-skip: false
+
+intro:
+  curve: CATMULL_ROM
+  durations:
+    classic: 6.5
+    blitz: 4.5
+    fracture: 5.5
+
+victory-orbit:
+  enabled: true
+  duration-seconds: 4.5
+  radius: 5.5
+  height: 2.5
+
+death-pan:
+  enabled: true
+  duration-seconds: 2.5
 
 beats:
   mid-overview:
