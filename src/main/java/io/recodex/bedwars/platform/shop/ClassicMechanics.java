@@ -1215,5 +1215,50 @@ public final class ClassicMechanics {
         }
     }
 
+    /**
+     * Mandatory checklist validator for BedWars arenas (CLASSIC and BLITZ).
+     */
+    public static final class ArenaChecklistPolicy {
+        public static List<String> validate(boolean hasBed, boolean hasShopNpc, boolean hasUpgradesNpc,
+                                            boolean hasEnderChest, boolean hasTeamChest,
+                                            boolean hasIslandGen, boolean hasDiamondGen, boolean hasEmeraldGen) {
+            List<String> missing = new ArrayList<>();
+            if (!hasBed) missing.add("bed");
+            if (!hasShopNpc) missing.add("npc_tienda");
+            if (!hasUpgradesNpc) missing.add("npc_mejoras");
+            if (!hasEnderChest) missing.add("ender_chest");
+            if (!hasTeamChest) missing.add("team_chest");
+            if (!hasIslandGen) missing.add("gen_isla");
+            if (!hasDiamondGen) missing.add("gen_diamante");
+            if (!hasEmeraldGen) missing.add("gen_esmeralda");
+            return missing;
+        }
+    }
+
+    /**
+     * Dynamic team activation policy: only teams with >= 1 assigned player keep their physical bed.
+     * Empty teams have beds removed to AIR, show muted X on scoreboard, and keep NPCs intact.
+     */
+    public static final class DynamicTeamActivationPolicy {
+        public static Set<Integer> computeActiveTeams(Collection<Integer> memberTeams) {
+            Set<Integer> active = new HashSet<>();
+            if (memberTeams != null) {
+                for (Integer t : memberTeams) {
+                    if (t != null && t >= 0) active.add(t);
+                }
+            }
+            return active;
+        }
+
+        public static boolean shouldKeepBed(int teamId, Set<Integer> activeTeams) {
+            return activeTeams != null && activeTeams.contains(teamId);
+        }
+
+        public static String bedStatusGlyph(int teamId, Set<Integer> activeTeams, boolean bedAlive) {
+            if (!shouldKeepBed(teamId, activeTeams) || !bedAlive) return "\u00a78\u2717";
+            return "\u00a7a\u2713";
+        }
+    }
+
     private ClassicMechanics() {}
 }

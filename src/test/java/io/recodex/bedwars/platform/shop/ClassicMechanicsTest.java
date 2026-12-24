@@ -376,6 +376,22 @@ public final class ClassicMechanicsTest {
                     "cycle " + cycle + " leaves zero residual state");
         }
 
+        // ArenaChecklistPolicy: rejects any missing element, passes when all 8 present
+        check(ClassicMechanics.ArenaChecklistPolicy.validate(true, true, true, true, true, true, true, true).isEmpty(), "checklist PASS when all elements present");
+        check(ClassicMechanics.ArenaChecklistPolicy.validate(false, true, true, true, true, true, true, true).contains("bed"), "checklist catches missing bed");
+        check(ClassicMechanics.ArenaChecklistPolicy.validate(true, false, true, true, true, true, true, true).contains("npc_tienda"), "checklist catches missing shop NPC");
+        check(ClassicMechanics.ArenaChecklistPolicy.validate(true, true, false, true, true, true, true, true).contains("npc_mejoras"), "checklist catches missing upgrades NPC");
+        check(ClassicMechanics.ArenaChecklistPolicy.validate(true, true, true, false, true, true, true, true).contains("ender_chest"), "checklist catches missing ender chest");
+        check(ClassicMechanics.ArenaChecklistPolicy.validate(true, true, true, true, false, true, true, true).contains("team_chest"), "checklist catches missing team chest");
+        check(ClassicMechanics.ArenaChecklistPolicy.validate(true, true, true, true, true, false, false, false).size() == 3, "checklist catches missing generators");
+
+        // DynamicTeamActivationPolicy: 6-team arena with only Red (0) active
+        Set<Integer> active6 = ClassicMechanics.DynamicTeamActivationPolicy.computeActiveTeams(Collections.singletonList(0));
+        check(ClassicMechanics.DynamicTeamActivationPolicy.shouldKeepBed(0, active6), "active team 0 keeps bed");
+        check(!ClassicMechanics.DynamicTeamActivationPolicy.shouldKeepBed(1, active6) && !ClassicMechanics.DynamicTeamActivationPolicy.shouldKeepBed(5, active6), "empty teams 1..5 omit physical bed");
+        check(ClassicMechanics.DynamicTeamActivationPolicy.bedStatusGlyph(0, active6, true).contains("\u2713"), "active living bed shows check");
+        check(ClassicMechanics.DynamicTeamActivationPolicy.bedStatusGlyph(2, active6, true).contains("\u2717"), "empty team shows muted X");
+
         System.out.println("PASS ClassicMechanicsTest " + assertions + " assertions");
     }
 }

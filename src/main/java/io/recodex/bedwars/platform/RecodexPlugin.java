@@ -1514,6 +1514,23 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             }
         }
         if(a.physical()){a.economy=new ClassicEconomy(a);a.economy.setFairSplitEnabled(getConfig().getBoolean("classic.generators.fair-split-enabled",true));getLogger().info("[EMY-BED] Generadores/hologramas activos en "+a.id+": "+a.economy.hologramCount());}
+        if(a.usesBeds()){
+            List<Integer> memberTeams=new ArrayList<>();
+            for(Match.Member mm:a.match.members())memberTeams.add(mm.team);
+            Set<Integer> activeTeams=io.recodex.bedwars.platform.shop.ClassicMechanics.DynamicTeamActivationPolicy.computeActiveTeams(memberTeams);
+            int placedBeds=0,omittedBeds=0;
+            for(int t=0;t<a.beds.length;t++){
+                ClassicBed bed=a.beds[t];if(bed==null)continue;
+                if(io.recodex.bedwars.platform.shop.ClassicMechanics.DynamicTeamActivationPolicy.shouldKeepBed(t,activeTeams)){
+                    try{bed.restore();}catch(Throwable ignored){}
+                    placedBeds++;
+                }else{
+                    try{bed.remove();}catch(Throwable ignored){}
+                    omittedBeds++;
+                }
+            }
+            getLogger().info("[EMY-BED] Camas activas en "+a.id+": "+placedBeds+" colocadas, "+omittedBeds+" omitidas (equipos vacios)");
+        }
         spawnIslandNpcs(a);
         initClassicWaystones(a);
         spawnBedHolos(a);
