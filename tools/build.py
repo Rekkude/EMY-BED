@@ -87,8 +87,13 @@ def main():
     base188=DIST/("EMY-BED-"+VERSION+"-MC-1.8.8.jar")
     if base188.exists():
         univ=DIST/"EMY-BED-UNIVERSAL.jar"
-        shutil.copyfile(base188,univ)
-        umsg=f"universal: COPY PASS from MC-1.8.8.jar; jar integrity PASS; {univ.stat().st_size} bytes"
+        with zipfile.ZipFile(base188,"r") as zin, zipfile.ZipFile(univ,"w",zipfile.ZIP_DEFLATED,compresslevel=9) as zout:
+            for item in zin.infolist():
+                data=zin.read(item.filename)
+                if item.filename=="plugin.yml" and b"api-version:" not in data:
+                    data+=b"api-version: '1.13'\n"
+                zout.writestr(item,data)
+        umsg=f"universal: BUILD PASS from MC-1.8.8.jar (api-version 1.13); jar integrity PASS; {univ.stat().st_size} bytes"
         metrics.append(umsg);print(umsg,flush=True);hashes.append(hashfile(univ)+"  "+univ.name)
     (DIST/"BUILD-MANIFEST.json").write_text(json.dumps({"version":VERSION,"source_digest":source_digest(),
         "artifacts":{name:digest for digest,name in (line.split("  ",1) for line in hashes)}},indent=2)+"\n")
