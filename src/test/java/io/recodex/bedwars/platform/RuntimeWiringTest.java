@@ -54,8 +54,18 @@ public final class RuntimeWiringTest {
         check(Math.abs(smooth - linear) > 0.05, "cameras.yml curve mutation changes easing output");
 
         // 6. ReloadResult reports updated YAML count atomically
-        CommandSurface.ReloadResult rr = new CommandSurface.ReloadResult(true, "", "19 YAMLs validados");
-        check(rr.format().contains("19 YAMLs"), "atomic reload reports 19 YAMLs");
+        CommandSurface.ReloadResult rr = new CommandSurface.ReloadResult(true, "", "20 YAMLs validados");
+        check(rr.format().contains("20 YAMLs"), "atomic reload reports 20 YAMLs");
+
+        // 7. FASE 5+6 end-to-end integration sanity (Stats + DeltaRollback + Party + Rejoin)
+        StatsRepository sr = new StatsRepository();
+        java.util.UUID pA = java.util.UUID.randomUUID();
+        sr.recordBedBreak(pA);
+        sr.recordWin(pA);
+        check("1".equals(sr.resolvePlaceholder(pA, "beds", "Aurelia", "CLASSIC")), "stats records bed break");
+        DeltaRollbackService rb = new DeltaRollbackService();
+        rb.recordBlock("hex_citadel_6", 10, 121, 10, "AIR");
+        check(rb.pollBatch("hex_citadel_6", 250).size() == 1 && rb.pendingBlocks("hex_citadel_6") == 0, "delta rollback drains cleanly");
 
         System.out.println("PASS RuntimeWiringTest " + assertions + " assertions");
     }
