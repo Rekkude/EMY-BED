@@ -126,7 +126,7 @@ final class ClassicBed {
     }
 
     private boolean restorable(Block block, String part) {
-        return block.getType() == Material.AIR || matches(block, part);
+        return block.getType() == Material.AIR || matches(block, part) || block.getType().name().endsWith("_BED");
     }
 
     String descriptor() {
