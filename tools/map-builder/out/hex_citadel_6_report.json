@@ -1,0 +1,130 @@
+{
+  "arena": "hex_citadel_6",
+  "mode": "CLASSIC",
+  "teams": 6,
+  "capacity": 1,
+  "prelobby": {
+    "x": 0.5,
+    "y": 169.0,
+    "z": 0.5
+  },
+  "verify": {
+    "palette_count": 53,
+    "palette": [
+      "minecraft:andesite",
+      "minecraft:blue_stained_glass",
+      "minecraft:blue_terracotta",
+      "minecraft:blue_wool",
+      "minecraft:chest",
+      "minecraft:chiseled_quartz_block",
+      "minecraft:chiseled_stone_bricks",
+      "minecraft:coal_ore",
+      "minecraft:cobblestone",
+      "minecraft:cobblestone_wall",
+      "minecraft:cracked_stone_bricks",
+      "minecraft:cyan_terracotta",
+      "minecraft:cyan_wool",
+      "minecraft:diamond_block",
+      "minecraft:emerald_block",
+      "minecraft:ender_chest",
+      "minecraft:gold_block",
+      "minecraft:iron_block",
+      "minecraft:iron_ore",
+      "minecraft:light_blue_stained_glass",
+      "minecraft:lime_stained_glass",
+      "minecraft:lime_terracotta",
+      "minecraft:lime_wool",
+      "minecraft:mossy_cobblestone",
+      "minecraft:mossy_stone_bricks",
+      "minecraft:polished_andesite",
+      "minecraft:polished_diorite",
+      "minecraft:quartz_block",
+      "minecraft:quartz_pillar",
+      "minecraft:quartz_slab",
+      "minecraft:red_bed[facing=east,part=foot,occupied=false]",
+      "minecraft:red_bed[facing=east,part=head,occupied=false]",
+      "minecraft:red_bed[facing=north,part=foot,occupied=false]",
+      "minecraft:red_bed[facing=north,part=head,occupied=false]",
+      "minecraft:red_bed[facing=south,part=foot,occupied=false]",
+      "minecraft:red_bed[facing=south,part=head,occupied=false]",
+      "minecraft:red_bed[facing=west,part=foot,occupied=false]",
+      "minecraft:red_bed[facing=west,part=head,occupied=false]",
+      "minecraft:red_stained_glass",
+      "minecraft:red_terracotta",
+      "minecraft:red_wool",
+      "minecraft:sandstone",
+      "minecraft:sea_lantern",
+      "minecraft:smooth_sandstone",
+      "minecraft:stone",
+      "minecraft:stone_brick_slab",
+      "minecraft:stone_bricks",
+      "minecraft:white_stained_glass",
+      "minecraft:white_terracotta",
+      "minecraft:white_wool",
+      "minecraft:yellow_stained_glass",
+      "minecraft:yellow_terracotta",
+      "minecraft:yellow_wool"
+    ],
+    "total_blocks": 15260,
+    "symmetry": {
+      "mid_distances": [
+        54.0,
+        54.2,
+        54.2,
+        54.0,
+        54.2,
+        54.2
+      ],
+      "mid_spread": 0.2,
+      "nearest_diamond_distances": [
+        30.53,
+        30.89,
+        30.89,
+        30.53,
+        30.89,
+        30.89
+      ],
+      "diamond_spread": 0.36,
+      "adjacent_team_distances": [
+        54.2,
+        54.0,
+        54.2,
+        54.2,
+        54.0,
+        54.2
+      ],
+      "opposite_team_distances": [
+        108.0,
+        108.41,
+        108.41,
+        108.0,
+        108.41,
+        108.41
+      ]
+    }
+  },
+  "anvil": {
+    "regions": 4,
+    "chunks": 46,
+    "region_files": [
+      "C:\\Users\\CONTABILIDAD_ASIS\\.gemini\\antigravity\\scratch\\EMY-BED\\tools\\map-builder\\out\\rx_hex_citadel_6\\region\\r.-1.-1.mca",
+      "C:\\Users\\CONTABILIDAD_ASIS\\.gemini\\antigravity\\scratch\\EMY-BED\\tools\\map-builder\\out\\rx_hex_citadel_6\\region\\r.-1.0.mca",
+      "C:\\Users\\CONTABILIDAD_ASIS\\.gemini\\antigravity\\scratch\\EMY-BED\\tools\\map-builder\\out\\rx_hex_citadel_6\\region\\r.0.-1.mca",
+      "C:\\Users\\CONTABILIDAD_ASIS\\.gemini\\antigravity\\scratch\\EMY-BED\\tools\\map-builder\\out\\rx_hex_citadel_6\\region\\r.0.0.mca"
+    ]
+  },
+  "schematic": {
+    "path": "C:\\Users\\CONTABILIDAD_ASIS\\.gemini\\antigravity\\scratch\\EMY-BED\\tools\\map-builder\\out\\hex_citadel_6.schem",
+    "width": 125,
+    "height": 66,
+    "length": 111,
+    "palette_size": 54,
+    "size_bytes": 11342
+  },
+  "sha256": {
+    "hex_citadel_6.schem": "1fb37ffbb4ed088b884d8a11c3616217c5479a15a4cbf158e37bd01278393f9d",
+    "hex_citadel_6.yml": "7aee876e9e447d638d6c72fadf8dfdc92edd7752a8877342f7002b9251c5f3a4",
+    "hex_citadel_6_cameras.json": "0636fee25a455b92816bae2edb7be88c8388e4bae5c23cf51164555ce2e1ea35"
+  },
+  "mid_camera_pitch": 29.9
+}
