@@ -145,7 +145,7 @@ final class ClassicEconomy {
     void tick(int seconds, Map<Integer, Integer> teamForgeLevels, boolean turbo) {
         int cues = 0;
         for (Source source : sources) {
-            if (source.team >= 0 && activeTeams != null && !activeTeams.contains(source.team)) continue;
+            if (io.recodex.bedwars.platform.shop.ClassicMechanics.shouldPauseGenerator(source.material.name(), source.team, activeTeams)) continue;
             int forgeLv = (source.team >= 0 && teamForgeLevels != null) ? teamForgeLevels.getOrDefault(source.team, 0) : 0;
             double baseInt = source.interval;
             if (source.material == Material.DIAMOND) baseInt = io.recodex.bedwars.platform.shop.AlmaEmy.diamondIntervalSec(seconds);

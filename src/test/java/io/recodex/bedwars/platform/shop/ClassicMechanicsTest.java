@@ -436,6 +436,30 @@ public final class ClassicMechanicsTest {
         }
         check(bobMax > 0.1 && bobMin < -0.1, "bob offset oscillates smoothly");
 
+        // shouldPauseGenerator: ONLY pause empty-team IRON/GOLD, never DIAMOND/EMERALD
+        Set<Integer> onlyRed = Collections.singleton(0);
+        check(!ClassicMechanics.shouldPauseGenerator("IRON_INGOT", 0, onlyRed), "active team 0 IRON runs");
+        check(ClassicMechanics.shouldPauseGenerator("IRON_INGOT", 1, onlyRed), "empty team 1 IRON paused");
+        check(ClassicMechanics.shouldPauseGenerator("GOLD_INGOT", 2, onlyRed), "empty team 2 GOLD paused");
+        check(!ClassicMechanics.shouldPauseGenerator("DIAMOND", 1, onlyRed), "empty team index DIAMOND NEVER paused");
+        check(!ClassicMechanics.shouldPauseGenerator("DIAMOND", 5, onlyRed), "team 5 DIAMOND NEVER paused");
+        check(!ClassicMechanics.shouldPauseGenerator("EMERALD", -1, onlyRed), "neutral EMERALD NEVER paused");
+
+        // ArenaCameraService smoothstep, shortest-arc yaw, pitch clamp
+        check(ClassicMechanics.ArenaCameraService.smoothstep(0.0) == 0.0, "smoothstep(0) == 0");
+        check(ClassicMechanics.ArenaCameraService.smoothstep(1.0) == 1.0, "smoothstep(1) == 1");
+        double prevSs = -1.0;
+        for (int s = 0; s <= 10; s++) {
+            double v = ClassicMechanics.ArenaCameraService.smoothstep(s / 10.0);
+            check(Double.isFinite(v) && v >= prevSs, "smoothstep monotonic and finite");
+            prevSs = v;
+        }
+        float midYaw = ClassicMechanics.ArenaCameraService.lerpYaw(350.0f, 10.0f, 0.5);
+        check(Math.abs(midYaw - 0.0f) < 0.01f || Math.abs(midYaw - 360.0f) < 0.01f, "yaw 350->10 crosses 0 shortest arc");
+        check(ClassicMechanics.ArenaCameraService.clampPitch(120.0f) == 90.0f
+                && ClassicMechanics.ArenaCameraService.clampPitch(-120.0f) == -90.0f
+                && Float.isFinite(ClassicMechanics.ArenaCameraService.clampPitch(Float.NaN)), "pitch clamped to [-90, 90]");
+
         System.out.println("PASS ClassicMechanicsTest " + assertions + " assertions");
     }
 }

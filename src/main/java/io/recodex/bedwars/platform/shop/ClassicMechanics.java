@@ -1141,6 +1141,26 @@ public final class ClassicMechanics {
             public void reset() { fired.clear(); }
         }
 
+        public static double smoothstep(double t) {
+            if (!Double.isFinite(t)) return 0.0;
+            double c = Math.max(0.0, Math.min(1.0, t));
+            return c * c * (3.0 - 2.0 * c);
+        }
+
+        public static float lerpYaw(float fromYaw, float toYaw, double t) {
+            if (!Float.isFinite(fromYaw) || !Float.isFinite(toYaw)) return 0.0f;
+            double c = Math.max(0.0, Math.min(1.0, Double.isFinite(t) ? t : 0.0));
+            double delta = ((toYaw - fromYaw + 540.0) % 360.0) - 180.0;
+            double res = (fromYaw + delta * c) % 360.0;
+            if (res < 0.0) res += 360.0;
+            return (float) res;
+        }
+
+        public static float clampPitch(float pitch) {
+            if (!Float.isFinite(pitch)) return 0.0f;
+            return Math.max(-90.0f, Math.min(90.0f, pitch));
+        }
+
         public static double[] sampleIntroPose(double elapsedSec, double durationSec,
                                                CameraPoint mid, CameraPoint island,
                                                double spawnX, double spawnY, double spawnZ) {
@@ -1150,7 +1170,7 @@ public final class ClassicMechanics {
             }
             if (phase == IntroPhase.MID_PAN && mid != null) {
                 double midEnd = Math.max(0.1, durationSec * 0.4);
-                double t = easeInOutQuad(elapsedSec / midEnd);
+                double t = smoothstep(elapsedSec / midEnd);
                 // Diagonal orbital arc around Mid at radius=20, pitch ~28-40 deg (never 90 deg top-down)
                 double cx = mid.x - 20.0;
                 double cz = mid.z;
@@ -1161,11 +1181,11 @@ public final class ClassicMechanics {
                 double z = cz + Math.sin(angle) * radius;
                 double y = mid.y;
                 float[] ang = lookAt(x, y, z, cx, targetY, cz);
-                return new double[]{x, y, z, ang[0], ang[1]};
+                return new double[]{x, y, z, ang[0], clampPitch(ang[1])};
             }
             double startSec = durationSec * 0.4;
             double span = Math.max(0.1, durationSec - startSec);
-            double t = easeInOutQuad((elapsedSec - startSec) / span);
+            double t = smoothstep((elapsedSec - startSec) / span);
             double sx = island != null ? island.x : spawnX;
             double sy = island != null ? island.y : spawnY + 8.0;
             double sz = island != null ? island.z : spawnZ;
@@ -1173,7 +1193,7 @@ public final class ClassicMechanics {
             double y = sy + ((spawnY + 1.5) - sy) * t;
             double z = sz + (spawnZ - sz) * t;
             float[] ang = lookAt(x, y, z, spawnX, spawnY, spawnZ);
-            return new double[]{x, y, z, ang[0], ang[1]};
+            return new double[]{x, y, z, ang[0], clampPitch(ang[1])};
         }
 
         public void exitCamera(UUID viewerId) {
@@ -1310,6 +1330,15 @@ public final class ClassicMechanics {
      */
     public static boolean isContainerMaterial(String matName) {
         return "CHEST".equals(matName) || "TRAPPED_CHEST".equals(matName) || "ENDER_CHEST".equals(matName);
+    }
+
+    /**
+     * Only pause island generators (IRON_INGOT / GOLD_INGOT) for empty teams.
+     * DIAMOND and EMERALD generators are neutral and must NEVER be paused.
+     */
+    public static boolean shouldPauseGenerator(String matName, int team, Set<Integer> activeTeams) {
+        if (!"IRON_INGOT".equals(matName) && !"GOLD_INGOT".equals(matName)) return false;
+        return team >= 0 && activeTeams != null && !activeTeams.contains(team);
     }
 
     /**

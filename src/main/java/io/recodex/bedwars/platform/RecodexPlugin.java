@@ -540,6 +540,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(arenas.values().stream().anyMatch(a->a.lastBreathTest||a.innerRegenTest))
             getServer().getScheduler().runTaskTimer(this,this::updateAbilities,1L,1L);
         for(Player p:Bukkit.getOnlinePlayers())recover(p);
+        ensureMainLobbyPlatform();
         getLogger().info("EMY-BED "+getDescription().getVersion()+"; "+arenas.size()+" arenas. API base 1.8.8; compatibilidad runtime no certificada.");
         if(!getServer().getAllowFlight()&&io.recodex.bedwars.platform.shop.ClassicMechanics.TNT_JUMP_DEFAULT.maxVertical>=1.0){
             getLogger().info("[EMY-BED] Aviso: allow-flight=false en server.properties; si TNT Jump alto causa kicks por vuelo, ajusta allow-flight o /bed jump tnt maxv.");
@@ -1121,6 +1122,29 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             }
         }
     }
+    private void ensureMainLobbyPlatform(){
+        try{
+            World w=Bukkit.getWorlds().isEmpty()?null:Bukkit.getWorlds().get(0);
+            if(w==null)return;
+            Location sp=w.getSpawnLocation();
+            int cx=sp.getBlockX(),cy=sp.getBlockY(),cz=sp.getBlockZ();
+            if(!w.isChunkLoaded(cx>>4,cz>>4))w.loadChunk(cx>>4,cz>>4);
+            if(w.getBlockAt(cx,cy-1,cz).getType().isSolid())return;
+            Material floor=resolveMat("QUARTZ_BLOCK","QUARTZ_BLOCK");
+            Material rim=resolveMat("SEA_LANTERN","GLOWSTONE");
+            Material fence=resolveMat("OAK_FENCE","FENCE");
+            for(int dx=-5;dx<=5;dx++)for(int dz=-5;dz<=5;dz++){
+                boolean edge=Math.abs(dx)==5||Math.abs(dz)==5;
+                boolean corner=Math.abs(dx)==5&&Math.abs(dz)==5;
+                w.getBlockAt(cx+dx,cy-1,cz+dz).setType(corner?rim:floor,false);
+                if(edge)w.getBlockAt(cx+dx,cy,cz+dz).setType(fence,false);
+                else for(int dy=0;dy<=3;dy++)w.getBlockAt(cx+dx,cy+dy,cz+dz).setType(Material.AIR,false);
+            }
+            getLogger().info("[EMY-BED] Mini Lobby generado en "+w.getName()+" ("+cx+","+cy+","+cz+")");
+        }catch(Throwable ex){
+            getLogger().warning("[EMY-BED] No se pudo generar mini lobby: "+ex.getMessage());
+        }
+    }
     private void runIntroThenStart(Arena a,Runnable finish){
         cancelIntro(a);
         if(!getConfig().getBoolean("cameras.intro.enabled",true)||a==null||a.world==null||a.relay==null||a.match.members().isEmpty()){
@@ -1139,6 +1163,9 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         final boolean soundsEnabled=getConfig().getBoolean("cameras.intro.sounds.enabled",true);
         final io.recodex.bedwars.platform.shop.ClassicMechanics.ArenaCameraService.CameraPoint mid=cameraService.getMid(a.id);
         final List<io.recodex.bedwars.platform.shop.ClassicMechanics.ArenaCameraService.CameraPoint> wps=cameraService.waystones(a.id);
+        if(mid!=null){int mcx=((int)Math.floor(mid.x))>>4,mcz=((int)Math.floor(mid.z))>>4;if(!a.world.isChunkLoaded(mcx,mcz))a.world.loadChunk(mcx,mcz);}
+        for(Location sp:a.spawn)if(sp!=null){int scx=sp.getBlockX()>>4,scz=sp.getBlockZ()>>4;if(!a.world.isChunkLoaded(scx,scz))a.world.loadChunk(scx,scz);}
+        final Map<UUID,Location> reuseLoc=new HashMap<>();
         final List<UUID> participants=new ArrayList<>();
         final org.bukkit.scoreboard.Scoreboard blank=getBlankScoreboard();
         final String modeLabel=a.mode==Match.Mode.CLASSIC?"Cl\u00e1sico":(a.mode==Match.Mode.BLITZ?"Blitz":a.mode.name());
@@ -1204,7 +1231,12 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 double[] safe=io.recodex.bedwars.platform.shop.ClassicMechanics.ArenaCameraService.adjustForObstruction(
                         pose[0],pose[1],pose[2],a.relay.getX(),a.relay.getZ(),
                         c->a.world.getBlockAt((int)Math.floor(c[0]),(int)Math.floor(c[1]),(int)Math.floor(c[2])).getType().isSolid());
-                teleport(pl,new Location(a.world,safe[0],safe[1],safe[2],(float)pose[3],(float)pose[4]));
+                Location dst=reuseLoc.computeIfAbsent(uid,k->new Location(a.world,safe[0],safe[1],safe[2],(float)pose[3],(float)pose[4]));
+                dst.setWorld(a.world);dst.setX(safe[0]);dst.setY(safe[1]);dst.setZ(safe[2]);dst.setYaw((float)pose[3]);dst.setPitch((float)pose[4]);
+                Location cur=pl.getLocation();
+                double dsq=(cur.getX()-safe[0])*(cur.getX()-safe[0])+(cur.getY()-safe[1])*(cur.getY()-safe[1])+(cur.getZ()-safe[2])*(cur.getZ()-safe[2]);
+                double dyaw=Math.abs(((cur.getYaw()-pose[3]+540.0)%360.0)-180.0);
+                if(dsq>0.000025||dyaw>0.1)teleport(pl,dst);
                 if(!ab.isEmpty())MatchFeedback.action(pl,ab);
             }
             elapsed[0]+=stepTicks/20.0;
@@ -4205,8 +4237,12 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(e.getClickedBlock()!=null&&e.getAction()==Action.RIGHT_CLICK_BLOCK){
             Material ct=e.getClickedBlock().getType();
             if(live(p,a)&&io.recodex.bedwars.platform.shop.ClassicMechanics.isContainerMaterial(ct.name())){
-                e.setUseInteractedBlock(Event.Result.ALLOW);
-                return;
+                boolean holdBlock=e.getItem()!=null&&buildMaterial(e.getItem().getType());
+                if(!(p.isSneaking()&&holdBlock)){
+                    e.setCancelled(false);
+                    e.setUseInteractedBlock(Event.Result.ALLOW);
+                    return;
+                }
             }
             e.setUseInteractedBlock(Event.Result.DENY);
             if(canDefend(p,a)&&a.anchorAt(e.getClickedBlock())==a.match.member(p.getUniqueId()).team&&p.isSneaking()){
@@ -4308,7 +4344,15 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     }
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true) public void move(PlayerMoveEvent e){
         if(e instanceof PlayerTeleportEvent||e.getTo()==null)return;
-        Arena a=arena(e.getPlayer());if(a==null)return;
+        Arena a=arena(e.getPlayer());
+        if(a==null){
+            World lw=Bukkit.getWorlds().isEmpty()?null:Bukkit.getWorlds().get(0);
+            if(lw!=null&&e.getTo().getWorld()==lw&&!worlds.containsKey(lw)){
+                Location sp=lw.getSpawnLocation();
+                if(e.getTo().getY()<sp.getY()-3.0){e.getPlayer().setFallDistance(0f);teleport(e.getPlayer(),sp.clone().add(0.5,0.1,0.5));}
+            }
+            return;
+        }
         if(!e.getFrom().getWorld().equals(e.getTo().getWorld())
                 ||e.getFrom().distanceSquared(e.getTo())>1e-8)cancelRegen(e.getPlayer(),a);
         if(downed(e.getPlayer(),a)){
@@ -5350,7 +5394,17 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         }else if(a!=null&&(e.getView().getTopInventory().getType()!=InventoryType.CRAFTING||e.getSlotType()==InventoryType.SlotType.CRAFTING||e.getSlotType()==InventoryType.SlotType.RESULT||!live(p,a)))e.setCancelled(true);
     }
     @EventHandler(ignoreCancelled=true) public void drag(InventoryDragEvent e){if(e.getView().getTopInventory().getHolder() instanceof SpectatorMenu||e.getView().getTopInventory().getHolder() instanceof StudioProMenu||e.getView().getTopInventory().getHolder() instanceof Shop||e.getView().getTopInventory().getHolder() instanceof Wizard||e.getView().getTopInventory().getHolder() instanceof TemplateMenu||e.getView().getTopInventory().getHolder() instanceof Menu||e.getWhoClicked() instanceof Player&&arena((Player)e.getWhoClicked())!=null)e.setCancelled(true);}
-    @EventHandler(ignoreCancelled=true) public void inventoryOpen(InventoryOpenEvent e){if(e.getPlayer() instanceof Player&&arena((Player)e.getPlayer())!=null&&!(e.getInventory().getHolder() instanceof SpectatorMenu)&&!(e.getInventory().getHolder() instanceof StudioProMenu)&&!(e.getInventory().getHolder() instanceof Shop)&&!(e.getInventory().getHolder() instanceof DraftMenu)&&!(e.getInventory().getHolder() instanceof DefenseMenu)&&!(e.getInventory().getHolder() instanceof UpgradesMenu)&&!(e.getInventory().getHolder() instanceof TeamsMenu)&&!(e.getInventory().getHolder() instanceof VotesMenu)&&!(e.getInventory().getHolder() instanceof Menu))e.setCancelled(true);}
+    @EventHandler(ignoreCancelled=true) public void inventoryOpen(InventoryOpenEvent e){
+        if(!(e.getPlayer() instanceof Player))return;
+        Player pl=(Player)e.getPlayer();
+        Arena ar=arena(pl);
+        if(ar==null)return;
+        InventoryHolder h=e.getInventory().getHolder();
+        if(h instanceof SpectatorMenu||h instanceof StudioProMenu||h instanceof Shop||h instanceof DraftMenu||h instanceof DefenseMenu||h instanceof UpgradesMenu||h instanceof TeamsMenu||h instanceof VotesMenu||h instanceof Menu)return;
+        org.bukkit.event.inventory.InventoryType it=e.getInventory().getType();
+        if(live(pl,ar)&&(it==org.bukkit.event.inventory.InventoryType.CHEST||it==org.bukkit.event.inventory.InventoryType.ENDER_CHEST))return;
+        e.setCancelled(true);
+    }
     private static final String[] HUD_ENTRIES={
             "\u00a70\u00a7r","\u00a71\u00a7r","\u00a72\u00a7r","\u00a73\u00a7r","\u00a74\u00a7r",
             "\u00a75\u00a7r","\u00a76\u00a7r","\u00a77\u00a7r","\u00a78\u00a7r","\u00a79\u00a7r",

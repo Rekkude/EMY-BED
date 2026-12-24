@@ -222,14 +222,17 @@ public final class ExperienceService {
                 int count = match.members().size();
                 return new BossBarArbiter.Entry(
                         "classic", 10,
-                        "EMY-BED \u00b7 Esperando (" + count + (count == 1 ? " jugador)" : " jugadores)"),
-                        Math.min(1.0, count / 2.0));
+                        "\u00a7e\u23f3 Esperando jugadores \u00b7 \u00a7f" + count,
+                        Math.min(1.0, Math.max(0.1, count / 2.0)));
             }
-            case COUNTDOWN:
+            case COUNTDOWN: {
+                int cd = match.countdown();
+                String col = cd <= 3 ? "\u00a7c" : (cd <= 6 ? "\u00a7e" : "\u00a7a");
                 return new BossBarArbiter.Entry(
                         "classic", 20,
-                        "Inicio en " + match.countdown() + "s",
-                        match.countdown() / 12.0);
+                        col + "\u25b6 Iniciando en " + cd + "s",
+                        Math.max(0.0, Math.min(1.0, cd / 10.0)));
+            }
             case LIVE: {
                 int elapsed = Math.max(0, match.seconds());
                 int remaining = Math.max(0, match.duration() - elapsed);

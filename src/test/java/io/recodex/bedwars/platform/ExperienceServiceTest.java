@@ -150,7 +150,7 @@ public final class ExperienceServiceTest {
         UUID egA = UUID.randomUUID(), egB = UUID.randomUUID();
         eg.join(egA); eg.join(egB);
         BossBarArbiter.Entry cdBar = ExperienceService.classicBossBar(eg);
-        check(cdBar != null && cdBar.priority == 20 && cdBar.title.contains("Inicio"), "V2 COUNTDOWN bar");
+        check(cdBar != null && cdBar.priority == 20 && cdBar.title.contains("Iniciando en"), "V2 COUNTDOWN bar");
         eg.start();
         BossBarArbiter.Entry liveBar = ExperienceService.classicBossBar(eg);
         check(liveBar == null, "BossBar hidden during normal phase by default");
@@ -214,11 +214,11 @@ public final class ExperienceServiceTest {
         check(waitLines.stream().noneMatch(l -> l.contains("Cl\u00e1sico") && l.indexOf("Cl\u00e1sico") != l.lastIndexOf("Cl\u00e1sico")), "no duplicate Clasico · Clasico");
         check(waitLines.stream().anyMatch(l -> l.contains("1/4")), "waiting sidebar shows X/Y");
         BossBarArbiter.Entry waitBar1 = ExperienceService.classicBossBar(waitClassic);
-        check(waitBar1 != null && waitBar1.title.contains("1 jugador"), "waiting BossBar singular");
+        check(waitBar1 != null && waitBar1.title.contains("Esperando jugadores"), "waiting BossBar singular");
         waitClassic.join(p2);
         check(waitClassic.state() == Match.State.COUNTDOWN, "2 players trigger countdown");
         BossBarArbiter.Entry waitCdBar = ExperienceService.classicBossBar(waitClassic);
-        check(waitCdBar != null && waitCdBar.title.contains("Inicio en"), "countdown BossBar");
+        check(waitCdBar != null && waitCdBar.title.contains("Iniciando en"), "countdown BossBar");
         // 13. LIVE CLASSIC competitive EMY design (no Gen clutter, no dead credits, colored team names, clean [T])
         waitClassic.start();
         List<String> liveClassic = ExperienceService.sidebar(waitClassic, waitClassic.member(p1), 2, "demo_classic", "H12 O3 D0 E1", null, 4);
