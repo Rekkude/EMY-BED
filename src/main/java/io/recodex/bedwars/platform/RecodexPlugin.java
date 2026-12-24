@@ -415,6 +415,25 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         }catch(Throwable ignored){}
     }
     private void restoreAttackSpeed(Player p){applyAttackSpeed(p,4.0);}
+    private final Map<UUID,Long> genNoBuildWarnUntil=new HashMap<>();
+    private boolean isInsideGeneratorNoBuild(Arena a,Block b){
+        if(a==null||b==null||!getConfig().getBoolean("protection.generator-no-build.enabled",true))return false;
+        int radius=Math.max(0,getConfig().getInt("protection.generator-no-build.radius",io.recodex.bedwars.platform.shop.ClassicMechanics.GeneratorNoBuild.DEFAULT_RADIUS));
+        int height=Math.max(0,getConfig().getInt("protection.generator-no-build.height",io.recodex.bedwars.platform.shop.ClassicMechanics.GeneratorNoBuild.DEFAULT_HEIGHT));
+        int bx=b.getX(),by=b.getY(),bz=b.getZ();
+        if(a.generator!=null)for(Location gl:a.generator)if(gl!=null&&io.recodex.bedwars.platform.shop.ClassicMechanics.GeneratorNoBuild.isInside(bx,by,bz,gl.getBlockX(),gl.getBlockY(),gl.getBlockZ(),radius,height))return true;
+        if(a.diamonds!=null)for(Location gl:a.diamonds)if(gl!=null&&io.recodex.bedwars.platform.shop.ClassicMechanics.GeneratorNoBuild.isInside(bx,by,bz,gl.getBlockX(),gl.getBlockY(),gl.getBlockZ(),radius,height))return true;
+        if(a.relay!=null&&io.recodex.bedwars.platform.shop.ClassicMechanics.GeneratorNoBuild.isInside(bx,by,bz,a.relay.getBlockX(),a.relay.getBlockY(),a.relay.getBlockZ(),radius,height))return true;
+        return false;
+    }
+    private void warnGeneratorNoBuild(Player p){
+        if(p==null)return;
+        long now=System.currentTimeMillis();
+        Long until=genNoBuildWarnUntil.get(p.getUniqueId());
+        if(until!=null&&now<until)return;
+        genNoBuildWarnUntil.put(p.getUniqueId(),now+io.recodex.bedwars.platform.shop.ClassicMechanics.GeneratorNoBuild.WARNING_COOLDOWN_MS);
+        MatchFeedback.action(p,io.recodex.bedwars.platform.shop.ClassicMechanics.GeneratorNoBuild.WARNING_TEXT);
+    }
     private final Map<UUID,io.recodex.bedwars.platform.shop.ClassicMechanics.RecallChannel> recalls=new HashMap<>();
     private org.bukkit.scheduler.BukkitTask recallTask;
     private static final class ActiveTnt {
@@ -524,7 +543,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         }
     }
     @Override public void onDisable(){
-        for(Player p:Bukkit.getOnlinePlayers())stopTour(p,true);
+        for(Player p:Bukkit.getOnlinePlayers()){stopTour(p,true);restoreAttackSpeed(p);}
         for(io.recodex.bedwars.platform.studio.StudioSession ss:studioProRegistry.drainAll()){
             Player p=Bukkit.getPlayer(ss.owner());if(p!=null)restoreStudioPlayerState(p,ss);
         }
@@ -3474,6 +3493,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=false) public void damage(EntityDamageEvent e){
         if(e.getEntity() instanceof Player&&introActivePlayers.contains(e.getEntity().getUniqueId())){e.setCancelled(true);return;}
         if(e.getEntity() instanceof Player){Arena da=arena((Player)e.getEntity());if(da!=null&&(da.match.state()==Match.State.WAITING||da.match.state()==Match.State.COUNTDOWN)){e.setCancelled(true);return;}}
+        if("SWEEP_ATTACK".equals(e.getCause().name())&&e.getEntity() instanceof Player){Arena sa=arena((Player)e.getEntity());if(sa!=null&&sa.match.state()==Match.State.LIVE){e.setCancelled(true);return;}}
         if(e.getEntity() instanceof Player)blitzState.recordDamage(e.getEntity().getUniqueId(),System.currentTimeMillis());
         if(e instanceof EntityDamageByEntityEvent&&e.getEntity() instanceof Player&&((EntityDamageByEntityEvent)e).getDamager() instanceof Player){
             Player vic=(Player)e.getEntity(),atk=(Player)((EntityDamageByEntityEvent)e).getDamager();
@@ -3608,6 +3628,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     }
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true) public void place(BlockPlaceEvent e){
         Arena a=worlds.get(e.getBlock().getWorld());if(a==null||editor(e.getPlayer(),a))return;
+        if(live(e.getPlayer(),a)&&isInsideGeneratorNoBuild(a,e.getBlock())){e.setCancelled(true);warnGeneratorNoBuild(e.getPlayer());return;}
         if(a.mode==Match.Mode.CLASSIC&&live(e.getPlayer(),a)&&e.getBlock().getType()==Material.TNT){
             if(!a.inside(e.getBlock().getLocation())){e.setCancelled(true);return;}
             e.setCancelled(true);
@@ -3745,13 +3766,14 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     @EventHandler(ignoreCancelled=true) public void burn(BlockBurnEvent e){Arena a=worlds.get(e.getBlock().getWorld());if(a!=null&&a.published)e.setCancelled(true);}
     @EventHandler(ignoreCancelled=true) public void ignite(BlockIgniteEvent e){Arena a=worlds.get(e.getBlock().getWorld());if(a!=null&&a.published)e.setCancelled(true);}
     @EventHandler(ignoreCancelled=true) public void physics(BlockPhysicsEvent e){Arena a=worlds.get(e.getBlock().getWorld());if(a!=null&&a.published)e.setCancelled(true);}
-    @EventHandler(ignoreCancelled=true) public void piston(BlockPistonExtendEvent e){Arena a=worlds.get(e.getBlock().getWorld());if(a!=null&&a.published)e.setCancelled(true);}
-    @EventHandler(ignoreCancelled=true) public void piston(BlockPistonRetractEvent e){Arena a=worlds.get(e.getBlock().getWorld());if(a!=null&&a.published)e.setCancelled(true);}
+    @EventHandler(ignoreCancelled=true) public void piston(BlockPistonExtendEvent e){Arena a=worlds.get(e.getBlock().getWorld());if(a==null)return;if(a.published){e.setCancelled(true);return;}for(Block moved:e.getBlocks())if(isInsideGeneratorNoBuild(a,moved.getRelative(e.getDirection()))){e.setCancelled(true);return;}}
+    @EventHandler(ignoreCancelled=true) public void piston(BlockPistonRetractEvent e){Arena a=worlds.get(e.getBlock().getWorld());if(a==null)return;if(a.published){e.setCancelled(true);return;}for(Block moved:e.getBlocks())if(isInsideGeneratorNoBuild(a,moved.getRelative(e.getDirection()))){e.setCancelled(true);return;}}
     @EventHandler(ignoreCancelled=true) public void mob(CreatureSpawnEvent e){if(spawningPluginEntity)return;Arena a=worlds.get(e.getLocation().getWorld());if(a!=null&&a.published&&!incursions.permitSpawn(e))e.setCancelled(true);}
     @EventHandler(ignoreCancelled=true) public void bucket(PlayerBucketEmptyEvent e){
         Arena a=worlds.get(e.getPlayer().getWorld());if(a==null||editor(e.getPlayer(),a))return;
+        Block target=e.getBlockClicked().getRelative(e.getBlockFace());
+        if(live(e.getPlayer(),a)&&isInsideGeneratorNoBuild(a,target)){e.setCancelled(true);warnGeneratorNoBuild(e.getPlayer());return;}
         if(a.mode==Match.Mode.CLASSIC&&live(e.getPlayer(),a)&&e.getBucket()==Material.WATER_BUCKET){
-            Block target=e.getBlockClicked().getRelative(e.getBlockFace());
             if(a.inside(target.getLocation())&&target.getType()==Material.AIR){
                 Arena.Cell cell=new Arena.Cell(target);
                 if(!a.bedSpace(cell)&&a.placed.size()<maxPlaced&&a.placed.add(cell)){

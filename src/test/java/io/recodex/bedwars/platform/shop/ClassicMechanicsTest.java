@@ -398,6 +398,24 @@ public final class ClassicMechanicsTest {
         check(ClassicMechanics.PrelobbyBounds.isOutOfBounds(20, 140, 0, 0, 140, 0, 18.0, 3.0, 10.0), "leaving prelobby radius triggers pullback");
         check(ClassicMechanics.PrelobbyBounds.isOutOfBounds(0, 152, 0, 0, 140, 0, 18.0, 3.0, 10.0), "climbing above prelobby ceiling triggers pullback");
 
+        // GeneratorNoBuild: blocks above (+0..+3) and 8 adjacent (3x3) rejected; distance >= 2 allowed
+        int[][] gens = { {10, 64, 10}, {40, 65, 40}, {0, 64, 0} }; // island, diamond, emerald
+        for (int[] g : gens) {
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    for (int dy = 0; dy <= 3; dy++) {
+                        check(ClassicMechanics.GeneratorNoBuild.isInsideAny(g[0] + dx, g[1] + dy, g[2] + dz, gens, 1, 3),
+                                "generator no-build blocks (" + dx + "," + dy + "," + dz + ")");
+                    }
+                }
+            }
+            check(!ClassicMechanics.GeneratorNoBuild.isInsideAny(g[0] + 2, g[1], g[2], gens, 1, 3), "distance +2 X allowed");
+            check(!ClassicMechanics.GeneratorNoBuild.isInsideAny(g[0], g[1], g[2] - 2, gens, 1, 3), "distance -2 Z allowed");
+            check(!ClassicMechanics.GeneratorNoBuild.isInsideAny(g[0], g[1] + 4, g[2], gens, 1, 3), "height +4 above generator allowed");
+            check(!ClassicMechanics.GeneratorNoBuild.isInsideAny(g[0], g[1] - 1, g[2], gens, 1, 3), "below generator floor allowed");
+        }
+        check(ClassicMechanics.GeneratorNoBuild.WARNING_TEXT.contains("generador"), "generator no-build warning mentions generador");
+
         System.out.println("PASS ClassicMechanicsTest " + assertions + " assertions");
     }
 }

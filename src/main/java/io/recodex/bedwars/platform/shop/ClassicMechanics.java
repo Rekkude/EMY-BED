@@ -1277,5 +1277,33 @@ public final class ClassicMechanics {
         }
     }
 
+    /**
+     * Pure-Java anti-block / no-build zone around generators (island, diamond, emerald).
+     * Blocks placing blocks/liquids within horizontal Chebyshev radius (default 1 => 3x3)
+     * and vertical range [gy, gy + height] (default height 3).
+     */
+    public static final class GeneratorNoBuild {
+        public static final int DEFAULT_RADIUS = 1;
+        public static final int DEFAULT_HEIGHT = 3;
+        public static final String WARNING_TEXT = "\u00a7e\u26a0 \u00a7fNo puedes colocar bloques sobre ni junto a un generador.";
+        public static final long WARNING_COOLDOWN_MS = 1500L;
+
+        private GeneratorNoBuild() {}
+
+        public static boolean isInside(int bx, int by, int bz, int gx, int gy, int gz, int radius, int height) {
+            int r = Math.max(0, radius);
+            int h = Math.max(0, height);
+            return Math.abs(bx - gx) <= r && Math.abs(bz - gz) <= r && by >= gy && by <= gy + h;
+        }
+
+        public static boolean isInsideAny(int bx, int by, int bz, int[][] generators, int radius, int height) {
+            if (generators == null) return false;
+            for (int[] g : generators) {
+                if (g != null && g.length >= 3 && isInside(bx, by, bz, g[0], g[1], g[2], radius, height)) return true;
+            }
+            return false;
+        }
+    }
+
     private ClassicMechanics() {}
 }

@@ -173,3 +173,8 @@ pvp:
   friction: 2.0
   no-damage-ticks: 10
   attack-speed: 20.0
+protection:
+  generator-no-build:
+    enabled: true
+    radius: 1
+    height: 3
