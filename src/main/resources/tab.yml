@@ -1,0 +1,41 @@
+# EMY-BED - TAB configurable (1.8.8 <-> 1.21.4)
+respect-external-tab: false
+
+lobby:
+  header:
+    - "&b&lEMY-BED"
+    - "&7Servidor BedWars"
+  footer:
+    - "&fConectados: &a{players}"
+    - "&e{server_ip}"
+
+prelobby:
+  header:
+    - "&b&lEMY-BED &8• &f{arena}"
+    - "&7{mode} &8| &f{players}/{max_players}"
+  footer:
+    - "&7Inicio en &e{countdown}s"
+    - "&e{server_ip}"
+
+ingame:
+  header:
+    - "&b&lEMY-BED &8• &f{arena}"
+    - "&7{event_name}: &f{event_time}"
+  footer:
+    - "&fBajas: &a{kills} &8| &fCamas: &e{beds}"
+    - "&e{server_ip}"
+
+formats:
+  alive: "{team_color}{team_initial} {player}"
+  no-objective: "{team_color}{team_initial} &7{player}"
+  spectator: "&7&o{player}"
+
+team-order:
+  - "01_RED"
+  - "02_BLUE"
+  - "03_LIME"
+  - "04_YELLOW"
+  - "05_AQUA"
+  - "06_WHITE"
+  - "07_PINK"
+  - "08_GRAY"

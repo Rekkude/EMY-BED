@@ -381,11 +381,30 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     }
     private static final String[] YAML_RESOURCES={
         "pvp.yml","messages.yml","sounds.yml","beds.yml","npcs.yml",
+        "prelobby.yml","cameras.yml","scoreboards.yml","tab.yml",
         "shops/classic.yml","shops/blitz.yml","shops/fracture.yml",
         "upgrades/classic.yml","upgrades/blitz.yml","upgrades/fracture.yml",
         "events/classic.yml","events/blitz.yml","events/fracture.yml"
     };
     private final Map<String,org.bukkit.configuration.file.YamlConfiguration> yamlStore=new HashMap<>();
+    private org.bukkit.configuration.file.YamlConfiguration yaml(String rel){return yamlStore.get(rel);}
+    private String yamlText(String rel,String path,String fallback){
+        org.bukkit.configuration.file.YamlConfiguration y=yamlStore.get(rel);
+        if(y==null||!y.contains(path))return fallback;
+        String v=y.getString(path,fallback);
+        return v==null?fallback:HudAndTabEngine.colorize(v);
+    }
+    private String yamlSound(String cueKey,String fallback){
+        org.bukkit.configuration.file.YamlConfiguration y=yamlStore.get("sounds.yml");
+        if(y==null)return fallback;
+        return y.getString("cues."+cueKey,fallback);
+    }
+    private String yamlBedColor(int team){
+        org.bukkit.configuration.file.YamlConfiguration y=yamlStore.get("beds.yml");
+        String def=BedMaterialAdapter.defaultColorForTeam(team);
+        if(y==null)return def;
+        return BedMaterialAdapter.normalizeColor(y.getString("team-colors."+team,def));
+    }
     private org.bukkit.configuration.file.YamlConfiguration pvpConfig;
     private void saveAllDefaultYamls(){
         for(String rel:YAML_RESOURCES){
@@ -479,7 +498,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         Long until=genNoBuildWarnUntil.get(p.getUniqueId());
         if(until!=null&&now<until)return;
         genNoBuildWarnUntil.put(p.getUniqueId(),now+io.recodex.bedwars.platform.shop.ClassicMechanics.GeneratorNoBuild.WARNING_COOLDOWN_MS);
-        MatchFeedback.action(p,io.recodex.bedwars.platform.shop.ClassicMechanics.GeneratorNoBuild.WARNING_TEXT);
+        MatchFeedback.action(p,yamlText("messages.yml","actionbars.generator-no-build",io.recodex.bedwars.platform.shop.ClassicMechanics.GeneratorNoBuild.WARNING_TEXT));
     }
     private final Map<UUID,io.recodex.bedwars.platform.shop.ClassicMechanics.RecallChannel> recalls=new HashMap<>();
     private org.bukkit.scheduler.BukkitTask recallTask;
@@ -1209,10 +1228,11 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         }
         initClassicWaystones(a);
         getLogger().info("[EMY-BED] Intro iniciada en "+a.id+": "+(a.mode==Match.Mode.BLITZ?getConfig().getDouble("cameras.blitz-intro-seconds",5.0):getConfig().getDouble("cameras.intro.duration-seconds",8.0))+"s, "+a.match.members().size()+" jugadores, "+cameraService.waystones(a.id).size()+" waystones");
+        org.bukkit.configuration.file.YamlConfiguration camCfg=yaml("cameras.yml");
         final double durationSec=a.mode==Match.Mode.BLITZ
                 ?Math.max(1.0,getConfig().getDouble("cameras.blitz-intro-seconds",5.0))
-                :Math.max(1.0,getConfig().getDouble("cameras.intro.duration-seconds",8.0));
-        final long stepTicks=Math.max(1L,getConfig().getLong("cameras.intro.step-ticks",1L));
+                :Math.max(1.0,camCfg!=null?camCfg.getDouble("duration-seconds",8.0):getConfig().getDouble("cameras.intro.duration-seconds",8.0));
+        final long stepTicks=Math.max(1L,camCfg!=null?camCfg.getLong("step-ticks",1L):getConfig().getLong("cameras.intro.step-ticks",1L));
         final int fadeIn=getConfig().getInt("cameras.intro.title.fade-in",10);
         final int stay=getConfig().getInt("cameras.intro.title.stay",50);
         final int fadeOut=getConfig().getInt("cameras.intro.title.fade-out",15);
@@ -1225,8 +1245,10 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         final List<UUID> participants=new ArrayList<>();
         final org.bukkit.scoreboard.Scoreboard blank=getBlankScoreboard();
         final ModeHandler.Spec modeSpec=ModeHandler.forMode(a.mode);
-        final String mapTitle=modeSpec.introTitle;
-        final String mapSub=modeSpec.introSubtitle1;
+        final String modeKey=a.mode==Match.Mode.BLITZ?"blitz":(a.mode==Match.Mode.FRACTURE?"fracture":"classic");
+        final String mapTitle=yamlText("cameras.yml","modes."+modeKey+".title",modeSpec.introTitle);
+        final String mapSub=yamlText("cameras.yml","modes."+modeKey+".subtitle-1",modeSpec.introSubtitle1);
+        final String mapSub2=yamlText("cameras.yml","modes."+modeKey+".subtitle-2",modeSpec.introSubtitle2);
         final ModeHandler.IntroBeat[] lastBeat={ModeHandler.IntroBeat.MID_OVERVIEW};
         for(Match.Member m:a.match.members()){
             Player pl=Bukkit.getPlayer(m.id);
@@ -1274,7 +1296,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 for(UUID uid:participants){
                     Player pl=Bukkit.getPlayer(uid);
                     if(pl==null||!pl.isOnline())continue;
-                    if(beat==ModeHandler.IntroBeat.ISLAND_OBJECTIVE)MatchFeedback.titleDuration(pl,modeSpec.introTitle,modeSpec.introSubtitle2,4,45,8);
+                    if(beat==ModeHandler.IntroBeat.ISLAND_OBJECTIVE)MatchFeedback.titleDuration(pl,mapTitle,mapSub2,4,45,8);
                     else if(beat==ModeHandler.IntroBeat.SPAWN_DESCENT)MatchFeedback.titleDuration(pl,"\u00a7a\u00a7l\u00a1A JUGAR!",ChatColor.WHITE+modeSpec.prelobbyBadge,4,30,10);
                 }
             }
@@ -1526,8 +1548,8 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(origins.isEmpty()&&a.relay!=null)origins.add(a.relay);
         if(origins.isEmpty())return;
         List<org.bukkit.scheduler.BukkitTask> tasks=new ArrayList<>();
-        Sound sLvl=resolveSound("ENTITY_PLAYER_LEVELUP","LEVEL_UP");
-        Sound sBoom=resolveSound("ENTITY_FIREWORK_ROCKET_BLAST","FIREWORK_BLAST");
+        Sound sLvl=resolveSound(SoundAdapter.toModern(yamlSound("match-start","ENTITY_PLAYER_LEVELUP")),SoundAdapter.toLegacy(yamlSound("match-start","LEVEL_UP")));
+        Sound sBoom=resolveSound(SoundAdapter.toModern(yamlSound("victory","ENTITY_FIREWORK_ROCKET_BLAST")),SoundAdapter.toLegacy(yamlSound("victory","FIREWORK_BLAST")));
         for(int i=0;i<6;i++){
             final int step=i;
             org.bukkit.scheduler.BukkitTask t=getServer().getScheduler().runTaskLater(this,()->{
@@ -2084,7 +2106,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         return have;
     }
     private void defenseMenu(Player p,Arena a){
-        if(!canDefend(p,a)){playCue(p,io.recodex.bedwars.platform.audio.SoundCue.SHOP_DENY);MatchFeedback.action(p,ChatColor.RED+ModeHandler.forMode(a.mode).defendPrompt);return;}
+        if(!canDefend(p,a)){playCue(p,io.recodex.bedwars.platform.audio.SoundCue.SHOP_DENY);String dk=a.mode==Match.Mode.BLITZ?"blitz":(a.mode==Match.Mode.FRACTURE?"fracture":"classic");MatchFeedback.action(p,ChatColor.RED+yamlText("messages.yml","modes."+dk+".defend-prompt",ModeHandler.forMode(a.mode).defendPrompt));return;}
         List<Material> materials=Arrays.asList(bridge(),Material.GLASS,Studio.material("OAK_PLANKS","WOOD"),Studio.material("END_STONE","ENDER_STONE"),Material.OBSIDIAN);
         DefenseMenu menu=new DefenseMenu(a,p.getUniqueId(),materials);
         menu.inv=Bukkit.createInventory(menu,36,"\u00a78EMY \u00a77\u25b8 \u00a7a\u00a7lDEFENSA SMART");
@@ -2170,7 +2192,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         return new ItemStack(layerMaterial(layer),amount);
     }
     private void adaptiveDefend(Player p,Arena a){
-        if(!canDefend(p,a)){playCue(p,io.recodex.bedwars.platform.audio.SoundCue.SHOP_DENY);MatchFeedback.action(p,ChatColor.RED+ModeHandler.forMode(a.mode).defendPrompt);return;}
+        if(!canDefend(p,a)){playCue(p,io.recodex.bedwars.platform.audio.SoundCue.SHOP_DENY);String dk=a.mode==Match.Mode.BLITZ?"blitz":(a.mode==Match.Mode.FRACTURE?"fracture":"classic");MatchFeedback.action(p,ChatColor.RED+yamlText("messages.yml","modes."+dk+".defend-prompt",ModeHandler.forMode(a.mode).defendPrompt));return;}
         int team=a.match.member(p.getUniqueId()).team;
         ClassicBed bed=a.beds[team];
         io.recodex.bedwars.platform.shop.ClassicMechanics.AdaptivePlan plan=computeAdaptivePlan(a,team);
@@ -5776,6 +5798,12 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         yamlStore.putAll(nextStore);
         pvpConfig=yamlStore.get("pvp.yml");
         applyPvpProfileToLivePlayers();
+        for(Arena ar:arenas.values()){
+            for(Match.Member m:ar.match.members()){
+                Player pl=Bukkit.getPlayer(m.id);
+                if(pl!=null&&pl.isOnline()){Hud h=huds.get(m.id);if(h!=null)h.update(pl,ar,m,experience.directorFor(m.id,40),scoreboardTitleAnim());}
+            }
+        }
         return new CommandSurface.ReloadResult(true,"",count+" YAMLs validados");
     }
     private void openStudioMain(Player p){

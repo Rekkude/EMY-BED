@@ -1,0 +1,33 @@
+# EMY-BED - Configuracion de PRELOBBY (portable 1.8.8 <-> 1.21.4)
+countdown-seconds: 10
+min-players: 2
+anti-void-drop: 3.0
+max-radius: 18.0
+max-rise: 10.0
+
+hotbar:
+  team-selector:
+    slot: 0
+    material: WHITE_WOOL
+    legacy-material: WOOL
+    name: "&bSelector de Equipo"
+    lore:
+      - "&7Elige tu equipo antes de iniciar"
+  votes:
+    slot: 4
+    material: NETHER_STAR
+    legacy-material: NETHER_STAR
+    name: "&eEMY | Votaciones"
+    lore:
+      - "&7Vota el estilo de partida"
+  leave:
+    slot: 8
+    material: RED_BED
+    legacy-material: BED
+    name: "&cSalir"
+    lore:
+      - "&7Volver al Lobby principal"
+
+messages:
+  waiting-bar: "&e⏳ Esperando jugadores · &f{players}"
+  countdown-bar: "{color}▶ Iniciando en {countdown}s"

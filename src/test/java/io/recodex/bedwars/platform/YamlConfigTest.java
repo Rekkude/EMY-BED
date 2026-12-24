@@ -18,6 +18,7 @@ public final class YamlConfigTest {
         Path res = Paths.get("src/main/resources");
         String[] required = {
                 "config.yml", "pvp.yml", "messages.yml", "sounds.yml", "beds.yml", "npcs.yml",
+                "prelobby.yml", "cameras.yml", "scoreboards.yml", "tab.yml",
                 "shops/classic.yml", "shops/blitz.yml", "shops/fracture.yml",
                 "upgrades/classic.yml", "upgrades/blitz.yml", "upgrades/fracture.yml",
                 "events/classic.yml", "events/blitz.yml", "events/fracture.yml"

@@ -1,0 +1,63 @@
+# EMY-BED - Scoreboards configurables (splitLegacy188 <= 16 prefix/suffix + dirty-checking)
+server-ip: "emy-bed.local"
+title-animation: true
+
+lobby:
+  title: "&b&lEMY &8• &fLOBBY"
+  lines:
+    - "&7{date}"
+    - "&1"
+    - "&fConectados: &a{players}"
+    - "&2"
+    - "&fVictorias: &e{wins}"
+    - "&fRacha: &b{streak}"
+    - "&3"
+    - "&e{server_ip}"
+
+prelobby:
+  title: "&b&lEMY &8• &fESPERA"
+  lines:
+    - "&7{date} &8• {mode}"
+    - "&1"
+    - "&fArena: &b{arena}"
+    - "&fJugadores: &a{players}/{max_players}"
+    - "&fInicio: &e{countdown}s"
+    - "&2"
+    - "&7Salir: &f/leave"
+    - "&3"
+    - "&e{server_ip}"
+
+ingame:
+  classic:
+    title: "&b&lEMY &8• &fBEDWARS"
+    lines:
+      - "&7{date} &8• &bClásico"
+      - "&1"
+      - "&e▸ {event_name}  &f{event_time}"
+      - "&2"
+      - "{teams_list}"
+      - "&3"
+      - "&fBajas: &a{kills}  &fCamas: &e{beds}"
+      - "&e{server_ip}"
+  blitz:
+    title: "&b&lEMY &8• &e&lBLITZ"
+    lines:
+      - "&7{date} &8• &eBlitz"
+      - "&1"
+      - "&e▸ {event_name}  &f{event_time}"
+      - "&2"
+      - "{teams_list}"
+      - "&3"
+      - "&fBajas: &a{kills}  &fCre: &e{credits}"
+      - "&e{server_ip}"
+  fracture:
+    title: "&b&lEMY &8• &d&lFRACTURE"
+    lines:
+      - "&7{date} &8• &dFracture"
+      - "&1"
+      - "&e▸ {event_name}  &f{event_time}"
+      - "&2"
+      - "{teams_list}"
+      - "&3"
+      - "&fBajas: &a{kills}  &fCre: &e{credits}"
+      - "&e{server_ip}"

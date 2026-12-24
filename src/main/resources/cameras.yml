@@ -1,0 +1,32 @@
+# EMY-BED - Camaras y cinematica INTRO (portable 1.8.8 <-> 1.21.4)
+enabled: true
+duration-seconds: 8.0
+step-ticks: 1
+curve: SMOOTHSTEP
+height-offset: 0.0
+pan-speed: 1.0
+
+beats:
+  mid-overview:
+    start: 0.0
+    end: 2.5
+  island-objective:
+    start: 2.5
+    end: 5.5
+  spawn-descent:
+    start: 5.5
+    end: 8.0
+
+modes:
+  classic:
+    title: "&b&lCLÁSICO"
+    subtitle-1: "&fProtege tu &eCama &fy destruye rivales"
+    subtitle-2: "&7Reapareces con tu cama activa"
+  blitz:
+    title: "&e&lBLITZ"
+    subtitle-1: "&fProtege tu &bNexo (faro) &fy el flujo"
+    subtitle-2: "&7Calma → Relevo → Ascenso → Ruptura"
+  fracture:
+    title: "&d&lFRACTURE"
+    subtitle-1: "&fControla el mapa y domina la partida"
+    subtitle-2: "&7Elimina rivales para ganar"
