@@ -13,6 +13,9 @@ public final class PvpKnockbackTest {
         PvpKnockbackPolicy.Profile hy = PvpKnockbackPolicy.preset("hy_smooth");
         PvpKnockbackPolicy.Profile van = PvpKnockbackPolicy.preset("vanilla");
         check("bedwars_classic".equals(classic.name) && classic.attackSpeed >= 16.0, "bedwars_classic preset loaded with high attack speed");
+        check(classic.horizontal >= 0.30 && classic.horizontal <= 0.33, "bedwars_classic horizontal tuned smooth (0.30-0.33)");
+        check(classic.vertical >= 0.28 && classic.vertical <= 0.31 && classic.verticalLimit <= 0.36, "bedwars_classic vertical tuned smooth");
+        check(classic.extraHorizontal >= 0.12 && classic.extraHorizontal <= 0.16, "bedwars_classic sprint extra tuned smooth");
         check("hy_smooth".equals(hy.name) && hy.friction == 2.1, "hy_smooth preset loaded");
         check("vanilla".equals(van.name) && van.noDamageTicks == 20, "vanilla preset loaded");
         check(PvpKnockbackPolicy.isValidPreset("bedwars_classic") && !PvpKnockbackPolicy.isValidPreset("unknown"), "preset validation works");

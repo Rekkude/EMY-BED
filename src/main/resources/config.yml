@@ -165,11 +165,11 @@ modes:
       last-breath-seconds: 6
 pvp:
   preset: bedwars_classic
-  horizontal: 0.40
-  vertical: 0.36
-  vertical-limit: 0.42
-  extra-horizontal: 0.46
-  extra-vertical: 0.08
+  horizontal: 0.31
+  vertical: 0.29
+  vertical-limit: 0.36
+  extra-horizontal: 0.14
+  extra-vertical: 0.04
   friction: 2.0
   no-damage-ticks: 10
   attack-speed: 20.0
