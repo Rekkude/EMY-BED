@@ -79,7 +79,12 @@ final class ClassicBed {
     }
 
     boolean restore() {
-        if (matches()) return false;
+        try { if (!foot.getChunk().isLoaded()) foot.getChunk().load(); } catch (Throwable ignored) {}
+        try { if (!head.getChunk().isLoaded()) head.getChunk().load(); } catch (Throwable ignored) {}
+        if (matches()) {
+            pushClientUpdate();
+            return false;
+        }
         if (!restorable(foot, "FOOT") || !restorable(head, "HEAD")) {
             throw new IllegalStateException("Hay un bloque ajeno en el espacio de la cama");
         }
@@ -93,10 +98,31 @@ final class ClassicBed {
             Object headData = create.invoke(null, base + "head,occupied=false]");
             set.invoke(foot, footData, false);
             set.invoke(head, headData, false);
+            pushClientUpdate(footData, headData, blockData);
             return true;
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException("No se pudo restaurar la cama", e);
         }
+    }
+
+    private void pushClientUpdate() {
+        try {
+            Class<?> blockData = Class.forName("org.bukkit.block.data.BlockData");
+            Method get = Block.class.getMethod("getBlockData");
+            pushClientUpdate(get.invoke(foot), get.invoke(head), blockData);
+        } catch (Throwable ignored) {}
+    }
+
+    private void pushClientUpdate(Object footData, Object headData, Class<?> blockDataClass) {
+        if (foot.getWorld() == null) return;
+        try {
+            Method send = org.bukkit.entity.Player.class.getMethod("sendBlockChange", Location.class, blockDataClass);
+            for (org.bukkit.entity.Player pl : foot.getWorld().getPlayers()) {
+                if (!pl.isOnline()) continue;
+                try { send.invoke(pl, foot.getLocation(), footData); } catch (Throwable ignored) {}
+                try { send.invoke(pl, head.getLocation(), headData); } catch (Throwable ignored) {}
+            }
+        } catch (Throwable ignored) {}
     }
 
     private boolean restorable(Block block, String part) {

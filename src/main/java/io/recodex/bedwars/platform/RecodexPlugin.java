@@ -969,10 +969,24 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(a.resetting||!a.published||!a.match.join(p.getUniqueId()))throw new IllegalArgumentException("Arena cerrada, llena o en partida");
         try{sessions.capture(p);}catch(IOException e){a.match.leave(p.getUniqueId());throw e;}
         players.put(p.getUniqueId(),a);
-        try{Sessions.clear(p);if(!teleport(p,a.relay))throw new IOException("Teleport fallido");Hud hud=huds.get(p.getUniqueId());if(hud==null){hud=new Hud(p);huds.put(p.getUniqueId(),hud);}CarrierFeedback.clear(p);giveWaitingHotbar(p);long now=System.currentTimeMillis();Long prev=lastJoinNoticeMs.put(p.getUniqueId(),now);if(prev==null||now-prev>3000L)msg(p,ExperienceService.teamName(a.match.member(p.getUniqueId()).team)+" \u00b7 Esperando jugadores");}
+        try{Sessions.clear(p);Location joinLoc=findPrelobbyPlatform(a);if(!teleport(p,joinLoc))throw new IOException("Teleport fallido");Hud hud=huds.get(p.getUniqueId());if(hud==null){hud=new Hud(p);huds.put(p.getUniqueId(),hud);}CarrierFeedback.clear(p);giveWaitingHotbar(p);long now=System.currentTimeMillis();Long prev=lastJoinNoticeMs.put(p.getUniqueId(),now);if(prev==null||now-prev>3000L)msg(p,ExperienceService.teamName(a.match.member(p.getUniqueId()).team)+" \u00b7 Esperando jugadores");}
         catch(Exception e){leave(p);throw new IOException("Entrada cancelada: "+e.getMessage(),e);}
     }
     private boolean teleport(Player p,Location loc){internal.add(p.getUniqueId());try{return p.teleport(loc);}finally{internal.remove(p.getUniqueId());}}
+    private Location findPrelobbyPlatform(Arena a){
+        if(a==null||a.world==null||a.relay==null)return a==null?null:a.relay;
+        int bx=a.relay.getBlockX(),bz=a.relay.getBlockZ(),baseY=a.relay.getBlockY();
+        int maxY=Math.min(a.world.getMaxHeight()-3,baseY+55);
+        for(int y=baseY+8;y<=maxY;y++){
+            Block below=a.world.getBlockAt(bx,y-1,bz);
+            Block feet=a.world.getBlockAt(bx,y,bz);
+            Block head=a.world.getBlockAt(bx,y+1,bz);
+            if(below.getType().isSolid()&&!feet.getType().isSolid()&&!head.getType().isSolid()){
+                return new Location(a.world,bx+0.5,y,bz+0.5,a.relay.getYaw(),a.relay.getPitch());
+            }
+        }
+        return a.relay;
+    }
     private org.bukkit.scoreboard.Scoreboard getBlankScoreboard(){
         if(blankScoreboard==null&&Bukkit.getScoreboardManager()!=null)blankScoreboard=Bukkit.getScoreboardManager().getNewScoreboard();
         return blankScoreboard;
