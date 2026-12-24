@@ -3285,7 +3285,17 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                         if(bMat!=null){
                             for(Block blk:new Block[]{cbed.head,cbed.foot}){
                                 if(blk!=null&&blk.getType().name().endsWith("_BED")&&blk.getType()!=bMat){
-                                    blk.setType(bMat,false);
+                                    try{
+                                        Object oldData=blk.getClass().getMethod("getBlockData").invoke(blk);
+                                        Object newData=bMat.getClass().getMethod("createBlockData").invoke(bMat);
+                                        if(oldData!=null&&newData!=null){
+                                            Object part=oldData.getClass().getMethod("getPart").invoke(oldData);
+                                            Object facing=oldData.getClass().getMethod("getFacing").invoke(oldData);
+                                            newData.getClass().getMethod("setPart",part.getClass()).invoke(newData,part);
+                                            newData.getClass().getMethod("setFacing",facing.getClass()).invoke(newData,facing);
+                                            blk.getClass().getMethod("setBlockData",newData.getClass().getInterfaces()[0],boolean.class).invoke(blk,newData,false);
+                                        }
+                                    }catch(Throwable ignored){/* 1.8.8 uses single BED_BLOCK */}
                                 }
                             }
                         }
