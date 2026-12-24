@@ -74,7 +74,8 @@ def main():
     wiztest=subprocess.run(["java","-cp",str(classes),"io.recodex.bedwars.studio.StudioWizardTest"],capture_output=True,text=True,check=True);print(wiztest.stdout,end="")
     camtest=subprocess.run(["java","-cp",str(classes),"io.recodex.bedwars.studio.CameraPathTest"],capture_output=True,text=True,check=True);print(camtest.stdout,end="")
     blitztest=subprocess.run(["java","-cp",str(classes),"io.recodex.bedwars.platform.blitz.BlitzMechanicsTest"],capture_output=True,text=True,check=True);print(blitztest.stdout,end="")
-    metrics=[proc.stdout.strip(),fracture.stdout.strip(),studio.stdout.strip(),secfuzz.stdout.strip(),interactive.stdout.strip(),hud.stdout.strip(),lens.stdout.strip(),defense.stdout.strip(),sound.stdout.strip(),exp.stdout.strip(),shoptest.stdout.strip(),mechtest.stdout.strip(),almatest.stdout.strip(),pretest.stdout.strip(),imptest.stdout.strip(),wiztest.stdout.strip(),camtest.stdout.strip(),blitztest.stdout.strip(),packtest.stderr.strip()]
+    pvptest=subprocess.run(["java","-cp",str(classes),"io.recodex.bedwars.platform.shop.PvpKnockbackTest"],capture_output=True,text=True,check=True);print(pvptest.stdout,end="")
+    metrics=[proc.stdout.strip(),fracture.stdout.strip(),studio.stdout.strip(),secfuzz.stdout.strip(),interactive.stdout.strip(),hud.stdout.strip(),lens.stdout.strip(),defense.stdout.strip(),sound.stdout.strip(),exp.stdout.strip(),shoptest.stdout.strip(),mechtest.stdout.strip(),almatest.stdout.strip(),pretest.stdout.strip(),imptest.stdout.strip(),wiztest.stdout.strip(),camtest.stdout.strip(),blitztest.stdout.strip(),pvptest.stdout.strip(),packtest.stderr.strip()]
     versions=a.version or sorted(LOCK["apis"],key=lambda v:tuple(map(int,v.split("."))))
     hashes=[]
     for version in versions:

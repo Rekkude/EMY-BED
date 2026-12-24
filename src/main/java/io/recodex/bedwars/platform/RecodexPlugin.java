@@ -578,6 +578,33 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 if(!(s instanceof Player))throw new IllegalArgumentException("Solo jugadores");
                 openMenu((Player)s,Menu.Kind.ADMIN);return true;
             }
+            if(sub.equals("pvp")){
+                if(!permissions.has(s,PermissionService.ADMIN))throw new IllegalArgumentException("Sin permiso");
+                if(args.length>=3&&args[1].equalsIgnoreCase("preset")){
+                    String name=args[2].toLowerCase(Locale.ROOT);
+                    if(!io.recodex.bedwars.platform.shop.PvpKnockbackPolicy.isValidPreset(name))throw new IllegalArgumentException("Presets: bedwars_classic | hy_smooth | vanilla");
+                    io.recodex.bedwars.platform.shop.PvpKnockbackPolicy.Profile pr=io.recodex.bedwars.platform.shop.PvpKnockbackPolicy.preset(name);
+                    getConfig().set("pvp.preset",pr.name);
+                    getConfig().set("pvp.horizontal",pr.horizontal);
+                    getConfig().set("pvp.vertical",pr.vertical);
+                    getConfig().set("pvp.vertical-limit",pr.verticalLimit);
+                    getConfig().set("pvp.extra-horizontal",pr.extraHorizontal);
+                    getConfig().set("pvp.extra-vertical",pr.extraVertical);
+                    getConfig().set("pvp.friction",pr.friction);
+                    getConfig().set("pvp.no-damage-ticks",pr.noDamageTicks);
+                    getConfig().set("pvp.attack-speed",pr.attackSpeed);
+                    saveConfig();
+                    msg(s,"\u00a7aPreset PvP actualizado a \u00a7f"+pr.name);
+                    return true;
+                }
+                if(args.length>=2&&args[1].equalsIgnoreCase("reload")){
+                    reloadConfig();
+                    msg(s,"\u00a7aConfig PvP recargada (preset: \u00a7f"+getConfig().getString("pvp.preset","bedwars_classic")+"\u00a7a).");
+                    return true;
+                }
+                msg(s,"Uso: /bed pvp preset <bedwars_classic|hy_smooth|vanilla> | /bed pvp reload");
+                return true;
+            }
             if(sub.equals("start")){
                 if(!permissions.has(s,PermissionService.TEST))throw new IllegalArgumentException("Sin permiso");
                 boolean instant=false;
