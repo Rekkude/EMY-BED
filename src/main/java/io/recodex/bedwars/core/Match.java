@@ -100,6 +100,19 @@ public final class Match {
         members.put(id,new Member(id,t)); if(members.size()>=2 && state==State.WAITING){state=State.COUNTDOWN;countdown=12;}
         return true;
     }
+    /** Moves an existing prelobby member to targetTeam if capacity allows (frees previous slot). */
+    public boolean moveTeam(UUID id,int targetTeam){
+        if(id==null || (state!=State.WAITING && state!=State.COUNTDOWN)) return false;
+        if(targetTeam<0 || targetTeam>=teams.length) return false;
+        Member cur=members.get(id);
+        if(cur==null) return false;
+        if(cur.team==targetTeam) return true;
+        int count=0;
+        for(Member p:members.values()) if(p.team==targetTeam) count++;
+        if(count>=capacity) return false;
+        members.put(id,new Member(id,targetTeam));
+        return true;
+    }
     public boolean start(){
         if((state!=State.COUNTDOWN && state!=State.WAITING) || members.size()<2) return false;
         for(Member p:members.values()){if(!teams[p.team].anchor&&fracture!=null)fracture.activate(p.team);teams[p.team].anchor=true;p.credits=12;roster.put(p.id,p);}

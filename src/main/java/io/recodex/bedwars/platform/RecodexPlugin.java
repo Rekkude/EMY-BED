@@ -5880,10 +5880,18 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             if(idx>=0&&idx<ta.spawn.length){
                 io.recodex.bedwars.platform.shop.PrelobbyState.SelectResult res=pre.trySelectTeam(p.getUniqueId(),idx);
                 if(res==io.recodex.bedwars.platform.shop.PrelobbyState.SelectResult.OK){
-                    String tmsg=ChatColor.GREEN+"\u2713 Equipo: "+ExperienceService.teamName(idx);
-                    actionBarRouter.pushAlert(p.getUniqueId(),tmsg,ActionBarRouter.P2_ALERT,System.currentTimeMillis(),1800L);
-                    MatchFeedback.action(p,tmsg);
-                    syncTeamWool(p,idx);
+                    boolean moved=ta.match.moveTeam(p.getUniqueId(),idx);
+                    if(!moved){
+                        String fmsg=ChatColor.RED+"\u2717 Equipo lleno";
+                        actionBarRouter.pushAlert(p.getUniqueId(),fmsg,ActionBarRouter.P2_ALERT,System.currentTimeMillis(),1800L);
+                        MatchFeedback.action(p,fmsg);
+                    }else{
+                        String tmsg=ChatColor.GREEN+"\u2713 Equipo: "+ExperienceService.teamName(idx);
+                        actionBarRouter.pushAlert(p.getUniqueId(),tmsg,ActionBarRouter.P2_ALERT,System.currentTimeMillis(),1800L);
+                        MatchFeedback.action(p,tmsg);
+                        syncTeamWool(p,idx);
+                        try{updateArena(ta);}catch(Throwable ignored){}
+                    }
                 }else if(res==io.recodex.bedwars.platform.shop.PrelobbyState.SelectResult.UNBALANCED){
                     String umsg=ChatColor.YELLOW+"\u26a0 Equipo desbalanceado";
                     actionBarRouter.pushAlert(p.getUniqueId(),umsg,ActionBarRouter.P2_ALERT,System.currentTimeMillis(),1800L);

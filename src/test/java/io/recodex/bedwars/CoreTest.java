@@ -188,6 +188,13 @@ public final class CoreTest {
         check(solo.team(0).anchor()&&solo.team(1).anchor(),"TEST keeps every nexus interactive");
         check(!solo.startTest(),"TEST cannot restart a live match");
         check(!new Match(2,2,Match.Mode.CLASSIC,9).startTest(),"TEST start needs a member");
+        Match mt=new Match(6,1,Match.Mode.CLASSIC,77);
+        check(mt.join(id(1))&&mt.member(id(1)).team==0,"initial team 0");
+        check(mt.moveTeam(id(1),3)&&mt.member(id(1)).team==3,"moveTeam updates member to team 3");
+        check(mt.join(id(2))&&mt.member(id(2)).team==0,"freed slot 0 reused by next join");
+        check(!mt.moveTeam(id(2),3),"moveTeam blocks full team");
+        check(mt.startTest()&&mt.member(id(1)).team==3,"chosen team survives startTest");
+        check(!mt.moveTeam(id(1),1),"moveTeam blocked after match starts");
         System.out.println("PASS "+tests+" assertions; 1000 match lifecycles");
         // Isolated core: 8 arenas x 32 members; 20,000 simulated seconds.
         Match[] matches=new Match[8];List<Set<UUID>> occupants=new ArrayList<>();
