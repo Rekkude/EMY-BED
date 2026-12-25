@@ -72,6 +72,11 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private final Map<UUID,Long> activeRecallStart=new HashMap<>();
     private final Map<UUID,Integer> tacticalKills=new HashMap<>();
     private final Map<UUID,Integer> tacticalFinals=new HashMap<>();
+    private final Map<String,BlitzMiniEvents.MiniEvent> blitzActiveMiniEvent=new HashMap<>();
+    private final Map<String,Long> blitzMiniEventEndsMs=new HashMap<>();
+    private final Map<String,BlitzMiniEvents.MiniEvent> blitzLastCommonEvent=new HashMap<>();
+    private final Set<String> blitzNightGoldUsed=new HashSet<>();
+    private final Set<String> blitzWindowTriggered=new HashSet<>();
     private static final Set<UUID> introActivePlayers=new HashSet<>();
     private final Set<String> introAlreadyPlayed=new HashSet<>();
     private final Set<UUID> victoryFireworkIds=new HashSet<>();
@@ -390,8 +395,8 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         int totalM=Math.max(1,puroV+plusV),totalC=Math.max(1,fastV+tacV);
         io.recodex.bedwars.platform.shop.ClassicMechanics.ClassicProfile myM=pre.modeVoteOf(p.getUniqueId());
         io.recodex.bedwars.platform.shop.AlmaEmy.CombatProfile myC=pre.combatVoteOf(p.getUniqueId());
-        menu.inv.setItem(10,item(Studio.material("WHITE_WOOL","WOOL"),ChatColor.GREEN+"Cl\u00e1sico Puro","BedWars tradicional intacto",io.recodex.bedwars.platform.shop.ShopCatalog.progressBar(puroV,totalM,5)+" "+puroV+" votos",myM==io.recodex.bedwars.platform.shop.ClassicMechanics.ClassicProfile.PURO?ChatColor.GREEN+"\u2713 Tu voto":ChatColor.GRAY+"Clic para votar"));
-        menu.inv.setItem(11,item(Material.NETHER_STAR,ChatColor.AQUA+"T\u00e1ctico EMY","Suministro Central y 5 herramientas",io.recodex.bedwars.platform.shop.ShopCatalog.progressBar(plusV,totalM,5)+" "+plusV+" votos",myM==io.recodex.bedwars.platform.shop.ClassicMechanics.ClassicProfile.PLUS?ChatColor.GREEN+"\u2713 Tu voto":ChatColor.GRAY+"Clic para votar"));
+        menu.inv.setItem(10,item(Studio.material("WHITE_WOOL","WOOL"),ChatColor.GREEN+"Cl\u00e1sico Puro","Herramientas EMY + BedWars cl\u00e1sico sin eventos de centro",io.recodex.bedwars.platform.shop.ShopCatalog.progressBar(puroV,totalM,5)+" "+puroV+" votos",myM==io.recodex.bedwars.platform.shop.ClassicMechanics.ClassicProfile.PURO?ChatColor.GREEN+"\u2713 Tu voto":ChatColor.GRAY+"Clic para votar"));
+        menu.inv.setItem(11,item(Material.NETHER_STAR,ChatColor.AQUA+"T\u00e1ctico EMY","Herramientas EMY + Suministro Central",io.recodex.bedwars.platform.shop.ShopCatalog.progressBar(plusV,totalM,5)+" "+plusV+" votos",myM==io.recodex.bedwars.platform.shop.ClassicMechanics.ClassicProfile.PLUS?ChatColor.GREEN+"\u2713 Tu voto":ChatColor.GRAY+"Clic para votar"));
         menu.inv.setItem(15,item(Material.IRON_SWORD,ChatColor.RED+"Combate FAST","PvP r\u00e1pido (estilo 1.8)",io.recodex.bedwars.platform.shop.ShopCatalog.progressBar(fastV,totalC,5)+" "+fastV+" votos",myC==io.recodex.bedwars.platform.shop.AlmaEmy.CombatProfile.FAST?ChatColor.GREEN+"\u2713 Tu voto":ChatColor.GRAY+"Clic para votar"));
         boolean modern=io.recodex.bedwars.platform.ClassicBed.supported();
         menu.inv.setItem(16,item(Material.DIAMOND_SWORD,ChatColor.YELLOW+"Combate TACTICAL",modern?"Velocidad vanilla 1.21.4":"Solo nativo FAST en 1.8.8",io.recodex.bedwars.platform.shop.ShopCatalog.progressBar(tacV,totalC,5)+" "+tacV+" votos",myC==io.recodex.bedwars.platform.shop.AlmaEmy.CombatProfile.TACTICAL?ChatColor.GREEN+"\u2713 Tu voto":ChatColor.GRAY+"Clic para votar"));
@@ -822,7 +827,25 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             }
             if(sub.equals("test")){
                 if(!permissions.has(s,PermissionService.TEST))throw new IllegalArgumentException("Sin permiso");
-                if(args.length!=3||!(args[1].equalsIgnoreCase("iniciar")||args[1].equalsIgnoreCase("fin")))throw new IllegalArgumentException("/bed test iniciar|fin <arena>");
+                if(args.length>=2&&args[1].equalsIgnoreCase("nightgold")){
+                    Arena target=args.length>=3?required(args[2]):(s instanceof Player?arena((Player)s):null);
+                    if(target==null)throw new IllegalArgumentException("/bed test nightgold <arena>");
+                    if(target.mode!=Match.Mode.BLITZ){msg(s,ChatColor.RED+"\u2717 Night Gold es exclusivo del modo BLITZ.");return true;}
+                    triggerBlitzMiniEvent(target,BlitzMiniEvents.MiniEvent.NIGHT_GOLD);
+                    msg(s,ChatColor.GOLD+"\u2726 NIGHT GOLD activado en "+target.id+" (3s aviso + 10s descuentos).");
+                    return true;
+                }
+                if(args.length>=3&&args[1].equalsIgnoreCase("event")){
+                    Arena target=args.length>=4?required(args[3]):(s instanceof Player?arena((Player)s):null);
+                    if(target==null)throw new IllegalArgumentException("/bed test event <viento|bloques|chispas> <arena>");
+                    if(target.mode!=Match.Mode.BLITZ){msg(s,ChatColor.RED+"\u2717 Los mini-eventos son exclusivos del modo BLITZ.");return true;}
+                    String ek=args[2].toLowerCase(Locale.ROOT);
+                    BlitzMiniEvents.MiniEvent ev=ek.startsWith("blo")?BlitzMiniEvents.MiniEvent.FREE_BLOCKS:(ek.startsWith("chi")?BlitzMiniEvents.MiniEvent.CENTER_SPARKS:BlitzMiniEvents.MiniEvent.TAILWIND);
+                    triggerBlitzMiniEvent(target,ev);
+                    msg(s,ChatColor.AQUA+"\u2726 Evento "+ev.displayName+" activado en "+target.id+".");
+                    return true;
+                }
+                if(args.length!=3||!(args[1].equalsIgnoreCase("iniciar")||args[1].equalsIgnoreCase("fin")))throw new IllegalArgumentException("/bed test iniciar|fin|nightgold|event <arena>");
                 Arena target=required(args[2]);
                 if(args[1].equalsIgnoreCase("iniciar"))startTest(target);else finishTest(target);
                 return true;
@@ -2638,6 +2661,30 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         Match.State old=a.match.state();Match.Flux oldFlux=a.match.flux();boolean expired=a.match.anchorsExpired();
         Match.ClassicPhase oldClassicPhase=a.match.classicPhase();
         Fracture.Phase oldPhase=a.match.fracture()==null?null:a.match.fracture().phase();
+        if(a.mode==Match.Mode.BLITZ&&a.match.state()==Match.State.LIVE){
+            int mSec=a.match.seconds();
+            long nowMs=System.currentTimeMillis();
+            for(int win:BlitzMiniEvents.WINDOW_SECONDS){
+                String wk=a.id+":"+win;
+                if(mSec>=win&&!blitzWindowTriggered.contains(wk)){
+                    blitzWindowTriggered.add(wk);
+                    BlitzMiniEvents.MiniEvent picked=BlitzMiniEvents.rollEvent(mSec,blitzLastCommonEvent.get(a.id),blitzNightGoldUsed.contains(a.id),new java.util.Random());
+                    triggerBlitzMiniEvent(a,picked);
+                    break;
+                }
+            }
+            BlitzMiniEvents.MiniEvent active=blitzActiveMiniEvent.get(a.id);
+            long ends=blitzMiniEventEndsMs.getOrDefault(a.id,0L);
+            if(active!=null&&nowMs>=ends){
+                blitzActiveMiniEvent.remove(a.id);blitzMiniEventEndsMs.remove(a.id);
+                if(active==BlitzMiniEvents.MiniEvent.NIGHT_GOLD){
+                    for(Match.Member pm:a.match.members()){
+                        Player pl=Bukkit.getPlayer(pm.id);
+                        if(pl!=null&&pl.isOnline())actionBarRouter.pushAlert(pm.id,ChatColor.GRAY+"NIGHT GOLD finalizado \u2022 Precios restaurados",ActionBarRouter.P2_ALERT,nowMs,1600L);
+                    }
+                }
+            }
+        }
         if(a.mode==Match.Mode.CLASSIC&&a.match.state()==Match.State.LIVE){
             int mSec=a.match.seconds();
             long nowMs=System.currentTimeMillis();
@@ -3360,7 +3407,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         golemCooldowns.clearAll();silverfishCooldowns.clearAll();slimePadCooldowns.clearAll();
         for(Map.Entry<Arena.Cell,ArmorStand> en:new ArrayList<>(slimePadHolos.entrySet())){if(en.getValue()!=null&&en.getValue().isValid())en.getValue().remove();}
         slimePadHolos.clear();slimePadOwners.clear();bridgeAnchors.clear();firstBloodDone.remove(a.id);firstBedDone.remove(a.id);
-        cancelIntro(a);awardsTracker.clearAll();teamPings.clearAll();teamPingService.clearAll();clutchPulse.clearAll();underdogBalance.clearArena(a.id);cameraService.clearArena(a.id);blitzState.clearArena(a.id);spectatorSocial.clearAll();spectatorTargets.clear();prelobbies.remove(a.id);activeMatchMode.remove(a.id);activeMatchCombat.remove(a.id);
+        cancelIntro(a);awardsTracker.clearAll();teamPings.clearAll();teamPingService.clearAll();clutchPulse.clearAll();underdogBalance.clearArena(a.id);cameraService.clearArena(a.id);blitzState.clearArena(a.id);blitzActiveMiniEvent.remove(a.id);blitzMiniEventEndsMs.remove(a.id);blitzLastCommonEvent.remove(a.id);blitzNightGoldUsed.remove(a.id);blitzWindowTriggered.removeIf(k->k.startsWith(a.id+":"));spectatorSocial.clearAll();spectatorTargets.clear();prelobbies.remove(a.id);activeMatchMode.remove(a.id);activeMatchCombat.remove(a.id);
         if(a.resetting)return;a.resetting=true;incursions.finish(a);experience.removeArena(a.id);clearProjectiles(a);clearArenaTnts(a);clearArenaUtilities(a);clearIslandNpcs(a);a.clearEconomy();CarrierFeedback.clear(a);
         for(Match.Member m:new ArrayList<>(a.match.members())){clearClassicPlayerState(m.id);Player p=Bukkit.getPlayer(m.id);if(p!=null)leave(p);else{players.remove(m.id,a);a.reconnectUntil.remove(m.id);a.match.leave(m.id);}}
         pulseClaimed.remove(a.id+":1");pulseClaimed.remove(a.id+":2");
@@ -5509,13 +5556,33 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             getServer().getScheduler().runTaskLater(this,()->{allyTeam.remove(en.getUniqueId());if(en.isValid())en.remove();},ttlSeconds*20L);
         }finally{spawningPluginEntity=false;}
     }
+    private void triggerBlitzMiniEvent(Arena a,BlitzMiniEvents.MiniEvent ev){
+        if(a==null||ev==null||a.mode!=Match.Mode.BLITZ)return;
+        long nowMs=System.currentTimeMillis();
+        if(ev==BlitzMiniEvents.MiniEvent.NIGHT_GOLD)blitzNightGoldUsed.add(a.id);
+        else blitzLastCommonEvent.put(a.id,ev);
+        blitzActiveMiniEvent.put(a.id,ev);
+        blitzMiniEventEndsMs.put(a.id,nowMs+(ev.durationSeconds+BlitzMiniEvents.PREWARN_SECONDS)*1000L);
+        String pre=ev==BlitzMiniEvents.MiniEvent.NIGHT_GOLD
+                ?(ChatColor.GOLD+"\u2726 NIGHT GOLD en 3... 2... 1...")
+                :(ChatColor.AQUA+"\u26a1 "+ev.displayName+" en 3s");
+        PotionEffectType spd=ev==BlitzMiniEvents.MiniEvent.TAILWIND?effectType("SPEED","SPEED"):null;
+        for(Match.Member pm:a.match.members()){
+            Player pl=Bukkit.getPlayer(pm.id);
+            if(pl==null||!pl.isOnline())continue;
+            actionBarRouter.pushAlert(pm.id,pre,ActionBarRouter.P2_ALERT,nowMs,2000L);
+            MatchFeedback.action(pl,pre);
+            playCue(pl,io.recodex.bedwars.platform.audio.SoundCue.PHASE_CHANGE);
+            if(ev==BlitzMiniEvents.MiniEvent.NIGHT_GOLD){
+                MatchFeedback.titleDuration(pl,ChatColor.GOLD+"\u2726 NIGHT GOLD",ChatColor.YELLOW+"Descuentos en tienda por 10s",5,50,10);
+            }else if(spd!=null&&pm.alive()){
+                pl.addPotionEffect(new PotionEffect(spd,ev.durationSeconds*20,0,true),true);
+            }
+        }
+    }
     private boolean classicDeferred(io.recodex.bedwars.platform.shop.ShopCatalog.SpecialType st){
-        return !classicPlus()&&(st==io.recodex.bedwars.platform.shop.ShopCatalog.SpecialType.CLUTCH_PAD
-                ||st==io.recodex.bedwars.platform.shop.ShopCatalog.SpecialType.RECALL
-                ||st==io.recodex.bedwars.platform.shop.ShopCatalog.SpecialType.TRAP_WEB
-                ||st==io.recodex.bedwars.platform.shop.ShopCatalog.SpecialType.SLIME_PAD
-                ||st==io.recodex.bedwars.platform.shop.ShopCatalog.SpecialType.BRIDGE_ANCHOR
-                ||st==io.recodex.bedwars.platform.shop.ShopCatalog.SpecialType.DECOY_BELL);
+        return st==io.recodex.bedwars.platform.shop.ShopCatalog.SpecialType.TRAP_WEB
+                ||st==io.recodex.bedwars.platform.shop.ShopCatalog.SpecialType.SLIME_PAD;
     }
     private static int classicOfferCost(io.recodex.bedwars.platform.shop.ShopCatalog.OfferDef def,io.recodex.bedwars.platform.shop.PlayerLoadout l,boolean large){
         if(def.tierGroup==io.recodex.bedwars.platform.shop.ShopCatalog.TierGroup.PICKAXE){
@@ -5556,6 +5623,12 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             int baseCost=classicOfferCost(def,l,large);
             int cost=baseCost>0?yamlShopPrice(a.mode.name().toLowerCase(Locale.ROOT),def.id,baseCost):baseCost;
             Material curMat=classicOfferCurrency(def,l);
+            if(cost>0&&a.mode==Match.Mode.BLITZ&&blitzActiveMiniEvent.get(a.id)==BlitzMiniEvents.MiniEvent.NIGHT_GOLD&&System.currentTimeMillis()<blitzMiniEventEndsMs.getOrDefault(a.id,0L)){
+                BlitzMiniEvents.DiscountTier dt=tacticalItemForTitle(def.title)!=null?BlitzMiniEvents.DiscountTier.EMY_TOOLS
+                        :(def.category==io.recodex.bedwars.platform.shop.ShopCatalog.Tab.BLOCKS?BlitzMiniEvents.DiscountTier.BLOCKS_UTILITY:BlitzMiniEvents.DiscountTier.MID_GEAR);
+                if(curMat==Material.DIAMOND||curMat==Material.EMERALD||def.title.contains("Obsidiana")||def.title.contains("Perla"))dt=BlitzMiniEvents.DiscountTier.NONE;
+                cost=BlitzMiniEvents.nightGoldPrice(cost,dt);
+            }
             int have=curMat==null?0:ShopPurchase.available(p.getInventory(),curMat);
             boolean maxed=cost<0||(def.tierGroup!=io.recodex.bedwars.platform.shop.ShopCatalog.TierGroup.NONE&&!l.canBuy(def.tierGroup,def.tierWeight));
             boolean equipped=(def.tierGroup==io.recodex.bedwars.platform.shop.ShopCatalog.TierGroup.SWORD&&l.swordTier()==def.tierWeight)
