@@ -2097,6 +2097,12 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(a.match.fracture()!=null)p.getInventory().setItem(8,draftToken());
         teleport(p,spawnAt(a,m));a.shield.put(m.id,ticks+3);
         if(a.match.state()==Match.State.LIVE){
+            if(tacticalEmyRules.purchasedCount(m.id,TacticalEmyRules.TacticalItem.TRACKER_COMPASS)>0){
+                ItemStack compass=new ItemStack(Material.COMPASS,1);
+                ItemMeta cm=compass.getItemMeta();
+                if(cm!=null){cm.setDisplayName(ChatColor.AQUA+"Br\u00fajula Rastreadora");cm.setLore(Collections.singletonList(ChatColor.GREEN+"\u2713 Desbloqueada (slot 8)"));compass.setItemMeta(cm);}
+                p.getInventory().setItem(8,compass);
+            }
             MatchFeedback.titleDuration(p,ChatColor.GREEN+"\u00a1HAS REAPARECIDO!",ChatColor.GRAY+"Sigue defendiendo tu base",5,30,10);
         }
     }
@@ -3379,6 +3385,35 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         }
         if(resets.isEmpty()){resetTask.cancel();resetTask=null;}
     }
+    private static void consumeOneInHand(Player p,ItemStack h){
+        if(h==null)return;
+        if(h.getAmount()>1)h.setAmount(h.getAmount()-1);
+        else p.setItemInHand(null);
+    }
+    private static boolean isTacticalItem(ItemStack it){
+        return tacticalItemForStack(it)!=null;
+    }
+    private static TacticalEmyRules.TacticalItem tacticalItemForStack(ItemStack it){
+        if(it==null||!it.hasItemMeta()||!it.getItemMeta().hasDisplayName())return null;
+        return tacticalItemForTitle(it.getItemMeta().getDisplayName());
+    }
+    private static TacticalEmyRules.TacticalItem tacticalItemForTitle(String t){
+        if(t==null)return null;
+        if(t.contains("Cristal de Emergencia"))return TacticalEmyRules.TacticalItem.EMERGENCY_CRYSTAL;
+        if(t.contains("Regreso a Base"))return TacticalEmyRules.TacticalItem.BASE_RETURN;
+        if(t.contains("Br\u00fajula Rastreadora")||t.contains("Brujula"))return TacticalEmyRules.TacticalItem.TRACKER_COMPASS;
+        if(t.contains("Se\u00f1uelo de Sonido")||t.contains("Senuelo"))return TacticalEmyRules.TacticalItem.SOUND_DECOY;
+        if(t.contains("Ancla Puente"))return TacticalEmyRules.TacticalItem.BRIDGE_ANCHOR;
+        return null;
+    }
+    private static int countTacticalInInv(org.bukkit.inventory.PlayerInventory inv,TacticalEmyRules.TacticalItem target){
+        if(inv==null||target==null)return 0;
+        int total=0;
+        for(ItemStack it:inv.getContents()){
+            if(tacticalItemForStack(it)==target)total+=Math.max(1,it.getAmount());
+        }
+        return total;
+    }
     private void clearPlayerFullState(Player p){
         if(p==null)return;
         p.getInventory().clear();
@@ -4375,6 +4410,11 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         boolean isSpec=a!=null&&p.getGameMode()==GameMode.SPECTATOR;
         boolean inLive=a!=null&&live(p,a);
         boolean baseSword=dropped!=null&&io.recodex.bedwars.platform.shop.ClassicMechanics.isSwordMaterial(dropped.getType().name());
+        if(isTacticalItem(dropped)){
+            e.setCancelled(true);
+            actionBarRouter.pushAlert(p.getUniqueId(),ChatColor.YELLOW+"\u26a0 No puedes soltar herramientas t\u00e1cticas",ActionBarRouter.P2_ALERT,System.currentTimeMillis(),1500L);
+            return;
+        }
         if(!io.recodex.bedwars.platform.shop.ClassicMechanics.ClassicDropPolicy.canDrop(inLive,isSpec,isStudio,isLobby,baseSword)){
             e.setCancelled(true);
             return;
@@ -4473,23 +4513,34 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 String dn=h.getItemMeta().getDisplayName();long nowMs=System.currentTimeMillis();
                 if(dn.contains("Regreso a Base")){
                     if(tacticalEmyRules.tryUseRecall(p.getUniqueId(),nowMs)){
+                        consumeOneInHand(p,h);
                         activeRecallStart.put(p.getUniqueId(),nowMs);
-                        actionBarRouter.pushAlert(p.getUniqueId(),ChatColor.YELLOW+"\u231b Regresando a base (3.0s)...",nowMs,1800L);
-                    }else{actionBarRouter.pushAlert(p.getUniqueId(),ChatColor.RED+"\u2717 Regreso a Base en recarga",nowMs,1500L);}
+                        actionBarRouter.pushAlert(p.getUniqueId(),ChatColor.YELLOW+"\u231b Regresando a base (3.0s)...",ActionBarRouter.P1_CRITICAL,nowMs,1800L);
+                    }else{actionBarRouter.pushAlert(p.getUniqueId(),ChatColor.RED+"\u2717 Regreso a Base en recarga",ActionBarRouter.P2_ALERT,nowMs,1500L);}
                     e.setCancelled(true);return;
                 }else if(dn.contains("Cristal de Emergencia")){
                     if(tacticalEmyRules.tryUseTempWall(p.getUniqueId(),nowMs)){
+                        consumeOneInHand(p,h);
                         Block under=p.getLocation().getBlock().getRelative(0,-1,0);
                         if(under.getType()==Material.AIR){under.setType(Material.GLASS,false);getServer().getScheduler().runTaskLater(this,()->{if(under.getType()==Material.GLASS)under.setType(Material.AIR,false);},100L);}
-                        actionBarRouter.pushAlert(p.getUniqueId(),ChatColor.AQUA+"\u2726 Cristal de Emergencia activado (5s)",nowMs,1800L);
-                    }else{actionBarRouter.pushAlert(p.getUniqueId(),ChatColor.RED+"\u2717 Cristal de Emergencia en recarga",nowMs,1500L);}
+                        actionBarRouter.pushAlert(p.getUniqueId(),ChatColor.AQUA+"\u2726 Cristal de Emergencia activado (5s)",ActionBarRouter.P2_ALERT,nowMs,1800L);
+                    }else{actionBarRouter.pushAlert(p.getUniqueId(),ChatColor.RED+"\u2717 Cristal de Emergencia en recarga",ActionBarRouter.P2_ALERT,nowMs,1500L);}
                     e.setCancelled(true);return;
                 }else if(dn.contains("Se\u00f1uelo de Sonido")){
                     if(tacticalEmyRules.tryUseKnockPulse(p.getUniqueId(),nowMs)){
+                        consumeOneInHand(p,h);
                         Sound snd=resolveSound("BLOCK_NOTE_BLOCK_PLING","NOTE_PLING");
                         if(snd!=null)p.getWorld().playSound(p.getLocation(),snd,1.0f,1.2f);
-                        actionBarRouter.pushAlert(p.getUniqueId(),ChatColor.YELLOW+"\u266a Se\u00f1uelo de Sonido activado (4s)",nowMs,1800L);
-                    }else{actionBarRouter.pushAlert(p.getUniqueId(),ChatColor.RED+"\u2717 Se\u00f1uelo en recarga",nowMs,1500L);}
+                        actionBarRouter.pushAlert(p.getUniqueId(),ChatColor.YELLOW+"\u266a Se\u00f1uelo de Sonido activado (4s)",ActionBarRouter.P2_ALERT,nowMs,1800L);
+                    }else{actionBarRouter.pushAlert(p.getUniqueId(),ChatColor.RED+"\u2717 Se\u00f1uelo en recarga",ActionBarRouter.P2_ALERT,nowMs,1500L);}
+                    e.setCancelled(true);return;
+                }else if(dn.contains("Ancla Puente")){
+                    if(tacticalEmyRules.tryUseTempWall(p.getUniqueId(),nowMs)){
+                        consumeOneInHand(p,h);
+                        Block under=p.getLocation().getBlock().getRelative(0,-1,0);
+                        if(under.getType()==Material.AIR){under.setType(Material.GLASS,false);getServer().getScheduler().runTaskLater(this,()->{if(under.getType()==Material.GLASS)under.setType(Material.AIR,false);},160L);}
+                        actionBarRouter.pushAlert(p.getUniqueId(),ChatColor.AQUA+"\u2726 Ancla Puente activada (8s)",ActionBarRouter.P2_ALERT,nowMs,1800L);
+                    }else{actionBarRouter.pushAlert(p.getUniqueId(),ChatColor.RED+"\u2717 Ancla Puente en recarga",ActionBarRouter.P2_ALERT,nowMs,1500L);}
                     e.setCancelled(true);return;
                 }
             }
@@ -5713,6 +5764,25 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             MatchFeedback.action(p,ChatColor.YELLOW+"\u2713 Ya tienes este nivel o uno superior");
             return;
         }
+        TacticalEmyRules.TacticalItem tacItem=tacticalItemForTitle(def.title);
+        if(tacItem!=null){
+            int inInv=countTacticalInInv(p.getInventory(),tacItem);
+            if(!tacticalEmyRules.canBuyTactical(id,tacItem,inInv)){
+                playCue(p,io.recodex.bedwars.platform.audio.SoundCue.SHOP_DENY);
+                String lim=tacItem==TacticalEmyRules.TacticalItem.TRACKER_COMPASS?ChatColor.GREEN+"\u2713 Desbloqueada":ChatColor.RED+"\u2717 L\u00edmite alcanzado";
+                actionBarRouter.pushAlert(id,lim,ActionBarRouter.P2_ALERT,System.currentTimeMillis(),1800L);
+                MatchFeedback.action(p,lim);
+                return;
+            }
+            if(ShopPurchase.available(p.getInventory(),curMat)<cost){
+                playCue(p,io.recodex.bedwars.platform.audio.SoundCue.SHOP_DENY);
+                String deny=ChatColor.RED+"\u2717 Faltan "+currencyDisplay(curMat);
+                actionBarRouter.pushAlert(id,deny,ActionBarRouter.P2_ALERT,System.currentTimeMillis(),1800L);
+                MatchFeedback.action(p,deny);
+                return;
+            }
+            tacticalEmyRules.recordTacticalPurchase(id,tacItem,inInv);
+        }
         if(def.tierGroup==io.recodex.bedwars.platform.shop.ShopCatalog.TierGroup.ARMOR){
             if(ShopPurchase.available(p.getInventory(),curMat)<cost){
                 playCue(p,io.recodex.bedwars.platform.audio.SoundCue.SHOP_DENY);
@@ -5778,6 +5848,13 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(!(e.getWhoClicked() instanceof Player))return;Player p=(Player)e.getWhoClicked();Arena a=arena(p);
         if(downed(p,a)){e.setCancelled(true);return;}if(a==null&&(isLobbyItem(e.getCurrentItem())||isLobbyItem(e.getCursor()))){e.setCancelled(true);return;}
         Inventory top=e.getView().getTopInventory();
+        if(a!=null&&top!=null&&(top.getType()==org.bukkit.event.inventory.InventoryType.CHEST||top.getType()==org.bukkit.event.inventory.InventoryType.ENDER_CHEST||top.getType()==org.bukkit.event.inventory.InventoryType.HOPPER||top.getType()==org.bukkit.event.inventory.InventoryType.DISPENSER||top.getType()==org.bukkit.event.inventory.InventoryType.DROPPER||top.getType()==org.bukkit.event.inventory.InventoryType.FURNACE)){
+            if(isTacticalItem(e.getCurrentItem())||isTacticalItem(e.getCursor())){
+                e.setCancelled(true);
+                actionBarRouter.pushAlert(p.getUniqueId(),ChatColor.YELLOW+"\u26a0 No puedes guardar herramientas t\u00e1cticas",ActionBarRouter.P2_ALERT,System.currentTimeMillis(),1500L);
+                return;
+            }
+        }
         if(top.getHolder() instanceof SpectatorMenu){e.setCancelled(true);handleSpectatorMenuClick(p,(SpectatorMenu)top.getHolder(),e);return;}
         if(top.getHolder() instanceof StudioProMenu){e.setCancelled(true);handleStudioMenuClick(p,(StudioProMenu)top.getHolder(),e);return;}
         if(studioProRegistry.isEditing(p.getUniqueId())&&e.getClickedInventory()==p.getInventory()){e.setCancelled(true);return;}
