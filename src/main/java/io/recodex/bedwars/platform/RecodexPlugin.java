@@ -659,7 +659,11 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             getServer().getScheduler().runTaskTimer(this,this::updateAbilities,1L,1L);
         for(Player p:Bukkit.getOnlinePlayers())recover(p);
         ensureMainLobbyPlatform();
-        ensureLobbyPlatform(lobbySpawnLocation().getWorld(),lobbySpawnLocation(),false);
+        Location mainLobby=lobbySpawnLocation();
+        if(mainLobby!=null&&mainLobby.getWorld()!=null){
+            ensureLobbyPlatform(mainLobby.getWorld(),mainLobby,false);
+            getLogger().info("[EMY-BED] Lobby spawn: "+mainLobby.getWorld().getName()+" ("+mainLobby.getX()+", "+mainLobby.getY()+", "+mainLobby.getZ()+") platform=21x21 @ Y="+(mainLobby.getBlockY()-1));
+        }
         getLogger().info("EMY-BED "+getDescription().getVersion()+"; "+arenas.size()+" arenas. API base 1.8.8; compatibilidad runtime no certificada.");
         if(!getServer().getAllowFlight()&&io.recodex.bedwars.platform.shop.ClassicMechanics.TNT_JUMP_DEFAULT.maxVertical>=1.0){
             getLogger().info("[EMY-BED] Aviso: allow-flight=false en server.properties; si TNT Jump alto causa kicks por vuelo, ajusta allow-flight o /bed jump tnt maxv.");
@@ -3523,10 +3527,21 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(lw==null)lw=Bukkit.getWorlds().isEmpty()?null:Bukkit.getWorlds().get(0);
         if(lw==null)return null;
         if(getConfig().contains("lobby.x")){
-            return new Location(lw,getConfig().getDouble("lobby.x"),getConfig().getDouble("lobby.y"),getConfig().getDouble("lobby.z"),
-                    (float)getConfig().getDouble("lobby.yaw",0.0),(float)getConfig().getDouble("lobby.pitch",0.0));
+            double lx=getConfig().getDouble("lobby.x"),ly=getConfig().getDouble("lobby.y"),lz=getConfig().getDouble("lobby.z");
+            float yaw=(float)getConfig().getDouble("lobby.yaw",0.0),pitch=(float)getConfig().getDouble("lobby.pitch",0.0);
+            if(ly<16.0){
+                Location safe=new Location(lw,0.5,65.0,0.5,yaw,pitch);
+                saveLobbyConfig(safe);
+                return safe;
+            }
+            return new Location(lw,lx,ly,lz,yaw,pitch);
         }
         Location sp=lw.getSpawnLocation();
+        if(sp.getY()<16.0){
+            Location safe=new Location(lw,0.5,65.0,0.5,sp.getYaw(),sp.getPitch());
+            saveLobbyConfig(safe);
+            return safe;
+        }
         return new Location(lw,sp.getBlockX()+0.5,sp.getBlockY()+0.1,sp.getBlockZ()+0.5,sp.getYaw(),sp.getPitch());
     }
     private void saveLobbyConfig(Location loc){
@@ -3545,14 +3560,15 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     }
     private static void ensureLobbyPlatform(World lw,Location sp,boolean force){
         if(lw==null||sp==null)return;
-        try{if(!lw.isChunkLoaded(sp.getBlockX()>>4,sp.getBlockZ()>>4))lw.loadChunk(sp.getBlockX()>>4,sp.getBlockZ()>>4);}catch(Throwable ignored){}
-        Block below=lw.getBlockAt(sp.getBlockX(),sp.getBlockY()-1,sp.getBlockZ());
+        int cy=sp.getBlockY()-1,cx=sp.getBlockX(),cz=sp.getBlockZ();
+        if(cy<15){cx=0;cy=64;cz=0;}
+        try{if(!lw.isChunkLoaded(cx>>4,cz>>4))lw.loadChunk(cx>>4,cz>>4);}catch(Throwable ignored){}
+        Block below=lw.getBlockAt(cx,cy,cz);
         if(!force&&below.getType()!=Material.AIR)return;
         Material baseMat=Studio.material("SMOOTH_STONE","STONE");
         Material trimMat=Studio.material("QUARTZ_BLOCK","QUARTZ_BLOCK");
         Material lightMat=Studio.material("SEA_LANTERN","GLOWSTONE");
         Material fenceMat=Studio.material("OAK_FENCE","FENCE");
-        int cy=sp.getBlockY()-1,cx=sp.getBlockX(),cz=sp.getBlockZ();
         for(int dx=-10;dx<=10;dx++)for(int dz=-10;dz<=10;dz++){
             Block b=lw.getBlockAt(cx+dx,cy,cz+dz);
             boolean edge=Math.abs(dx)==10||Math.abs(dz)==10;
