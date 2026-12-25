@@ -22,7 +22,7 @@ final class Arena {
     final Set<UUID> downedPlayers=new HashSet<>();
     final Map<UUID,Location> rescueOrigins=new HashMap<>();
     boolean lastBreath(){return lastBreathTest&&mode==Match.Mode.BLITZ;}
-    boolean usesBeds(){return mode==Match.Mode.CLASSIC||lastBreath();}
+    boolean usesBeds(){return mode==Match.Mode.CLASSIC||mode==Match.Mode.BLITZ||lastBreath();}
     ClassicEconomy economy;
     final ClassicBorderView classicBorderView=new ClassicBorderView();
     Location relay;
@@ -123,6 +123,7 @@ final class Arena {
         a.mode=Match.Mode.valueOf(y.getString("mode","CLASSIC"));a.published=y.getBoolean("published");a.relay=get(y,"relay",w);
         for(int i=0;i<n;i++){a.spawn[i]=get(y,"team."+i+".spawn",w);a.anchor[i]=get(y,"team."+i+".anchor",w);a.generator[i]=get(y,"team."+i+".generator",w);}
         for(int i=0;i<n;i++)if(y.contains("team."+i+".bed"))a.beds[i]=ClassicBed.parse(a.anchor[i],y.getString("team."+i+".bed"));
+        if(a.mode==Match.Mode.BLITZ)for(int i=0;i<n;i++)if(a.beds[i]==null&&a.anchor[i]!=null&&a.spawn[i]!=null){double dx=a.spawn[i].getX()-a.anchor[i].getX(),dz=a.spawn[i].getZ()-a.anchor[i].getZ();org.bukkit.block.BlockFace face=Math.abs(dx)>Math.abs(dz)?(dx>0?org.bukkit.block.BlockFace.EAST:org.bukkit.block.BlockFace.WEST):(dz>0?org.bukkit.block.BlockFace.SOUTH:org.bukkit.block.BlockFace.NORTH);try{a.beds[i]=ClassicBed.parse(a.anchor[i],face.name());}catch(Throwable ignored){}}
         a.physicalEconomy=y.getBoolean("physical-economy");
         String dn=y.getString("display-name",null);if(dn!=null&&!dn.trim().isEmpty())a.displayName=dn.trim();
         for(int i=0;i<n;i++)a.diamonds[i]=get(y,"team."+i+".diamonds",w);

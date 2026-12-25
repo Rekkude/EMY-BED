@@ -285,7 +285,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         int curPlayers=a.match.members().size();
         if(a.match.state()!=Match.State.LIVE){
             String header="\u00a76\u00a7lEMY \u00a78\u2022 \u00a7e\u00a7lBEDWARS\n\u00a7eBLITZ \u00b7 El Precio del Oro \u00a78| \u00a7f"+mapName+" \u00a77("+curPlayers+"/"+maxPlayers+")";
-            String footer="\u00a77Tu Oro es tu vida \u2022 Protege tu Nexo\n\u00a7eemy-bed.local";
+            String footer="\u00a77Tu Oro es tu vida \u2022 Protege tu Cama\n\u00a7eemy-bed.local";
             setTabHeaderFooter(p,header,footer);
             return;
         }
@@ -2726,7 +2726,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         int hasteCost=haste>=2?-1:Blitz2Rules.UPGRADE_HASTE_COSTS[haste];
         blitzUpgSlot(m,bal,12,"haste",Studio.material("GOLDEN_PICKAXE","GOLD_PICKAXE"),"Prisa ("+haste+"/2)",hasteCost,"Pica bloques m\u00e1s r\u00e1pido");
         int ch=blitz2Rules.getBedCharges(team);
-        blitzUpgSlot(m,bal,14,"repair_nexus",Material.BEACON,"Reparar Nexo (+1)",(ch<=0||ch>=Blitz2Rules.BED_MAX_CHARGES)?-1:Blitz2Rules.UPGRADE_REPAIR_COST,"Cargas actuales: "+ch+"/3 (m\u00e1x. 1 uso)");
+        blitzUpgSlot(m,bal,14,"repair_nexus",Studio.material("RED_BED","BED"),"Reparar Cama (+1 carga)",(ch<=0||ch>=Blitz2Rules.BED_MAX_CHARGES)?-1:Blitz2Rules.UPGRADE_REPAIR_COST,"Cargas actuales: "+ch+"/3 (m\u00e1x. 1 uso)");
         List<String> traps=teamTraps.getOrDefault(tk,Collections.emptyList());
         blitzUpgSlot(m,bal,15,"alarm",Material.TRIPWIRE_HOOK,"Alarma / Fatiga",traps.size()>=3?-1:Blitz2Rules.UPGRADE_ALARM_COST,"Avisa y aplica fatiga en base");
         boolean aura=blitz2Rules.hasClockAura(team);
@@ -2758,7 +2758,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         }
         if("repair_nexus".equals(key)&&!blitz2Rules.repairBed(mem.team)){
             playCue(p,io.recodex.bedwars.platform.audio.SoundCue.SHOP_DENY);
-            actionBarRouter.pushAlert(p.getUniqueId(),ChatColor.RED+"\u2717 No puedes reparar el Nexo ahora",ActionBarRouter.P2_ALERT,nowMs,1800L);
+            actionBarRouter.pushAlert(p.getUniqueId(),ChatColor.RED+"\u2717 No puedes reparar la Cama ahora",ActionBarRouter.P2_ALERT,nowMs,1800L);
             return;
         }
         if(cost>0&&!a.match.spend(p.getUniqueId(),cost)){
@@ -4992,7 +4992,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                     int rem=blitz2Rules.hitBed(t,nowMs,dmg);
                     if(rem<0){
                         long cdMs=blitz2Rules.remainingCooldownMs(t,nowMs);
-                        actionBarRouter.pushAlert(p.getUniqueId(),BlitzMessages.nexusCooldown(cdMs),ActionBarRouter.P2_ALERT,nowMs,1200L);
+                        actionBarRouter.pushAlert(p.getUniqueId(),BlitzMessages.bedCooldown(cdMs),ActionBarRouter.P2_ALERT,nowMs,1200L);
                         return;
                     }
                     int hitBonus=blitz2Rules.claimFirstNexusHit()?Blitz2Rules.FIRST_BONUS_GOLD:0;
@@ -5001,31 +5001,39 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                         a.match.rewardIncursion(p.getUniqueId(),Blitz2Rules.BED_HIT_REWARD_GOLD+hitBonus);
                         blitz2Rules.freezeDrain(p.getUniqueId(),nowMs,Blitz2Rules.BED_HIT_FREEZE_MS);
                         String charges=Blitz2Rules.formatNexusCharges(rem);
-                        actionBarRouter.pushAlert(p.getUniqueId(),ChatColor.GOLD+"+20 Oro \u2022 Nexo "+charges,ActionBarRouter.P1_CRITICAL,nowMs,2000L);
-                        signal(a,"blitz-event",75,ChatColor.YELLOW+"Nexo "+tNameB+" "+charges,((double)rem)/Blitz2Rules.BED_MAX_CHARGES,4000L);
-                        playCue(p,io.recodex.bedwars.platform.audio.SoundCue.BED_BREACH);
-                        ArmorStand bh=bedHolos.get(a.id+":"+t);
-                        if(bh!=null&&bh.isValid())bh.setCustomName(teamColorCode(t)+"Nexo "+charges);
+                        if(hitBonus>0)p.sendMessage(BlitzMessages.FIRST_BED_HIT);
+                        actionBarRouter.pushAlert(p.getUniqueId(),BlitzMessages.bedHitAttacker(tNameB,charges,hitBonus),ActionBarRouter.P1_CRITICAL,nowMs,2000L);
+                        signal(a,"blitz-event",75,ChatColor.YELLOW+"Cama "+tNameB+" "+charges,((double)rem)/Blitz2Rules.BED_MAX_CHARGES,4000L);
+                        Sound hitSnd=resolveSound("BLOCK_NOTE_BLOCK_PLING","NOTE_PLING");
+                        if(hitSnd!=null)p.playSound(p.getLocation(),hitSnd,0.9f,rem==1?0.75f:1.25f);
+                        for(Match.Member dm:a.match.members())if(dm.team==t&&dm.alive()){
+                            Player dp=Bukkit.getPlayer(dm.id);
+                            if(dp!=null&&dp.isOnline())actionBarRouter.pushAlert(dm.id,BlitzMessages.bedHitDefender(charges),ActionBarRouter.P1_CRITICAL,nowMs,2200L);
+                        }
+                        try{
+                            if(a.world!=null&&a.anchor[t]!=null){
+                                a.world.playEffect(a.anchor[t].clone().add(0,1.0,0),rem==1?studioEffect("FLAME",Effect.MOBSPAWNER_FLAMES):studioEffect("HAPPY_VILLAGER",Effect.MOBSPAWNER_FLAMES),0);
+                                final ArmorStand pulse=(ArmorStand)a.world.spawnEntity(a.anchor[t].clone().add(0.5,1.25,0.5),EntityType.ARMOR_STAND);
+                                pulse.setVisible(false);pulse.setGravity(false);pulse.setSmall(true);pulse.setCustomNameVisible(true);
+                                pulse.setCustomName(charges);
+                                getServer().getScheduler().runTaskLater(this,()->{if(pulse.isValid())pulse.remove();},50L);
+                            }
+                        }catch(Throwable ignored){}
                         if(a.usesBeds()&&a.beds[t]!=null)a.beds[t].restore();
                         return;
                     }
-                    a.match.rewardIncursion(p.getUniqueId(),Blitz2Rules.BED_DESTROY_REWARD_GOLD);
+                    a.match.rewardIncursion(p.getUniqueId(),Blitz2Rules.BED_DESTROY_REWARD_GOLD+hitBonus);
+                    if(a.usesBeds()&&a.beds[t]!=null)a.beds[t].remove();
                     e.getBlock().setType(Material.AIR,false);
-                    if(a.anchor[t]!=null){
-                        Block ab=a.anchor[t].getBlock();
-                        ab.setType(Material.AIR,false);
-                        Block above=ab.getRelative(0,1,0);
-                        if(above.getType().name().contains("GLASS")||above.getType().name().contains("BEACON"))above.setType(Material.AIR,false);
-                    }
-                    Sound exSnd=resolveSound("ENTITY_GENERIC_EXPLODE","EXPLODE");
+                    if(a.anchor[t]!=null)a.anchor[t].getBlock().setType(Material.AIR,false);
+                    Sound exSnd=resolveSound("ENTITY_LIGHTNING_BOLT_THUNDER","AMBIENCE_THUNDER");
                     if(exSnd!=null&&a.world!=null&&a.anchor[t]!=null)a.world.playSound(a.anchor[t],exSnd,1.0f,0.9f);
                     try{if(a.world!=null)a.world.playEffect(e.getBlock().getLocation().add(0.5,0.8,0.5),studioEffect("EXPLOSION_LARGE",Effect.MOBSPAWNER_FLAMES),0);}catch(Throwable ignored){}
-                    ArmorStand bh=bedHolos.get(a.id+":"+t);
-                    if(bh!=null&&bh.isValid())bh.setCustomName(ChatColor.RED+"\u2717 DESTRUIDO");
-                    signal(a,"blitz-event",90,ChatColor.RED+""+ChatColor.BOLD+"\u2715 NEXO DESTRUIDO \u2022 "+tNameB,1.0,5000L);
+                    broadcastRaw(a,BlitzMessages.bedDestroyed(teamColorCode(t)+tNameB,p.getName()));
+                    signal(a,"blitz-event",90,ChatColor.RED+""+ChatColor.BOLD+"\u2715 CAMA DESTRUIDA \u2022 "+tNameB,1.0,4000L);
                 }
             }
-            boolean bedMode=a.usesBeds()||a.mode==Match.Mode.CLASSIC;String tName=ExperienceService.teamName(t);if(a.match.destroy(p.getUniqueId(),t)){statsRepo.recordBedBreak(p.getUniqueId());removeBedHolo(a,t);if(a.usesBeds()&&a.beds[t]!=null)a.beds[t].remove();if(bedMode&&a.mode==Match.Mode.CLASSIC)spawnBedMemorial(a,t,p.getName());awardsTracker.recordBed(p.getUniqueId());for(Match.Member m:a.match.members()){Player pl=Bukkit.getPlayer(m.id);if(pl!=null){playCue(pl,io.recodex.bedwars.platform.audio.SoundCue.BED_DESTROYED);if(bedMode&&m.team==t){MatchFeedback.title(pl,ChatColor.RED+"\u00a1Cama destruida!",ChatColor.GRAY+"Ya no reaparecer\u00e1s");pl.sendMessage(epicMessages.bedDestroyedOwn());if(a.mode==Match.Mode.BLITZ&&getConfig().getBoolean("modes.blitz.last-breath.enabled",true)&&blitzState.lastBreath.triggerOnce(a.id,t,System.currentTimeMillis(),getConfig().getLong("modes.blitz.last-breath.last-breath-seconds",6L)*1000L)){int lbTicks=(int)(getConfig().getLong("modes.blitz.last-breath.last-breath-seconds",6L)*20L);PotionEffectType spd=effectType("SPEED","SPEED");if(spd!=null)pl.addPotionEffect(new PotionEffect(spd,lbTicks,0));PotionEffectType abs=effectType("ABSORPTION","ABSORPTION");if(abs!=null)pl.addPotionEffect(new PotionEffect(abs,lbTicks,0));MatchFeedback.action(pl,io.recodex.bedwars.platform.blitz.BlitzMechanics.LastBreathPolicy.ACTION_BAR);}}}}if(bedMode)signal(a,"event",80,"\u00a7c\u00a7l\u2715 CAMA DESTRUIDA \u00a78| \u00a7f"+tName,1.0,4000L);broadcastRaw(a,bedMode?epicMessages.bedDestroyed(teamColorCode(t)+tName,p.getName()):"Nexo de "+tName+" destruido por "+p.getName());notifyHud(a,-1,"bed",io.recodex.bedwars.platform.hud.NotificationQueue.Priority.ALERT,(bedMode?"Cama ":"Nexo ")+tName+" destruida",4000);}else if(a.mode==Match.Mode.BLITZ){long nw=System.currentTimeMillis();if(nw>=blitzNexusWarnUntil.getOrDefault(p.getUniqueId(),0L)){blitzNexusWarnUntil.put(p.getUniqueId(),nw+2000L);actionBarRouter.pushAlert(p.getUniqueId(),BlitzMessages.NEXUS_PROTECTED,ActionBarRouter.P2_ALERT,nw,1600L);}}else msg(p,bedMode?"No puedes romper tu propia cama o ya cay\u00f3":"Nexo propio, inactivo o ya destruido");return;}
+            boolean bedMode=a.usesBeds()||a.mode==Match.Mode.CLASSIC;String tName=ExperienceService.teamName(t);if(a.match.destroy(p.getUniqueId(),t)){statsRepo.recordBedBreak(p.getUniqueId());removeBedHolo(a,t);if(a.usesBeds()&&a.beds[t]!=null)a.beds[t].remove();if(bedMode&&a.mode==Match.Mode.CLASSIC)spawnBedMemorial(a,t,p.getName());awardsTracker.recordBed(p.getUniqueId());for(Match.Member m:a.match.members()){Player pl=Bukkit.getPlayer(m.id);if(pl!=null){playCue(pl,io.recodex.bedwars.platform.audio.SoundCue.BED_DESTROYED);if(bedMode&&m.team==t){MatchFeedback.title(pl,ChatColor.RED+"\u00a1Cama destruida!",ChatColor.GRAY+"Ya no reaparecer\u00e1s");pl.sendMessage(epicMessages.bedDestroyedOwn());if(a.mode==Match.Mode.BLITZ&&getConfig().getBoolean("modes.blitz.last-breath.enabled",true)&&blitzState.lastBreath.triggerOnce(a.id,t,System.currentTimeMillis(),getConfig().getLong("modes.blitz.last-breath.last-breath-seconds",6L)*1000L)){int lbTicks=(int)(getConfig().getLong("modes.blitz.last-breath.last-breath-seconds",6L)*20L);PotionEffectType spd=effectType("SPEED","SPEED");if(spd!=null)pl.addPotionEffect(new PotionEffect(spd,lbTicks,0));PotionEffectType abs=effectType("ABSORPTION","ABSORPTION");if(abs!=null)pl.addPotionEffect(new PotionEffect(abs,lbTicks,0));MatchFeedback.action(pl,io.recodex.bedwars.platform.blitz.BlitzMechanics.LastBreathPolicy.ACTION_BAR);}}}}if(bedMode)signal(a,"event",80,"\u00a7c\u00a7l\u2715 CAMA DESTRUIDA \u00a78| \u00a7f"+tName,1.0,4000L);broadcastRaw(a,bedMode?epicMessages.bedDestroyed(teamColorCode(t)+tName,p.getName()):"Nexo de "+tName+" destruido por "+p.getName());notifyHud(a,-1,"bed",io.recodex.bedwars.platform.hud.NotificationQueue.Priority.ALERT,(bedMode?"Cama ":"Nexo ")+tName+" destruida",4000);}else if(a.mode==Match.Mode.BLITZ){long nw=System.currentTimeMillis();if(nw>=blitzNexusWarnUntil.getOrDefault(p.getUniqueId(),0L)){blitzNexusWarnUntil.put(p.getUniqueId(),nw+2000L);actionBarRouter.pushAlert(p.getUniqueId(),BlitzMessages.BED_PROTECTED,ActionBarRouter.P2_ALERT,nw,1600L);}}else msg(p,bedMode?"No puedes romper tu propia cama o ya cay\u00f3":"Nexo propio, inactivo o ya destruido");return;}
         if(a.mode==Match.Mode.CLASSIC&&trapWebCells.contains(new Arena.Cell(e.getBlock()))){
             e.getBlock().setType(Material.AIR,false);
             trapWebCells.remove(new Arena.Cell(e.getBlock()));

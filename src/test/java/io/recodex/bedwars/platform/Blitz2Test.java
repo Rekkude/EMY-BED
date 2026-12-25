@@ -103,8 +103,8 @@ public final class Blitz2Test {
         bank.resetPool();
         check(bank.pool() == 50, "jackpot reset returns pool to 50");
 
-        // 7. BLITZ 2.0 dedicated copy audit (zero generator/iron/diamond/emerald/Cre:/Créditos/cama/RELAY/ASCENSION/COLAPSO/PAUSA)
-        String[] forbidden = {"generador", "forge", "forja", "hierro", "diamante", "esmeralda", "diam.", "esm.", "cre:", "cr\u00e9dito", "credito", "cama", "relay", "ascension", "colapso", "pausa"};
+        // 7. BLITZ 2.0 dedicated copy audit (zero nexo/faro/generator/iron/diamond/emerald/Cre:/Créditos/RELAY/ASCENSION/COLAPSO/PAUSA)
+        String[] forbidden = {"nexo", "faro", "generador", "forge", "forja", "hierro", "diamante", "esmeralda", "diam.", "esm.", "cre:", "cr\u00e9dito", "credito", "relay", "ascension", "colapso", "pausa"};
         java.util.List<String> allBlitzTexts = new java.util.ArrayList<>();
         allBlitzTexts.add(BlitzMessages.START_TITLE);
         allBlitzTexts.add(BlitzMessages.START_SUBTITLE);
@@ -114,7 +114,11 @@ public final class Blitz2Test {
         allBlitzTexts.add(BlitzMessages.VAULT_BOSSBAR);
         allBlitzTexts.add(BlitzMessages.VAULT_HOLO);
         allBlitzTexts.add(BlitzMessages.FINISH_DRAW);
-        allBlitzTexts.add(BlitzMessages.NEXUS_PROTECTED);
+        allBlitzTexts.add(BlitzMessages.BED_PROTECTED);
+        allBlitzTexts.add(BlitzMessages.FIRST_BED_HIT);
+        allBlitzTexts.add(BlitzMessages.bedHitAttacker("Rojo", "\u25c6\u25c6\u25c7", 0));
+        allBlitzTexts.add(BlitzMessages.bedHitDefender("\u25c6\u25c6\u25c7"));
+        allBlitzTexts.add(BlitzMessages.bedDestroyed("Azul", "ElRecode"));
         allBlitzTexts.add(BlitzMessages.bankCooldown(5));
         allBlitzTexts.add(BlitzMessages.bankWin(30));
         allBlitzTexts.add(BlitzMessages.bankLose(15, 65));
@@ -122,10 +126,10 @@ public final class Blitz2Test {
         allBlitzTexts.add(BlitzMessages.RESPAWN_TITLE);
         allBlitzTexts.add(BlitzMessages.RESPAWN_SUBTITLE);
         allBlitzTexts.add(BlitzMessages.RESPAWN_ACTION);
-        allBlitzTexts.add(BlitzMessages.INTRO_NEXUS);
+        allBlitzTexts.add(BlitzMessages.INTRO_BED);
         allBlitzTexts.add(BlitzMessages.INTRO_GOLD);
         allBlitzTexts.add(BlitzMessages.INTRO_CENTER);
-        allBlitzTexts.add(BlitzMessages.nexusCooldown(1500L));
+        allBlitzTexts.add(BlitzMessages.bedCooldown(1500L));
         allBlitzTexts.add(BlitzMessages.DRAIN_ACTIVE);
         allBlitzTexts.add(BlitzMessages.BANKRUPTCY_GRACE);
         allBlitzTexts.add(BlitzMessages.BANKRUPTCY_DEAD);
@@ -158,7 +162,7 @@ public final class Blitz2Test {
         check(BlitzMessages.miniEventAlert(BlitzMiniEvents.MiniEvent.NIGHT_GOLD).contains("-35%"), "Night Gold mentions -35%");
         check(BlitzMessages.tipAt(0).contains("Oro"), "tip 0 mentions Oro");
         check(BlitzMessages.tipAt(5).equals(BlitzMessages.tipAt(0)), "tips wrap cyclically");
-        check(BlitzMessages.introActionBar(0.1).contains("Nexo (3 cargas)"), "intro step 1 mentions Nexo");
+        check(BlitzMessages.introActionBar(0.1).contains("Cama (3 cargas)"), "intro step 1 mentions Cama");
         check(BlitzMessages.introActionBar(0.5).contains("35 s"), "intro step 2 mentions 35 s");
         check(BlitzMessages.introActionBar(0.9).contains("La Banca"), "intro step 3 mentions La Banca");
         check(!ExperienceService.blitzAnimatedTitle(0L, Blitz2Rules.Phase.CALMA, false, false).equals(
