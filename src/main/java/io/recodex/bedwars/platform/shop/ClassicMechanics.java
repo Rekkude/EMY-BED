@@ -1114,8 +1114,14 @@ public final class ClassicMechanics {
         }
 
         public static String introActionBar(IntroPhase phase) {
+            return introActionBar(phase, false);
+        }
+
+        public static String introActionBar(IntroPhase phase, boolean usesNexus) {
             if (phase == IntroPhase.MID_PAN) return "\u00a7e\u25b8 \u00a7fControla \u00a7bMid \u00a7fy \u00a7aEsmeraldas \u00a7fpara dominar la partida";
-            if (phase == IntroPhase.ISLAND_DESCENT) return "\u00a7e\u25b8 \u00a7fProtege tu cama \u00a78\u2022 \u00a7fPrepara tu primer puente";
+            if (phase == IntroPhase.ISLAND_DESCENT) return usesNexus
+                    ? "\u00a7e\u25b8 \u00a7fProtege tu nexo \u00a78\u2022 \u00a7fPrepara tu primer puente"
+                    : "\u00a7e\u25b8 \u00a7fProtege tu cama \u00a78\u2022 \u00a7fPrepara tu primer puente";
             return "";
         }
 

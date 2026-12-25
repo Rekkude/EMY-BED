@@ -1431,7 +1431,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             }
             io.recodex.bedwars.platform.shop.ClassicMechanics.ArenaCameraService.IntroPhase phase=
                     io.recodex.bedwars.platform.shop.ClassicMechanics.ArenaCameraService.introPhaseAt(elapsed[0],durationSec);
-            String ab=io.recodex.bedwars.platform.shop.ClassicMechanics.ArenaCameraService.introActionBar(phase);
+            String ab=io.recodex.bedwars.platform.shop.ClassicMechanics.ArenaCameraService.introActionBar(phase,a.mode==Match.Mode.BLITZ);
             for(UUID uid:participants){
                 Player pl=Bukkit.getPlayer(uid);
                 if(pl==null||!pl.isOnline())continue;
@@ -2686,6 +2686,14 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                         }
                     }
                 }
+            }else if(active==BlitzMiniEvents.MiniEvent.CENTER_SPARKS&&mSec%3==0&&a.relay!=null){
+                for(Match.Member pm:a.match.members()){
+                    Player pl=Bukkit.getPlayer(pm.id);
+                    if(pl!=null&&pl.isOnline()&&pm.alive()&&pl.getWorld()==a.world&&pl.getLocation().distanceSquared(a.relay)<=25.0){
+                        a.match.rewardIncursion(pm.id,3);
+                        actionBarRouter.pushAlert(pm.id,ChatColor.GOLD+"\u2726 Chispas del Centro: +3 Oro",ActionBarRouter.P3_INFO,nowMs,1400L);
+                    }
+                }
             }
         }
         if(a.mode==Match.Mode.CLASSIC&&a.match.state()==Match.State.LIVE){
@@ -3467,6 +3475,22 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             }catch(Exception e){a.published=false;getLogger().severe("Bloqueo por restauracion: "+a.id+" "+e.getMessage());jobs.remove();break;}
         }
         if(resets.isEmpty()){resetTask.cancel();resetTask=null;}
+    }
+    private int availableCurrency(Player p,Arena a,Material curMat){
+        if(a!=null&&a.mode==Match.Mode.BLITZ){
+            Match.Member m=a.match.member(p.getUniqueId());
+            return m==null?0:m.credits();
+        }
+        return curMat==null?0:ShopPurchase.available(p.getInventory(),curMat);
+    }
+    private boolean chargeCurrency(Player p,Arena a,Material curMat,int cost){
+        if(a!=null&&a.mode==Match.Mode.BLITZ)return a.match.spend(p.getUniqueId(),cost);
+        if(curMat==null||ShopPurchase.available(p.getInventory(),curMat)<cost)return false;
+        takeCurrencyExact(p.getInventory(),curMat,cost);
+        return true;
+    }
+    private String currencyLabel(Arena a,Material curMat){
+        return (a!=null&&a.mode==Match.Mode.BLITZ)?"Oro":currencyDisplay(curMat);
     }
     private ArenaLiveAuditor.Report runLiveAudit(Arena a){
         ArenaLiveAuditor.Report rep=new ArenaLiveAuditor.Report();
@@ -5628,13 +5652,16 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             int baseCost=classicOfferCost(def,l,large);
             int cost=baseCost>0?yamlShopPrice(a.mode.name().toLowerCase(Locale.ROOT),def.id,baseCost):baseCost;
             Material curMat=classicOfferCurrency(def,l);
+            if(cost>0&&a.mode==Match.Mode.BLITZ){
+                cost=BlitzMiniEvents.blitzVirtualGoldPrice(cost,curMat==null?"IRON_INGOT":curMat.name());
+            }
             if(cost>0&&a.mode==Match.Mode.BLITZ&&blitzActiveMiniEvent.get(a.id)==BlitzMiniEvents.MiniEvent.NIGHT_GOLD&&System.currentTimeMillis()<blitzMiniEventEndsMs.getOrDefault(a.id,0L)){
                 BlitzMiniEvents.DiscountTier dt=tacticalItemForTitle(def.title)!=null?BlitzMiniEvents.DiscountTier.EMY_TOOLS
                         :(def.category==io.recodex.bedwars.platform.shop.ShopCatalog.Tab.BLOCKS?BlitzMiniEvents.DiscountTier.BLOCKS_UTILITY:BlitzMiniEvents.DiscountTier.MID_GEAR);
                 if(curMat==Material.DIAMOND||curMat==Material.EMERALD||def.title.contains("Obsidiana")||def.title.contains("Perla"))dt=BlitzMiniEvents.DiscountTier.NONE;
                 cost=BlitzMiniEvents.nightGoldPrice(cost,dt);
             }
-            int have=curMat==null?0:ShopPurchase.available(p.getInventory(),curMat);
+            int have=availableCurrency(p,a,curMat);
             boolean maxed=cost<0||(def.tierGroup!=io.recodex.bedwars.platform.shop.ShopCatalog.TierGroup.NONE&&!l.canBuy(def.tierGroup,def.tierWeight));
             boolean equipped=(def.tierGroup==io.recodex.bedwars.platform.shop.ShopCatalog.TierGroup.SWORD&&l.swordTier()==def.tierWeight)
                     ||(def.tierGroup==io.recodex.bedwars.platform.shop.ShopCatalog.TierGroup.ARMOR&&l.armorTier()==def.tierWeight)
@@ -5919,9 +5946,9 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 MatchFeedback.action(p,lim);
                 return;
             }
-            if(ShopPurchase.available(p.getInventory(),curMat)<cost){
+            if(!chargeCurrency(p,a,curMat,cost)){
                 playCue(p,io.recodex.bedwars.platform.audio.SoundCue.SHOP_DENY);
-                String deny=ChatColor.RED+"\u2717 Faltan "+currencyDisplay(curMat);
+                String deny=ChatColor.RED+"\u2717 Faltan "+cost+" "+currencyLabel(a,curMat);
                 actionBarRouter.pushAlert(id,deny,ActionBarRouter.P2_ALERT,System.currentTimeMillis(),1800L);
                 MatchFeedback.action(p,deny);
                 return;
@@ -5929,14 +5956,13 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             tacticalEmyRules.recordTacticalPurchase(id,tacItem,inInv);
         }
         if(def.tierGroup==io.recodex.bedwars.platform.shop.ShopCatalog.TierGroup.ARMOR){
-            if(ShopPurchase.available(p.getInventory(),curMat)<cost){
+            if(!chargeCurrency(p,a,curMat,cost)){
                 playCue(p,io.recodex.bedwars.platform.audio.SoundCue.SHOP_DENY);
-                String deny=ChatColor.RED+"\u2717 Faltan "+currencyDisplay(curMat);
+                String deny=ChatColor.RED+"\u2717 Faltan "+cost+" "+currencyLabel(a,curMat);
                 actionBarRouter.pushAlert(id,deny,System.currentTimeMillis());
                 MatchFeedback.action(p,actionBarRouter.resolve(id,deny,System.currentTimeMillis()));
                 return;
             }
-            takeCurrencyExact(p.getInventory(),curMat,cost);
             l.applyBuy(def.tierGroup,def.tierWeight);
             permanentArmor.put(id,def.tierWeight);
             equipFullArmor(p,def.tierWeight,team,prot);
@@ -5945,14 +5971,13 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             renderShop(p,shop);return;
         }
         if(def.tierGroup==io.recodex.bedwars.platform.shop.ShopCatalog.TierGroup.SWORD||def.tierGroup==io.recodex.bedwars.platform.shop.ShopCatalog.TierGroup.PICKAXE||def.tierGroup==io.recodex.bedwars.platform.shop.ShopCatalog.TierGroup.AXE){
-            if(ShopPurchase.available(p.getInventory(),curMat)<cost){
+            if(!chargeCurrency(p,a,curMat,cost)){
                 playCue(p,io.recodex.bedwars.platform.audio.SoundCue.SHOP_DENY);
-                String deny=ChatColor.RED+"\u2717 Faltan "+currencyDisplay(curMat);
+                String deny=ChatColor.RED+"\u2717 Faltan "+cost+" "+currencyLabel(a,curMat);
                 actionBarRouter.pushAlert(id,deny,System.currentTimeMillis());
                 MatchFeedback.action(p,actionBarRouter.resolve(id,deny,System.currentTimeMillis()));
                 return;
             }
-            takeCurrencyExact(p.getInventory(),curMat,cost);
             ItemStack replacement=buildClassicOfferItem(def,team,l,sharp,prot);
             l.applyBuy(def.tierGroup,def.tierWeight);
             replaceMatchingInPlace(p,def.tierGroup,replacement);
@@ -5961,14 +5986,13 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             renderShop(p,shop);return;
         }
         if(def.tierGroup==io.recodex.bedwars.platform.shop.ShopCatalog.TierGroup.SHEARS){
-            if(ShopPurchase.available(p.getInventory(),curMat)<cost){
+            if(!chargeCurrency(p,a,curMat,cost)){
                 playCue(p,io.recodex.bedwars.platform.audio.SoundCue.SHOP_DENY);
-                String deny=ChatColor.RED+"\u2717 Faltan "+currencyDisplay(curMat);
+                String deny=ChatColor.RED+"\u2717 Faltan "+cost+" "+currencyLabel(a,curMat);
                 actionBarRouter.pushAlert(id,deny,System.currentTimeMillis());
                 MatchFeedback.action(p,actionBarRouter.resolve(id,deny,System.currentTimeMillis()));
                 return;
             }
-            takeCurrencyExact(p.getInventory(),curMat,cost);
             l.applyBuy(def.tierGroup,def.tierWeight);
             p.getInventory().addItem(makeShears());
             playCue(p,io.recodex.bedwars.platform.audio.SoundCue.SHOP_BUY);
@@ -5977,15 +6001,17 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         }
         int qty=(click==ClickType.SHIFT_LEFT&&def.stackable)?ShopPurchase.BULK:1;
         ItemStack stack=buildClassicOfferItem(def,team,l,sharp,prot);
-        ClassicEconomy.Price price=new ClassicEconomy.Price(curMat,cost,currencyDisplay(curMat));
-        ShopPurchase.Result res=ShopPurchase.buy(p.getInventory(),a.match,id,stack,qty,0,price);
+        ClassicEconomy.Price price=a.mode==Match.Mode.BLITZ?null:new ClassicEconomy.Price(curMat,cost,currencyDisplay(curMat));
+        ShopPurchase.Result res=ShopPurchase.buy(p.getInventory(),a.match,id,stack,qty,a.mode==Match.Mode.BLITZ?cost:0,price);
         if(res==ShopPurchase.Result.BOUGHT){
             lastClassicOffer.put(id,def.id);
             playCue(p,io.recodex.bedwars.platform.audio.SoundCue.SHOP_BUY);
             MatchFeedback.action(p,ChatColor.GREEN+"\u2713 "+def.title+(qty==1?"":" \u00d7"+qty));
         }else{
             playCue(p,io.recodex.bedwars.platform.audio.SoundCue.SHOP_DENY);
-            MatchFeedback.action(p,ChatColor.RED+"\u2717 "+(res==ShopPurchase.Result.SPACE?"Inventario lleno":"Faltan "+currencyDisplay(curMat)));
+            String failMsg=res==ShopPurchase.Result.SPACE?"Inventario lleno":("Faltan "+cost+" "+currencyLabel(a,curMat));
+            actionBarRouter.pushAlert(id,ChatColor.RED+"\u2717 "+failMsg,ActionBarRouter.P2_ALERT,System.currentTimeMillis(),1800L);
+            MatchFeedback.action(p,ChatColor.RED+"\u2717 "+failMsg);
         }
         renderShop(p,shop);
     }
