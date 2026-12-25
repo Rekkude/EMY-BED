@@ -240,6 +240,32 @@ public final class Blitz2Test {
         fallBank.clearAll();
         check(fallBank.pool() == BlitzBank.INITIAL_POOL && !fallBank.consumeHighPoolAlert(), "bank clearAll resets pool & alert");
 
+        // 13. Debt falls penalty (1/3, 2/3, 3/3 -> -1 bed charge, destroy at 0, reset on >=15 Oro / kill / clearAll)
+        Blitz2Rules debt = new Blitz2Rules();
+        UUID dp = UUID.randomUUID();
+        check(debt.recordDebtFall(dp, 12) == 0, "no debt fall at >=10 Oro");
+        check(debt.recordDebtFall(dp, 8) == 1 && debt.getDebtFalls(dp) == 1, "first debt fall 1/3");
+        check(debt.recordDebtFall(dp, 0) == 2 && debt.getDebtFalls(dp) == 2, "second debt fall 2/3");
+        debt.maybeResetDebtOnGold(dp, 15);
+        check(debt.getDebtFalls(dp) == 0, "debt resets at >=15 Oro");
+        check(debt.recordDebtFall(dp, 5) == 1, "re-accumulates 1/3");
+        check(debt.recordDebtFall(dp, 4) == 2, "re-accumulates 2/3");
+        check(debt.recordDebtFall(dp, 0) == 3 && debt.getDebtFalls(dp) == 0, "3/3 triggers penalty and resets counter");
+        check(debt.applyDebtBedPenalty(0) == 2, "debt penalty drops bed 3 -> 2");
+        check(debt.applyDebtBedPenalty(0) == 1, "debt penalty drops bed 2 -> 1");
+        check(debt.applyDebtBedPenalty(0) == 0, "debt penalty destroys bed 1 -> 0");
+        check(debt.applyDebtBedPenalty(0) == -1, "already destroyed bed stays -1");
+        check(debt.recordDebtFall(dp, 0) == 1, "debt accumulates before clearAll");
+        debt.clearAll();
+        check(debt.getDebtFalls(dp) == 0, "clearAll resets debtFalls");
+
+        // 14. Drop/pickup parity (normal items allowed in BLITZ, ephemeral visual items blocked)
+        check(Blitz2Rules.allowPickupInMode(io.recodex.bedwars.core.Match.Mode.BLITZ, false, false), "normal pickup allowed in BLITZ");
+        check(!Blitz2Rules.allowPickupInMode(io.recodex.bedwars.core.Match.Mode.BLITZ, false, true), "visual item blocked in BLITZ");
+        check(Blitz2Rules.allowPickupInMode(io.recodex.bedwars.core.Match.Mode.CLASSIC, true, false), "normal pickup allowed in CLASSIC");
+        check(!Blitz2Rules.allowPickupInMode(io.recodex.bedwars.core.Match.Mode.FRACTURE, false, false), "FRACTURE unchanged");
+        check(ExperienceService.prettyArenaName("demo_blitz").equals("Blitz"), "prettyArenaName demo_blitz is Blitz");
+
         System.out.println("PASS Blitz2Test " + assertions + " assertions");
     }
 }

@@ -3095,6 +3095,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                         a.match.spend(pm.id,Math.min(drain,pm.credits()));
                         if(antiCamper)actionBarRouter.pushAlert(pm.id,BlitzMessages.ANTI_CAMPER_WARN,ActionBarRouter.P2_ALERT,nowMs,1800L);
                     }
+                    if(pm.credits()>=Blitz2Rules.DEBT_RESET_GOLD)blitz2Rules.resetDebtFalls(pm.id);
                     if(pm.credits()<Blitz2Rules.LOW_GOLD_WARNING&&pm.credits()>0){
                         Sound low=resolveSound("BLOCK_NOTE_BLOCK_BASS","NOTE_BASS");
                         if(low!=null)pl.playSound(pl.getLocation(),low,0.35f,0.6f);
@@ -4311,12 +4312,34 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(a.mode==Match.Mode.BLITZ&&(result==Match.Defeat.RESPAWN||result==Match.Defeat.ELIMINATED)){
             long nowMs=System.currentTimeMillis();
             if(kMem!=null){
+                blitz2Rules.resetDebtFalls(kMem.id);
                 int lost=member==null?0:Math.max(0,vBefore-member.credits());
                 if(lost>0)actionBarRouter.pushAlert(p.getUniqueId(),ChatColor.RED+"-"+lost+" Oro",ActionBarRouter.P2_ALERT,nowMs,1800L);
                 if(blitz2Rules.claimFirstBlood())a.match.rewardIncursion(kMem.id,Blitz2Rules.FIRST_BONUS_GOLD);
                 int gained=Math.max(0,kMem.credits()-kBefore);
                 if(gained>0)actionBarRouter.pushAlert(kMem.id,ChatColor.GOLD+"+"+gained+" Oro",ActionBarRouter.P2_ALERT,nowMs,1800L);
             }else if(member!=null){
+                int debt=blitz2Rules.recordDebtFall(p.getUniqueId(),vBefore);
+                if(debt==1||debt==2){
+                    actionBarRouter.pushAlert(p.getUniqueId(),BlitzMessages.debtFallWarning(debt),ActionBarRouter.P1_CRITICAL,nowMs,2400L);
+                }else if(debt>=Blitz2Rules.DEBT_FALL_LIMIT){
+                    int remTeam=blitz2Rules.applyDebtBedPenalty(member.team);
+                    String tNameD=ExperienceService.teamName(member.team);
+                    Sound penSnd=resolveSound("BLOCK_NOTE_BLOCK_BASS","NOTE_BASS");
+                    if(penSnd!=null)p.playSound(p.getLocation(),penSnd,1.0f,0.6f);
+                    if(remTeam>0){
+                        String chD=Blitz2Rules.formatNexusCharges(remTeam);
+                        if(a.usesBeds()&&a.beds[member.team]!=null)a.beds[member.team].restore();
+                        signal(a,"blitz-event",85,BlitzMessages.debtBedPenalty(tNameD,chD),((double)remTeam)/Blitz2Rules.BED_MAX_CHARGES,4000L);
+                        actionBarRouter.pushAlert(p.getUniqueId(),BlitzMessages.debtBedPenalty(tNameD,chD),ActionBarRouter.P1_CRITICAL,nowMs,2500L);
+                    }else if(remTeam==0){
+                        if(a.usesBeds()&&a.beds[member.team]!=null)a.beds[member.team].remove();
+                        if(a.anchor[member.team]!=null)a.anchor[member.team].getBlock().setType(Material.AIR,false);
+                        a.match.destroy(null,member.team);
+                        signal(a,"blitz-event",95,ChatColor.RED+""+ChatColor.BOLD+"\u2715 CAMA DESTRUIDA POR DEUDA \u2022 "+tNameD,1.0,4000L);
+                        broadcastRaw(a,BlitzMessages.bedDestroyed(teamColorCode(member.team)+tNameD,"Deuda"));
+                    }
+                }
                 int targetLoss=Blitz2Rules.fallLossAmount(vBefore);
                 int alreadyLost=Math.max(0,vBefore-member.credits());
                 int extra=Math.max(0,targetLoss-alreadyLost);
@@ -5029,6 +5052,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                         return;
                     }
                     int hitBonus=blitz2Rules.claimFirstNexusHit()?Blitz2Rules.FIRST_BONUS_GOLD:0;
+                    blitz2Rules.resetDebtFalls(p.getUniqueId());
                     String tNameB=ExperienceService.teamName(t);
                     if(rem>0){
                         a.match.rewardIncursion(p.getUniqueId(),Blitz2Rules.BED_HIT_REWARD_GOLD+hitBonus);
@@ -5215,7 +5239,8 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     @EventHandler(ignoreCancelled=true) public void pickup(PlayerPickupItemEvent e){
         if(introActivePlayers.contains(e.getPlayer().getUniqueId())){e.setCancelled(true);return;}
         Arena a=worlds.get(e.getPlayer().getWorld());if(a==null)return;
-        if(a.economy==null){if(arena(e.getPlayer())!=null)e.setCancelled(true);return;}
+        boolean isVisual=e.getItem().hasMetadata("emy_visual")||e.getItem().getPickupDelay()>=1000;
+        if(!Blitz2Rules.allowPickupInMode(a.mode,a.economy!=null,isVisual)){if(arena(e.getPlayer())!=null)e.setCancelled(true);return;}
         if(!io.recodex.bedwars.platform.shop.ClassicMechanics.ClassicPickupPolicy.canPickup(arena(e.getPlayer())==a,live(e.getPlayer(),a),true)){e.setCancelled(true);return;}
         if(a.mode==Match.Mode.CLASSIC){
             ItemStack st=e.getItem().getItemStack();

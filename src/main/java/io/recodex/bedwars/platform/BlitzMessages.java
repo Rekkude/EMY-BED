@@ -52,6 +52,14 @@ public final class BlitzMessages {
     public static final String LOAN_ACTIVE = "\u00a76\u26a0 Pr\u00e9stamo activo (drenaje x2)";
     public static final String BOUNTY_ALERT = "\u00a76\u2605 Bounty [\u2605] \u2022 \u00a7fObjetivo prioritario";
 
+    public static String debtFallWarning(int count) {
+        return "\u00a7c\u2717 Ca\u00edda en quiebra \u00a78(\u00a7e" + count + "/3\u00a78) \u00a77\u2022 Cama en riesgo";
+    }
+
+    public static String debtBedPenalty(String teamName, String chargesVisual) {
+        return "\u00a7c\u2726 DEUDA \u00a78\u25b8 \u00a7fCama " + teamName + " pierde 1 carga " + chargesVisual;
+    }
+
     public static String bedCooldown(long remainMs) {
         double secs = Math.max(0.1, Math.ceil(remainMs / 100.0) / 10.0);
         return "\u00a7e\u231b Cama en enfriamiento (" + String.format(java.util.Locale.ROOT, "%.1f", secs) + "s)";

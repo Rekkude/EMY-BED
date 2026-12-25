@@ -53,6 +53,9 @@ public final class Blitz2Rules {
     private final Map<Integer, Integer> bedCharges = new HashMap<>();
     private final Map<Integer, Long> bedLastHitMs = new HashMap<>();
     private final Set<Integer> bedRepairedTeams = new HashSet<>();
+    public static final int DEBT_FALL_LIMIT = 3;
+    public static final int DEBT_RESET_GOLD = 15;
+    private final Map<UUID, Integer> debtFalls = new HashMap<>();
     private final Set<Integer> clockAuraTeams = new HashSet<>();
 
     private final Map<UUID, Long> freezeUntilMs = new HashMap<>();
@@ -353,10 +356,52 @@ public final class Blitz2Rules {
         return mode == io.recodex.bedwars.core.Match.Mode.CLASSIC || mode == io.recodex.bedwars.core.Match.Mode.BLITZ;
     }
 
+    /**
+     * Records a fall/death without a killer while in red/bankruptcy (<10 Oro).
+     * Returns 0 if gold >= 10, 1..2 while accumulating, or 3 when triggering -1 bed charge (and resets to 0).
+     */
+    public int recordDebtFall(UUID id, int goldBefore) {
+        if (id == null || goldBefore >= LOW_GOLD_WARNING) return 0;
+        int next = debtFalls.getOrDefault(id, 0) + 1;
+        if (next >= DEBT_FALL_LIMIT) {
+            debtFalls.remove(id);
+            return DEBT_FALL_LIMIT;
+        }
+        debtFalls.put(id, next);
+        return next;
+    }
+
+    public int getDebtFalls(UUID id) {
+        return id == null ? 0 : debtFalls.getOrDefault(id, 0);
+    }
+
+    public void resetDebtFalls(UUID id) {
+        if (id != null) debtFalls.remove(id);
+    }
+
+    public void maybeResetDebtOnGold(UUID id, int currentGold) {
+        if (id != null && currentGold >= DEBT_RESET_GOLD) debtFalls.remove(id);
+    }
+
+    public static boolean allowPickupInMode(io.recodex.bedwars.core.Match.Mode mode, boolean hasEconomy, boolean isVisualItem) {
+        if (isVisualItem) return false;
+        return hasEconomy || mode == io.recodex.bedwars.core.Match.Mode.BLITZ;
+    }
+
+    /** Deducts 1 charge from own team's bed due to debt falls (bypasses hit cooldown). Returns remaining charges or -1 if already 0. */
+    public int applyDebtBedPenalty(int team) {
+        int cur = bedCharges.getOrDefault(team, BED_MAX_CHARGES);
+        if (cur <= 0) return -1;
+        int next = cur - 1;
+        bedCharges.put(team, next);
+        return next;
+    }
+
     public void clearAll() {
         bedCharges.clear();
         bedLastHitMs.clear();
         bedRepairedTeams.clear();
+        debtFalls.clear();
         clockAuraTeams.clear();
         freezeUntilMs.clear();
         doubleDrainUntilMs.clear();
