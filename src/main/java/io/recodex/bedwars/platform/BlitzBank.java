@@ -12,8 +12,10 @@ import java.util.UUID;
 public final class BlitzBank {
     public static final int INITIAL_POOL = 50;
     public static final int MAX_POOL = 400;
+    public static final int HIGH_POOL_THRESHOLD = 120;
     public static final int BANKRUPTCY_POOL_BONUS = 15;
-    public static final long COOLDOWN_MS = 8_000L;
+    public static final long COOLDOWN_MS = 10_000L;
+    public static final long JACKPOT_COOLDOWN_MS = 20_000L;
 
     public static final int COST_QUICK_ROLL = 15;
     public static final int COST_ALL_OR_NOTHING = 40;
@@ -52,10 +54,17 @@ public final class BlitzBank {
     }
 
     private int pool = INITIAL_POOL;
+    private boolean highPoolAlerted = false;
     private final Map<UUID, Long> cooldowns = new HashMap<>();
 
     public int pool() {
         return pool;
+    }
+
+    public boolean consumeHighPoolAlert() {
+        if (highPoolAlerted || pool < HIGH_POOL_THRESHOLD) return false;
+        highPoolAlerted = true;
+        return true;
     }
 
     public void addToPool(int amount) {
@@ -69,6 +78,7 @@ public final class BlitzBank {
 
     public void clearAll() {
         pool = INITIAL_POOL;
+        highPoolAlerted = false;
         cooldowns.clear();
     }
 
@@ -106,10 +116,11 @@ public final class BlitzBank {
             if (roll < 85) return new Outcome(true, null, 90 - bet.cost, false, false, false, pool);
             return new Outcome(true, null, 60 - bet.cost, false, false, true, pool);
         }
-        // JACKPOT_TICKET (~10% to win full pool)
+        // JACKPOT_TICKET (~10% to win full pool; 20s cooldown on Jackpot win)
         if (roll < 10) {
             int won = pool;
             resetPool();
+            cooldowns.put(playerId, nowMs + JACKPOT_COOLDOWN_MS);
             return new Outcome(true, null, won - bet.cost, true, false, false, pool);
         }
         return new Outcome(true, null, -bet.cost, false, false, false, pool);

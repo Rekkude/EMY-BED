@@ -28,22 +28,31 @@ public final class Blitz2Test {
         check(r.hitBed(0, 10000L) == 0, "final hit destroys bed");
         check(!r.repairBed(0), "cannot repair destroyed bed");
 
-        // 2. Grace 45s, -1/5s normal, -1/3s CAZA, -2/3s MUERTE_SUBITA, loan x2 (max 3 uses)
-        check(Blitz2Rules.GRACE_SECONDS == 45, "grace is 45s");
+        // 2. Grace 35s, -1/4s normal, -1/2.5s CAZA, -2/2.5s MUERTE_SUBITA, loan x2, anti-camper x1.5
+        check(Blitz2Rules.GRACE_SECONDS == 35, "grace is 35s");
         check(Blitz2Rules.LOW_GOLD_WARNING == 10, "low gold warning is 10");
-        check(Blitz2Rules.drainForSecond(30, false) == 0, "45s grace has 0 drain");
-        check(Blitz2Rules.drainForSecond(45, false) == 1, "first drain at 45s is -1");
-        check(Blitz2Rules.drainForSecond(46, false) == 0, "no drain at 46s");
-        check(Blitz2Rules.drainForSecond(50, false) == 1, "normal drain -1/5s at 50s");
-        check(Blitz2Rules.drainForSecond(90, false) == 1, "CAZA drain -1/3s at 90s");
-        check(Blitz2Rules.drainForSecond(91, false) == 0, "CAZA no drain at 91s");
-        check(Blitz2Rules.drainForSecond(360, false) == 2, "MUERTE_SUBITA drain -2/3s");
-        check(Blitz2Rules.drainForSecond(360, true) == 4, "loan doubles MUERTE_SUBITA drain to -4/3s");
+        check(Blitz2Rules.drainIntervalMs(40) == 4_000L, "normal drain interval 4s");
+        check(Blitz2Rules.drainIntervalMs(90) == 2_500L, "CAZA drain interval 2.5s");
+        check(Blitz2Rules.drainForSecond(30, false) == 0, "35s grace has 0 drain");
+        check(Blitz2Rules.drainForSecond(35, false) == 1, "first drain at 35s is -1");
+        check(Blitz2Rules.drainForSecond(36, false) == 0, "no drain at 36s");
+        check(Blitz2Rules.drainForSecond(39, false) == 1, "normal drain -1/4s at 39s");
+        check(Blitz2Rules.drainPer2Seconds(360, false) == 2, "MUERTE_SUBITA drain -2");
+        check(Blitz2Rules.drainPer2Seconds(360, true) == 4, "loan doubles MUERTE_SUBITA drain");
         check(Blitz2Rules.drainLabel(20, false, false).equals("PAUSA"), "grace drain label is PAUSA");
-        check(Blitz2Rules.drainLabel(50, false, false).equals("-1/5s"), "normal drain label is -1/5s");
-        check(Blitz2Rules.drainLabel(90, false, false).equals("-1/3s"), "CAZA drain label is -1/3s");
-        check(Blitz2Rules.drainLabel(90, false, true).equals("-2/3s x2"), "CAZA double drain label");
+        check(Blitz2Rules.drainLabel(50, false, false).equals("-1/4s"), "normal drain label is -1/4s");
+        check(Blitz2Rules.drainLabel(90, false, false).equals("-1/2.5s"), "CAZA drain label is -1/2.5s");
+        check(Blitz2Rules.drainLabel(90, false, true).equals("-2/2.5s x2"), "CAZA double drain label");
         check(Blitz2Rules.drainLabel(90, true, false).equals("PAUSA"), "frozen drain label is PAUSA");
+        UUID ac = UUID.randomUUID();
+        check(!r.updateIslandTimer(ac, true, 40, 1000L), "anti-camper off initially");
+        check(r.updateIslandTimer(ac, true, 66, 27_000L), "anti-camper triggers after >25s on island");
+        check(r.pollDrain(ac, 66, 27_000L, false, true) == 2, "anti-camper boosts drain x1.5 (ceil -> 2)");
+        check(r.pollDrain(ac, 66, 28_000L, false, true) == 0, "pollDrain respects 4s interval");
+        check(r.claimFirstBlood() && !r.claimFirstBlood(), "first blood bonus once");
+        check(r.claimFirstNexusHit() && !r.claimFirstNexusHit(), "first nexus hit bonus once");
+        Blitz2Rules cazaRules = new Blitz2Rules();
+        check(cazaRules.hitBed(1, 1000L, 2) == 1, "undefended CAZA hit removes 2 charges");
         check(Blitz2Rules.formatNexusCharges(3).replaceAll("\u00a7.", "").equals("\u25c6\u25c6\u25c6"), "3 nexus charges format");
         check(Blitz2Rules.formatNexusCharges(0).contains("\u2717"), "0 nexus charges format");
         check(r.tryTakeLoan(p, 1000L) && r.isDoubleDrain(p, 5000L), "loan activates double drain");
@@ -74,10 +83,13 @@ public final class Blitz2Test {
         check(!bank.canBet(p, 15, BlitzBank.BetType.QUICK_ROLL, 1000L), "cannot bet if leaving 0 Oro");
         BlitzBank.Outcome o = bank.placeBet(p, 30, BlitzBank.BetType.QUICK_ROLL, 1000L, new Random(1L));
         check(o.allowed && bank.pool() == 53, "20% of 15 (3) added to pool");
-        check(!bank.canBet(p, 100, BlitzBank.BetType.QUICK_ROLL, 5000L), "8s cooldown enforced");
-        check(BlitzBank.COOLDOWN_MS == 8_000L, "La Banca cooldown is 8s");
-        check(bank.canBet(p, 100, BlitzBank.BetType.QUICK_ROLL, 9000L), "8s cooldown expires at 9000ms");
-        check(bank.remainingCooldownSec(p, 4000L) == 5, "remainingCooldownSec returns 5s");
+        check(!bank.canBet(p, 100, BlitzBank.BetType.QUICK_ROLL, 5000L), "10s cooldown enforced");
+        check(BlitzBank.COOLDOWN_MS == 10_000L, "La Banca cooldown is 10s");
+        check(BlitzBank.JACKPOT_COOLDOWN_MS == 20_000L, "Jackpot cooldown is 20s");
+        check(bank.canBet(p, 100, BlitzBank.BetType.QUICK_ROLL, 11_000L), "10s cooldown expires at 11000ms");
+        check(bank.remainingCooldownSec(p, 4000L) == 7, "remainingCooldownSec returns 7s");
+        bank.addToPool(120);
+        check(bank.consumeHighPoolAlert() && !bank.consumeHighPoolAlert(), "high pool alert fires once at >=120");
         bank.addToPool(500);
         check(bank.pool() == 400, "pool capped at 400");
         bank.resetPool();
@@ -139,7 +151,7 @@ public final class Blitz2Test {
         check(BlitzMessages.tipAt(0).contains("Oro"), "tip 0 mentions Oro");
         check(BlitzMessages.tipAt(5).equals(BlitzMessages.tipAt(0)), "tips wrap cyclically");
         check(BlitzMessages.introActionBar(0.1).contains("Nexo (3 cargas)"), "intro step 1 mentions Nexo");
-        check(BlitzMessages.introActionBar(0.5).contains("45 s"), "intro step 2 mentions 45 s");
+        check(BlitzMessages.introActionBar(0.5).contains("35 s"), "intro step 2 mentions 35 s");
         check(BlitzMessages.introActionBar(0.9).contains("La Banca"), "intro step 3 mentions La Banca");
         check(!ExperienceService.blitzAnimatedTitle(0L, Blitz2Rules.Phase.CALMA, false, false).equals(
                 ExperienceService.blitzAnimatedTitle(1L, Blitz2Rules.Phase.CALMA, false, false)), "animated title cycles");
@@ -194,8 +206,11 @@ public final class Blitz2Test {
         BlitzBank jpBank = new BlitzBank();
         jpBank.addToPool(100);
         Random fixedJp = new Random() { @Override public int nextInt(int bound) { return 0; } };
-        BlitzBank.Outcome jpOut = jpBank.placeBet(UUID.randomUUID(), 200, BlitzBank.BetType.JACKPOT_TICKET, 5000L, fixedJp);
+        UUID jpWinner = UUID.randomUUID();
+        BlitzBank.Outcome jpOut = jpBank.placeBet(jpWinner, 200, BlitzBank.BetType.JACKPOT_TICKET, 5000L, fixedJp);
         check(jpOut.allowed && jpOut.jackpot && jpBank.pool() == BlitzBank.INITIAL_POOL, "jackpot wins pool and resets");
+        check(!jpBank.canBet(jpWinner, 200, BlitzBank.BetType.QUICK_ROLL, 20_000L), "20s jackpot cooldown active at 15s");
+        check(jpBank.canBet(jpWinner, 200, BlitzBank.BetType.QUICK_ROLL, 25_000L), "20s jackpot cooldown expires at 20s");
 
         // 11. TNT/Fireball enabled in BLITZ & Classic + sidebar footer emy-bed.local
         check(Blitz2Rules.supportsTntAndFireball(io.recodex.bedwars.core.Match.Mode.CLASSIC), "TNT/Fireball enabled in CLASSIC");

@@ -30,12 +30,14 @@ public final class Blitz2Rules {
 
     public static final int START_GOLD = 30;
     public static final int RESPAWN_LOAN_GOLD = 20;
-    public static final int GRACE_SECONDS = 45;
+    public static final int GRACE_SECONDS = 35;
     public static final long BANKRUPTCY_GRACE_MS = 5_000L;
+    public static final long ANTI_CAMPER_MS = 25_000L;
     public static final int LOW_GOLD_WARNING = 10;
     public static final int BED_MAX_CHARGES = 3;
     public static final long BED_HIT_COOLDOWN_MS = 2_500L;
     public static final int BED_HIT_REWARD_GOLD = 20;
+    public static final int FIRST_BONUS_GOLD = 20;
     public static final long BED_HIT_FREEZE_MS = 10_000L;
     public static final int BED_DESTROY_REWARD_GOLD = 40;
     public static final int BOUNTY_GOLD_THRESHOLD = 100;
@@ -56,6 +58,10 @@ public final class Blitz2Rules {
     private final Map<UUID, Long> freezeUntilMs = new HashMap<>();
     private final Map<UUID, Long> doubleDrainUntilMs = new HashMap<>();
     private final Map<UUID, Long> bankruptcySinceMs = new HashMap<>();
+    private final Map<UUID, Long> islandSinceMs = new HashMap<>();
+    private final Map<UUID, Long> lastDrainAtMs = new HashMap<>();
+    private boolean firstBloodClaimed = false;
+    private boolean firstNexusHitClaimed = false;
     private final Set<UUID> insuranceActive = new HashSet<>();
     private final Map<UUID, Integer> loanUses = new HashMap<>();
     private final Map<UUID, Map<String, Integer>> inflationCount = new HashMap<>();
@@ -67,12 +73,51 @@ public final class Blitz2Rules {
         return Phase.CALMA;
     }
 
-    /** Balanced BLITZ 2.0 drain cadence: 0 in 0..45s, -1/5s normal, -1/3s CAZA, -2/3s MUERTE_SUBITA. */
+    /** Balanced v1.0 drain cadence: 0 in 0..35s, -1/4s normal, -1/2.5s CAZA, -2/2.5s MUERTE_SUBITA. */
+    public static long drainIntervalMs(int matchSeconds) {
+        Phase p = phaseAt(matchSeconds);
+        return (p == Phase.CAZA || p == Phase.MUERTE_SUBITA) ? 2_500L : 4_000L;
+    }
+
+    public int pollDrain(UUID id, int matchSeconds, long nowMs, boolean doubleDrain, boolean antiCamper) {
+        if (id == null || matchSeconds < GRACE_SECONDS) return 0;
+        long interval = drainIntervalMs(matchSeconds);
+        Long prev = lastDrainAtMs.get(id);
+        if (prev != null && (nowMs - prev) < interval) return 0;
+        lastDrainAtMs.put(id, nowMs);
+        Phase p = phaseAt(matchSeconds);
+        int base = (p == Phase.MUERTE_SUBITA) ? 2 : 1;
+        if (doubleDrain) base *= 2;
+        if (antiCamper) base = Math.max(base + 1, (int) Math.ceil(base * 1.5));
+        return base;
+    }
+
+    public boolean updateIslandTimer(UUID id, boolean onOwnIsland, int matchSeconds, long nowMs) {
+        if (id == null || !onOwnIsland || matchSeconds < GRACE_SECONDS) {
+            if (id != null) islandSinceMs.remove(id);
+            return false;
+        }
+        long start = islandSinceMs.computeIfAbsent(id, k -> nowMs);
+        return (nowMs - start) > ANTI_CAMPER_MS;
+    }
+
+    public boolean claimFirstBlood() {
+        if (firstBloodClaimed) return false;
+        firstBloodClaimed = true;
+        return true;
+    }
+
+    public boolean claimFirstNexusHit() {
+        if (firstNexusHitClaimed) return false;
+        firstNexusHitClaimed = true;
+        return true;
+    }
+
     public static int drainForSecond(int matchSeconds, boolean doubleDrain) {
         if (matchSeconds < GRACE_SECONDS) return 0;
         int sinceGrace = matchSeconds - GRACE_SECONDS;
         Phase p = phaseAt(matchSeconds);
-        int interval = (p == Phase.CAZA || p == Phase.MUERTE_SUBITA) ? 3 : 5;
+        int interval = (p == Phase.CAZA || p == Phase.MUERTE_SUBITA) ? 3 : 4;
         if (sinceGrace % interval != 0) return 0;
         int base = (p == Phase.MUERTE_SUBITA) ? 2 : 1;
         return doubleDrain ? base * 2 : base;
@@ -89,9 +134,9 @@ public final class Blitz2Rules {
     public static String drainLabel(int matchSeconds, boolean frozen, boolean doubleDrain) {
         if (frozen || matchSeconds < GRACE_SECONDS) return "PAUSA";
         Phase p = phaseAt(matchSeconds);
-        int interval = (p == Phase.CAZA || p == Phase.MUERTE_SUBITA) ? 3 : 5;
+        String iv = (p == Phase.CAZA || p == Phase.MUERTE_SUBITA) ? "2.5s" : "4s";
         int base = (p == Phase.MUERTE_SUBITA) ? 2 : 1;
-        return "-" + (doubleDrain ? base * 2 : base) + "/" + interval + "s" + (doubleDrain ? " x2" : "");
+        return "-" + (doubleDrain ? base * 2 : base) + "/" + iv + (doubleDrain ? " x2" : "");
     }
 
     public static String formatNexusCharges(int charges) {
@@ -126,12 +171,17 @@ public final class Blitz2Rules {
 
     /** Bed hit result: -1 = cooldown/already 0, 0 = destroyed, 1..2 = remaining charges. */
     public int hitBed(int team, long nowMs) {
+        return hitBed(team, nowMs, 1);
+    }
+
+    /** Bed hit with configurable charge damage (e.g. 2 charges in CAZA when undefended). */
+    public int hitBed(int team, long nowMs, int damage) {
         int cur = bedCharges.getOrDefault(team, BED_MAX_CHARGES);
         if (cur <= 0) return -1;
         Long prev = bedLastHitMs.get(team);
         if (prev != null && (nowMs - prev) < BED_HIT_COOLDOWN_MS) return -1;
         bedLastHitMs.put(team, nowMs);
-        int next = cur - 1;
+        int next = Math.max(0, cur - Math.max(1, damage));
         bedCharges.put(team, next);
         return next;
     }
@@ -293,6 +343,10 @@ public final class Blitz2Rules {
         freezeUntilMs.clear();
         doubleDrainUntilMs.clear();
         bankruptcySinceMs.clear();
+        islandSinceMs.clear();
+        lastDrainAtMs.clear();
+        firstBloodClaimed = false;
+        firstNexusHitClaimed = false;
         insuranceActive.clear();
         loanUses.clear();
         inflationCount.clear();

@@ -2789,11 +2789,12 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         int bal=mem==null?0:mem.credits();
         long nowMs=System.currentTimeMillis();
         int cdSec=blitzBank.remainingCooldownSec(p.getUniqueId(),nowMs);
-        String cdLine=cdSec>0?BlitzMessages.bankCooldown(cdSec):ChatColor.GREEN+"Listo para apostar (CD: 8s)";
+        String cdLine=cdSec>0?("\u00a7c\u23f3 Espera "+cdSec+"s"):ChatColor.GREEN+"Listo para apostar (CD: 10s / 20s Jackpot)";
+        String btnCd=cdSec>0?("\u00a7c\u23f3 Espera "+cdSec+"s"):ChatColor.GREEN+"Clic para apostar";
         m.inv.setItem(4,item(Material.GOLD_INGOT,ChatColor.YELLOW+"Tu saldo: "+bal+" Oro",ChatColor.GRAY+"Pozo Jackpot: "+ChatColor.GOLD+blitzBank.pool()+" Oro",cdLine));
-        m.inv.setItem(11,item(Material.EMERALD,ChatColor.GREEN+"Tirada R\u00e1pida ("+BlitzBank.COST_QUICK_ROLL+" Oro)","45% pierdes \u2022 40% +30 Oro","15% P\u00edldora (15s sin drenaje)"));
-        m.inv.setItem(13,item(Material.DIAMOND,ChatColor.AQUA+"Todo o Nada ("+BlitzBank.COST_ALL_OR_NOTHING+" Oro)","50% pierdes \u2022 35% +90 Oro","15% +60 Oro + Velocidad/Fuerza"));
-        m.inv.setItem(15,item(Material.NETHER_STAR,ChatColor.GOLD+"Ticket de Jackpot ("+BlitzBank.COST_JACKPOT_TICKET+" Oro)","~10% de ganar TODO el pozo","Actual: "+blitzBank.pool()+" Oro"));
+        m.inv.setItem(11,item(Material.EMERALD,ChatColor.GREEN+"Tirada R\u00e1pida ("+BlitzBank.COST_QUICK_ROLL+" Oro)","45% pierdes \u2022 40% +30 Oro","15% P\u00edldora (15s sin drenaje)",btnCd));
+        m.inv.setItem(13,item(Material.DIAMOND,ChatColor.AQUA+"Todo o Nada ("+BlitzBank.COST_ALL_OR_NOTHING+" Oro)","50% pierdes \u2022 35% +90 Oro","15% +60 Oro + Velocidad/Fuerza",btnCd));
+        m.inv.setItem(15,item(Material.NETHER_STAR,ChatColor.GOLD+"Ticket de Jackpot ("+BlitzBank.COST_JACKPOT_TICKET+" Oro)","~10% de ganar TODO el pozo","Actual: "+blitzBank.pool()+" Oro",btnCd));
         m.inv.setItem(22,item(Material.BARRIER,ChatColor.RED+"Cerrar","Volver a la partida"));
         p.openInventory(m.inv);
     }
@@ -2851,6 +2852,9 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         }
         blitzBankLastText.put(a.id,holoRes);
         blitzBankLastUntil.put(a.id,nowMs+2500L);
+        if(blitzBank.consumeHighPoolAlert()){
+            signal(a,"blitz-event",80,BlitzMessages.HIGH_POOL_ALERT,1.0,4000L);
+        }
         if(a.world!=null&&a.relay!=null){
             for(org.bukkit.entity.Entity en:a.world.getNearbyEntities(a.relay,6,6,6)){
                 if(en instanceof ArmorStand&&en.getCustomName()!=null&&en.getCustomName().contains("LA BANCA")){
@@ -3048,10 +3052,16 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                         if(mSec%3==0)a.match.rewardIncursion(pm.id,4);
                         continue;
                     }
-                    if(blitz2Rules.isDrainFrozen(pm.id,nowMs))continue;
-                    int drain=Blitz2Rules.drainForSecond(mSec,blitz2Rules.isDoubleDrain(pm.id,nowMs));
+                    if(blitz2Rules.isDrainFrozen(pm.id,nowMs)){
+                        blitz2Rules.updateIslandTimer(pm.id,false,mSec,nowMs);
+                        continue;
+                    }
+                    boolean onOwnIsland=pm.team>=0&&pm.team<a.spawn.length&&a.spawn[pm.team]!=null&&pl.getWorld()==a.world&&pl.getLocation().distanceSquared(a.spawn[pm.team])<=144.0;
+                    boolean antiCamper=blitz2Rules.updateIslandTimer(pm.id,onOwnIsland,mSec,nowMs);
+                    int drain=blitz2Rules.pollDrain(pm.id,mSec,nowMs,blitz2Rules.isDoubleDrain(pm.id,nowMs),antiCamper);
                     if(drain>0&&pm.credits()>0){
                         a.match.spend(pm.id,Math.min(drain,pm.credits()));
+                        if(antiCamper)actionBarRouter.pushAlert(pm.id,BlitzMessages.ANTI_CAMPER_WARN,ActionBarRouter.P2_ALERT,nowMs,1800L);
                     }
                     if(pm.credits()<Blitz2Rules.LOW_GOLD_WARNING&&pm.credits()>0){
                         Sound low=resolveSound("BLOCK_NOTE_BLOCK_BASS","NOTE_BASS");
@@ -4268,6 +4278,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             int lost=member==null?0:Math.max(0,vBefore-member.credits());
             if(lost>0)actionBarRouter.pushAlert(p.getUniqueId(),ChatColor.RED+"-"+lost+" Oro",ActionBarRouter.P2_ALERT,nowMs,1800L);
             if(kMem!=null){
+                if(blitz2Rules.claimFirstBlood())a.match.rewardIncursion(kMem.id,Blitz2Rules.FIRST_BONUS_GOLD);
                 int gained=Math.max(0,kMem.credits()-kBefore);
                 if(gained>0)actionBarRouter.pushAlert(kMem.id,ChatColor.GOLD+"+"+gained+" Oro",ActionBarRouter.P2_ALERT,nowMs,1800L);
             }
@@ -4948,15 +4959,27 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 Match.Member bm=a.match.member(p.getUniqueId());
                 if(bm!=null&&bm.team!=t&&a.match.team(t).anchor()){
                     long nowMs=System.currentTimeMillis();
-                    int rem=blitz2Rules.hitBed(t,nowMs);
+                    int dmg=1;
+                    if(Blitz2Rules.phaseAt(a.match.seconds())==Blitz2Rules.Phase.CAZA&&a.anchor[t]!=null&&a.world!=null){
+                        boolean defended=false;
+                        for(Match.Member dm:a.match.members()){
+                            if(dm.team==t&&dm.alive()){
+                                Player dp=Bukkit.getPlayer(dm.id);
+                                if(dp!=null&&dp.isOnline()&&dp.getWorld()==a.world&&dp.getLocation().distanceSquared(a.anchor[t])<=64.0){defended=true;break;}
+                            }
+                        }
+                        if(!defended)dmg=2;
+                    }
+                    int rem=blitz2Rules.hitBed(t,nowMs,dmg);
                     if(rem<0){
                         long cdMs=blitz2Rules.remainingCooldownMs(t,nowMs);
                         actionBarRouter.pushAlert(p.getUniqueId(),BlitzMessages.nexusCooldown(cdMs),ActionBarRouter.P2_ALERT,nowMs,1200L);
                         return;
                     }
+                    int hitBonus=blitz2Rules.claimFirstNexusHit()?Blitz2Rules.FIRST_BONUS_GOLD:0;
                     String tNameB=ExperienceService.teamName(t);
                     if(rem>0){
-                        a.match.rewardIncursion(p.getUniqueId(),Blitz2Rules.BED_HIT_REWARD_GOLD);
+                        a.match.rewardIncursion(p.getUniqueId(),Blitz2Rules.BED_HIT_REWARD_GOLD+hitBonus);
                         blitz2Rules.freezeDrain(p.getUniqueId(),nowMs,Blitz2Rules.BED_HIT_FREEZE_MS);
                         String charges=Blitz2Rules.formatNexusCharges(rem);
                         actionBarRouter.pushAlert(p.getUniqueId(),ChatColor.GOLD+"+20 Oro \u2022 Nexo "+charges,ActionBarRouter.P1_CRITICAL,nowMs,2000L);

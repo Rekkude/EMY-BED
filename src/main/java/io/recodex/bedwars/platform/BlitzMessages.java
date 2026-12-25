@@ -15,7 +15,7 @@ public final class BlitzMessages {
     // On-start messages (minimalist)
     public static final String START_TITLE = "\u00a76\u00a7lBLITZ \u00b7 El Precio del Oro";
     public static final String START_SUBTITLE = "\u00a7eTu Oro es tu vida \u2022 Si llega a 0, mueres";
-    public static final String START_CHAT = "\u00a76\u2726 BLITZ \u00a78\u25b8 \u00a7fNexo: \u00a7b3 cargas \u00a78\u2022 \u00a7fDrenaje en \u00a7e45s";
+    public static final String START_CHAT = "\u00a76\u2726 BLITZ \u00a78\u25b8 \u00a7fNexo: \u00a7b3 cargas \u00a78\u2022 \u00a7fDrenaje en \u00a7e35s";
     public static final String VAULT_START_CHAT = "\u00a76\u2726 LA B\u00d3VEDA \u00a78\u25b8 \u00a7fPisa el centro: \u00a7apausa el drenaje \u00a7fy gana \u00a7e+4 Oro/3s";
     public static final String VAULT_ACTION = "\u00a76\u2726 B\u00d3VEDA \u00a78\u2022 \u00a7aDrenaje pausado \u00a78| \u00a7e+4 Oro/3s";
     public static final String VAULT_BOSSBAR = "\u00a76\u2726 B\u00d3VEDA ABIERTA \u00a78\u25b8 \u00a7fEl centro da \u00a7edoble Oro";
@@ -30,7 +30,7 @@ public final class BlitzMessages {
 
     // Intro camera messages
     public static final String INTRO_NEXUS = "\u00a7e\u25b8 \u00a7fProtege tu Nexo (3 cargas)";
-    public static final String INTRO_GOLD = "\u00a7e\u25b8 \u00a7fTu Oro es tu vida (drena tras 45 s)";
+    public static final String INTRO_GOLD = "\u00a7e\u25b8 \u00a7fTu Oro es tu vida (drena tras 35 s)";
     public static final String INTRO_CENTER = "\u00a7e\u25b8 \u00a7fUsa el centro: La B\u00f3veda y La Banca";
 
     // Rotating tips (every 45 s during LIVE BLITZ)
@@ -43,7 +43,9 @@ public final class BlitzMessages {
     ));
 
     // State alerts (ActionBar / BossBar)
-    public static final String DRAIN_ACTIVE = "\u00a76\u26a1 Drenaje de Oro activo (0:45) \u2022 \u00a7f\u00a1Mata o pisa el centro!";
+    public static final String ANTI_CAMPER_WARN = "\u00a7c\u26a0 Sal de tu base: drenaje aumentado";
+    public static final String HIGH_POOL_ALERT = "\u00a76\u2726 POZO ALTO \u00a78\u25b8 \u00a7eLa Banca super\u00f3 120 Oro";
+    public static final String DRAIN_ACTIVE = "\u00a76\u26a1 Drenaje de Oro activo (0:35) \u2022 \u00a7f\u00a1Mata o pisa el centro!";
     public static final String BANKRUPTCY_GRACE = "\u00a74\u26a0 QUIEBRA (5 s) \u2022 \u00a7f\u00a1Consigue Oro antes de caer!";
     public static final String BANKRUPTCY_DEAD = "\u00a74\u2716 QUIEBRA";
     public static final String LOAN_ACTIVE = "\u00a76\u26a0 Pr\u00e9stamo activo (drenaje x2)";
@@ -119,9 +121,9 @@ public final class BlitzMessages {
         if (phase == null) return "45 s de gracia antes del drenaje de Oro";
         switch (phase) {
             case BOVEDA_ABIERTA: return "El centro da doble Oro";
-            case CAZA: return "Drenaje -1 Oro / 3 s";
+            case CAZA: return "Drenaje -1 Oro / 2.5 s";
             case MUERTE_SUBITA: return "Nexos apagados";
-            default: return "45 s de gracia";
+            default: return "35 s de gracia";
         }
     }
 
