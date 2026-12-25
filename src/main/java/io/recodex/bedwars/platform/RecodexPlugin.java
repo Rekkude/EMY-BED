@@ -1198,7 +1198,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(a.resetting||!a.published||!a.match.join(p.getUniqueId()))throw new IllegalArgumentException("Arena cerrada, llena o en partida");
         try{sessions.capture(p);}catch(IOException e){a.match.leave(p.getUniqueId());throw e;}
         players.put(p.getUniqueId(),a);
-        try{Sessions.clear(p);Location joinLoc=findPrelobbyPlatform(a);if(!teleport(p,joinLoc))throw new IOException("Teleport fallido");Hud hud=huds.get(p.getUniqueId());if(hud==null){hud=new Hud(p);huds.put(p.getUniqueId(),hud);}CarrierFeedback.clear(p);giveWaitingHotbar(p);long now=System.currentTimeMillis();Long prev=lastJoinNoticeMs.put(p.getUniqueId(),now);if(prev==null||now-prev>3000L)msg(p,ExperienceService.teamName(a.match.member(p.getUniqueId()).team)+" \u00b7 Esperando jugadores");}
+        try{Sessions.clear(p);Location joinLoc=findPrelobbyPlatform(a);if(!teleport(p,joinLoc))throw new IOException("Teleport fallido");Hud hud=huds.get(p.getUniqueId());if(hud==null){hud=new Hud(p);huds.put(p.getUniqueId(),hud);}CarrierFeedback.clear(p);giveWaitingHotbar(p);int initTeam=a.match.member(p.getUniqueId()).team;syncTeamWool(p,initTeam);lastJoinNoticeMs.put(p.getUniqueId(),System.currentTimeMillis());}
         catch(Exception e){leave(p);throw new IOException("Entrada cancelada: "+e.getMessage(),e);}
     }
     private boolean teleport(Player p,Location loc){internal.add(p.getUniqueId());try{return p.teleport(loc);}finally{internal.remove(p.getUniqueId());}}
@@ -5200,6 +5200,15 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         inv.setItem(4,item(Material.EMERALD,"EMY | Arenas","Clic derecho: ver arenas"));
         inv.setItem(8,item(Material.REDSTONE,"EMY | Preferencias","Clic derecho: HUD y sonido"));
     }
+    private static void syncTeamWool(Player p,int teamIdx){
+        if(p==null||teamIdx<0)return;
+        Material wMat=Material.matchMaterial(BedMaterialAdapter.normalizeColor(BedMaterialAdapter.defaultColorForTeam(teamIdx))+"_WOOL");
+        if(wMat==null)wMat=Studio.material("WHITE_WOOL","WOOL");
+        ItemStack wool=new ItemStack(wMat,1);
+        ItemMeta wm=wool.getItemMeta();
+        if(wm!=null){wm.setDisplayName(ChatColor.AQUA+"EMY | Equipo ("+ExperienceService.teamName(teamIdx)+")");wm.setLore(Collections.singletonList(ChatColor.GRAY+"Clic derecho: elegir equipo"));wool.setItemMeta(wm);}
+        p.getInventory().setItem(0,wool);
+    }
     private static void giveWaitingHotbar(Player p){
         if(p==null)return;
         PlayerInventory inv=p.getInventory();
@@ -5874,12 +5883,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                     String tmsg=ChatColor.GREEN+"\u2713 Equipo: "+ExperienceService.teamName(idx);
                     actionBarRouter.pushAlert(p.getUniqueId(),tmsg,ActionBarRouter.P2_ALERT,System.currentTimeMillis(),1800L);
                     MatchFeedback.action(p,tmsg);
-                    Material wMat=Material.matchMaterial(BedMaterialAdapter.normalizeColor(BedMaterialAdapter.defaultColorForTeam(idx))+"_WOOL");
-                    if(wMat==null)wMat=Studio.material("WHITE_WOOL","WOOL");
-                    ItemStack wool=new ItemStack(wMat,1);
-                    ItemMeta wm=wool.getItemMeta();
-                    if(wm!=null){wm.setDisplayName(ChatColor.AQUA+"Escoger equipo ("+ExperienceService.teamName(idx)+")");wool.setItemMeta(wm);}
-                    p.getInventory().setItem(4,wool);
+                    syncTeamWool(p,idx);
                 }else if(res==io.recodex.bedwars.platform.shop.PrelobbyState.SelectResult.UNBALANCED){
                     String umsg=ChatColor.YELLOW+"\u26a0 Equipo desbalanceado";
                     actionBarRouter.pushAlert(p.getUniqueId(),umsg,ActionBarRouter.P2_ALERT,System.currentTimeMillis(),1800L);
