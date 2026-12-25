@@ -487,7 +487,7 @@ public final class ExperienceService {
         }
         lines.add("\u00a73");
         String bounty = Blitz2Rules.hasBounty(bal, streak) ? " \u00a76[\u2605]" : "";
-        lines.add("\u00a7fBajas: \u00a7a" + viewer.kills() + "  \u00a7fRacha: \u00a7e" + streak + bounty);
+        lines.add("\u00a7fB: \u00a7a" + viewer.kills() + " \u00a78\u2022 \u00a7fR: \u00a7e" + streak + bounty);
         lines.add("\u00a7eemy-bed.local");
         return lines;
     }

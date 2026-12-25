@@ -74,18 +74,31 @@ public final class Blitz2Test {
         check(!bank.canBet(p, 15, BlitzBank.BetType.QUICK_ROLL, 1000L), "cannot bet if leaving 0 Oro");
         BlitzBank.Outcome o = bank.placeBet(p, 30, BlitzBank.BetType.QUICK_ROLL, 1000L, new Random(1L));
         check(o.allowed && bank.pool() == 53, "20% of 15 (3) added to pool");
-        check(!bank.canBet(p, 100, BlitzBank.BetType.QUICK_ROLL, 5000L), "12s cooldown enforced");
+        check(!bank.canBet(p, 100, BlitzBank.BetType.QUICK_ROLL, 5000L), "8s cooldown enforced");
+        check(BlitzBank.COOLDOWN_MS == 8_000L, "La Banca cooldown is 8s");
+        check(bank.canBet(p, 100, BlitzBank.BetType.QUICK_ROLL, 9000L), "8s cooldown expires at 9000ms");
+        check(bank.remainingCooldownSec(p, 4000L) == 5, "remainingCooldownSec returns 5s");
         bank.addToPool(500);
         check(bank.pool() == 400, "pool capped at 400");
         bank.resetPool();
         check(bank.pool() == 50, "jackpot reset returns pool to 50");
 
-        // 7. BLITZ 2.0 dedicated copy audit (zero generator/iron/diamond/emerald/Cre:/Créditos/cama/RELAY)
-        String[] forbidden = {"generador", "forge", "forja", "hierro", "diamante", "esmeralda", "diam.", "esm.", "cre:", "cr\u00e9dito", "credito", "cama", "relay"};
+        // 7. BLITZ 2.0 dedicated copy audit (zero generator/iron/diamond/emerald/Cre:/Créditos/cama/RELAY/ASCENSION/COLAPSO)
+        String[] forbidden = {"generador", "forge", "forja", "hierro", "diamante", "esmeralda", "diam.", "esm.", "cre:", "cr\u00e9dito", "credito", "cama", "relay", "ascension", "colapso"};
         java.util.List<String> allBlitzTexts = new java.util.ArrayList<>();
         allBlitzTexts.add(BlitzMessages.START_TITLE);
         allBlitzTexts.add(BlitzMessages.START_SUBTITLE);
         allBlitzTexts.add(BlitzMessages.START_CHAT);
+        allBlitzTexts.add(BlitzMessages.VAULT_START_CHAT);
+        allBlitzTexts.add(BlitzMessages.VAULT_ACTION);
+        allBlitzTexts.add(BlitzMessages.VAULT_BOSSBAR);
+        allBlitzTexts.add(BlitzMessages.VAULT_HOLO);
+        allBlitzTexts.add(BlitzMessages.FINISH_DRAW);
+        allBlitzTexts.add(BlitzMessages.NEXUS_PROTECTED);
+        allBlitzTexts.add(BlitzMessages.bankCooldown(5));
+        allBlitzTexts.add(BlitzMessages.bankWin(30));
+        allBlitzTexts.add(BlitzMessages.bankLose(15, 65));
+        allBlitzTexts.add(BlitzMessages.jackpotChat("ElRecode", 200));
         allBlitzTexts.add(BlitzMessages.RESPAWN_TITLE);
         allBlitzTexts.add(BlitzMessages.RESPAWN_SUBTITLE);
         allBlitzTexts.add(BlitzMessages.RESPAWN_ACTION);
@@ -191,7 +204,7 @@ public final class Blitz2Test {
         check(bSide.stream().anyMatch(l -> l.contains("Blitz")), "BLITZ sidebar has Blitz mode line");
         check(bSide.stream().anyMatch(l -> l.contains("emy-bed.local")), "BLITZ sidebar has emy-bed.local footer");
         check(bSide.stream().anyMatch(l -> l.contains("Pozo:") && l.contains("75")), "BLITZ sidebar shows La Banca pool");
-        check(bSide.stream().anyMatch(l -> l.contains("Racha:")), "BLITZ sidebar shows Racha");
+        check(bSide.stream().anyMatch(l -> l.contains("B:") && l.contains("R:")), "BLITZ sidebar shows compact B/R");
 
         System.out.println("PASS Blitz2Test " + assertions + " assertions");
     }

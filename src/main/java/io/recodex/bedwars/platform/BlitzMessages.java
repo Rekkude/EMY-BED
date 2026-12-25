@@ -5,22 +5,28 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Pure-Java dedicated copy & notifications for BLITZ 2.0 "El Precio del Oro".
+ * Pure-Java minimalist copy & notifications for BLITZ 2.0 "El Precio del Oro".
  * Uses "Nexo (3 cargas)" and "Oro" exclusively — zero references to classic beds,
- * generators, physical currencies, RELAY, or "Cre:/Créditos".
+ * generators, physical currencies, RELAY, ASCENSION, COLAPSO, or "Cre:/Créditos".
  */
 public final class BlitzMessages {
     private BlitzMessages() {}
 
-    // On-start messages
+    // On-start messages (minimalist)
     public static final String START_TITLE = "\u00a76\u00a7lBLITZ \u00b7 El Precio del Oro";
     public static final String START_SUBTITLE = "\u00a7eTu Oro es tu vida \u2022 Si llega a 0, mueres";
-    public static final String START_CHAT = "\u00a76\u2726 \u00a7fProtege tu Nexo (3 cargas). En 45 s empieza el drenaje de Oro.";
+    public static final String START_CHAT = "\u00a76\u2726 BLITZ \u00a78\u25b8 \u00a7fNexo: \u00a7b3 cargas \u00a78\u2022 \u00a7fDrenaje en \u00a7e45s";
+    public static final String VAULT_START_CHAT = "\u00a76\u2726 LA B\u00d3VEDA \u00a78\u25b8 \u00a7fPisa el centro: \u00a7apausa el drenaje \u00a7fy gana \u00a7e+4 Oro/3s";
+    public static final String VAULT_ACTION = "\u00a76\u2726 B\u00d3VEDA \u00a78\u2022 \u00a7aDrenaje pausado \u00a78| \u00a7e+4 Oro/3s";
+    public static final String VAULT_BOSSBAR = "\u00a76\u2726 B\u00d3VEDA ABIERTA \u00a78\u25b8 \u00a7fEl centro da \u00a7edoble Oro";
+    public static final String VAULT_HOLO = "\u00a76\u2726 LA B\u00d3VEDA \u00a78\u2022 \u00a7aPausa tu drenaje \u00a77(+4 Oro/3s)";
 
-    // Respawn messages
+    // Respawn & finish
     public static final String RESPAWN_TITLE = "\u00a7cHas ca\u00eddo";
     public static final String RESPAWN_SUBTITLE = "\u00a77Nexo activo \u2022 Reapareciendo";
     public static final String RESPAWN_ACTION = "\u00a7eReapareciendo \u2022 Pierdes la mitad de tu Oro";
+    public static final String FINISH_DRAW = "\u00a77\u2726 Partida terminada sin ganador";
+    public static final String NEXUS_PROTECTED = "\u00a7c\u2717 No puedes da\u00f1ar este Nexo";
 
     // Intro camera messages
     public static final String INTRO_NEXUS = "\u00a7e\u25b8 \u00a7fProtege tu Nexo (3 cargas)";
@@ -30,7 +36,7 @@ public final class BlitzMessages {
     // Rotating tips (every 45 s during LIVE BLITZ)
     public static final List<String> TIPS = Collections.unmodifiableList(Arrays.asList(
             "Tu Oro baja tras los 45 s de gracia. \u00a1Mata o pisa el centro!",
-            "En el centro (La B\u00f3veda) se congela tu drenaje y ganas +4 Oro.",
+            "\u00bfSin Oro? Pisa el centro (La B\u00f3veda) para frenar el drenaje.",
             "Visita a La Banca en el centro para apostar o ir por el Jackpot.",
             "Cada Nexo tiene 3 cargas: golpearlo te da +20 Oro y 10 s sin drenaje.",
             "Usa P\u00edldora de Tiempo, Seguro o Tienda Express desde Reloj & Casino."
@@ -48,6 +54,23 @@ public final class BlitzMessages {
         return "\u00a7e\u231b Nexo en enfriamiento (" + String.format(java.util.Locale.ROOT, "%.1f", secs) + "s)";
     }
 
+    public static String bankCooldown(int secs) {
+        return "\u00a77\u23f3 Espera \u00a7e" + Math.max(1, secs) + "s \u00a77para volver a apostar";
+    }
+
+    public static String bankWin(int gained) {
+        return "\u00a7a\u2714 \u00a1Ganaste! \u00a7e+" + gained + " Oro";
+    }
+
+    public static String bankLose(int lost, int poolAfter) {
+        return "\u00a7c\u2717 Perdiste \u00a7e" + lost + " Oro \u00a77\u2022 Pozo: " + poolAfter;
+    }
+
+    public static String jackpotChat(String winnerName, int amount) {
+        String who = winnerName == null ? "Alguien" : winnerName;
+        return "\u00a76\u2726 JACKPOT \u00a78\u25b8 \u00a7e" + who + " \u00a7fse llev\u00f3 \u00a76" + Math.max(0, amount) + " Oro";
+    }
+
     public static String lowGoldWarning(int gold) {
         return "\u00a7c\u26a0 Oro bajo (" + gold + " Oro)";
     }
@@ -59,7 +82,7 @@ public final class BlitzMessages {
     public static String tipAt(int index) {
         if (TIPS.isEmpty()) return "";
         int i = Math.floorMod(index, TIPS.size());
-        return "\u00a76\u25b8 \u00a7f" + TIPS.get(i);
+        return "\u00a76\u2726 \u00a7f" + TIPS.get(i);
     }
 
     public static String phaseDisplay(Blitz2Rules.Phase phase) {
@@ -95,10 +118,10 @@ public final class BlitzMessages {
     public static String phaseEffect(Blitz2Rules.Phase phase) {
         if (phase == null) return "45 s de gracia antes del drenaje de Oro";
         switch (phase) {
-            case BOVEDA_ABIERTA: return "El centro congela el drenaje y da +4 Oro";
-            case CAZA: return "Drenaje aumentado (-1 Oro cada 3 s)";
-            case MUERTE_SUBITA: return "Drenaje m\u00e1ximo (-2 Oro cada 3 s)";
-            default: return "45 s de gracia antes del drenaje de Oro";
+            case BOVEDA_ABIERTA: return "El centro da doble Oro";
+            case CAZA: return "Drenaje -1 Oro / 3 s";
+            case MUERTE_SUBITA: return "Nexos apagados";
+            default: return "45 s de gracia";
         }
     }
 
@@ -119,15 +142,15 @@ public final class BlitzMessages {
         if (ev == null) return "";
         switch (ev) {
             case TAILWIND:
-                return "\u00a7b\u26a1 Viento a Favor \u2022 \u00a7fVelocidad extra por 20 s";
+                return "\u00a7b\u2726 VIENTO A FAVOR \u00a78\u25b8 \u00a7fVelocidad extra \u00a7b20 s";
             case FREE_BLOCKS:
-                return "\u00a7a\u26a1 Bloques Gratis \u2022 \u00a7fProbabilidad de no gastar lana por 15 s";
+                return "\u00a7a\u2726 BLOQUES GRATIS \u00a78\u25b8 \u00a7fLana y madera \u00a7a0 Oro";
             case CENTER_SPARKS:
-                return "\u00a76\u26a1 Apuesta Doble \u2022 \u00a7fChispas del Centro (+3 Oro)";
+                return "\u00a76\u2726 APUESTA DOBLE \u00a78\u25b8 \u00a7fCentro: \u00a7e+3 Oro";
             case NIGHT_GOLD:
-                return "\u00a76\u2726 Night Gold -35% \u2022 \u00a7fDescuentos por 10 s";
+                return "\u00a76\u2726 NIGHT GOLD -35% \u00a78\u25b8 \u00a7fDescuentos \u00a7e10 s";
             default:
-                return "\u00a7b\u26a1 " + ev.displayName;
+                return "\u00a7b\u2726 " + ev.displayName;
         }
     }
 
@@ -136,12 +159,11 @@ public final class BlitzMessages {
     }
 
     public static String jackpotAlert(String winnerName, int amount) {
-        String who = winnerName == null ? "Alguien" : winnerName;
-        return "\u00a76\u2726 JACKPOT \u2022 \u00a7f" + who + " gan\u00f3 +" + Math.max(0, amount) + " Oro en La Banca";
+        return jackpotChat(winnerName, amount);
     }
 
     public static String hardCloseMessage(String formattedTime) {
-        return "\u00a7c\u00a1Tiempo l\u00edmite alcanzado (" + formattedTime + ")! Cerrando partida BLITZ.";
+        return "\u00a7c\u2726 TIEMPO L\u00cdMITE \u00a78\u25b8 \u00a7fCierre (" + formattedTime + ")";
     }
 
     public static String introActionBar(double progress) {

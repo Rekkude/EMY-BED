@@ -13,7 +13,7 @@ public final class BlitzBank {
     public static final int INITIAL_POOL = 50;
     public static final int MAX_POOL = 400;
     public static final int BANKRUPTCY_POOL_BONUS = 15;
-    public static final long COOLDOWN_MS = 12_000L;
+    public static final long COOLDOWN_MS = 8_000L;
 
     public static final int COST_QUICK_ROLL = 15;
     public static final int COST_ALL_OR_NOTHING = 40;
@@ -70,6 +70,13 @@ public final class BlitzBank {
     public void clearAll() {
         pool = INITIAL_POOL;
         cooldowns.clear();
+    }
+
+    public int remainingCooldownSec(UUID playerId, long nowMs) {
+        if (playerId == null) return 0;
+        Long ready = cooldowns.get(playerId);
+        if (ready == null || nowMs >= ready) return 0;
+        return (int) Math.max(1L, (ready - nowMs + 999L) / 1000L);
     }
 
     public boolean canBet(UUID playerId, int playerGold, BetType bet, long nowMs) {
