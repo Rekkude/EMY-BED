@@ -2089,6 +2089,9 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         }
         if(a.match.fracture()!=null)p.getInventory().setItem(8,draftToken());
         teleport(p,spawnAt(a,m));a.shield.put(m.id,ticks+3);
+        if(a.match.state()==Match.State.LIVE){
+            MatchFeedback.titleDuration(p,ChatColor.GREEN+"\u00a1HAS REAPARECIDO!",ChatColor.GRAY+"Sigue defendiendo tu base",5,30,10);
+        }
     }
     private Material bridge(){return Studio.material("WHITE_WOOL","WOOL");}
     private void playCue(Player p,io.recodex.bedwars.platform.audio.SoundCue cue){
@@ -3302,13 +3305,35 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                     }
                     if(a.mode==Match.Mode.FRACTURE&&a.geometry!=null)a.geometry.restore(a);
                     Journal.finish(a);
+                    int clearedContainers=purgeArenaContainers(a);
                     a.resetMatch();
-                    getLogger().info(io.recodex.bedwars.platform.shop.ClassicMechanics.ArenaResetPolicy.formatResetLog(a.id,System.currentTimeMillis()-t0,blockCount,entCount));
+                    getLogger().info(ArenaWorldResetter.formatResetLog(a.id,System.currentTimeMillis()-t0)+" (bloques="+blockCount+", entidades="+entCount+", contenedores="+clearedContainers+")");
                     jobs.remove();break;
                 }
             }catch(Exception e){a.published=false;getLogger().severe("Bloqueo por restauracion: "+a.id+" "+e.getMessage());jobs.remove();break;}
         }
         if(resets.isEmpty()){resetTask.cancel();resetTask=null;}
+    }
+    private int purgeArenaContainers(Arena a){
+        if(a==null||a.world==null)return 0;
+        int cleared=0;
+        for(org.bukkit.Chunk ch:a.world.getLoadedChunks()){
+            for(org.bukkit.block.BlockState st:ch.getTileEntities()){
+                String tn=st.getType().name();
+                if("CHEST".equals(tn)||"TRAPPED_CHEST".equals(tn)||"BARREL".equals(tn)
+                        ||"FURNACE".equals(tn)||"SMOKER".equals(tn)||"BLAST_FURNACE".equals(tn)
+                        ||"HOPPER".equals(tn)||"DISPENSER".equals(tn)||"DROPPER".equals(tn)){
+                    try{
+                        Object inv=st.getClass().getMethod("getInventory").invoke(st);
+                        if(inv instanceof org.bukkit.inventory.Inventory){
+                            ((org.bukkit.inventory.Inventory)inv).clear();
+                            cleared++;
+                        }
+                    }catch(Throwable ignored){}
+                }
+            }
+        }
+        return cleared;
     }
     private boolean downed(Player player,Arena a){
         Match.Member member=a==null?null:a.match.member(player.getUniqueId());
