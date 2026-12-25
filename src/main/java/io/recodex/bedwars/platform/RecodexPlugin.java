@@ -659,6 +659,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             getServer().getScheduler().runTaskTimer(this,this::updateAbilities,1L,1L);
         for(Player p:Bukkit.getOnlinePlayers())recover(p);
         ensureMainLobbyPlatform();
+        ensureLobbyPlatform(lobbySpawnLocation().getWorld(),lobbySpawnLocation(),false);
         getLogger().info("EMY-BED "+getDescription().getVersion()+"; "+arenas.size()+" arenas. API base 1.8.8; compatibilidad runtime no certificada.");
         if(!getServer().getAllowFlight()&&io.recodex.bedwars.platform.shop.ClassicMechanics.TNT_JUMP_DEFAULT.maxVertical>=1.0){
             getLogger().info("[EMY-BED] Aviso: allow-flight=false en server.properties; si TNT Jump alto causa kicks por vuelo, ajusta allow-flight o /bed jump tnt maxv.");
@@ -853,6 +854,25 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             if(sub.equals("permisos")||sub.equals("permissions")){
                 if(!permissions.has(s,PermissionService.ADMIN))throw new IllegalArgumentException("Sin permiso");
                 permissionsCommand(s,args);
+                return true;
+            }
+            if(sub.equals("setlobby")){
+                if(!permissions.has(s,PermissionService.ADMIN))throw new IllegalArgumentException("Sin permiso");
+                if(!(s instanceof Player))throw new IllegalArgumentException("Solo jugadores");
+                Player lp=(Player)s;Location loc=lp.getLocation();
+                saveLobbyConfig(loc);
+                msg(s,"\u00a7a\u2713 Lobby principal guardado en ("+loc.getBlockX()+", "+loc.getBlockY()+", "+loc.getBlockZ()+").");
+                return true;
+            }
+            if(sub.equals("buildlobby")){
+                if(!permissions.has(s,PermissionService.ADMIN))throw new IllegalArgumentException("Sin permiso");
+                if(!(s instanceof Player))throw new IllegalArgumentException("Solo jugadores");
+                Player lp=(Player)s;Location loc=lp.getLocation();
+                ensureLobbyPlatform(loc.getWorld(),loc,true);
+                Location centered=new Location(loc.getWorld(),loc.getBlockX()+0.5,loc.getBlockY(),loc.getBlockZ()+0.5,loc.getYaw(),loc.getPitch());
+                saveLobbyConfig(centered);
+                teleport(lp,centered);
+                msg(s,"\u00a7a\u2713 Plataforma 21x21 de lobby construida y fijada.");
                 return true;
             }
             if(sub.equals("top")||sub.equals("rankings")){showTop(s);return true;}
@@ -3497,17 +3517,51 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         }
         if(resets.isEmpty()){resetTask.cancel();resetTask=null;}
     }
+    private Location lobbySpawnLocation(){
+        String wn=getConfig().getString("lobby.world","");
+        World lw=(wn!=null&&!wn.isEmpty())?Bukkit.getWorld(wn):null;
+        if(lw==null)lw=Bukkit.getWorlds().isEmpty()?null:Bukkit.getWorlds().get(0);
+        if(lw==null)return null;
+        if(getConfig().contains("lobby.x")){
+            return new Location(lw,getConfig().getDouble("lobby.x"),getConfig().getDouble("lobby.y"),getConfig().getDouble("lobby.z"),
+                    (float)getConfig().getDouble("lobby.yaw",0.0),(float)getConfig().getDouble("lobby.pitch",0.0));
+        }
+        Location sp=lw.getSpawnLocation();
+        return new Location(lw,sp.getBlockX()+0.5,sp.getBlockY()+0.1,sp.getBlockZ()+0.5,sp.getYaw(),sp.getPitch());
+    }
+    private void saveLobbyConfig(Location loc){
+        if(loc==null||loc.getWorld()==null)return;
+        getConfig().set("lobby.world",loc.getWorld().getName());
+        getConfig().set("lobby.x",loc.getBlockX()+0.5);
+        getConfig().set("lobby.y",loc.getY());
+        getConfig().set("lobby.z",loc.getBlockZ()+0.5);
+        getConfig().set("lobby.yaw",loc.getYaw());
+        getConfig().set("lobby.pitch",loc.getPitch());
+        saveConfig();
+        try{loc.getWorld().setSpawnLocation(loc.getBlockX(),loc.getBlockY(),loc.getBlockZ());}catch(Throwable ignored){}
+    }
     private static void ensureLobbyPlatform(World lw,Location sp){
+        ensureLobbyPlatform(lw,sp,false);
+    }
+    private static void ensureLobbyPlatform(World lw,Location sp,boolean force){
         if(lw==null||sp==null)return;
         try{if(!lw.isChunkLoaded(sp.getBlockX()>>4,sp.getBlockZ()>>4))lw.loadChunk(sp.getBlockX()>>4,sp.getBlockZ()>>4);}catch(Throwable ignored){}
         Block below=lw.getBlockAt(sp.getBlockX(),sp.getBlockY()-1,sp.getBlockZ());
-        if(below.getType()!=Material.AIR)return;
+        if(!force&&below.getType()!=Material.AIR)return;
         Material baseMat=Studio.material("SMOOTH_STONE","STONE");
         Material trimMat=Studio.material("QUARTZ_BLOCK","QUARTZ_BLOCK");
+        Material lightMat=Studio.material("SEA_LANTERN","GLOWSTONE");
+        Material fenceMat=Studio.material("OAK_FENCE","FENCE");
         int cy=sp.getBlockY()-1,cx=sp.getBlockX(),cz=sp.getBlockZ();
-        for(int dx=-7;dx<=7;dx++)for(int dz=-7;dz<=7;dz++){
+        for(int dx=-10;dx<=10;dx++)for(int dz=-10;dz<=10;dz++){
             Block b=lw.getBlockAt(cx+dx,cy,cz+dz);
-            if(b.getType()==Material.AIR)b.setType((Math.abs(dx)==7||Math.abs(dz)==7)?trimMat:baseMat,false);
+            boolean edge=Math.abs(dx)==10||Math.abs(dz)==10;
+            boolean light=(Math.abs(dx)==9&&Math.abs(dz)==9)||(dx==0&&dz==0);
+            if(force||b.getType()==Material.AIR)b.setType(light?lightMat:(edge?trimMat:baseMat),false);
+            if(edge){
+                Block rail=lw.getBlockAt(cx+dx,cy+1,cz+dz);
+                if(force||rail.getType()==Material.AIR)rail.setType(fenceMat,false);
+            }
         }
     }
     private int availableCurrency(Player p,Arena a,Material curMat){
@@ -5039,12 +5093,12 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(a==null){
             World lw=Bukkit.getWorlds().isEmpty()?null:Bukkit.getWorlds().get(0);
             if(lw!=null&&e.getTo().getWorld()==lw&&!worlds.containsKey(lw)){
-                Location sp=lw.getSpawnLocation();
-                if(e.getTo().getY()<sp.getY()-3.0){
+                Location sp=lobbySpawnLocation();
+                if(sp!=null&&e.getTo().getY()<sp.getY()-5.0){
                     e.getPlayer().setFallDistance(0f);
                     e.getPlayer().setVelocity(new org.bukkit.util.Vector(0,0,0));
-                    ensureLobbyPlatform(lw,sp);
-                    teleport(e.getPlayer(),new Location(lw,sp.getBlockX()+0.5,sp.getBlockY()+0.1,sp.getBlockZ()+0.5,sp.getYaw(),sp.getPitch()));
+                    ensureLobbyPlatform(lw,sp,false);
+                    teleport(e.getPlayer(),sp);
                 }
             }
             return;
@@ -5168,10 +5222,13 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         }else{
             recover(p);
             if(!worlds.containsKey(p.getWorld())){
-                World lw=p.getWorld();Location sp=lw.getSpawnLocation();
-                ensureLobbyPlatform(lw,sp);
-                p.setFallDistance(0f);p.setVelocity(new org.bukkit.util.Vector(0,0,0));
-                teleport(p,new Location(lw,sp.getBlockX()+0.5,sp.getBlockY()+0.1,sp.getBlockZ()+0.5,sp.getYaw(),sp.getPitch()));
+                Location sp=lobbySpawnLocation();
+                if(sp!=null){
+                    ensureLobbyPlatform(sp.getWorld(),sp,false);
+                    p.setFallDistance(0f);p.setVelocity(new org.bukkit.util.Vector(0,0,0));
+                    try{p.resetPlayerTime();}catch(Throwable ignored){}
+                    teleport(p,sp);
+                }
                 giveLobbyHotbar(p);
             }
         }
