@@ -35,6 +35,43 @@ public final class ArenaWorldResetter {
         return true;
     }
 
+    /**
+     * Atomically updates an existing template from a saved world directory.
+     * Copies to a sibling temporary folder, validates level.dat + region/, then swaps.
+     * Returns false and preserves the existing template intact if source is invalid or copy fails.
+     */
+    public static boolean updateTemplate(Path worldDir, Path templateDir) throws IOException {
+        if (worldDir == null || templateDir == null || !Files.isDirectory(worldDir)) return false;
+        if (!Files.isRegularFile(worldDir.resolve("level.dat")) || !Files.isDirectory(worldDir.resolve("region"))) return false;
+        Path parent = templateDir.getParent();
+        if (parent != null) Files.createDirectories(parent);
+        Path tmp = templateDir.resolveSibling(templateDir.getFileName().toString() + ".tmp-" + System.nanoTime());
+        Path bak = templateDir.resolveSibling(templateDir.getFileName().toString() + ".bak-" + System.nanoTime());
+        try {
+            copyTreeFiltered(worldDir, tmp);
+            if (!Files.isRegularFile(tmp.resolve("level.dat")) || !Files.isDirectory(tmp.resolve("region"))) {
+                deleteTree(tmp);
+                return false;
+            }
+            if (Files.exists(templateDir)) {
+                Files.move(templateDir, bak, StandardCopyOption.REPLACE_EXISTING);
+            }
+            try {
+                Files.move(tmp, templateDir, StandardCopyOption.REPLACE_EXISTING);
+            } catch (IOException moveEx) {
+                if (Files.exists(bak) && !Files.exists(templateDir)) {
+                    Files.move(bak, templateDir, StandardCopyOption.REPLACE_EXISTING);
+                }
+                throw moveEx;
+            }
+            if (Files.exists(bak)) deleteTree(bak);
+            return true;
+        } catch (IOException ex) {
+            if (Files.exists(tmp)) try { deleteTree(tmp); } catch (IOException ignored) {}
+            throw ex;
+        }
+    }
+
     /** Deletes target world directory and restores clean template copy. Returns elapsed ms. */
     public static long restoreFromTemplate(Path templateDir, Path worldDir) throws IOException {
         if (templateDir == null || worldDir == null || !Files.isDirectory(templateDir)) return -1L;

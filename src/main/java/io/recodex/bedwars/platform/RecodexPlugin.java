@@ -1190,10 +1190,8 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             for(String name:names){
                 if(arenas.containsKey(name)){skipped++;continue;}
                 if(name.equals("demo_classic"))studio(s,new String[]{"studio","classic",name,"2"});
-                else if(name.equals("demo_blitz"))studio(s,new String[]{"studio","quick",name,"2"});
+                else if(name.equals("demo_blitz"))studio(s,new String[]{"studio","blitz",name,"2"});
                 else studio(s,new String[]{"studio","fracture",name});
-                Arena createdArena=arenas.get(name);
-                if(createdArena!=null&&name.equals("demo_blitz")&&createdArena.mode!=Match.Mode.BLITZ){createdArena.mode=Match.Mode.BLITZ;createdArena.resetMatch();createdArena.save();}
                 created++;
             }
             msg(s,"Bootstrap completado: "+created+" creadas, "+skipped+" ya existian.");
@@ -1204,7 +1202,6 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(op.equals("create")||op.equals("quick")||op.equals("blitz")||op.equals("import")||op.equals("fracture")||op.equals("classic")){
             if(args.length!=(op.equals("fracture")?3:4))throw new IllegalArgumentException("/rx studio "+op+" <id> <2-8>");
             if(!Studio.idValid(id)||arenas.containsKey(id)||arenas.size()>=maxArenas)throw new IllegalArgumentException("ID ocupado/invalido o limite de arenas");
-            if(op.equals("classic")&&!ClassicBed.supported())throw new IllegalArgumentException("Camas reales requieren Bukkit con BlockData");
             int n=op.equals("fracture")?2:Integer.parseInt(args[3]);if(n<2||n>8)throw new IllegalArgumentException("2-8 equipos");
             File f=new File(arenaDir,id+".yml");if(f.exists())throw new IllegalArgumentException("Ya existe la configuracion");
             World w=Studio.open(id,!op.equals("import"));
@@ -1239,7 +1236,9 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(op.equals("save")){
             a.world.save();
             File tpl=new File(getDataFolder(),"world_templates/"+a.id);
-            try{ArenaWorldResetter.restoreFromTemplate(a.world.getWorldFolder().toPath(),tpl.toPath());}catch(Throwable ex){getLogger().warning("[ArenaSave] "+ex.getMessage());}
+            boolean updated=false;
+            try{updated=ArenaWorldResetter.updateTemplate(a.world.getWorldFolder().toPath(),tpl.toPath());}catch(Throwable ex){getLogger().warning("[ArenaSave] "+a.id+": "+ex.getMessage());}
+            if(!updated)throw new IllegalArgumentException("No se pudo actualizar world_templates/"+a.id+" (verifica level.dat y region/)");
             ArenaLiveAuditor.Report rep=runLiveAudit(a);
             msg(s,rep.hasBlockers()?"\u00a7e\u26a0 Guardada con "+rep.findings.size()+" hallazgo(s)":"\u00a7a\u2713 LISTO: "+a.id+" guardada y plantilla actualizada");
             return;

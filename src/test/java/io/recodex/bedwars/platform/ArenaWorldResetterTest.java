@@ -43,6 +43,17 @@ public final class ArenaWorldResetterTest {
         check(Files.exists(world.resolve("level.dat")), "restore keeps level.dat");
         check(ArenaWorldResetter.formatResetLog("rx_demo", 12L).equals("[ArenaReset] rx_demo restaurada en 12 ms"), "log format exact");
 
+        // updateTemplate: valid source replaces template atomically
+        Files.write(world.resolve("level.dat"), new byte[]{9, 9, 9});
+        check(ArenaWorldResetter.updateTemplate(world, tpl), "updateTemplate succeeds on valid world");
+        check(Files.readAllBytes(tpl.resolve("level.dat"))[0] == 9, "updateTemplate wrote new level.dat");
+
+        // updateTemplate: invalid source (missing region/level.dat) preserves existing good template
+        Path badWorld = root.resolve("bad_world");
+        Files.createDirectories(badWorld);
+        check(!ArenaWorldResetter.updateTemplate(badWorld, tpl), "updateTemplate rejects invalid world");
+        check(Files.readAllBytes(tpl.resolve("level.dat"))[0] == 9, "updateTemplate preserves existing good template");
+
         System.out.println("PASS ArenaWorldResetterTest " + assertions + " assertions");
     }
 }
