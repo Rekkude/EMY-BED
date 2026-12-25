@@ -1743,7 +1743,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private void leave(Player p){
         stopTour(p,false);
         Arena a=players.remove(p.getUniqueId());if(a!=null){a.shopLastPurchase.remove(p.getUniqueId());a.regenSessions.remove(p.getUniqueId());a.classicBorderView.detach(p);a.reconnectUntil.remove(p.getUniqueId());a.match.leave(p.getUniqueId());if(a.mode==Match.Mode.FRACTURE&&a.match.state()!=Match.State.WAITING)syncGeometry(a);CarrierFeedback.clear(a);if(a.match.members().isEmpty()&&!a.resetting&&a.match.state()!=Match.State.WAITING)abort(a);}
-        Hud hud=huds.get(p.getUniqueId());if(hud!=null){hud.notifications.clearAll();hud.lastNotification=null;hud.lobbyBarLabel=null;hud.lobbyBarFraction=-1;Arrays.fill(hud.old,null);Arrays.fill(hud.shown,false);for(String en:new HashSet<>(hud.board.getEntries()))hud.board.resetScores(en);}clearClassicPlayerState(p.getUniqueId());clearTablist(p);experience.removePlayer(p.getUniqueId());soundDirectors.remove(p.getUniqueId());lastJoinNoticeMs.remove(p.getUniqueId());if(a!=null){io.recodex.bedwars.platform.shop.PrelobbyState pre=prelobbies.get(a.id);if(pre!=null)pre.removePlayer(p.getUniqueId());}recover(p);if(!worlds.containsKey(p.getWorld()))giveLobbyHotbar(p);
+        Hud hud=huds.get(p.getUniqueId());if(hud!=null){hud.notifications.clearAll();hud.lastNotification=null;hud.lobbyBarLabel=null;hud.lobbyBarFraction=-1;Arrays.fill(hud.old,null);Arrays.fill(hud.shown,false);for(String en:new HashSet<>(hud.board.getEntries()))hud.board.resetScores(en);}try{p.resetPlayerTime();}catch(Throwable ignored){}clearClassicPlayerState(p.getUniqueId());clearTablist(p);experience.removePlayer(p.getUniqueId());soundDirectors.remove(p.getUniqueId());lastJoinNoticeMs.remove(p.getUniqueId());if(a!=null){io.recodex.bedwars.platform.shop.PrelobbyState pre=prelobbies.get(a.id);if(pre!=null)pre.removePlayer(p.getUniqueId());}recover(p);if(!worlds.containsKey(p.getWorld()))giveLobbyHotbar(p);
     }
     private void recover(Player p){
         if(!sessions.pending(p))return;
@@ -2680,7 +2680,10 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 if(active==BlitzMiniEvents.MiniEvent.NIGHT_GOLD){
                     for(Match.Member pm:a.match.members()){
                         Player pl=Bukkit.getPlayer(pm.id);
-                        if(pl!=null&&pl.isOnline())actionBarRouter.pushAlert(pm.id,ChatColor.GRAY+"NIGHT GOLD finalizado \u2022 Precios restaurados",ActionBarRouter.P2_ALERT,nowMs,1600L);
+                        if(pl!=null&&pl.isOnline()){
+                            try{pl.resetPlayerTime();}catch(Throwable ignored){}
+                            actionBarRouter.pushAlert(pm.id,ChatColor.GRAY+"NIGHT GOLD finalizado \u2022 Precios restaurados",ActionBarRouter.P2_ALERT,nowMs,1600L);
+                        }
                     }
                 }
             }
@@ -3409,7 +3412,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         slimePadHolos.clear();slimePadOwners.clear();bridgeAnchors.clear();firstBloodDone.remove(a.id);firstBedDone.remove(a.id);
         cancelIntro(a);awardsTracker.clearAll();teamPings.clearAll();teamPingService.clearAll();clutchPulse.clearAll();underdogBalance.clearArena(a.id);cameraService.clearArena(a.id);blitzState.clearArena(a.id);blitzActiveMiniEvent.remove(a.id);blitzMiniEventEndsMs.remove(a.id);blitzLastCommonEvent.remove(a.id);blitzNightGoldUsed.remove(a.id);blitzWindowTriggered.removeIf(k->k.startsWith(a.id+":"));spectatorSocial.clearAll();spectatorTargets.clear();prelobbies.remove(a.id);activeMatchMode.remove(a.id);activeMatchCombat.remove(a.id);
         if(a.resetting)return;a.resetting=true;incursions.finish(a);experience.removeArena(a.id);clearProjectiles(a);clearArenaTnts(a);clearArenaUtilities(a);clearIslandNpcs(a);a.clearEconomy();CarrierFeedback.clear(a);
-        for(Match.Member m:new ArrayList<>(a.match.members())){clearClassicPlayerState(m.id);Player p=Bukkit.getPlayer(m.id);if(p!=null)leave(p);else{players.remove(m.id,a);a.reconnectUntil.remove(m.id);a.match.leave(m.id);}}
+        for(Match.Member m:new ArrayList<>(a.match.members())){clearClassicPlayerState(m.id);Player p=Bukkit.getPlayer(m.id);if(p!=null){try{p.resetPlayerTime();}catch(Throwable ignored){}leave(p);}else{players.remove(m.id,a);a.reconnectUntil.remove(m.id);a.match.leave(m.id);}}
         pulseClaimed.remove(a.id+":1");pulseClaimed.remove(a.id+":2");
         if(a.world!=null&&new File(getDataFolder(),"world_templates/"+a.id).isDirectory()){
             enqueueWorldTemplateReset(a);
@@ -3520,6 +3523,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         p.getEnderChest().clear();
         for(PotionEffect pe:new ArrayList<>(p.getActivePotionEffects()))p.removePotionEffect(pe.getType());
         p.setFireTicks(0);p.setFallDistance(0f);p.setFoodLevel(20);p.setSaturation(5f);p.setExp(0f);p.setLevel(0);
+        try{p.resetPlayerTime();}catch(Throwable ignored){}
         try{p.setHealth(Math.min(20.0,p.getMaxHealth()));}catch(Throwable ignored){}
     }
     private void enqueueWorldTemplateReset(Arena a){
@@ -5574,6 +5578,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             MatchFeedback.action(pl,pre);
             playCue(pl,io.recodex.bedwars.platform.audio.SoundCue.PHASE_CHANGE);
             if(ev==BlitzMiniEvents.MiniEvent.NIGHT_GOLD){
+                try{pl.setPlayerTime(18000L,false);}catch(Throwable ignored){}
                 MatchFeedback.titleDuration(pl,ChatColor.GOLD+"\u2726 NIGHT GOLD",ChatColor.YELLOW+"Descuentos en tienda por 10s",5,50,10);
             }else if(spd!=null&&pm.alive()){
                 pl.addPotionEffect(new PotionEffect(spd,ev.durationSeconds*20,0,true),true);
