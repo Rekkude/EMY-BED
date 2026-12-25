@@ -2608,16 +2608,11 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 for(Match.Member pm:a.match.members()){
                     Player pl=Bukkit.getPlayer(pm.id);
                     if(pl!=null&&pl.isOnline()){
-                        actionBarRouter.pushAlert(pm.id,warnMsg,nowMs,1800L);
+                        actionBarRouter.pushAlert(pm.id,warnMsg,ActionBarRouter.P2_ALERT,nowMs,1800L);
                     }
                 }
             }
-            // Capa base ActionBarRouter (20L ticks) + captura real de Suministro Central (2.5s)
-            int aliveTeams=0,alivePlayers=0;
-            Set<Integer> seenTeams=new HashSet<>();
-            for(Match.Member pm:a.match.members())if(pm.alive()){alivePlayers++;seenTeams.add(pm.team);}
-            aliveTeams=seenTeams.size();
-            String mapLabel=a.displayName==null||a.displayName.isEmpty()?a.id:a.displayName;
+            // Captura real de Suministro Central (P1, 2.5s) y Regreso a Base (P1, 3.0s)
             boolean pulseOpen=(mSec>=TacticalEmyRules.PULSE_FIRST_SEC&&mSec<TacticalEmyRules.PULSE_FIRST_SEC+45)
                     ||(mSec>=TacticalEmyRules.PULSE_SECOND_SEC&&mSec<TacticalEmyRules.PULSE_SECOND_SEC+45);
             String pulseKey=a.id+":"+(mSec>=TacticalEmyRules.PULSE_SECOND_SEC?"2":"1");
@@ -2635,11 +2630,11 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                             if(tp!=null&&tp.isOnline()){
                                 tp.getInventory().addItem(new ItemStack(Material.EMERALD,TacticalEmyRules.PULSE_REWARD_EMERALDS));
                                 if(spd!=null)tp.addPotionEffect(new PotionEffect(spd,TacticalEmyRules.PULSE_SPEED_SECONDS*20,0,true),true);
-                                actionBarRouter.pushAlert(tm.id,ChatColor.GREEN+"\u2713 Suministro Central capturado (+2 Esmeraldas)",nowMs,2000L);
+                                actionBarRouter.pushAlert(tm.id,ChatColor.GREEN+"\u2713 Suministro Central capturado (+2 Esmeraldas)",ActionBarRouter.P1_CRITICAL,nowMs,2000L);
                             }
                         }
                     }else{
-                        actionBarRouter.pushAlert(pm.id,ChatColor.AQUA+"\u26a1 Capturando Suministro Central...",nowMs,1000L);
+                        actionBarRouter.pushAlert(pm.id,ChatColor.AQUA+"\u26a1 Capturando Suministro Central...",ActionBarRouter.P1_CRITICAL,nowMs,1000L);
                     }
                 }else{
                     pulseCaptureStart.remove(pm.id);
@@ -2648,13 +2643,13 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                     if(TacticalEmyRules.isRecallComplete(activeRecallStart.get(pm.id),nowMs,false,false)){
                         activeRecallStart.remove(pm.id);
                         if(pm.team>=0&&pm.team<a.spawn.length&&a.spawn[pm.team]!=null)teleport(pl,a.spawn[pm.team]);
-                        actionBarRouter.pushAlert(pm.id,ChatColor.GREEN+"\u2713 Regreso a Base completado",nowMs,1800L);
+                        actionBarRouter.pushAlert(pm.id,ChatColor.GREEN+"\u2713 Regreso a Base completado",ActionBarRouter.P1_CRITICAL,nowMs,1800L);
                     }else{
-                        actionBarRouter.pushAlert(pm.id,ChatColor.YELLOW+"\u231b Regresando a base... no te muevas",nowMs,1000L);
+                        actionBarRouter.pushAlert(pm.id,ChatColor.YELLOW+"\u231b Regresando a base... no te muevas",ActionBarRouter.P1_CRITICAL,nowMs,1000L);
                     }
                 }
-                String baseLine=ActionBarRouter.formatBaseLine(mapLabel,tacticalKills.getOrDefault(pm.id,0),tacticalFinals.getOrDefault(pm.id,0),aliveTeams,alivePlayers);
-                MatchFeedback.action(pl,actionBarRouter.resolve(pm.id,baseLine,nowMs));
+                String nextAb=actionBarRouter.nextToSend(pm.id,nowMs);
+                if(nextAb!=null)MatchFeedback.action(pl,nextAb);
             }
         }
         Set<UUID> near=new HashSet<>();int relay=-1;
