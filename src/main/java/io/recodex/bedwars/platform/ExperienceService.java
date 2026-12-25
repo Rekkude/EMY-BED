@@ -423,32 +423,32 @@ public final class ExperienceService {
         int idx = (int) Math.floorMod(frame, 4L);
         if (bankrupt || phase == Blitz2Rules.Phase.MUERTE_SUBITA) {
             String[] frames = {
-                    "\u00a7c\u00a7lBLITZ \u00a76\u00a7l2.0",
-                    "\u00a76\u00a7lB\u00a7c\u00a7lLITZ \u00a7e\u00a7l2.0",
-                    "\u00a7c\u00a7lBL\u00a7e\u00a7lI\u00a7c\u00a7lTZ \u00a76\u00a7l2.0",
-                    "\u00a7e\u00a7lBLITZ \u00a7c\u00a7l2.0"
+                    "\u00a7c\u00a7lEMY \u00a78\u2022 \u00a76\u00a7lBEDWARS",
+                    "\u00a76\u00a7lEMY \u00a78\u2022 \u00a7c\u00a7lBEDWARS",
+                    "\u00a7c\u00a7lEMY \u00a78\u2022 \u00a7e\u00a7lBEDWARS",
+                    "\u00a7e\u00a7lEMY \u00a78\u2022 \u00a7c\u00a7lBEDWARS"
             };
             return frames[idx];
         }
         if (nightGold) {
             String[] frames = {
-                    "\u00a7b\u00a7lBLITZ \u00a7e\u00a7l2.0",
-                    "\u00a73\u00a7lB\u00a7b\u00a7lL\u00a7f\u00a7lI\u00a7b\u00a7lTZ \u00a7e\u00a7l2.0",
-                    "\u00a7b\u00a7lBLI\u00a7f\u00a7lT\u00a7b\u00a7lZ \u00a76\u00a7l2.0",
-                    "\u00a7e\u00a7lBLITZ \u00a7b\u00a7l2.0"
+                    "\u00a7b\u00a7lEMY \u00a78\u2022 \u00a7e\u00a7lBEDWARS",
+                    "\u00a7e\u00a7lEMY \u00a78\u2022 \u00a7b\u00a7lBEDWARS",
+                    "\u00a7f\u00a7lEMY \u00a78\u2022 \u00a7b\u00a7lBEDWARS",
+                    "\u00a7b\u00a7lEMY \u00a78\u2022 \u00a76\u00a7lBEDWARS"
             };
             return frames[idx];
         }
         String[] frames = {
-                "\u00a76\u00a7lB\u00a7e\u00a7lL\u00a7f\u00a7lI\u00a7e\u00a7lT\u00a76\u00a7lZ",
-                "\u00a76\u00a7lBL\u00a7e\u00a7lI\u00a7f\u00a7lT\u00a7e\u00a7lZ",
-                "\u00a7e\u00a7lB\u00a76\u00a7lLI\u00a7e\u00a7lT\u00a7f\u00a7lZ",
-                "\u00a76\u00a7lBLITZ \u00a7e\u00a7l2.0"
+                "\u00a76\u00a7lEMY \u00a78\u2022 \u00a7e\u00a7lBEDWARS",
+                "\u00a7e\u00a7lEMY \u00a78\u2022 \u00a7f\u00a7lBEDWARS",
+                "\u00a7f\u00a7lEMY \u00a78\u2022 \u00a7b\u00a7lBEDWARS",
+                "\u00a7e\u00a7lEMY \u00a78\u2022 \u00a76\u00a7lBEDWARS"
         };
         return frames[idx];
     }
 
-    /** Dedicated BLITZ 2.0 sidebar with live Oro, drain tag, La Banca pool, 3-charge Nexus & Bounty. */
+    /** Dedicated BLITZ 2.0 sidebar restoring EMY • BEDWARS identity & emy-bed.local footer. */
     public static List<String> blitz2Sidebar(
             Match match,
             Match.Member viewer,
@@ -459,6 +459,7 @@ public final class ExperienceService {
             int streak,
             boolean compact188) {
         List<String> lines = new ArrayList<>();
+        lines.add("\u00a77" + shortDate() + " \u00a78\u2022 \u00a7eBlitz");
         int elapsed = Math.max(0, match.seconds());
         Blitz2Rules.Phase ph = Blitz2Rules.phaseAt(elapsed);
         int left = BlitzMessages.secondsToNextPhase(elapsed);
@@ -486,8 +487,8 @@ public final class ExperienceService {
         }
         lines.add("\u00a73");
         String bounty = Blitz2Rules.hasBounty(bal, streak) ? " \u00a76[\u2605]" : "";
-        lines.add("\u00a7fBajas: \u00a7a" + viewer.kills() + " \u00a7fRacha: \u00a7e" + streak + bounty);
-        lines.add("\u00a77emy.gg");
+        lines.add("\u00a7fBajas: \u00a7a" + viewer.kills() + "  \u00a7fRacha: \u00a7e" + streak + bounty);
+        lines.add("\u00a7eemy-bed.local");
         return lines;
     }
 

@@ -51,6 +51,7 @@ public final class Blitz2Rules {
     private final Map<Integer, Integer> bedCharges = new HashMap<>();
     private final Map<Integer, Long> bedLastHitMs = new HashMap<>();
     private final Set<Integer> bedRepairedTeams = new HashSet<>();
+    private final Set<Integer> clockAuraTeams = new HashSet<>();
 
     private final Map<UUID, Long> freezeUntilMs = new HashMap<>();
     private final Map<UUID, Long> doubleDrainUntilMs = new HashMap<>();
@@ -220,10 +221,75 @@ public final class Blitz2Rules {
         return Math.max(1, (int) Math.round(basePrice * (1.0 - NIGHT_GOLD_DISCOUNT)));
     }
 
+    public boolean hasClockAura(int team) {
+        return clockAuraTeams.contains(team);
+    }
+
+    public boolean grantClockAura(int team) {
+        return clockAuraTeams.add(team);
+    }
+
+    /** Vault freeze duration in ms (+3000ms when team owns Aura de Reloj). */
+    public long vaultFreezeMs(int team) {
+        return hasClockAura(team) ? 6_000L : 3_000L;
+    }
+
+    public static final int[] UPGRADE_PROT_COSTS = {70, 120};
+    public static final int[] UPGRADE_HASTE_COSTS = {45, 90};
+    public static final int UPGRADE_SHARP_COST = 50;
+    public static final int UPGRADE_REPAIR_COST = 90;
+    public static final int UPGRADE_ALARM_COST = 35;
+    public static final int UPGRADE_CLOCK_AURA_COST = 60;
+
+    public static final class ShopEntry {
+        public final String key;
+        public final int tab;
+        public final int baseCost;
+        public ShopEntry(String key, int tab, int baseCost) {
+            this.key = key;
+            this.tab = tab;
+            this.baseCost = baseCost;
+        }
+    }
+
+    public static java.util.List<ShopEntry> shopCatalog() {
+        return java.util.Arrays.asList(
+                new ShopEntry("wool", 0, 4), new ShopEntry("wood", 0, 8), new ShopEntry("ladder", 0, 10),
+                new ShopEntry("end_stone", 0, 25), new ShopEntry("obsidian", 0, 140),
+                new ShopEntry("shears", 0, 15), new ShopEntry("pickaxe", 0, 20), new ShopEntry("axe", 0, 20),
+                new ShopEntry("tnt", 0, 25), new ShopEntry("fireball", 0, 20),
+                new ShopEntry("sword_stone", 1, 30), new ShopEntry("sword_iron", 1, 75), new ShopEntry("sword_diamond", 1, 150),
+                new ShopEntry("armor_chain", 1, 35), new ShopEntry("armor_iron", 1, 80), new ShopEntry("armor_diamond", 1, 160),
+                new ShopEntry("gapple", 1, 20), new ShopEntry("bow", 1, 45),
+                new ShopEntry("pill", 2, 18), new ShopEntry("insurance", 2, 30), new ShopEntry("loan", 2, 0),
+                new ShopEntry("dice", 2, 25), new ShopEntry("express", 2, 20),
+                new ShopEntry("tool_compass", 2, 35), new ShopEntry("tool_recall", 2, 25),
+                new ShopEntry("tool_crystal", 2, 20), new ShopEntry("tool_decoy", 2, 20), new ShopEntry("tool_anchor", 2, 25),
+                new ShopEntry("repair_bed", 3, 90), new ShopEntry("alarm", 3, 35),
+                new ShopEntry("upg_sharp", 3, 50), new ShopEntry("upg_prot", 3, 70), new ShopEntry("upg_haste", 3, 120)
+        );
+    }
+
+    public static java.util.List<ShopEntry> upgradeCatalog() {
+        return java.util.Arrays.asList(
+                new ShopEntry("sharp", 0, UPGRADE_SHARP_COST),
+                new ShopEntry("prot", 0, UPGRADE_PROT_COSTS[0]),
+                new ShopEntry("haste", 0, UPGRADE_HASTE_COSTS[0]),
+                new ShopEntry("repair_nexus", 0, UPGRADE_REPAIR_COST),
+                new ShopEntry("alarm", 0, UPGRADE_ALARM_COST),
+                new ShopEntry("clock_aura", 0, UPGRADE_CLOCK_AURA_COST)
+        );
+    }
+
+    public static boolean supportsTntAndFireball(io.recodex.bedwars.core.Match.Mode mode) {
+        return mode == io.recodex.bedwars.core.Match.Mode.CLASSIC || mode == io.recodex.bedwars.core.Match.Mode.BLITZ;
+    }
+
     public void clearAll() {
         bedCharges.clear();
         bedLastHitMs.clear();
         bedRepairedTeams.clear();
+        clockAuraTeams.clear();
         freezeUntilMs.clear();
         doubleDrainUntilMs.clear();
         bankruptcySinceMs.clear();

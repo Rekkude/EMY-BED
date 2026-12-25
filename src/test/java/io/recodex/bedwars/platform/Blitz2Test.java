@@ -132,6 +132,66 @@ public final class Blitz2Test {
                 ExperienceService.blitzAnimatedTitle(1L, Blitz2Rules.Phase.CALMA, false, false)), "animated title cycles");
         check(ExperienceService.blitzAnimatedTitle(0L, Blitz2Rules.Phase.MUERTE_SUBITA, false, false).contains("\u00a7c"), "MUERTE_SUBITA red accent");
         check(ExperienceService.blitzAnimatedTitle(0L, Blitz2Rules.Phase.CALMA, false, true).contains("\u00a7b"), "Night Gold cyan accent");
+        check(ExperienceService.blitzAnimatedTitle(0L, Blitz2Rules.Phase.CALMA, false, false).contains("EMY"), "BLITZ title restores EMY branding");
+
+        // 8. Full purchase test: all 4 shop tabs (Oro), inflation +10, Night Gold exclusions, insufficient Oro
+        io.recodex.bedwars.core.Match bm = new io.recodex.bedwars.core.Match(2, 2, io.recodex.bedwars.core.Match.Mode.BLITZ, 42L);
+        UUID bp = UUID.randomUUID();
+        bm.join(bp); bm.join(UUID.randomUUID()); bm.start();
+        bm.rewardIncursion(bp, 5000);
+        java.util.List<Blitz2Rules.ShopEntry> shop = Blitz2Rules.shopCatalog();
+        check(shop.size() >= 30, "BLITZ shop has all 4 tabs items");
+        for (Blitz2Rules.ShopEntry se : shop) {
+            check(se.tab >= 0 && se.tab <= 3, "valid shop tab for " + se.key);
+            if (bm.member(bp).credits() < se.baseCost) bm.rewardIncursion(bp, se.baseCost);
+            int before = bm.member(bp).credits();
+            check(se.baseCost == 0 || bm.spend(bp, se.baseCost), "can buy shop item " + se.key);
+            check(bm.member(bp).credits() == before - se.baseCost, "exact Oro spent for " + se.key);
+            if ("pill".equals(se.key) || "insurance".equals(se.key) || "dice".equals(se.key)) {
+                int p0 = r.inflatedPrice(bp, se.key, se.baseCost);
+                r.recordInflatedBuy(bp, se.key);
+                check(r.inflatedPrice(bp, se.key, se.baseCost) == p0 + 10, "inflation +10 on " + se.key);
+                check(Blitz2Rules.nightGold2Price(se.baseCost, se.key) == se.baseCost, "Night Gold excludes " + se.key);
+            }
+        }
+        check(!bm.spend(bp, bm.member(bp).credits() + 1), "insufficient Oro rejected");
+
+        // 9. All 6 BLITZ upgrades paid in Oro (zero diamonds) + Aura de Reloj vault bonus
+        java.util.List<Blitz2Rules.ShopEntry> upgs = Blitz2Rules.upgradeCatalog();
+        check(upgs.size() == 6, "BLITZ has 6 dedicated upgrades");
+        for (Blitz2Rules.ShopEntry ue : upgs) {
+            if (bm.member(bp).credits() < ue.baseCost) bm.rewardIncursion(bp, ue.baseCost);
+            int before = bm.member(bp).credits();
+            check(bm.spend(bp, ue.baseCost), "can buy BLITZ upgrade " + ue.key);
+            check(bm.member(bp).credits() == before - ue.baseCost, "upgrade spent exact Oro for " + ue.key);
+        }
+        check(r.vaultFreezeMs(0) == 3_000L, "default vault freeze 3s");
+        check(r.grantClockAura(0) && r.vaultFreezeMs(0) == 6_000L, "Aura de Reloj adds +3s vault freeze");
+
+        // 10. All 3 La Banca bets (win, loss, jackpot, cooldown, min 1 Oro)
+        BlitzBank bTest = new BlitzBank();
+        for (BlitzBank.BetType bt : BlitzBank.BetType.values()) {
+            UUID bettor = UUID.randomUUID();
+            check(!bTest.canBet(bettor, bt.cost, bt, 1000L), "min 1 Oro enforced on " + bt);
+            BlitzBank.Outcome res = bTest.placeBet(bettor, bt.cost + 100, bt, 1000L, new Random(7L));
+            check(res.allowed, "bet allowed for " + bt);
+            check(!bTest.canBet(bettor, 500, bt, 2000L), "cooldown enforced on " + bt);
+        }
+        // Force jackpot roll (<10)
+        BlitzBank jpBank = new BlitzBank();
+        jpBank.addToPool(100);
+        Random fixedJp = new Random() { @Override public int nextInt(int bound) { return 0; } };
+        BlitzBank.Outcome jpOut = jpBank.placeBet(UUID.randomUUID(), 200, BlitzBank.BetType.JACKPOT_TICKET, 5000L, fixedJp);
+        check(jpOut.allowed && jpOut.jackpot && jpBank.pool() == BlitzBank.INITIAL_POOL, "jackpot wins pool and resets");
+
+        // 11. TNT/Fireball enabled in BLITZ & Classic + sidebar footer emy-bed.local
+        check(Blitz2Rules.supportsTntAndFireball(io.recodex.bedwars.core.Match.Mode.CLASSIC), "TNT/Fireball enabled in CLASSIC");
+        check(Blitz2Rules.supportsTntAndFireball(io.recodex.bedwars.core.Match.Mode.BLITZ), "TNT/Fireball enabled in BLITZ");
+        java.util.List<String> bSide = ExperienceService.blitz2Sidebar(bm, bm.member(bp), 2, 75, "-1/5s", new int[]{3, 2}, 2, false);
+        check(bSide.stream().anyMatch(l -> l.contains("Blitz")), "BLITZ sidebar has Blitz mode line");
+        check(bSide.stream().anyMatch(l -> l.contains("emy-bed.local")), "BLITZ sidebar has emy-bed.local footer");
+        check(bSide.stream().anyMatch(l -> l.contains("Pozo:") && l.contains("75")), "BLITZ sidebar shows La Banca pool");
+        check(bSide.stream().anyMatch(l -> l.contains("Racha:")), "BLITZ sidebar shows Racha");
 
         System.out.println("PASS Blitz2Test " + assertions + " assertions");
     }
