@@ -43,6 +43,21 @@ public final class TacticalEmyTest {
         rules.clearPlayer(id);
         check(rules.tryUseRecall(id, 1000L), "clearPlayer resets cooldowns");
 
+        // Strict per-player/per-match tactical purchase limits
+        check(rules.canBuyTactical(id, TacticalEmyRules.TacticalItem.TRACKER_COMPASS, 0), "compass allowed once");
+        check(rules.recordTacticalPurchase(id, TacticalEmyRules.TacticalItem.TRACKER_COMPASS, 0), "compass recorded");
+        check(!rules.recordTacticalPurchase(id, TacticalEmyRules.TacticalItem.TRACKER_COMPASS, 0), "compass double-buy blocked");
+        check(rules.remainingPurchases(id, TacticalEmyRules.TacticalItem.TRACKER_COMPASS) == 0, "compass remaining 0");
+
+        check(rules.recordTacticalPurchase(id, TacticalEmyRules.TacticalItem.EMERGENCY_CRYSTAL, 0), "crystal 1/2");
+        check(!rules.canBuyTactical(id, TacticalEmyRules.TacticalItem.EMERGENCY_CRYSTAL, 1), "crystal inv limit 1");
+        check(rules.recordTacticalPurchase(id, TacticalEmyRules.TacticalItem.EMERGENCY_CRYSTAL, 0), "crystal 2/2");
+        check(!rules.recordTacticalPurchase(id, TacticalEmyRules.TacticalItem.EMERGENCY_CRYSTAL, 0), "crystal match limit 2");
+
+        check(rules.remainingPurchases(id, TacticalEmyRules.TacticalItem.BASE_RETURN) == 3, "base return starts 3/3");
+        check(rules.remainingPurchases(id, TacticalEmyRules.TacticalItem.SOUND_DECOY) == 3, "decoy starts 3/3");
+        check(rules.remainingPurchases(id, TacticalEmyRules.TacticalItem.BRIDGE_ANCHOR) == 2, "anchor starts 2/2");
+
         System.out.println("PASS TacticalEmyTest " + assertions + " assertions");
     }
 }

@@ -1,0 +1,87 @@
+package io.recodex.bedwars.platform;
+
+import java.io.IOException;
+import java.nio.file.FileVisitResult;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.SimpleFileVisitor;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Set;
+
+/**
+ * Pure-Java minimal world template snapshot & atomic restore helper (1.8.8 & 1.21.4 safe).
+ * Excludes session.lock, uid.dat, playerdata/, stats/, and advancements/ for minimal I/O.
+ */
+public final class ArenaWorldResetter {
+    private static final Set<String> EXCLUDED_NAMES = new HashSet<>(Arrays.asList(
+            "session.lock", "uid.dat", "playerdata", "stats", "advancements"
+    ));
+
+    private ArenaWorldResetter() {}
+
+    public static boolean isExcluded(Path path) {
+        if (path == null || path.getFileName() == null) return false;
+        return EXCLUDED_NAMES.contains(path.getFileName().toString().toLowerCase());
+    }
+
+    /** Creates template snapshot only if it does not exist yet (never overwrites during live match). */
+    public static boolean ensureTemplate(Path worldDir, Path templateDir) throws IOException {
+        if (worldDir == null || templateDir == null || !Files.isDirectory(worldDir)) return false;
+        if (Files.isDirectory(templateDir)) return false;
+        copyTreeFiltered(worldDir, templateDir);
+        return true;
+    }
+
+    /** Deletes target world directory and restores clean template copy. Returns elapsed ms. */
+    public static long restoreFromTemplate(Path templateDir, Path worldDir) throws IOException {
+        if (templateDir == null || worldDir == null || !Files.isDirectory(templateDir)) return -1L;
+        long t0 = System.currentTimeMillis();
+        if (Files.exists(worldDir)) deleteTree(worldDir);
+        copyTreeFiltered(templateDir, worldDir);
+        return Math.max(0L, System.currentTimeMillis() - t0);
+    }
+
+    public static String formatResetLog(String arenaId, long elapsedMs) {
+        String id = arenaId == null ? "arena" : arenaId;
+        return "[ArenaReset] " + id + " restaurada en " + Math.max(0L, elapsedMs) + " ms";
+    }
+
+    private static void copyTreeFiltered(final Path src, final Path dst) throws IOException {
+        Files.walkFileTree(src, new SimpleFileVisitor<Path>() {
+            @Override
+            public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs) throws IOException {
+                if (!dir.equals(src) && isExcluded(dir)) return FileVisitResult.SKIP_SUBTREE;
+                Path target = dst.resolve(src.relativize(dir));
+                Files.createDirectories(target);
+                return FileVisitResult.CONTINUE;
+            }
+
+            @Override
+            public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) throws IOException {
+                if (isExcluded(file)) return FileVisitResult.CONTINUE;
+                Path target = dst.resolve(src.relativize(file));
+                Files.copy(file, target, StandardCopyOption.REPLACE_EXISTING);
+                return FileVisitResult.CONTINUE;
+            }
+        });
+    }
+
+    private static void deleteTree(Path root) throws IOException {
+        Files.walkFileTree(root, new SimpleFileVisitor<Path>() {
+            @Override
+            public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) throws IOException {
+                Files.deleteIfExists(file);
+                return FileVisitResult.CONTINUE;
+            }
+
+            @Override
+            public FileVisitResult postVisitDirectory(Path dir, IOException exc) throws IOException {
+                Files.deleteIfExists(dir);
+                return FileVisitResult.CONTINUE;
+            }
+        });
+    }
+}

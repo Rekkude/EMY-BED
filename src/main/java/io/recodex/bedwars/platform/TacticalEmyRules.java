@@ -29,9 +29,52 @@ public final class TacticalEmyRules {
     public static final double KNOCK_PULSE_MAX_DAMAGE = 1.0; // 0.5 heart
     public static final long KNOCK_PULSE_COOLDOWN_MS = 12_000L;
 
+    public enum TacticalItem {
+        EMERGENCY_CRYSTAL(1, 2, 45_000L),
+        BASE_RETURN(1, 3, 30_000L),
+        TRACKER_COMPASS(1, 1, 0L),
+        SOUND_DECOY(1, 3, 20_000L),
+        BRIDGE_ANCHOR(1, 2, 25_000L);
+
+        public final int maxInventory;
+        public final int maxPerMatch;
+        public final long cooldownMs;
+
+        TacticalItem(int maxInventory, int maxPerMatch, long cooldownMs) {
+            this.maxInventory = maxInventory;
+            this.maxPerMatch = maxPerMatch;
+            this.cooldownMs = cooldownMs;
+        }
+    }
+
     private final Map<UUID, Long> recallCooldowns = new HashMap<>();
     private final Map<UUID, Long> wallCooldowns = new HashMap<>();
     private final Map<UUID, Long> pulseCooldowns = new HashMap<>();
+    private final Map<UUID, Map<TacticalItem, Integer>> matchPurchases = new HashMap<>();
+
+    public boolean canBuyTactical(UUID id, TacticalItem item, int currentInInv) {
+        if (id == null || item == null) return false;
+        if (currentInInv >= item.maxInventory) return false;
+        return purchasedCount(id, item) < item.maxPerMatch;
+    }
+
+    public boolean recordTacticalPurchase(UUID id, TacticalItem item, int currentInInv) {
+        if (!canBuyTactical(id, item, currentInInv)) return false;
+        Map<TacticalItem, Integer> m = matchPurchases.computeIfAbsent(id, k -> new HashMap<>());
+        m.put(item, m.getOrDefault(item, 0) + 1);
+        return true;
+    }
+
+    public int purchasedCount(UUID id, TacticalItem item) {
+        if (id == null || item == null) return 0;
+        Map<TacticalItem, Integer> m = matchPurchases.get(id);
+        return m == null ? 0 : m.getOrDefault(item, 0);
+    }
+
+    public int remainingPurchases(UUID id, TacticalItem item) {
+        if (item == null) return 0;
+        return Math.max(0, item.maxPerMatch - purchasedCount(id, item));
+    }
 
     public static Variant resolveVote(int pureVotes, int tacticalVotes) {
         return tacticalVotes > pureVotes ? Variant.TACTICAL_EMY : Variant.CLASSIC_PURE;
