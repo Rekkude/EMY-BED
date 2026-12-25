@@ -737,10 +737,15 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             if(below.getType()==Material.OBSIDIAN&&an.contains("BEACON"))below.setType(Studio.material("END_STONE","ENDER_STONE"),false);
             if(a.beds[t]==null&&a.spawn!=null&&t<a.spawn.length&&a.spawn[t]!=null){
                 double dx=a.spawn[t].getX()-anc.getX(),dz=a.spawn[t].getZ()-anc.getZ();
-                org.bukkit.block.BlockFace face=Math.abs(dx)>Math.abs(dz)?(dx>0?org.bukkit.block.BlockFace.EAST:org.bukkit.block.BlockFace.WEST):(dz>0?org.bukkit.block.BlockFace.SOUTH:org.bukkit.block.BlockFace.NORTH);
-                try{a.beds[t]=ClassicBed.parse(anc,face.name());}catch(Throwable ignored){}
+                io.recodex.bedwars.platform.defense.SmartDefense.Facing f=Math.abs(dx)>Math.abs(dz)?(dx>0?io.recodex.bedwars.platform.defense.SmartDefense.Facing.EAST:io.recodex.bedwars.platform.defense.SmartDefense.Facing.WEST):(dz>0?io.recodex.bedwars.platform.defense.SmartDefense.Facing.SOUTH:io.recodex.bedwars.platform.defense.SmartDefense.Facing.NORTH);
+                String[] bc={"RED_BED","BLUE_BED","GREEN_BED","YELLOW_BED","CYAN_BED","WHITE_BED","PINK_BED","GRAY_BED"};
+                a.beds[t]=new ClassicBed(anc.getBlock(),f,Studio.material(bc[Math.floorMod(t,8)],"BED_BLOCK"));
             }
-            if(a.beds[t]!=null)try{a.beds[t].restore();}catch(Throwable ignored){}
+            if(a.beds[t]!=null){
+                String hn=a.beds[t].head.getType().name();
+                if(hn.contains("BEACON")||hn.contains("GLASS"))a.beds[t].head.setType(Material.AIR,false);
+                try{a.beds[t].restore();}catch(Throwable ignored){}
+            }
         }
     }
     private void register(Arena a){
