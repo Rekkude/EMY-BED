@@ -5201,8 +5201,21 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             p.closeInventory();Hud hud=huds.remove(id);if(hud!=null)hud.notifications.clearAll();CarrierFeedback.clear(a);
             int rWin=Math.max(5,getConfig().getInt("rejoin.window-seconds",RejoinAndSpectatorService.DEFAULT_WINDOW_SECONDS));
             Match.Member qm=a.match.member(id);
-            if(qm!=null)rejoinService.recordDisconnect(id,a.id,qm.team,System.currentTimeMillis(),rWin);
-            a.reconnectUntil.put(id,ticks+rWin);
+            int othersOnlineOnTeam=0;
+            if(qm!=null){
+                for(Match.Member tm:a.match.members()){
+                    if(tm.team!=qm.team||tm.id.equals(id)||a.reconnectUntil.containsKey(tm.id))continue;
+                    Player tp=Bukkit.getPlayer(tm.id);
+                    if(tp!=null&&tp.isOnline())othersOnlineOnTeam++;
+                }
+            }
+            if(othersOnlineOnTeam==0){
+                leave(p);
+                Hud qh=huds.remove(id);if(qh!=null)qh.notifications.clearAll();
+            }else{
+                if(qm!=null)rejoinService.recordDisconnect(id,a.id,qm.team,System.currentTimeMillis(),rWin);
+                a.reconnectUntil.put(id,ticks+rWin);
+            }
         }else{
             leave(p);
             Hud hud=huds.remove(id);if(hud!=null)hud.notifications.clearAll();

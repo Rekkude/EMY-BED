@@ -203,6 +203,13 @@ public final class CoreTest {
         bz.defeat(id(2),id(1),10,true,false);
         check(bz.member(id(1)).credits()==beforeKiller+5+35,"BLITZ steal adds +5 + 35%");
         check(bz.member(id(2)).credits()==50,"BLITZ victim loses 50%");
+        // Last player of rival team leaves with bed intact -> instant automatic victory
+        Match lv=new Match(2,1,Match.Mode.CLASSIC,101);
+        lv.join(id(1));lv.join(id(2));lv.start();
+        check(lv.team(1).anchor(),"rival bed intact before leave");
+        lv.leave(id(2));
+        check(!lv.team(1).anchor(),"rival bed deactivated when last player leaves");
+        check(lv.state()==Match.State.FINISHED&&lv.winner()==0,"team 0 wins immediately on rival leave");
         System.out.println("PASS "+tests+" assertions; 1000 match lifecycles");
         // Isolated core: 8 arenas x 32 members; 20,000 simulated seconds.
         Match[] matches=new Match[8];List<Set<UUID>> occupants=new ArrayList<>();
