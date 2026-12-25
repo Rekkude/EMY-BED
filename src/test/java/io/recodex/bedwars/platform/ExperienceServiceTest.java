@@ -106,7 +106,7 @@ public final class ExperienceServiceTest {
         check(blitzLines.stream().anyMatch(l -> l.contains("Calma") && l.contains("01:30")), "blitz phase countdown body");
         check(blitzLines.stream().noneMatch(l -> l.contains("[T]")), "blitz omits duplicate [T] clock row");
         check(blitzLines.stream().anyMatch(l -> l.contains("\u25c6") && l.contains("T\u00da")), "blitz nexus badge body");
-        check(blitzLines.stream().anyMatch(l -> l.contains("Bajas:") && l.contains("Cre:")), "blitz compact summary body");
+        check(blitzLines.stream().anyMatch(l -> l.contains("Bajas:") && l.contains("Oro:")), "blitz compact summary body");
         for (String bl : blitzLines) {
             String[] sp = ExperienceService.splitLegacy188(bl);
             check(sp[0].length() <= 16 && sp[1].length() <= 16, "blitz splitLegacy188 <= 16: " + bl);
@@ -184,7 +184,7 @@ public final class ExperienceServiceTest {
         List<String> blitzWarn = ExperienceService.sidebar(blitz, blitz.member(b1), 2, "demo_blitz_2", null, io.recodex.bedwars.core.Incursion.Phase.WARNING);
         check(blitzWarn.stream().anyMatch(l -> l.contains("Calma")), "V3 WARNING keeps compact phase row");
         List<String> blitzActive = ExperienceService.sidebar(blitz, blitz.member(b1), 2, "demo_blitz_2", null, io.recodex.bedwars.core.Incursion.Phase.ACTIVE);
-        check(blitzActive.stream().anyMatch(l -> l.contains("Bajas:") && l.contains("Cre:")), "V3 ACTIVE keeps compact summary");
+        check(blitzActive.stream().anyMatch(l -> l.contains("Bajas:") && l.contains("Oro:")), "V3 ACTIVE keeps compact summary");
         List<String> blitzRetreat = ExperienceService.sidebar(blitz, blitz.member(b1), 2, "demo_blitz_2", null, io.recodex.bedwars.core.Incursion.Phase.RETREAT);
         check(blitzRetreat.stream().anyMatch(l -> l.contains("\u25c6")), "V3 RETREAT keeps nexus badge");
         List<String> blitzIdle = ExperienceService.sidebar(blitz, blitz.member(b1), 2, "demo_blitz_2", null, io.recodex.bedwars.core.Incursion.Phase.WAITING);

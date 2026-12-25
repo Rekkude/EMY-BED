@@ -52,6 +52,12 @@ public final class BlitzMiniEventsTest {
         }
 
         // 6. Casino-style virtual Oro conversion in BLITZ + Night Gold discounts (min 1, exclusions untouched)
+        check(BlitzMiniEvents.blitzNativeGoldPrice("wool_16", 4) == 4, "BLITZ native wool 4 Oro");
+        check(BlitzMiniEvents.blitzNativeGoldPrice("obsidian", 4) == 160, "BLITZ native obsidian 160 Oro");
+        check(BlitzMiniEvents.blitzNativeGoldPrice("iron_armor", 12) == 70, "BLITZ native iron armor 70 Oro");
+        check(BlitzMiniEvents.blitzNativeGoldPrice("recall_tool", 1) == 25, "BLITZ native EMY tool 25 Oro");
+        check(BlitzMiniEvents.blitzUpgradeGoldPrice(2) == 30, "BLITZ upgrade 2 dia -> 30 Oro");
+        check(BlitzMiniEvents.nightGoldPrice(BlitzMiniEvents.blitzNativeGoldPrice("wool_16", 4), BlitzMiniEvents.DiscountTier.BLOCKS_UTILITY) == 3, "Night Gold -30% on native wool");
         check(BlitzMiniEvents.blitzVirtualGoldPrice(4, "IRON_INGOT") == 4, "4 iron -> 4 virtual Oro");
         check(BlitzMiniEvents.blitzVirtualGoldPrice(4, "GOLD_INGOT") == 16, "4 gold -> 16 virtual Oro");
         check(BlitzMiniEvents.blitzVirtualGoldPrice(6, "EMERALD") == 120, "6 emerald -> 120 virtual Oro");

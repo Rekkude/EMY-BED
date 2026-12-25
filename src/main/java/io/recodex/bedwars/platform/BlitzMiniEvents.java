@@ -119,6 +119,28 @@ public final class BlitzMiniEvents {
         return MiniEvent.TAILWIND;
     }
 
+    /** Native direct Oro catalog for independent BLITZ shop (cheap rush, expensive defense). */
+    public static int blitzNativeGoldPrice(String offerId, int fallbackCost) {
+        if (offerId == null) return Math.max(1, fallbackCost);
+        String id = offerId.trim().toLowerCase(Locale.ROOT);
+        if (id.contains("wool") || id.contains("lana")) return 4;
+        if (id.contains("planks") || id.contains("wood") || id.contains("madera")) return 6;
+        if (id.contains("end_stone") || id.contains("piedra") || id.contains("glass") || id.contains("cristal")) return 10;
+        if (id.contains("obsidian") || id.contains("obsidiana")) return 160;
+        if (id.contains("diamond_sword") || id.contains("diamond_armor")) return 140;
+        if (id.contains("iron_sword") || id.contains("iron_armor")) return 70;
+        if (id.contains("stone_sword") || id.contains("chainmail") || id.contains("bow")) return 30;
+        if (id.contains("pearl") || id.contains("perla")) return 120;
+        if (id.contains("recall") || id.contains("crystal") || id.contains("anchor") || id.contains("compass") || id.contains("decoy")) return 25;
+        return Math.max(1, fallbackCost);
+    }
+
+    /** Native Oro pricing for BLITZ team upgrades (replaces physical diamonds). */
+    public static int blitzUpgradeGoldPrice(int diamondCost) {
+        if (diamondCost <= 0) return 20;
+        return Math.min(180, Math.max(20, diamondCost * 15));
+    }
+
     /** Converts physical shop cost into balanced casino-style virtual Oro credits for BLITZ (min 1). */
     public static int blitzVirtualGoldPrice(int baseCost, String currencyMatName) {
         if (baseCost <= 0) return baseCost;

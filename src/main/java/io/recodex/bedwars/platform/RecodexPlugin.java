@@ -2516,6 +2516,19 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private int protCostScaled(Arena a,int lv){int[] small={2,4,8,16};int[] large={5,10,20,30};return largeOrSmallArr(a,large,small)[Math.max(0,Math.min(3,lv))];}
     private int forgeCostScaled(Arena a,int lv){int[] small={2,4,6,8};int[] large={4,8,12,16};return largeOrSmallArr(a,large,small)[Math.max(0,Math.min(3,lv))];}
     private boolean takeDiamonds(Player p,int cost){
+        Arena a=arena(p);
+        if(a!=null&&a.mode==Match.Mode.BLITZ){
+            int oroCost=BlitzMiniEvents.blitzUpgradeGoldPrice(cost);
+            if(!a.match.spend(p.getUniqueId(),oroCost)){
+                playCue(p,io.recodex.bedwars.platform.audio.SoundCue.SHOP_DENY);
+                String deny=ChatColor.RED+"\u2717 Faltan "+oroCost+" Oro";
+                actionBarRouter.pushAlert(p.getUniqueId(),deny,ActionBarRouter.P2_ALERT,System.currentTimeMillis(),1800L);
+                MatchFeedback.action(p,deny);
+                return false;
+            }
+            playCue(p,io.recodex.bedwars.platform.audio.SoundCue.SHOP_BUY);
+            return true;
+        }
         if(ShopPurchase.available(p.getInventory(),Material.DIAMOND)<cost){playCue(p,io.recodex.bedwars.platform.audio.SoundCue.SHOP_DENY);MatchFeedback.action(p,ChatColor.RED+"\u2717 Necesitas "+cost+" Diamante(s)");return false;}
         int rem=cost;
         for(int slot=0;slot<36&&rem>0;slot++){
@@ -5665,7 +5678,8 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             int cost=baseCost>0?yamlShopPrice(a.mode.name().toLowerCase(Locale.ROOT),def.id,baseCost):baseCost;
             Material curMat=classicOfferCurrency(def,l);
             if(cost>0&&a.mode==Match.Mode.BLITZ){
-                cost=BlitzMiniEvents.blitzVirtualGoldPrice(cost,curMat==null?"IRON_INGOT":curMat.name());
+                int nat=BlitzMiniEvents.blitzNativeGoldPrice(def.id,0);
+                cost=nat>0?nat:BlitzMiniEvents.blitzVirtualGoldPrice(cost,curMat==null?"IRON_INGOT":curMat.name());
             }
             if(cost>0&&a.mode==Match.Mode.BLITZ&&blitzActiveMiniEvent.get(a.id)==BlitzMiniEvents.MiniEvent.NIGHT_GOLD&&System.currentTimeMillis()<blitzMiniEventEndsMs.getOrDefault(a.id,0L)){
                 BlitzMiniEvents.DiscountTier dt=tacticalItemForTitle(def.title)!=null?BlitzMiniEvents.DiscountTier.EMY_TOOLS
