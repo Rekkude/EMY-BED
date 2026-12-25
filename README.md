@@ -1,4 +1,41 @@
-# RECODEX BEDWARS — FRACTURE (NEXO)
+# EMY-BED v0.3.0-preview-dev
+### CLASSIC · Táctico EMY · BLITZ 2.0 (*El Precio del Oro*) · FRACTURE
+
+Motor multi-arena de BedWars con **JAR independiente por versión (`MC-1.8.8.jar` / `MC-1.21.4.jar`)** y carpeta de datos portable (`plugins/RECODEX_BedWars/`). Cero dependencias obligatorias (`floodgate`, `ViaRewind`, etc. son opcionales).
+
+## Modos disponibles
+- **`Clásico Puro` (`CLASSIC`):** camas reales de color, economía física (Hierro/Oro/Diamante/Esmeralda), tienda y mejoras clásicas, *Smart Defense*, *Fireball/TNT jumping*.
+- **`Táctico EMY`:** votable sobre `CLASSIC`, suma las **5 herramientas EMY** (*Brújula Rastreadora*, *Regreso a Base*, *Cristal de Emergencia*, *Señuelo de Sonido*, *Ancla Puente*) y *Suministro Central*.
+- **`BLITZ 2.0 · El Precio del Oro` (`BLITZ`):** camas físicas de **3 cargas** (desde prelobby), economía **100% en Oro** con drenaje (`35 s` de gracia, `-1/4s` normal, `-1/2.5s` en `CAZA`, anti-camper `×1.5`), **La Bóveda** en el centro (`Oro fijo +4/3s`), NPC **La Banca** (apuestas y *Jackpot* con CD `10 s` / `20 s`), caída `-30%` al Pozo y penalización de quiebra (`3/3` → `-1` carga).
+- **`FRACTURE`:** núcleo vivo transportable entre dos sockets, 3 fases y draft de 12 cartas.
+
+## Guía rápida para Admins (< 2 minutos)
+1. **Instalar:** copia **un solo JAR** en `plugins/` según tu servidor (`MC-1.8.8.jar` para Spigot/Paper `1.8.8`, o `MC-1.21.4.jar` para Paper/Purpur `1.21.4+`).
+2. **Arrancar y preparar Lobby:** inicia el servidor y otórgate OP. El Lobby se genera automáticamente en `(0.5, 65.0, 0.5)` (`Y=64`, compatible con `1.8.8`).
+3. **Crear arenas en 1 comando:**
+   - `/bed studio bootstrap` — crea `demo_classic`, `demo_blitz` y `demo_fracture`.
+   - `/bed studio classic <id> <2-8>` — arena `CLASSIC` lista (compatible `1.8.8` y `1.21.4`).
+   - `/bed studio blitz <id> <2-8>` — arena `BLITZ 2.0` con camas de 3 cargas y *La Banca*.
+4. **Importar un mapa propio:** coloca tu `.zip` o carpeta con `level.dat` en **`plugins/RECODEX_BedWars/imports/`** y usa `/bed studio` → **Importar / Crear Mapa**, o `/bed studio load <id>` en vivo.
+5. **Editar, validar y guardar:** usa `/bed setup <arena>` (hotbar interactiva), `/bed studio check <id>` (auditoría rápida `LISTO`/`AVISO`/`BLOQUEANTE`), `/bed studio save <id>` (actualización atómica de `world_templates/<id>/`) y `/bed studio publish <id>`.
+
+### Comandos principales
+| Comando | Uso |
+| :--- | :--- |
+| `/bed` | Menú de modos, salas y estadísticas (`/rx` alias legacy) |
+| `/leave` | Salir de la partida al Lobby |
+| `/bed admin` | Panel maestro GUI |
+| `/bed setup <arena>` | Hotbar interactiva de configuración |
+| `/bed reload` | Recarga atómica de YAMLs |
+| `/bed test iniciar\|fin\|nightgold\|event <arena>` | Pruebas rápidas de admin |
+| `/bed banca` | Menú de *La Banca* en partidas `BLITZ` |
+
+## Estado honesto
+**Preview de desarrollo.** Motor y 22 compilaciones probados (`37/37` suites automatizadas `PASS`). Arranque real verificado en Purpur `1.21.4`. No instalar sobre mundos únicos sin copias de seguridad.
+
+---
+
+# Histórico v0.2 — FRACTURE (NEXO)
 ### v0.2.0-alpha · núcleo vivo, tres fases, 12 cartas
 
 Motor de partidas de combate por islas: protege tu nexo, disputa el relevo y elige una evolución de equipo. Cada partida tiene pulsos cambiantes y un final de colapso. No utiliza mapas, interfaces, código ni recursos de otros juegos o servidores.

@@ -1,12 +1,12 @@
 name: RECODEX_BedWars
 main: io.recodex.bedwars.platform.RecodexPlugin
 version: 0.3.0-preview-dev
-description: EMY-BED - CLASSIC and experimental arena modes
+description: EMY-BED v0.3 - CLASSIC, Tactico EMY, BLITZ 2.0 y FRACTURE (dual 1.8.8 / 1.21.4)
 author: RECODEX
 softdepend: [floodgate]
 commands:
   rx:
-    description: EMY-BED - CLASSIC and experimental arena modes
+    description: EMY-BED v0.3 - CLASSIC, Tactico EMY, BLITZ 2.0 y FRACTURE (dual 1.8.8 / 1.21.4)
     usage: /bed help
     aliases: [recodexbw, rxbw, bed]
   leave:
