@@ -424,11 +424,10 @@ public final class ExperienceService {
             Match.Member viewer,
             io.recodex.bedwars.core.Incursion.Phase incursionPhase) {
         int elapsed = Math.max(0, match.seconds());
-        io.recodex.bedwars.platform.blitz.BlitzMechanics.BlitzPhase ph =
-                io.recodex.bedwars.platform.blitz.BlitzMechanics.BlitzFlow.phaseAt(elapsed);
-        int left = io.recodex.bedwars.platform.blitz.BlitzMechanics.BlitzFlow.secondsToNext(elapsed);
+        Blitz2Rules.Phase ph = Blitz2Rules.phaseAt(elapsed);
+        int left = BlitzMessages.secondsToNextPhase(elapsed);
         lines.add("\u00a71");
-        lines.add("\u00a7e\u25b8 " + ph.color + ph.display + "  \u00a7f" + formatTime(left));
+        lines.add("\u00a7e\u25b8 " + BlitzMessages.phaseColor(ph) + BlitzMessages.phaseDisplay(ph) + (left > 0 ? "  \u00a7f" + formatTime(left) : ""));
         lines.add("\u00a72");
         int teams = match.teamCount();
         int shown = Math.min(8, teams);
@@ -441,8 +440,8 @@ public final class ExperienceService {
                     if (member.alive()) alive++;
                 }
             }
-            boolean hasNexus = hasMember && match.team(i).anchor();
-            String status = hasNexus ? " \u00a7b\u25c6" : (alive > 0 ? (" \u00a7e" + alive) : " \u00a7c\u2717");
+            boolean hasBed = hasMember && match.team(i).anchor();
+            String status = hasBed ? " \u00a7b\u25c6" : (alive > 0 ? (" \u00a7e" + alive) : " \u00a7c\u2717");
             String selfTag = i == viewer.team ? " \u00a77\u2022 T\u00da" : "";
             lines.add(teamBadge(i) + status + selfTag);
         }

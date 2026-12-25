@@ -66,6 +66,48 @@ public final class Blitz2Test {
         bank.resetPool();
         check(bank.pool() == 50, "jackpot reset returns pool to 50");
 
+        // 7. BLITZ 2.0 dedicated copy audit (zero generator/iron/diamond/emerald/Cre:/Créditos)
+        String[] forbidden = {"generador", "forge", "forja", "hierro", "diamante", "esmeralda", "diam.", "esm.", "cre:", "cr\u00e9dito", "credito"};
+        java.util.List<String> allBlitzTexts = new java.util.ArrayList<>();
+        allBlitzTexts.add(BlitzMessages.START_TITLE);
+        allBlitzTexts.add(BlitzMessages.START_SUBTITLE);
+        allBlitzTexts.add(BlitzMessages.START_CHAT);
+        allBlitzTexts.add(BlitzMessages.RESPAWN_TITLE);
+        allBlitzTexts.add(BlitzMessages.RESPAWN_SUBTITLE);
+        allBlitzTexts.add(BlitzMessages.RESPAWN_ACTION);
+        allBlitzTexts.add(BlitzMessages.DRAIN_ACTIVE);
+        allBlitzTexts.add(BlitzMessages.BANKRUPTCY_GRACE);
+        allBlitzTexts.add(BlitzMessages.BANKRUPTCY_DEAD);
+        allBlitzTexts.add(BlitzMessages.LOAN_ACTIVE);
+        allBlitzTexts.add(BlitzMessages.BOUNTY_ALERT);
+        allBlitzTexts.add(BlitzMessages.lowGoldWarning(12));
+        allBlitzTexts.add(BlitzMessages.insuranceSaved(25));
+        allBlitzTexts.add(BlitzMessages.nightGoldEndAlert());
+        allBlitzTexts.add(BlitzMessages.jackpotAlert("Jugador", 120));
+        allBlitzTexts.add(BlitzMessages.hardCloseMessage("06:00"));
+        allBlitzTexts.addAll(BlitzMessages.TIPS);
+        for (Blitz2Rules.Phase ph : Blitz2Rules.Phase.values()) {
+            allBlitzTexts.add(BlitzMessages.phaseDisplay(ph));
+            allBlitzTexts.add(BlitzMessages.phaseEffect(ph));
+        }
+        for (BlitzMiniEvents.MiniEvent ev : BlitzMiniEvents.MiniEvent.values()) {
+            allBlitzTexts.add(BlitzMessages.miniEventAlert(ev));
+        }
+        check(BlitzMessages.TIPS.size() == 5, "BLITZ has 5 rotating tips");
+        for (String text : allBlitzTexts) {
+            String low = text.toLowerCase(java.util.Locale.ROOT);
+            for (String bad : forbidden) {
+                check(!low.contains(bad), "BLITZ text leaks '" + bad + "': " + text);
+            }
+        }
+        check(BlitzMessages.phaseDisplay(Blitz2Rules.phaseAt(0)).equals("CALMA"), "phase 0 is CALMA");
+        check(BlitzMessages.phaseDisplay(Blitz2Rules.phaseAt(50)).equals("B\u00d3VEDA ABIERTA"), "phase 50 is BOVEDA ABIERTA");
+        check(BlitzMessages.phaseDisplay(Blitz2Rules.phaseAt(100)).equals("CAZA"), "phase 100 is CAZA");
+        check(BlitzMessages.phaseDisplay(Blitz2Rules.phaseAt(400)).equals("MUERTE S\u00daBITA"), "phase 400 is MUERTE SUBITA");
+        check(BlitzMessages.miniEventAlert(BlitzMiniEvents.MiniEvent.NIGHT_GOLD).contains("-35%"), "Night Gold mentions -35%");
+        check(BlitzMessages.tipAt(0).contains("Oro"), "tip 0 mentions Oro");
+        check(BlitzMessages.tipAt(5).equals(BlitzMessages.tipAt(0)), "tips wrap cyclically");
+
         System.out.println("PASS Blitz2Test " + assertions + " assertions");
     }
 }
