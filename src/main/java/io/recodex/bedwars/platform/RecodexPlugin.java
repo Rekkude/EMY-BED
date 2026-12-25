@@ -65,6 +65,13 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private final Map<UUID,Location> cameraReturnLoc=new HashMap<>();
     private final ActionBarRouter actionBarRouter=new ActionBarRouter();
     private final TacticalEmyRules tacticalEmyRules=new TacticalEmyRules();
+    private final java.util.Queue<Arena> worldResetQueue=new java.util.ArrayDeque<>();
+    private boolean worldResetBusy=false;
+    private final Map<UUID,Long> pulseCaptureStart=new HashMap<>();
+    private final Set<String> pulseClaimed=new HashSet<>();
+    private final Map<UUID,Long> activeRecallStart=new HashMap<>();
+    private final Map<UUID,Integer> tacticalKills=new HashMap<>();
+    private final Map<UUID,Integer> tacticalFinals=new HashMap<>();
     private static final Set<UUID> introActivePlayers=new HashSet<>();
     private final Set<String> introAlreadyPlayed=new HashSet<>();
     private final Set<UUID> victoryFireworkIds=new HashSet<>();
@@ -383,8 +390,8 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         int totalM=Math.max(1,puroV+plusV),totalC=Math.max(1,fastV+tacV);
         io.recodex.bedwars.platform.shop.ClassicMechanics.ClassicProfile myM=pre.modeVoteOf(p.getUniqueId());
         io.recodex.bedwars.platform.shop.AlmaEmy.CombatProfile myC=pre.combatVoteOf(p.getUniqueId());
-        menu.inv.setItem(10,item(Studio.material("WHITE_WOOL","WOOL"),ChatColor.GREEN+"CLASSIC PURO","Sin extras PLUS",io.recodex.bedwars.platform.shop.ShopCatalog.progressBar(puroV,totalM,5)+" "+puroV+" votos",myM==io.recodex.bedwars.platform.shop.ClassicMechanics.ClassicProfile.PURO?ChatColor.GREEN+"\u2713 Tu voto":ChatColor.GRAY+"Clic para votar"));
-        menu.inv.setItem(11,item(Material.NETHER_STAR,ChatColor.AQUA+"CLASSIC PLUS","Humo, Slime, Clutch, Recall, Bounty",io.recodex.bedwars.platform.shop.ShopCatalog.progressBar(plusV,totalM,5)+" "+plusV+" votos",myM==io.recodex.bedwars.platform.shop.ClassicMechanics.ClassicProfile.PLUS?ChatColor.GREEN+"\u2713 Tu voto":ChatColor.GRAY+"Clic para votar"));
+        menu.inv.setItem(10,item(Studio.material("WHITE_WOOL","WOOL"),ChatColor.GREEN+"Cl\u00e1sico Puro","BedWars tradicional intacto",io.recodex.bedwars.platform.shop.ShopCatalog.progressBar(puroV,totalM,5)+" "+puroV+" votos",myM==io.recodex.bedwars.platform.shop.ClassicMechanics.ClassicProfile.PURO?ChatColor.GREEN+"\u2713 Tu voto":ChatColor.GRAY+"Clic para votar"));
+        menu.inv.setItem(11,item(Material.NETHER_STAR,ChatColor.AQUA+"T\u00e1ctico EMY","Suministro Central y 5 herramientas",io.recodex.bedwars.platform.shop.ShopCatalog.progressBar(plusV,totalM,5)+" "+plusV+" votos",myM==io.recodex.bedwars.platform.shop.ClassicMechanics.ClassicProfile.PLUS?ChatColor.GREEN+"\u2713 Tu voto":ChatColor.GRAY+"Clic para votar"));
         menu.inv.setItem(15,item(Material.IRON_SWORD,ChatColor.RED+"Combate FAST","PvP r\u00e1pido (estilo 1.8)",io.recodex.bedwars.platform.shop.ShopCatalog.progressBar(fastV,totalC,5)+" "+fastV+" votos",myC==io.recodex.bedwars.platform.shop.AlmaEmy.CombatProfile.FAST?ChatColor.GREEN+"\u2713 Tu voto":ChatColor.GRAY+"Clic para votar"));
         boolean modern=io.recodex.bedwars.platform.ClassicBed.supported();
         menu.inv.setItem(16,item(Material.DIAMOND_SWORD,ChatColor.YELLOW+"Combate TACTICAL",modern?"Velocidad vanilla 1.21.4":"Solo nativo FAST en 1.8.8",io.recodex.bedwars.platform.shop.ShopCatalog.progressBar(tacV,totalC,5)+" "+tacV+" votos",myC==io.recodex.bedwars.platform.shop.AlmaEmy.CombatProfile.TACTICAL?ChatColor.GREEN+"\u2713 Tu voto":ChatColor.GRAY+"Clic para votar"));
@@ -2594,17 +2601,60 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         Fracture.Phase oldPhase=a.match.fracture()==null?null:a.match.fracture().phase();
         if(a.mode==Match.Mode.CLASSIC&&a.match.state()==Match.State.LIVE){
             int mSec=a.match.seconds();
+            long nowMs=System.currentTimeMillis();
             if(TacticalEmyRules.isPulseWarning(mSec,TacticalEmyRules.PULSE_FIRST_SEC)
                     ||TacticalEmyRules.isPulseWarning(mSec,TacticalEmyRules.PULSE_SECOND_SEC)){
-                long nowMs=System.currentTimeMillis();
                 String warnMsg=ChatColor.AQUA+"\u26a1 Suministro en el Centro en breve";
                 for(Match.Member pm:a.match.members()){
                     Player pl=Bukkit.getPlayer(pm.id);
                     if(pl!=null&&pl.isOnline()){
                         actionBarRouter.pushAlert(pm.id,warnMsg,nowMs,1800L);
-                        MatchFeedback.action(pl,actionBarRouter.resolve(pm.id,warnMsg,nowMs));
                     }
                 }
+            }
+            // Capa base ActionBarRouter (20L ticks) + captura real de Suministro Central (2.5s)
+            int aliveTeams=0,alivePlayers=0;
+            Set<Integer> seenTeams=new HashSet<>();
+            for(Match.Member pm:a.match.members())if(pm.alive()){alivePlayers++;seenTeams.add(pm.team);}
+            aliveTeams=seenTeams.size();
+            String mapLabel=a.displayName==null||a.displayName.isEmpty()?a.id:a.displayName;
+            boolean pulseOpen=(mSec>=TacticalEmyRules.PULSE_FIRST_SEC&&mSec<TacticalEmyRules.PULSE_FIRST_SEC+45)
+                    ||(mSec>=TacticalEmyRules.PULSE_SECOND_SEC&&mSec<TacticalEmyRules.PULSE_SECOND_SEC+45);
+            String pulseKey=a.id+":"+(mSec>=TacticalEmyRules.PULSE_SECOND_SEC?"2":"1");
+            for(Match.Member pm:a.match.members()){
+                Player pl=Bukkit.getPlayer(pm.id);
+                if(pl==null||!pl.isOnline())continue;
+                if(pm.alive()&&pulseOpen&&!pulseClaimed.contains(pulseKey)&&a.relay!=null&&pl.getWorld()==a.world
+                        &&pl.getLocation().distanceSquared(a.relay)<=12.25){
+                    Long st=pulseCaptureStart.computeIfAbsent(pm.id,k->nowMs);
+                    if(TacticalEmyRules.isPulseCaptureComplete(st,nowMs,false)){
+                        pulseClaimed.add(pulseKey);pulseCaptureStart.remove(pm.id);
+                        PotionEffectType spd=effectType("SPEED","SPEED");
+                        for(Match.Member tm:a.match.members())if(tm.team==pm.team&&tm.alive()){
+                            Player tp=Bukkit.getPlayer(tm.id);
+                            if(tp!=null&&tp.isOnline()){
+                                tp.getInventory().addItem(new ItemStack(Material.EMERALD,TacticalEmyRules.PULSE_REWARD_EMERALDS));
+                                if(spd!=null)tp.addPotionEffect(new PotionEffect(spd,TacticalEmyRules.PULSE_SPEED_SECONDS*20,0,true),true);
+                                actionBarRouter.pushAlert(tm.id,ChatColor.GREEN+"\u2713 Suministro Central capturado (+2 Esmeraldas)",nowMs,2000L);
+                            }
+                        }
+                    }else{
+                        actionBarRouter.pushAlert(pm.id,ChatColor.AQUA+"\u26a1 Capturando Suministro Central...",nowMs,1000L);
+                    }
+                }else{
+                    pulseCaptureStart.remove(pm.id);
+                }
+                if(pm.alive()&&activeRecallStart.containsKey(pm.id)){
+                    if(TacticalEmyRules.isRecallComplete(activeRecallStart.get(pm.id),nowMs,false,false)){
+                        activeRecallStart.remove(pm.id);
+                        if(pm.team>=0&&pm.team<a.spawn.length&&a.spawn[pm.team]!=null)teleport(pl,a.spawn[pm.team]);
+                        actionBarRouter.pushAlert(pm.id,ChatColor.GREEN+"\u2713 Regreso a Base completado",nowMs,1800L);
+                    }else{
+                        actionBarRouter.pushAlert(pm.id,ChatColor.YELLOW+"\u231b Regresando a base... no te muevas",nowMs,1000L);
+                    }
+                }
+                String baseLine=ActionBarRouter.formatBaseLine(mapLabel,tacticalKills.getOrDefault(pm.id,0),tacticalFinals.getOrDefault(pm.id,0),aliveTeams,alivePlayers);
+                MatchFeedback.action(pl,actionBarRouter.resolve(pm.id,baseLine,nowMs));
             }
         }
         Set<UUID> near=new HashSet<>();int relay=-1;
@@ -3279,6 +3329,11 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         cancelIntro(a);awardsTracker.clearAll();teamPings.clearAll();teamPingService.clearAll();clutchPulse.clearAll();underdogBalance.clearArena(a.id);cameraService.clearArena(a.id);blitzState.clearArena(a.id);spectatorSocial.clearAll();spectatorTargets.clear();prelobbies.remove(a.id);activeMatchMode.remove(a.id);activeMatchCombat.remove(a.id);
         if(a.resetting)return;a.resetting=true;incursions.finish(a);experience.removeArena(a.id);clearProjectiles(a);clearArenaTnts(a);clearArenaUtilities(a);clearIslandNpcs(a);a.clearEconomy();CarrierFeedback.clear(a);
         for(Match.Member m:new ArrayList<>(a.match.members())){clearClassicPlayerState(m.id);Player p=Bukkit.getPlayer(m.id);if(p!=null)leave(p);else{players.remove(m.id,a);a.reconnectUntil.remove(m.id);a.match.leave(m.id);}}
+        pulseClaimed.remove(a.id+":1");pulseClaimed.remove(a.id+":2");
+        if(a.world!=null&&new File(getDataFolder(),"world_templates/"+a.id).isDirectory()){
+            enqueueWorldTemplateReset(a);
+            return;
+        }
         resets.put(a,a.placed.iterator());
         if(resetTask==null)resetTask=getServer().getScheduler().runTaskTimer(this,this::resetSlice,1L,1L);
     }
@@ -3328,6 +3383,66 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             }catch(Exception e){a.published=false;getLogger().severe("Bloqueo por restauracion: "+a.id+" "+e.getMessage());jobs.remove();break;}
         }
         if(resets.isEmpty()){resetTask.cancel();resetTask=null;}
+    }
+    private void clearPlayerFullState(Player p){
+        if(p==null)return;
+        p.getInventory().clear();
+        p.getInventory().setArmorContents(new ItemStack[4]);
+        try{p.getInventory().getClass().getMethod("setItemInOffHand",ItemStack.class).invoke(p.getInventory(),(ItemStack)null);}catch(Throwable ignored){}
+        p.getEnderChest().clear();
+        for(PotionEffect pe:new ArrayList<>(p.getActivePotionEffects()))p.removePotionEffect(pe.getType());
+        p.setFireTicks(0);p.setFallDistance(0f);p.setFoodLevel(20);p.setSaturation(5f);p.setExp(0f);p.setLevel(0);
+        try{p.setHealth(Math.min(20.0,p.getMaxHealth()));}catch(Throwable ignored){}
+    }
+    private void enqueueWorldTemplateReset(Arena a){
+        if(a==null||worldResetQueue.contains(a))return;
+        worldResetQueue.add(a);
+        if(!worldResetBusy)drainWorldResetQueue();
+    }
+    private void drainWorldResetQueue(){
+        Arena a=worldResetQueue.poll();
+        if(a==null){worldResetBusy=false;return;}
+        worldResetBusy=true;
+        World w=a.world;
+        File tpl=new File(getDataFolder(),"world_templates/"+a.id);
+        if(w==null||!tpl.isDirectory()){
+            resets.put(a,a.placed.iterator());
+            if(resetTask==null)resetTask=getServer().getScheduler().runTaskTimer(this,this::resetSlice,1L,1L);
+            worldResetBusy=false;drainWorldResetQueue();return;
+        }
+        World lobby=Bukkit.getWorlds().isEmpty()?null:Bukkit.getWorlds().get(0);
+        for(Player pl:new ArrayList<>(w.getPlayers())){
+            clearPlayerFullState(pl);
+            if(lobby!=null&&lobby!=w)teleport(pl,lobby.getSpawnLocation().clone().add(0.5,0.1,0.5));
+        }
+        File worldDir=w.getWorldFolder();
+        worlds.remove(w);
+        boolean unloaded=Bukkit.unloadWorld(w,false);
+        if(!unloaded){
+            worlds.put(w,a);
+            getLogger().warning("[ArenaReset] No se pudo descargar "+a.id+", usando fallback de contenedores");
+            purgeArenaContainers(a);a.resetMatch();
+            worldResetBusy=false;drainWorldResetQueue();return;
+        }
+        getServer().getScheduler().runTaskAsynchronously(this,()->{
+            long elapsed=-1L;
+            try{elapsed=ArenaWorldResetter.restoreFromTemplate(tpl.toPath(),worldDir.toPath());}catch(Throwable ex){getLogger().severe("[ArenaReset] Error restaurando "+a.id+": "+ex.getMessage());}
+            final long finalElapsed=elapsed;
+            getServer().getScheduler().runTask(this,()->{
+                try{
+                    World nw=Studio.open(a.id,false);
+                    try{nw.setAutoSave(false);nw.setKeepSpawnInMemory(false);}catch(Throwable ignored){}
+                    a.world=nw;worlds.put(nw,a);
+                    if(a.published)a.restoreBeds();
+                    a.resetMatch();
+                    getLogger().info(ArenaWorldResetter.formatResetLog(a.id,finalElapsed));
+                }catch(Throwable ex){
+                    a.published=false;getLogger().severe("[ArenaReset] Error recargando "+a.id+": "+ex.getMessage());
+                }finally{
+                    worldResetBusy=false;drainWorldResetQueue();
+                }
+            });
+        });
     }
     private int purgeArenaContainers(Arena a){
         if(a==null||a.world==null)return 0;
@@ -4356,6 +4471,34 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             }
         }
         if(a==null||editor(p,a))return;
+        if(a.mode==Match.Mode.CLASSIC&&a.match.state()==Match.State.LIVE&&live(p,a)
+                &&(e.getAction()==Action.RIGHT_CLICK_AIR||e.getAction()==Action.RIGHT_CLICK_BLOCK)){
+            ItemStack h=p.getItemInHand();
+            if(h!=null&&h.hasItemMeta()&&h.getItemMeta().hasDisplayName()){
+                String dn=h.getItemMeta().getDisplayName();long nowMs=System.currentTimeMillis();
+                if(dn.contains("Regreso a Base")){
+                    if(tacticalEmyRules.tryUseRecall(p.getUniqueId(),nowMs)){
+                        activeRecallStart.put(p.getUniqueId(),nowMs);
+                        actionBarRouter.pushAlert(p.getUniqueId(),ChatColor.YELLOW+"\u231b Regresando a base (3.0s)...",nowMs,1800L);
+                    }else{actionBarRouter.pushAlert(p.getUniqueId(),ChatColor.RED+"\u2717 Regreso a Base en recarga",nowMs,1500L);}
+                    e.setCancelled(true);return;
+                }else if(dn.contains("Cristal de Emergencia")){
+                    if(tacticalEmyRules.tryUseTempWall(p.getUniqueId(),nowMs)){
+                        Block under=p.getLocation().getBlock().getRelative(0,-1,0);
+                        if(under.getType()==Material.AIR){under.setType(Material.GLASS,false);getServer().getScheduler().runTaskLater(this,()->{if(under.getType()==Material.GLASS)under.setType(Material.AIR,false);},100L);}
+                        actionBarRouter.pushAlert(p.getUniqueId(),ChatColor.AQUA+"\u2726 Cristal de Emergencia activado (5s)",nowMs,1800L);
+                    }else{actionBarRouter.pushAlert(p.getUniqueId(),ChatColor.RED+"\u2717 Cristal de Emergencia en recarga",nowMs,1500L);}
+                    e.setCancelled(true);return;
+                }else if(dn.contains("Se\u00f1uelo de Sonido")){
+                    if(tacticalEmyRules.tryUseKnockPulse(p.getUniqueId(),nowMs)){
+                        Sound snd=resolveSound("BLOCK_NOTE_BLOCK_PLING","NOTE_PLING");
+                        if(snd!=null)p.getWorld().playSound(p.getLocation(),snd,1.0f,1.2f);
+                        actionBarRouter.pushAlert(p.getUniqueId(),ChatColor.YELLOW+"\u266a Se\u00f1uelo de Sonido activado (4s)",nowMs,1800L);
+                    }else{actionBarRouter.pushAlert(p.getUniqueId(),ChatColor.RED+"\u2717 Se\u00f1uelo en recarga",nowMs,1500L);}
+                    e.setCancelled(true);return;
+                }
+            }
+        }
         if(e.getAction()==Action.PHYSICAL){e.setCancelled(true);return;}
         if(e.isCancelled()&&e.getAction()!=Action.RIGHT_CLICK_AIR)return;
         if(live(p,a)&&a.match.fracture()!=null){
@@ -4677,7 +4820,12 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             return;
         }
         if(!e.getFrom().getWorld().equals(e.getTo().getWorld())
-                ||e.getFrom().distanceSquared(e.getTo())>1e-8)cancelRegen(e.getPlayer(),a);
+                ||e.getFrom().distanceSquared(e.getTo())>1e-8){
+            cancelRegen(e.getPlayer(),a);
+            if(activeRecallStart.remove(e.getPlayer().getUniqueId())!=null){
+                actionBarRouter.pushAlert(e.getPlayer().getUniqueId(),ChatColor.RED+"\u2717 Regreso a Base cancelado por movimiento",System.currentTimeMillis(),1800L);
+            }
+        }
         if(downed(e.getPlayer(),a)){
             if(!a.inside(e.getTo())){e.setCancelled(true);defeat(e.getPlayer(),a,null);}
             else if(e.getFrom().getX()!=e.getTo().getX()||e.getFrom().getZ()!=e.getTo().getZ()){
@@ -5663,8 +5811,15 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             else if(slot==11)vr=pre.voteMode(p.getUniqueId(),io.recodex.bedwars.platform.shop.ClassicMechanics.ClassicProfile.PLUS,cd);
             else if(slot==15)vr=pre.voteCombat(p.getUniqueId(),io.recodex.bedwars.platform.shop.AlmaEmy.CombatProfile.FAST,cd);
             else if(slot==16)vr=pre.voteCombat(p.getUniqueId(),io.recodex.bedwars.platform.shop.AlmaEmy.CombatProfile.TACTICAL,cd);
-            if(vr==io.recodex.bedwars.platform.shop.PrelobbyState.VoteResult.LOCKED)MatchFeedback.action(p,ChatColor.RED+"\u2717 Votaci\u00f3n cerrada (\u00faltimos 3s)");
-            else if(vr==io.recodex.bedwars.platform.shop.PrelobbyState.VoteResult.OK)MatchFeedback.action(p,ChatColor.GREEN+"\u2713 Voto registrado");
+            if(vr==io.recodex.bedwars.platform.shop.PrelobbyState.VoteResult.LOCKED){
+                String lmsg=ChatColor.RED+"\u2717 Votaci\u00f3n cerrada (\u00faltimos 3s)";
+                actionBarRouter.pushAlert(p.getUniqueId(),lmsg,System.currentTimeMillis(),1800L);
+                MatchFeedback.action(p,lmsg);
+            }else if(vr==io.recodex.bedwars.platform.shop.PrelobbyState.VoteResult.OK){
+                String omsg=ChatColor.GREEN+"\u2713 Voto registrado";
+                actionBarRouter.pushAlert(p.getUniqueId(),omsg,System.currentTimeMillis(),1800L);
+                MatchFeedback.action(p,omsg);
+            }
             openVotesMenu(p,va);
             return;
         }

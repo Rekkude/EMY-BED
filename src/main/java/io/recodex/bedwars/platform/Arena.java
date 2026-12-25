@@ -9,7 +9,7 @@ import org.bukkit.configuration.file.YamlConfiguration;
 
 final class Arena {
     final String id;
-    final World world;
+    World world;
     final File file;
     final Location[] spawn, anchor, generator;
     final ClassicBed[] beds;
