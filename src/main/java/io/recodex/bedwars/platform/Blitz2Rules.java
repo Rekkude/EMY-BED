@@ -30,11 +30,11 @@ public final class Blitz2Rules {
 
     public static final int START_GOLD = 30;
     public static final int RESPAWN_LOAN_GOLD = 20;
-    public static final int GRACE_SECONDS = 30;
+    public static final int GRACE_SECONDS = 45;
     public static final long BANKRUPTCY_GRACE_MS = 5_000L;
-    public static final int LOW_GOLD_WARNING = 15;
+    public static final int LOW_GOLD_WARNING = 10;
     public static final int BED_MAX_CHARGES = 3;
-    public static final long BED_HIT_COOLDOWN_MS = 2_000L;
+    public static final long BED_HIT_COOLDOWN_MS = 2_500L;
     public static final int BED_HIT_REWARD_GOLD = 20;
     public static final long BED_HIT_FREEZE_MS = 10_000L;
     public static final int BED_DESTROY_REWARD_GOLD = 40;
@@ -66,11 +66,46 @@ public final class Blitz2Rules {
         return Phase.CALMA;
     }
 
+    /** Balanced BLITZ 2.0 drain cadence: 0 in 0..45s, -1/5s normal, -1/3s CAZA, -2/3s MUERTE_SUBITA. */
+    public static int drainForSecond(int matchSeconds, boolean doubleDrain) {
+        if (matchSeconds < GRACE_SECONDS) return 0;
+        int sinceGrace = matchSeconds - GRACE_SECONDS;
+        Phase p = phaseAt(matchSeconds);
+        int interval = (p == Phase.CAZA || p == Phase.MUERTE_SUBITA) ? 3 : 5;
+        if (sinceGrace % interval != 0) return 0;
+        int base = (p == Phase.MUERTE_SUBITA) ? 2 : 1;
+        return doubleDrain ? base * 2 : base;
+    }
+
+    /** Legacy helper retained for API compatibility: returns drain amount when a drain tick fires. */
     public static int drainPer2Seconds(int matchSeconds, boolean doubleDrain) {
         if (matchSeconds < GRACE_SECONDS) return 0;
         Phase p = phaseAt(matchSeconds);
-        int base = (p == Phase.CAZA || p == Phase.MUERTE_SUBITA) ? 2 : 1;
+        int base = (p == Phase.MUERTE_SUBITA) ? 2 : 1;
         return doubleDrain ? base * 2 : base;
+    }
+
+    public static String drainLabel(int matchSeconds, boolean frozen, boolean doubleDrain) {
+        if (frozen || matchSeconds < GRACE_SECONDS) return "PAUSA";
+        Phase p = phaseAt(matchSeconds);
+        int interval = (p == Phase.CAZA || p == Phase.MUERTE_SUBITA) ? 3 : 5;
+        int base = (p == Phase.MUERTE_SUBITA) ? 2 : 1;
+        return "-" + (doubleDrain ? base * 2 : base) + "/" + interval + "s" + (doubleDrain ? " x2" : "");
+    }
+
+    public static String formatNexusCharges(int charges) {
+        int c = Math.max(0, Math.min(BED_MAX_CHARGES, charges));
+        if (c == 0) return "\u00a7c\u2717";
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < BED_MAX_CHARGES; i++) sb.append(i < c ? "\u00a7b\u25c6" : "\u00a78\u25c7");
+        return sb.toString();
+    }
+
+    public long remainingCooldownMs(int team, long nowMs) {
+        Long prev = bedLastHitMs.get(team);
+        if (prev == null) return 0L;
+        long elapsed = nowMs - prev;
+        return elapsed >= BED_HIT_COOLDOWN_MS ? 0L : (BED_HIT_COOLDOWN_MS - elapsed);
     }
 
     public static boolean isSuicideBuy(int goldAfterPurchase) {

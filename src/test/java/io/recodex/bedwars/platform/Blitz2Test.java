@@ -19,7 +19,8 @@ public final class Blitz2Test {
         check(r.getBedCharges(0) == 3, "bed starts at 3 charges");
         check(Blitz2Rules.formatBedHearts(3).equals("\u2665\u2665\u2665"), "3 hearts format");
         check(r.hitBed(0, 1000L) == 2, "first hit drops to 2");
-        check(r.hitBed(0, 1500L) == -1, "cooldown blocks rapid hit");
+        check(r.hitBed(0, 3000L) == -1, "2.5s cooldown blocks rapid hit");
+        check(r.remainingCooldownMs(0, 3000L) == 500L, "remaining cooldown 500ms");
         check(r.repairBed(0) && r.getBedCharges(0) == 3, "repair adds +1 charge");
         check(!r.repairBed(0), "repair max 1 use per match");
         check(r.hitBed(0, 4000L) == 2, "hit after cd drops to 2");
@@ -27,11 +28,24 @@ public final class Blitz2Test {
         check(r.hitBed(0, 10000L) == 0, "final hit destroys bed");
         check(!r.repairBed(0), "cannot repair destroyed bed");
 
-        // 2. Grace 30s, drain -1 / -2, double drain from loan (max 3 uses)
-        check(Blitz2Rules.drainPer2Seconds(15, false) == 0, "30s grace has 0 drain");
-        check(Blitz2Rules.drainPer2Seconds(35, false) == 1, "normal drain -1/2s");
-        check(Blitz2Rules.drainPer2Seconds(100, false) == 2, "CAZA drain -2/2s");
-        check(Blitz2Rules.drainPer2Seconds(100, true) == 4, "loan doubles CAZA drain to -4/2s");
+        // 2. Grace 45s, -1/5s normal, -1/3s CAZA, -2/3s MUERTE_SUBITA, loan x2 (max 3 uses)
+        check(Blitz2Rules.GRACE_SECONDS == 45, "grace is 45s");
+        check(Blitz2Rules.LOW_GOLD_WARNING == 10, "low gold warning is 10");
+        check(Blitz2Rules.drainForSecond(30, false) == 0, "45s grace has 0 drain");
+        check(Blitz2Rules.drainForSecond(45, false) == 1, "first drain at 45s is -1");
+        check(Blitz2Rules.drainForSecond(46, false) == 0, "no drain at 46s");
+        check(Blitz2Rules.drainForSecond(50, false) == 1, "normal drain -1/5s at 50s");
+        check(Blitz2Rules.drainForSecond(90, false) == 1, "CAZA drain -1/3s at 90s");
+        check(Blitz2Rules.drainForSecond(91, false) == 0, "CAZA no drain at 91s");
+        check(Blitz2Rules.drainForSecond(360, false) == 2, "MUERTE_SUBITA drain -2/3s");
+        check(Blitz2Rules.drainForSecond(360, true) == 4, "loan doubles MUERTE_SUBITA drain to -4/3s");
+        check(Blitz2Rules.drainLabel(20, false, false).equals("PAUSA"), "grace drain label is PAUSA");
+        check(Blitz2Rules.drainLabel(50, false, false).equals("-1/5s"), "normal drain label is -1/5s");
+        check(Blitz2Rules.drainLabel(90, false, false).equals("-1/3s"), "CAZA drain label is -1/3s");
+        check(Blitz2Rules.drainLabel(90, false, true).equals("-2/3s x2"), "CAZA double drain label");
+        check(Blitz2Rules.drainLabel(90, true, false).equals("PAUSA"), "frozen drain label is PAUSA");
+        check(Blitz2Rules.formatNexusCharges(3).replaceAll("\u00a7.", "").equals("\u25c6\u25c6\u25c6"), "3 nexus charges format");
+        check(Blitz2Rules.formatNexusCharges(0).contains("\u2717"), "0 nexus charges format");
         check(r.tryTakeLoan(p, 1000L) && r.isDoubleDrain(p, 5000L), "loan activates double drain");
         check(r.tryTakeLoan(p, 2000L) && r.tryTakeLoan(p, 3000L) && !r.tryTakeLoan(p, 4000L), "loan capped at 3 uses");
 
@@ -42,8 +56,8 @@ public final class Blitz2Test {
         check(r.checkBankruptcy(p, 0, 7000L) == -1, "executes bankruptcy death after 5s");
 
         // 4. Suicide buy & Bounty [★]
-        check(Blitz2Rules.isSuicideBuy(10), "<15 Oro flagged suicide risk");
-        check(!Blitz2Rules.isSuicideBuy(20), ">=15 Oro safe");
+        check(Blitz2Rules.isSuicideBuy(8), "<10 Oro flagged suicide risk");
+        check(!Blitz2Rules.isSuicideBuy(12), ">=10 Oro safe");
         check(Blitz2Rules.hasBounty(100, 0) && Blitz2Rules.hasBounty(20, 3), "bounty on 100+ Oro or 3 streak");
 
         // 5. Inflation +10 & Night Gold -35% exclusions
@@ -66,8 +80,8 @@ public final class Blitz2Test {
         bank.resetPool();
         check(bank.pool() == 50, "jackpot reset returns pool to 50");
 
-        // 7. BLITZ 2.0 dedicated copy audit (zero generator/iron/diamond/emerald/Cre:/Créditos)
-        String[] forbidden = {"generador", "forge", "forja", "hierro", "diamante", "esmeralda", "diam.", "esm.", "cre:", "cr\u00e9dito", "credito"};
+        // 7. BLITZ 2.0 dedicated copy audit (zero generator/iron/diamond/emerald/Cre:/Créditos/cama/RELAY)
+        String[] forbidden = {"generador", "forge", "forja", "hierro", "diamante", "esmeralda", "diam.", "esm.", "cre:", "cr\u00e9dito", "credito", "cama", "relay"};
         java.util.List<String> allBlitzTexts = new java.util.ArrayList<>();
         allBlitzTexts.add(BlitzMessages.START_TITLE);
         allBlitzTexts.add(BlitzMessages.START_SUBTITLE);
@@ -75,6 +89,10 @@ public final class Blitz2Test {
         allBlitzTexts.add(BlitzMessages.RESPAWN_TITLE);
         allBlitzTexts.add(BlitzMessages.RESPAWN_SUBTITLE);
         allBlitzTexts.add(BlitzMessages.RESPAWN_ACTION);
+        allBlitzTexts.add(BlitzMessages.INTRO_NEXUS);
+        allBlitzTexts.add(BlitzMessages.INTRO_GOLD);
+        allBlitzTexts.add(BlitzMessages.INTRO_CENTER);
+        allBlitzTexts.add(BlitzMessages.nexusCooldown(1500L));
         allBlitzTexts.add(BlitzMessages.DRAIN_ACTIVE);
         allBlitzTexts.add(BlitzMessages.BANKRUPTCY_GRACE);
         allBlitzTexts.add(BlitzMessages.BANKRUPTCY_DEAD);
@@ -107,6 +125,13 @@ public final class Blitz2Test {
         check(BlitzMessages.miniEventAlert(BlitzMiniEvents.MiniEvent.NIGHT_GOLD).contains("-35%"), "Night Gold mentions -35%");
         check(BlitzMessages.tipAt(0).contains("Oro"), "tip 0 mentions Oro");
         check(BlitzMessages.tipAt(5).equals(BlitzMessages.tipAt(0)), "tips wrap cyclically");
+        check(BlitzMessages.introActionBar(0.1).contains("Nexo (3 cargas)"), "intro step 1 mentions Nexo");
+        check(BlitzMessages.introActionBar(0.5).contains("45 s"), "intro step 2 mentions 45 s");
+        check(BlitzMessages.introActionBar(0.9).contains("La Banca"), "intro step 3 mentions La Banca");
+        check(!ExperienceService.blitzAnimatedTitle(0L, Blitz2Rules.Phase.CALMA, false, false).equals(
+                ExperienceService.blitzAnimatedTitle(1L, Blitz2Rules.Phase.CALMA, false, false)), "animated title cycles");
+        check(ExperienceService.blitzAnimatedTitle(0L, Blitz2Rules.Phase.MUERTE_SUBITA, false, false).contains("\u00a7c"), "MUERTE_SUBITA red accent");
+        check(ExperienceService.blitzAnimatedTitle(0L, Blitz2Rules.Phase.CALMA, false, true).contains("\u00a7b"), "Night Gold cyan accent");
 
         System.out.println("PASS Blitz2Test " + assertions + " assertions");
     }

@@ -418,6 +418,79 @@ public final class ExperienceService {
         return color + format;
     }
 
+    /** Animated title for BLITZ 2.0 scoreboard (1.8.8 & 1.21.4 safe, zero flicker via display name update). */
+    public static String blitzAnimatedTitle(long frame, Blitz2Rules.Phase phase, boolean bankrupt, boolean nightGold) {
+        int idx = (int) Math.floorMod(frame, 4L);
+        if (bankrupt || phase == Blitz2Rules.Phase.MUERTE_SUBITA) {
+            String[] frames = {
+                    "\u00a7c\u00a7lBLITZ \u00a76\u00a7l2.0",
+                    "\u00a76\u00a7lB\u00a7c\u00a7lLITZ \u00a7e\u00a7l2.0",
+                    "\u00a7c\u00a7lBL\u00a7e\u00a7lI\u00a7c\u00a7lTZ \u00a76\u00a7l2.0",
+                    "\u00a7e\u00a7lBLITZ \u00a7c\u00a7l2.0"
+            };
+            return frames[idx];
+        }
+        if (nightGold) {
+            String[] frames = {
+                    "\u00a7b\u00a7lBLITZ \u00a7e\u00a7l2.0",
+                    "\u00a73\u00a7lB\u00a7b\u00a7lL\u00a7f\u00a7lI\u00a7b\u00a7lTZ \u00a7e\u00a7l2.0",
+                    "\u00a7b\u00a7lBLI\u00a7f\u00a7lT\u00a7b\u00a7lZ \u00a76\u00a7l2.0",
+                    "\u00a7e\u00a7lBLITZ \u00a7b\u00a7l2.0"
+            };
+            return frames[idx];
+        }
+        String[] frames = {
+                "\u00a76\u00a7lB\u00a7e\u00a7lL\u00a7f\u00a7lI\u00a7e\u00a7lT\u00a76\u00a7lZ",
+                "\u00a76\u00a7lBL\u00a7e\u00a7lI\u00a7f\u00a7lT\u00a7e\u00a7lZ",
+                "\u00a7e\u00a7lB\u00a76\u00a7lLI\u00a7e\u00a7lT\u00a7f\u00a7lZ",
+                "\u00a76\u00a7lBLITZ \u00a7e\u00a7l2.0"
+        };
+        return frames[idx];
+    }
+
+    /** Dedicated BLITZ 2.0 sidebar with live Oro, drain tag, La Banca pool, 3-charge Nexus & Bounty. */
+    public static List<String> blitz2Sidebar(
+            Match match,
+            Match.Member viewer,
+            int teams,
+            int bankPool,
+            String drainTag,
+            int[] nexusCharges,
+            int streak,
+            boolean compact188) {
+        List<String> lines = new ArrayList<>();
+        int elapsed = Math.max(0, match.seconds());
+        Blitz2Rules.Phase ph = Blitz2Rules.phaseAt(elapsed);
+        int left = BlitzMessages.secondsToNextPhase(elapsed);
+        lines.add(BlitzMessages.phaseColor(ph) + "\u25b8 " + BlitzMessages.phaseShort(ph) + (left > 0 ? " \u00a7f" + formatTime(left) : ""));
+        lines.add("\u00a71");
+        int bal = viewer.credits();
+        String oroVal = bal == 0 ? "\u00a74[QUIEBRA]" : (bal < Blitz2Rules.LOW_GOLD_WARNING ? "\u00a7c" + bal : "\u00a7e" + bal);
+        lines.add("\u00a7fOro: " + oroVal + " \u00a77" + (drainTag == null ? "PAUSA" : drainTag));
+        lines.add("\u00a7fPozo: \u00a76" + bankPool);
+        lines.add("\u00a72");
+        int shown = Math.min(8, teams);
+        for (int i = 0; i < shown; i++) {
+            boolean hasMember = false;
+            int alive = 0;
+            for (Match.Member member : match.members()) {
+                if (member.team == i) {
+                    hasMember = true;
+                    if (member.alive()) alive++;
+                }
+            }
+            int ch = (!hasMember || !match.team(i).anchor()) ? 0 : (nexusCharges != null && i < nexusCharges.length ? nexusCharges[i] : Blitz2Rules.BED_MAX_CHARGES);
+            String status = ch > 0 ? (" " + Blitz2Rules.formatNexusCharges(ch)) : (alive > 0 ? (" \u00a7e" + alive) : " \u00a7c\u2717");
+            String selfTag = i == viewer.team ? (compact188 ? " \u00a77(T)" : " \u00a77\u2022 T\u00da") : "";
+            lines.add(teamBadge(i) + status + selfTag);
+        }
+        lines.add("\u00a73");
+        String bounty = Blitz2Rules.hasBounty(bal, streak) ? " \u00a76[\u2605]" : "";
+        lines.add("\u00a7fBajas: \u00a7a" + viewer.kills() + " \u00a7fRacha: \u00a7e" + streak + bounty);
+        lines.add("\u00a77emy.gg");
+        return lines;
+    }
+
     private static void blitzBody(
             List<String> lines,
             Match match,
@@ -441,12 +514,12 @@ public final class ExperienceService {
                 }
             }
             boolean hasBed = hasMember && match.team(i).anchor();
-            String status = hasBed ? " \u00a7b\u25c6" : (alive > 0 ? (" \u00a7e" + alive) : " \u00a7c\u2717");
+            String status = hasBed ? " \u00a7b\u25c6\u25c6\u25c6" : (alive > 0 ? (" \u00a7e" + alive) : " \u00a7c\u2717");
             String selfTag = i == viewer.team ? " \u00a77\u2022 T\u00da" : "";
             lines.add(teamBadge(i) + status + selfTag);
         }
         lines.add("\u00a73");
-        String oroCol=viewer.credits()==0?"\u00a74[QUIEBRA]":(viewer.credits()<15?"\u00a7c":"\u00a7e")+viewer.credits();
+        String oroCol=viewer.credits()==0?"\u00a74[QUIEBRA]":(viewer.credits()<Blitz2Rules.LOW_GOLD_WARNING?"\u00a7c":"\u00a7e")+viewer.credits();
         lines.add("\u00a7fBajas: \u00a7a" + viewer.kills() + (match.mode() == Match.Mode.BLITZ ? "  \u00a7fOro: " + oroCol : "  \u00a7fCre: \u00a7e" + viewer.credits()));
     }
 
