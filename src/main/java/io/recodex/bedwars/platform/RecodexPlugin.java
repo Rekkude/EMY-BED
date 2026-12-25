@@ -2789,7 +2789,15 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                     continue;
                 }
                 Location loc=p.getLocation();
-                if(!a.inside(loc)){defeat(p,a,null);continue;}
+                if(!a.inside(loc)){
+                    if(a.match.state()==Match.State.FINISHED){
+                        p.setFallDistance(0f);p.setVelocity(new org.bukkit.util.Vector(0,0,0));
+                        Location safe=(m.team>=0&&m.team<a.spawn.length&&a.spawn[m.team]!=null)?a.spawn[m.team]:a.relay;
+                        if(safe!=null)teleport(p,safe);
+                        continue;
+                    }
+                    defeat(p,a,null);continue;
+                }
                 if(!a.physical()&&loc.distanceSquared(a.generator[m.team])<=36)near.add(m.id);
                 if(loc.distanceSquared(a.relay)<=16){if(relay==-1)relay=m.team;else if(relay!=m.team)relay=-2;}
             }
@@ -3488,6 +3496,19 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             }catch(Exception e){a.published=false;getLogger().severe("Bloqueo por restauracion: "+a.id+" "+e.getMessage());jobs.remove();break;}
         }
         if(resets.isEmpty()){resetTask.cancel();resetTask=null;}
+    }
+    private static void ensureLobbyPlatform(World lw,Location sp){
+        if(lw==null||sp==null)return;
+        try{if(!lw.isChunkLoaded(sp.getBlockX()>>4,sp.getBlockZ()>>4))lw.loadChunk(sp.getBlockX()>>4,sp.getBlockZ()>>4);}catch(Throwable ignored){}
+        Block below=lw.getBlockAt(sp.getBlockX(),sp.getBlockY()-1,sp.getBlockZ());
+        if(below.getType()!=Material.AIR)return;
+        Material baseMat=Studio.material("SMOOTH_STONE","STONE");
+        Material trimMat=Studio.material("QUARTZ_BLOCK","QUARTZ_BLOCK");
+        int cy=sp.getBlockY()-1,cx=sp.getBlockX(),cz=sp.getBlockZ();
+        for(int dx=-7;dx<=7;dx++)for(int dz=-7;dz<=7;dz++){
+            Block b=lw.getBlockAt(cx+dx,cy,cz+dz);
+            if(b.getType()==Material.AIR)b.setType((Math.abs(dx)==7||Math.abs(dz)==7)?trimMat:baseMat,false);
+        }
     }
     private int availableCurrency(Player p,Arena a,Material curMat){
         if(a!=null&&a.mode==Match.Mode.BLITZ){
@@ -4195,7 +4216,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private Player attacker(Entity e){if(e instanceof Player)return (Player)e;if(e instanceof Projectile&&((Projectile)e).getShooter() instanceof Player)return (Player)((Projectile)e).getShooter();return null;}
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=false) public void damage(EntityDamageEvent e){
         if(e.getEntity() instanceof Player&&introActivePlayers.contains(e.getEntity().getUniqueId())){e.setCancelled(true);return;}
-        if(e.getEntity() instanceof Player){Arena da=arena((Player)e.getEntity());if(da!=null&&(da.match.state()==Match.State.WAITING||da.match.state()==Match.State.COUNTDOWN)){e.setCancelled(true);return;}}
+        if(e.getEntity() instanceof Player){Arena da=arena((Player)e.getEntity());if(da==null&&!worlds.containsKey(e.getEntity().getWorld())){e.setCancelled(true);return;}if(da!=null&&(da.match.state()==Match.State.WAITING||da.match.state()==Match.State.COUNTDOWN||da.match.state()==Match.State.FINISHED)){e.setCancelled(true);return;}}
         if("SWEEP_ATTACK".equals(e.getCause().name())&&e.getEntity() instanceof Player){Arena sa=arena((Player)e.getEntity());if(sa!=null&&sa.match.state()==Match.State.LIVE){e.setCancelled(true);return;}}
         if(e.getEntity() instanceof Player)blitzState.recordDamage(e.getEntity().getUniqueId(),System.currentTimeMillis());
         if(e instanceof EntityDamageByEntityEvent&&victoryFireworkIds.contains(((EntityDamageByEntityEvent)e).getDamager().getUniqueId())){e.setCancelled(true);return;}
@@ -5019,7 +5040,12 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             World lw=Bukkit.getWorlds().isEmpty()?null:Bukkit.getWorlds().get(0);
             if(lw!=null&&e.getTo().getWorld()==lw&&!worlds.containsKey(lw)){
                 Location sp=lw.getSpawnLocation();
-                if(e.getTo().getY()<sp.getY()-3.0){e.getPlayer().setFallDistance(0f);teleport(e.getPlayer(),sp.clone().add(0.5,0.1,0.5));}
+                if(e.getTo().getY()<sp.getY()-3.0){
+                    e.getPlayer().setFallDistance(0f);
+                    e.getPlayer().setVelocity(new org.bukkit.util.Vector(0,0,0));
+                    ensureLobbyPlatform(lw,sp);
+                    teleport(e.getPlayer(),new Location(lw,sp.getBlockX()+0.5,sp.getBlockY()+0.1,sp.getBlockZ()+0.5,sp.getYaw(),sp.getPitch()));
+                }
             }
             return;
         }
@@ -5063,6 +5089,13 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         }
         if(!a.inside(e.getTo())){
             Player p=e.getPlayer();
+            if(a.match.state()==Match.State.FINISHED){
+                e.setCancelled(true);p.setFallDistance(0f);p.setVelocity(new org.bukkit.util.Vector(0,0,0));
+                Match.Member wm=a.match.member(p.getUniqueId());
+                Location safe=(wm!=null&&wm.team>=0&&wm.team<a.spawn.length&&a.spawn[wm.team]!=null)?a.spawn[wm.team]:a.relay;
+                if(safe!=null)teleport(p,safe);
+                return;
+            }
             if(respawningUntil.containsKey(p.getUniqueId())){e.setCancelled(true);if(a.relay!=null)teleport(p,a.relay.clone().add(0,4,0));return;}
             if((a.match.state()==Match.State.WAITING||a.match.state()==Match.State.COUNTDOWN)&&a.relay!=null&&e.getTo().getY()<a.relay.getY()-10){
                 e.setCancelled(true);p.setFallDistance(0f);teleport(p,a.relay);return;
@@ -5132,7 +5165,16 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 }
             }
             leave(p);
-        }else{recover(p);if(!worlds.containsKey(p.getWorld()))giveLobbyHotbar(p);}
+        }else{
+            recover(p);
+            if(!worlds.containsKey(p.getWorld())){
+                World lw=p.getWorld();Location sp=lw.getSpawnLocation();
+                ensureLobbyPlatform(lw,sp);
+                p.setFallDistance(0f);p.setVelocity(new org.bukkit.util.Vector(0,0,0));
+                teleport(p,new Location(lw,sp.getBlockX()+0.5,sp.getBlockY()+0.1,sp.getBlockZ()+0.5,sp.getYaw(),sp.getPitch()));
+                giveLobbyHotbar(p);
+            }
+        }
         if(!sessions.pending(p)&&worlds.containsKey(p.getWorld())&&!editor(p,worlds.get(p.getWorld())))teleport(p,Bukkit.getWorlds().get(0).getSpawnLocation());
         if(arena(p)==null&&!worlds.containsKey(p.getWorld()))updateLobbyHud(p);
         syncVisibilityFor(p);
