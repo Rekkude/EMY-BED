@@ -2035,6 +2035,8 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 blitzTipIndex.remove(a.id);
                 blitzBankLastText.remove(a.id);
                 blitzBankLastUntil.remove(a.id);
+                blitz2Rules.clearAll();
+                blitzBank.clearAll();
                 MatchFeedback.title(p,BlitzMessages.START_TITLE,BlitzMessages.START_SUBTITLE);
                 p.sendMessage(BlitzMessages.START_CHAT);
                 p.sendMessage(BlitzMessages.VAULT_START_CHAT);
@@ -3403,7 +3405,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                     int[] ch=new int[a.spawn.length];
                     for(int i=0;i<ch.length;i++)ch[i]=blitz2Rules.getBedCharges(i);
                     boolean ngHud=blitzActiveMiniEvent.get(a.id)==BlitzMiniEvents.MiniEvent.NIGHT_GOLD&&nowHud<blitzMiniEventEndsMs.getOrDefault(a.id,0L);
-                    String dTag=Blitz2Rules.drainLabel(a.match.seconds(),blitz2Rules.isDrainFrozen(m.id,nowHud),blitz2Rules.isDoubleDrain(m.id,nowHud));
+                    String dTag=Blitz2Rules.drainLabel(a.match.seconds(),m.credits(),blitz2Rules.isDrainFrozen(m.id,nowHud),blitz2Rules.isDoubleDrain(m.id,nowHud),blitz2Rules.isAntiCamper(m.id,nowHud));
                     h.updateBlitz(p,a,m,director,scoreboardTitleAnim(),blitzBank.pool(),dTag,ch,0,ngHud);
                 }else{
                     h.update(p,a,m,director,scoreboardTitleAnim());
@@ -4275,12 +4277,29 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 a.lastBreath()&&a.beds[member.team]!=null,terminal);
         if(a.mode==Match.Mode.BLITZ&&(result==Match.Defeat.RESPAWN||result==Match.Defeat.ELIMINATED)){
             long nowMs=System.currentTimeMillis();
-            int lost=member==null?0:Math.max(0,vBefore-member.credits());
-            if(lost>0)actionBarRouter.pushAlert(p.getUniqueId(),ChatColor.RED+"-"+lost+" Oro",ActionBarRouter.P2_ALERT,nowMs,1800L);
             if(kMem!=null){
+                int lost=member==null?0:Math.max(0,vBefore-member.credits());
+                if(lost>0)actionBarRouter.pushAlert(p.getUniqueId(),ChatColor.RED+"-"+lost+" Oro",ActionBarRouter.P2_ALERT,nowMs,1800L);
                 if(blitz2Rules.claimFirstBlood())a.match.rewardIncursion(kMem.id,Blitz2Rules.FIRST_BONUS_GOLD);
                 int gained=Math.max(0,kMem.credits()-kBefore);
                 if(gained>0)actionBarRouter.pushAlert(kMem.id,ChatColor.GOLD+"+"+gained+" Oro",ActionBarRouter.P2_ALERT,nowMs,1800L);
+            }else if(member!=null){
+                int targetLoss=Blitz2Rules.fallLossAmount(vBefore);
+                int alreadyLost=Math.max(0,vBefore-member.credits());
+                int extra=Math.max(0,targetLoss-alreadyLost);
+                if(extra>0&&member.credits()>0){
+                    if(member.credits()<=extra&&blitz2Rules.consumeInsurance(p.getUniqueId())){
+                        actionBarRouter.pushAlert(p.getUniqueId(),BlitzMessages.insuranceSaved(Blitz2Rules.INSURANCE_SAVE_GOLD),ActionBarRouter.P2_ALERT,nowMs,2000L);
+                        a.match.rewardIncursion(p.getUniqueId(),Math.max(0,Blitz2Rules.INSURANCE_SAVE_GOLD-member.credits()));
+                    }else{
+                        a.match.spend(p.getUniqueId(),Math.min(extra,member.credits()));
+                    }
+                }
+                int totalLost=Math.max(0,vBefore-member.credits());
+                if(totalLost>0){
+                    blitzBank.addToPool(totalLost);
+                    actionBarRouter.pushAlert(p.getUniqueId(),"\u00a7c\u2717 Ca\u00edda: -"+totalLost+" Oro \u00a77(al Pozo)",ActionBarRouter.P2_ALERT,nowMs,2000L);
+                }
             }
         }
         syncGeometry(a);

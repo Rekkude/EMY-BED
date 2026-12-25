@@ -16,10 +16,10 @@ public final class BlitzMessages {
     public static final String START_TITLE = "\u00a76\u00a7lBLITZ \u00b7 El Precio del Oro";
     public static final String START_SUBTITLE = "\u00a7eTu Oro es tu vida \u2022 Si llega a 0, mueres";
     public static final String START_CHAT = "\u00a76\u2726 BLITZ \u00a78\u25b8 \u00a7fNexo: \u00a7b3 cargas \u00a78\u2022 \u00a7fDrenaje en \u00a7e35s";
-    public static final String VAULT_START_CHAT = "\u00a76\u2726 LA B\u00d3VEDA \u00a78\u25b8 \u00a7fPisa el centro: \u00a7apausa el drenaje \u00a7fy gana \u00a7e+4 Oro/3s";
-    public static final String VAULT_ACTION = "\u00a76\u2726 B\u00d3VEDA \u00a78\u2022 \u00a7aDrenaje pausado \u00a78| \u00a7e+4 Oro/3s";
+    public static final String VAULT_START_CHAT = "\u00a76\u2726 B\u00d3VEDA \u00a78\u25b8 \u00a7fPisa el centro para congelar tu Oro \u00a7e(+4/3s)";
+    public static final String VAULT_ACTION = "\u00a76\u2726 B\u00d3VEDA \u00a78\u2022 \u00a7bOro fijo \u00a78| \u00a7e+4 Oro/3s";
     public static final String VAULT_BOSSBAR = "\u00a76\u2726 B\u00d3VEDA ABIERTA \u00a78\u25b8 \u00a7fEl centro da \u00a7edoble Oro";
-    public static final String VAULT_HOLO = "\u00a76\u2726 LA B\u00d3VEDA \u00a78\u2022 \u00a7aPausa tu drenaje \u00a77(+4 Oro/3s)";
+    public static final String VAULT_HOLO = "\u00a76\u2726 LA B\u00d3VEDA \u00a78\u2022 \u00a7bOro fijo \u00a77(+4 Oro/3s)";
 
     // Respawn & finish
     public static final String RESPAWN_TITLE = "\u00a7cHas ca\u00eddo";

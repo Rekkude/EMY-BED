@@ -466,8 +466,8 @@ public final class ExperienceService {
         lines.add(BlitzMessages.phaseColor(ph) + "\u25b8 " + BlitzMessages.phaseShort(ph) + (left > 0 ? " \u00a7f" + formatTime(left) : ""));
         lines.add("\u00a71");
         int bal = viewer.credits();
-        String oroVal = bal == 0 ? "\u00a74[QUIEBRA]" : (bal < Blitz2Rules.LOW_GOLD_WARNING ? "\u00a7c" + bal : "\u00a7e" + bal);
-        lines.add("\u00a7fOro: " + oroVal + " \u00a77" + (drainTag == null ? "PAUSA" : drainTag));
+        String oroVal = bal == 0 ? "\u00a740" : (bal < Blitz2Rules.LOW_GOLD_WARNING ? "\u00a7c" + bal : "\u00a7e" + bal);
+        lines.add("\u00a7fOro: " + oroVal + " " + (drainTag == null ? "\u00a7b(Fijo)" : drainTag));
         lines.add("\u00a7fPozo: \u00a76" + bankPool);
         lines.add("\u00a72");
         int shown = Math.min(8, teams);

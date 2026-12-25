@@ -39,11 +39,19 @@ public final class Blitz2Test {
         check(Blitz2Rules.drainForSecond(39, false) == 1, "normal drain -1/4s at 39s");
         check(Blitz2Rules.drainPer2Seconds(360, false) == 2, "MUERTE_SUBITA drain -2");
         check(Blitz2Rules.drainPer2Seconds(360, true) == 4, "loan doubles MUERTE_SUBITA drain");
-        check(Blitz2Rules.drainLabel(20, false, false).equals("PAUSA"), "grace drain label is PAUSA");
-        check(Blitz2Rules.drainLabel(50, false, false).equals("-1/4s"), "normal drain label is -1/4s");
-        check(Blitz2Rules.drainLabel(90, false, false).equals("-1/2.5s"), "CAZA drain label is -1/2.5s");
-        check(Blitz2Rules.drainLabel(90, false, true).equals("-2/2.5s x2"), "CAZA double drain label");
-        check(Blitz2Rules.drainLabel(90, true, false).equals("PAUSA"), "frozen drain label is PAUSA");
+        check(Blitz2Rules.drainLabel(20, false, false).contains("Gracia"), "grace drain label is Gracia");
+        check(Blitz2Rules.drainLabel(50, false, false).contains("(\u2193)"), "normal drain label is (↓)");
+        check(Blitz2Rules.drainLabel(90, false, false).contains("(\u2193)"), "CAZA drain label is (↓)");
+        check(Blitz2Rules.drainLabel(90, false, true).contains("(\u2193\u2193)"), "CAZA double drain label is (↓↓)");
+        check(Blitz2Rules.drainLabel(90, true, false).contains("Fijo"), "frozen drain label is Fijo");
+        check(Blitz2Rules.drainLabel(90, 0, false, false, false).contains("QUIEBRA"), "0 Oro drain label is QUIEBRA");
+        check(Blitz2Rules.fallLossAmount(0) == 0, "fall loss 0 on 0 Oro");
+        check(Blitz2Rules.fallLossAmount(4) == 4, "fall loss <5 drops to 0");
+        check(Blitz2Rules.fallLossAmount(10) == 5, "fall loss min 5 on 10 Oro");
+        check(Blitz2Rules.fallLossAmount(100) == 30, "fall loss 30% on 100 Oro");
+        BlitzBank fallBank = new BlitzBank();
+        fallBank.addToPool(Blitz2Rules.fallLossAmount(100));
+        check(fallBank.pool() == BlitzBank.INITIAL_POOL + 30, "fall loss adds to La Banca pool");
         UUID ac = UUID.randomUUID();
         check(!r.updateIslandTimer(ac, true, 40, 1000L), "anti-camper off initially");
         check(r.updateIslandTimer(ac, true, 66, 27_000L), "anti-camper triggers after >25s on island");
@@ -95,8 +103,8 @@ public final class Blitz2Test {
         bank.resetPool();
         check(bank.pool() == 50, "jackpot reset returns pool to 50");
 
-        // 7. BLITZ 2.0 dedicated copy audit (zero generator/iron/diamond/emerald/Cre:/Créditos/cama/RELAY/ASCENSION/COLAPSO)
-        String[] forbidden = {"generador", "forge", "forja", "hierro", "diamante", "esmeralda", "diam.", "esm.", "cre:", "cr\u00e9dito", "credito", "cama", "relay", "ascension", "colapso"};
+        // 7. BLITZ 2.0 dedicated copy audit (zero generator/iron/diamond/emerald/Cre:/Créditos/cama/RELAY/ASCENSION/COLAPSO/PAUSA)
+        String[] forbidden = {"generador", "forge", "forja", "hierro", "diamante", "esmeralda", "diam.", "esm.", "cre:", "cr\u00e9dito", "credito", "cama", "relay", "ascension", "colapso", "pausa"};
         java.util.List<String> allBlitzTexts = new java.util.ArrayList<>();
         allBlitzTexts.add(BlitzMessages.START_TITLE);
         allBlitzTexts.add(BlitzMessages.START_SUBTITLE);
@@ -220,6 +228,13 @@ public final class Blitz2Test {
         check(bSide.stream().anyMatch(l -> l.contains("emy-bed.local")), "BLITZ sidebar has emy-bed.local footer");
         check(bSide.stream().anyMatch(l -> l.contains("Pozo:") && l.contains("75")), "BLITZ sidebar shows La Banca pool");
         check(bSide.stream().anyMatch(l -> l.contains("B:") && l.contains("R:")), "BLITZ sidebar shows compact B/R");
+
+        // 12. Clean reset of timers/flags on arena reset
+        r.clearAll();
+        check(r.claimFirstBlood() && r.claimFirstNexusHit(), "clearAll resets firstBlood & firstNexusHit");
+        check(!r.isAntiCamper(ac, 30_000L), "clearAll resets anti-camper island timer");
+        fallBank.clearAll();
+        check(fallBank.pool() == BlitzBank.INITIAL_POOL && !fallBank.consumeHighPoolAlert(), "bank clearAll resets pool & alert");
 
         System.out.println("PASS Blitz2Test " + assertions + " assertions");
     }

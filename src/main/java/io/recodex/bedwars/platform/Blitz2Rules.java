@@ -131,12 +131,30 @@ public final class Blitz2Rules {
         return doubleDrain ? base * 2 : base;
     }
 
-    public static String drainLabel(int matchSeconds, boolean frozen, boolean doubleDrain) {
-        if (frozen || matchSeconds < GRACE_SECONDS) return "PAUSA";
+    /** Gold lost on death without a killer: 30% of current gold (min 5 if >=5, all if <5). */
+    public static int fallLossAmount(int currentGold) {
+        if (currentGold <= 0) return 0;
+        if (currentGold < 5) return currentGold;
+        return Math.min(currentGold, Math.max(5, (int) Math.round(currentGold * 0.30)));
+    }
+
+    public boolean isAntiCamper(UUID id, long nowMs) {
+        if (id == null) return false;
+        Long start = islandSinceMs.get(id);
+        return start != null && (nowMs - start) > ANTI_CAMPER_MS;
+    }
+
+    public static String drainLabel(int matchSeconds, int currentGold, boolean frozen, boolean doubleDrain, boolean antiCamper) {
+        if (currentGold <= 0) return "\u00a7c(QUIEBRA)";
+        if (matchSeconds < GRACE_SECONDS) return "\u00a7a(Gracia " + (GRACE_SECONDS - Math.max(0, matchSeconds)) + "s)";
+        if (frozen) return "\u00a7b(Fijo)";
         Phase p = phaseAt(matchSeconds);
-        String iv = (p == Phase.CAZA || p == Phase.MUERTE_SUBITA) ? "2.5s" : "4s";
-        int base = (p == Phase.MUERTE_SUBITA) ? 2 : 1;
-        return "-" + (doubleDrain ? base * 2 : base) + "/" + iv + (doubleDrain ? " x2" : "");
+        if (doubleDrain || antiCamper || p == Phase.MUERTE_SUBITA) return "\u00a7c(\u2193\u2193)";
+        return "\u00a77(\u2193)";
+    }
+
+    public static String drainLabel(int matchSeconds, boolean frozen, boolean doubleDrain) {
+        return drainLabel(matchSeconds, 100, frozen, doubleDrain, false);
     }
 
     public static String formatNexusCharges(int charges) {
