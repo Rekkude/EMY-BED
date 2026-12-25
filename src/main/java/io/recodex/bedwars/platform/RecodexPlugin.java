@@ -73,6 +73,8 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private final Map<UUID,Integer> tacticalKills=new HashMap<>();
     private final Map<UUID,Integer> tacticalFinals=new HashMap<>();
     private final Map<String,BlitzMiniEvents.MiniEvent> blitzActiveMiniEvent=new HashMap<>();
+    private final Blitz2Rules blitz2Rules=new Blitz2Rules();
+    private final BlitzBank blitzBank=new BlitzBank();
     private final Map<String,Long> blitzMiniEventEndsMs=new HashMap<>();
     private final Map<String,BlitzMiniEvents.MiniEvent> blitzLastCommonEvent=new HashMap<>();
     private final Set<String> blitzNightGoldUsed=new HashSet<>();
@@ -681,7 +683,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(studioSessions!=null)for(Player p:Bukkit.getOnlinePlayers())studioSessions.release(p.getUniqueId());
         for(UUID id:new ArrayList<>(players.keySet())){Player p=Bukkit.getPlayer(id);if(p!=null)leave(p);}
         for(Arena a:arenas.values())try{incursions.finish(a);clearProjectiles(a);clearArenaTnts(a);clearArenaUtilities(a);clearIslandNpcs(a);CarrierFeedback.clear(a);a.clearEconomy();Journal.recover(a);if(a.published&&a.restoreBeds())a.world.save();if(a.mode==Match.Mode.FRACTURE&&a.geometry!=null)a.geometry.restore(a);if(a.mode==Match.Mode.FRACTURE)a.world.save();}catch(Exception e){getLogger().severe("Journal retenido "+a.id+": "+e.getMessage());}
-        recalls.clear();bounties.clearAll();siegePulse.clearAll();trapWebTracker.clearAll();deathDropGuard.clearAll();teamPingService.clearAll();clutchPulse.clearAll();underdogBalance.clearAll();cameraService.clearAll();actionBarRouter.clearAll();tacticalEmyRules.clearAll();blitzState.clearAll();cameraReturnLoc.clear();for(org.bukkit.scheduler.BukkitTask it:activeIntroTasks.values())it.cancel();activeIntroTasks.clear();for(UUID uid:new ArrayList<>(savedIntroBoards.keySet()))restoreIntroBoard(Bukkit.getPlayer(uid));savedIntroBoards.clear();introActivePlayers.clear();golemCooldowns.clearAll();silverfishCooldowns.clearAll();slimePadCooldowns.clearAll();clearArenaTrapWebs(null);for(ArmorStand bh:bedHolos.values())if(bh!=null&&bh.isValid())bh.remove();bedHolos.clear();bridgeAnchors.clear();teamBridgeAnchors.clear();slimePadOwners.clear();for(ArmorStand h:slimePadHolos.values())if(h!=null&&h.isValid())h.remove();slimePadHolos.clear();
+        recalls.clear();bounties.clearAll();siegePulse.clearAll();trapWebTracker.clearAll();deathDropGuard.clearAll();teamPingService.clearAll();clutchPulse.clearAll();underdogBalance.clearAll();cameraService.clearAll();actionBarRouter.clearAll();tacticalEmyRules.clearAll();blitzState.clearAll();blitz2Rules.clearAll();blitzBank.clearAll();cameraReturnLoc.clear();for(org.bukkit.scheduler.BukkitTask it:activeIntroTasks.values())it.cancel();activeIntroTasks.clear();for(UUID uid:new ArrayList<>(savedIntroBoards.keySet()))restoreIntroBoard(Bukkit.getPlayer(uid));savedIntroBoards.clear();introActivePlayers.clear();golemCooldowns.clearAll();silverfishCooldowns.clearAll();slimePadCooldowns.clearAll();clearArenaTrapWebs(null);for(ArmorStand bh:bedHolos.values())if(bh!=null&&bh.isValid())bh.remove();bedHolos.clear();bridgeAnchors.clear();teamBridgeAnchors.clear();slimePadOwners.clear();for(ArmorStand h:slimePadHolos.values())if(h!=null&&h.isValid())h.remove();slimePadHolos.clear();
         if(tntTask!=null){tntTask.cancel();tntTask=null;}
         if(trapWebTask!=null){trapWebTask.cancel();trapWebTask=null;}
         if(recallTask!=null){recallTask.cancel();recallTask=null;}
@@ -2701,6 +2703,36 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(a.mode==Match.Mode.BLITZ&&a.match.state()==Match.State.LIVE){
             int mSec=a.match.seconds();
             long nowMs=System.currentTimeMillis();
+            if(mSec>=Blitz2Rules.GRACE_SECONDS&&mSec%2==0){
+                for(Match.Member pm:a.match.members()){
+                    if(!pm.alive())continue;
+                    Player pl=Bukkit.getPlayer(pm.id);
+                    if(pl==null||!pl.isOnline())continue;
+                    boolean inVault=a.relay!=null&&pl.getWorld()==a.world&&pl.getLocation().distanceSquared(a.relay)<=25.0;
+                    if(inVault){
+                        blitz2Rules.freezeDrain(pm.id,nowMs,3000L);
+                        if(mSec%3==0)a.match.rewardIncursion(pm.id,4);
+                        continue;
+                    }
+                    if(blitz2Rules.isDrainFrozen(pm.id,nowMs))continue;
+                    int drain=Blitz2Rules.drainPer2Seconds(mSec,blitz2Rules.isDoubleDrain(pm.id,nowMs));
+                    if(drain>0&&pm.credits()>0){
+                        a.match.spend(pm.id,Math.min(drain,pm.credits()));
+                    }
+                    if(pm.credits()<Blitz2Rules.LOW_GOLD_WARNING&&pm.credits()>0){
+                        actionBarRouter.pushAlert(pm.id,ChatColor.RED+"\u26a0 Oro bajo ("+pm.credits()+" Oro)",ActionBarRouter.P2_ALERT,nowMs,1500L);
+                    }
+                    int bk=blitz2Rules.checkBankruptcy(pm.id,pm.credits(),nowMs);
+                    if(bk>0){
+                        a.match.rewardIncursion(pm.id,bk);
+                        actionBarRouter.pushAlert(pm.id,ChatColor.GREEN+"\u2713 Seguro activado (+"+bk+" Oro)",ActionBarRouter.P2_ALERT,nowMs,2000L);
+                    }else if(bk<0){
+                        blitzBank.addToPool(BlitzBank.BANKRUPTCY_POOL_BONUS);
+                        actionBarRouter.pushAlert(pm.id,ChatColor.DARK_RED+"\u2716 QUIEBRA",ActionBarRouter.P1_CRITICAL,nowMs,2000L);
+                        defeat(pl,a,null,false);
+                    }
+                }
+            }
             for(int win:BlitzMiniEvents.WINDOW_SECONDS){
                 String wk=a.id+":"+win;
                 if(mSec>=win&&!blitzWindowTriggered.contains(wk)){
@@ -3463,7 +3495,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         golemCooldowns.clearAll();silverfishCooldowns.clearAll();slimePadCooldowns.clearAll();
         for(Map.Entry<Arena.Cell,ArmorStand> en:new ArrayList<>(slimePadHolos.entrySet())){if(en.getValue()!=null&&en.getValue().isValid())en.getValue().remove();}
         slimePadHolos.clear();slimePadOwners.clear();bridgeAnchors.clear();firstBloodDone.remove(a.id);firstBedDone.remove(a.id);
-        cancelIntro(a);awardsTracker.clearAll();teamPings.clearAll();teamPingService.clearAll();clutchPulse.clearAll();underdogBalance.clearArena(a.id);cameraService.clearArena(a.id);blitzState.clearArena(a.id);blitzActiveMiniEvent.remove(a.id);blitzMiniEventEndsMs.remove(a.id);blitzLastCommonEvent.remove(a.id);blitzNightGoldUsed.remove(a.id);blitzWindowTriggered.removeIf(k->k.startsWith(a.id+":"));spectatorSocial.clearAll();spectatorTargets.clear();prelobbies.remove(a.id);activeMatchMode.remove(a.id);activeMatchCombat.remove(a.id);
+        cancelIntro(a);awardsTracker.clearAll();teamPings.clearAll();teamPingService.clearAll();clutchPulse.clearAll();underdogBalance.clearArena(a.id);cameraService.clearArena(a.id);blitzState.clearArena(a.id);blitz2Rules.clearAll();blitzBank.clearAll();blitzActiveMiniEvent.remove(a.id);blitzMiniEventEndsMs.remove(a.id);blitzLastCommonEvent.remove(a.id);blitzNightGoldUsed.remove(a.id);blitzWindowTriggered.removeIf(k->k.startsWith(a.id+":"));spectatorSocial.clearAll();spectatorTargets.clear();prelobbies.remove(a.id);activeMatchMode.remove(a.id);activeMatchCombat.remove(a.id);
         if(a.resetting)return;a.resetting=true;incursions.finish(a);experience.removeArena(a.id);clearProjectiles(a);clearArenaTnts(a);clearArenaUtilities(a);clearIslandNpcs(a);a.clearEconomy();CarrierFeedback.clear(a);
         for(Match.Member m:new ArrayList<>(a.match.members())){clearClassicPlayerState(m.id);Player p=Bukkit.getPlayer(m.id);if(p!=null){try{p.resetPlayerTime();}catch(Throwable ignored){}leave(p);}else{players.remove(m.id,a);a.reconnectUntil.remove(m.id);a.match.leave(m.id);}}
         pulseClaimed.remove(a.id+":1");pulseClaimed.remove(a.id+":2");
