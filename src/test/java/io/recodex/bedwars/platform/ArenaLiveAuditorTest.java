@@ -32,6 +32,14 @@ public final class ArenaLiveAuditorTest {
         check(bad.hasBlockers(), "hasBlockers is true");
         check(bad.findings.get(0).format().contains("(20,66,20)") && bad.findings.get(0).format().contains("STONE"), "includes coords and material");
 
+        // 4. Prelobby & NPC checks
+        ArenaLiveAuditor.Report preBad = new ArenaLiveAuditor.Report();
+        ArenaLiveAuditor.checkPrelobby(preBad, true, false, 0, 120, 0);
+        check(preBad.hasBlockers(), "non-solid prelobby is BLOQUEANTE");
+        ArenaLiveAuditor.Report npcs = new ArenaLiveAuditor.Report();
+        ArenaLiveAuditor.checkNpcs(npcs, true, false, false, false);
+        check(npcs.overall() == ArenaLiveAuditor.Status.AVISO && npcs.findings.size() == 3, "missing shop/upgrades/bank emit 3 AVISOs");
+
         System.out.println("PASS ArenaLiveAuditorTest " + assertions + " assertions");
     }
 }

@@ -41,7 +41,7 @@ public final class CommandSurface {
 
     public static List<String> rootCompletions(boolean isAdmin) {
         if (isAdmin) {
-            return Arrays.asList("help", "admin", "setup", "reload", "list", "menu", "join", "leave", "shop", "draft", "status", "stats", "studio", "test", "permisos");
+            return Arrays.asList("help", "admin", "setup", "reload", "list", "menu", "join", "leave", "shop", "draft", "status", "stats", "studio", "test", "banca", "pvp", "jump", "permisos");
         }
         return Arrays.asList("help", "list", "menu", "join", "leave", "shop", "draft", "status", "stats");
     }

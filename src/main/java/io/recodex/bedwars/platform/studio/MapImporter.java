@@ -59,12 +59,12 @@ public final class MapImporter {
 
     private MapImporter() {}
 
-    /** Ensure plugins/EMY-BED/imports/ exists with a short README_IMPORTS.txt. */
+    /** Ensure plugins/RECODEX_BedWars/imports/ exists with a short README_IMPORTS.txt. */
     public static void ensureImportsDir(Path importsDir) throws IOException {
         Files.createDirectories(importsDir);
         Path readme = importsDir.resolve("README_IMPORTS.txt");
         if (!Files.exists(readme)) {
-            String text = "EMY STUDIO PRO - Carpeta de importacion\r\n"
+            String text = "EMY STUDIO PRO - Carpeta de importacion (plugins/RECODEX_BedWars/imports/)\r\n"
                     + "1. Coloca aqui tu mapa como archivo .zip o carpeta con level.dat.\r\n"
                     + "2. Ejecuta /bed studio -> Importar / Crear Mapa.\r\n"
                     + "3. El importador limpia automaticamente uid.dat, session.lock y playerdata/.\r\n";

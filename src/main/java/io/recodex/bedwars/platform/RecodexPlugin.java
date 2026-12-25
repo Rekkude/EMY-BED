@@ -1180,7 +1180,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private void studio(CommandSender s,String[] args)throws Exception{
         if(args.length<2){
             if(s instanceof Player){openStudioMain((Player)s);return;}
-            msg(s,"Studio: fracture <id> | classic/quick/create/import <id> <2-8 equipos>, edit/exit/wizard/tour/validate/publish/unpublish <id>, mark <id> <spawn|anchor|generator|diamonds|relay> [equipo], options <id> <modo> <capacidad> <radio> <suelo>, start <id>");
+            msg(s,"/bed studio: bootstrap | classic/blitz/fracture/create/import <id> <2-8>, edit/exit/wizard/tour/validate/check/load/save/publish/unpublish <id>, mark <id> <spawn|anchor|generator|diamonds|relay> [equipo], options <id> <modo> <cap> <radio> <suelo>, start <id>");
             return;
         }
         String op=args[1].toLowerCase(Locale.ROOT);
@@ -1320,11 +1320,19 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             else if(a.length==4&&(a[1].equalsIgnoreCase("grant")||a[1].equalsIgnoreCase("revoke")))options=PermissionService.KNOWN;
         }
         else if(permissions.has(s,PermissionService.ADMIN)&&a[0].equalsIgnoreCase("test")){
-            if(a.length==2)options=Arrays.asList("iniciar","fin");
+            if(a.length==2)options=Arrays.asList("iniciar","fin","nightgold","event");
             else if(a.length==3)options=arenas.keySet();
+            else if(a.length==4&&a[1].equalsIgnoreCase("event"))options=Arrays.asList("bloques","chispas","viento");
+        }
+        else if(permissions.has(s,PermissionService.ADMIN)&&a[0].equalsIgnoreCase("pvp")){
+            if(a.length==2)options=Arrays.asList("preset","reload");
+            else if(a.length==3&&a[1].equalsIgnoreCase("preset"))options=Arrays.asList("bedwars_classic","hy_smooth","vanilla");
+        }
+        else if(permissions.has(s,PermissionService.ADMIN)&&a[0].equalsIgnoreCase("jump")){
+            if(a.length==2)options=Arrays.asList("tnt","fireball");
         }
         else if(permissions.has(s,PermissionService.ADMIN)&&a[0].equalsIgnoreCase("studio")){
-            if(a.length==2)options=Arrays.asList("fracture","classic","quick","create","import","edit","exit","wizard","tour","mark","options","validate","check","load","save","publish","unpublish","start");
+            if(a.length==2)options=Arrays.asList("bootstrap","fracture","classic","blitz","quick","create","import","edit","exit","wizard","tour","mark","options","validate","check","load","save","publish","unpublish","start");
             else if(a.length==3)options=arenas.keySet();
             else if(a.length==4&&a[1].equalsIgnoreCase("mark"))options=Arrays.asList("spawn","anchor","generator","diamonds","relay");
             else if(a.length==4&&a[1].equalsIgnoreCase("options"))options=Arrays.asList("EVOLUTION","CLASSIC","BLITZ","FRACTURE");

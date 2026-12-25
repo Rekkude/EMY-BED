@@ -22,6 +22,8 @@ public final class CommandSurfaceTest {
         List<String> adminTabs = CommandSurface.rootCompletions(true);
         check(!userTabs.contains("admin") && !userTabs.contains("setup") && !userTabs.contains("reload"), "non-admin hides admin commands");
         check(adminTabs.contains("admin") && adminTabs.contains("setup") && adminTabs.contains("reload"), "admin sees admin commands");
+        check(adminTabs.contains("banca") && adminTabs.contains("pvp") && adminTabs.contains("jump"), "admin sees banca/pvp/jump completions");
+        check(!userTabs.contains("banca") && !userTabs.contains("pvp") && !userTabs.contains("jump"), "non-admin hides banca/pvp/jump");
         check(CommandSurface.filterPrefix(adminTabs, "se").equals(java.util.Collections.singletonList("setup")), "prefix filter matches setup");
 
         check(CommandSurface.helpLines(false).size() == 3, "player help concise (header + 2 commands)");

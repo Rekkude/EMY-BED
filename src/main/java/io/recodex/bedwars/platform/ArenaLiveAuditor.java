@@ -86,4 +86,18 @@ public final class ArenaLiveAuditor {
             r.add(Status.BLOQUEANTE, "Falta definir Centro del mapa (" + x + "," + y + "," + z + ")");
         }
     }
+
+    public static void checkPrelobby(Report r, boolean hasPrelobby, boolean floorSolid, int x, int y, int z) {
+        if (!hasPrelobby) {
+            r.add(Status.AVISO, "Falta definir prelobby; se usar\u00e1 b\u00fasqueda autom\u00e1tica sobre el centro");
+        } else if (!floorSolid) {
+            r.add(Status.BLOQUEANTE, "Prelobby sin suelo s\u00f3lido en (" + x + "," + y + "," + z + ")");
+        }
+    }
+
+    public static void checkNpcs(Report r, boolean isBlitz, boolean hasShop, boolean hasUpgrades, boolean hasBank) {
+        if (!hasShop) r.add(Status.AVISO, "Falta NPC de tienda; se spawnear\u00e1 por defecto junto al spawn");
+        if (!hasUpgrades) r.add(Status.AVISO, "Falta NPC de mejoras; se spawnear\u00e1 por defecto junto al spawn");
+        if (isBlitz && !hasBank) r.add(Status.AVISO, "BLITZ: La Banca se spawnear\u00e1 en el centro de la arena");
+    }
 }
