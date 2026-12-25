@@ -1830,6 +1830,10 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             if(spawnTeamNpc(a,t,shopLoc,base,SHOP_NPC_NAME,false,sTheme))spawned++;
             if(spawnTeamNpc(a,t,upgLoc,base,UPGRADES_NPC_NAME,true,uTheme))spawned++;
         }
+        if(a.mode==Match.Mode.BLITZ&&a.relay!=null){
+            Location bankLoc=findSolidSpot(a.relay.clone(),a.relay);
+            if(spawnTeamNpc(a,-99,bankLoc,a.relay,ChatColor.GOLD+""+ChatColor.BOLD+"\u2726 LA BANCA",false,io.recodex.bedwars.platform.shop.AlmaEmy.NpcTheme.VILLAGER))spawned++;
+        }
         getLogger().info("[EMY-BED] NPCs de isla creados en "+a.id+": "+spawned);
     }
     private boolean spawnTeamNpc(Arena a,int npcTeam,Location loc,Location faceTarget,String name,boolean upgrades,io.recodex.bedwars.platform.shop.AlmaEmy.NpcTheme theme){
@@ -2547,6 +2551,110 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     }
     private int protCostScaled(Arena a,int lv){int[] small={2,4,8,16};int[] large={5,10,20,30};return largeOrSmallArr(a,large,small)[Math.max(0,Math.min(3,lv))];}
     private int forgeCostScaled(Arena a,int lv){int[] small={2,4,6,8};int[] large={4,8,12,16};return largeOrSmallArr(a,large,small)[Math.max(0,Math.min(3,lv))];}
+    private static final class BlitzShopMenu implements InventoryHolder {
+        final Arena arena; int tab; Inventory inv;
+        final Map<Integer,String> keys=new HashMap<>();
+        final Map<Integer,Integer> costs=new HashMap<>();
+        BlitzShopMenu(Arena a,int tab){arena=a;this.tab=tab;}
+        @Override public Inventory getInventory(){return inv;}
+    }
+    private void openBlitzShopMenu(Player p,Arena a,int tab){
+        int t=Math.max(0,Math.min(3,tab));
+        BlitzShopMenu m=new BlitzShopMenu(a,t);
+        m.inv=Bukkit.createInventory(m,54,ChatColor.GOLD+"BLITZ \u2022 TIENDA ("+ (t==0?"Rusheo":t==1?"Combate":t==2?"Reloj & Casino":"Cama & Mejoras") +")");
+        String[] tabTitles={"Rusheo & Asedio","Combate","Reloj & Casino","Cama & Mejoras"};
+        Material[] tabIcons={Studio.material("WHITE_WOOL","WOOL"),Material.IRON_SWORD,Studio.material("CLOCK","WATCH"),Studio.material("RED_BED","BED")};
+        ItemStack gray=glassPane(false),lime=glassPane(true);
+        for(int i=0;i<54;i++)if(i<18||i>=45||i%9==0||i%9==8)m.inv.setItem(i,gray);
+        for(int i=0;i<4;i++){
+            m.inv.setItem(1+i*2,item(tabIcons[i],(i==t?ChatColor.GREEN:ChatColor.AQUA)+tabTitles[i],i==t?ChatColor.GREEN+"Pesta\u00f1a activa":ChatColor.GRAY+"Clic para abrir"));
+            m.inv.setItem(10+i*2,i==t?lime:gray);
+        }
+        Match.Member mem=a.match.member(p.getUniqueId());
+        int bal=mem==null?0:mem.credits();
+        boolean ng=blitzActiveMiniEvent.get(a.id)==BlitzMiniEvents.MiniEvent.NIGHT_GOLD&&System.currentTimeMillis()<blitzMiniEventEndsMs.getOrDefault(a.id,0L);
+        if(t==0){
+            blitzSlot(m,p,bal,ng,19,"wool",Studio.material("WHITE_WOOL","WOOL"),"Lana x16",4,16);
+            blitzSlot(m,p,bal,ng,20,"wood",Studio.material("OAK_PLANKS","WOOD"),"Madera x16",8,16);
+            blitzSlot(m,p,bal,ng,21,"ladder",Material.LADDER,"Escalera x8",10,8);
+            blitzSlot(m,p,bal,ng,22,"end_stone",Studio.material("END_STONE","ENDER_STONE"),"Roca x16",25,16);
+            blitzSlot(m,p,bal,ng,23,"obsidian",Material.OBSIDIAN,"Obsidiana x4",140,4);
+            blitzSlot(m,p,bal,ng,28,"shears",Material.SHEARS,"Tijeras",15,1);
+            blitzSlot(m,p,bal,ng,29,"pickaxe",Material.STONE_PICKAXE,"Pico",20,1);
+            blitzSlot(m,p,bal,ng,30,"axe",Material.STONE_AXE,"Hacha",20,1);
+            blitzSlot(m,p,bal,ng,31,"tnt",Material.TNT,"TNT",25,1);
+            blitzSlot(m,p,bal,ng,32,"fireball",Studio.material("FIRE_CHARGE","FIREBALL"),"Fireball",20,1);
+        }else if(t==1){
+            blitzSlot(m,p,bal,ng,19,"sword_stone",Material.STONE_SWORD,"Espada de Piedra",30,1);
+            blitzSlot(m,p,bal,ng,20,"sword_iron",Material.IRON_SWORD,"Espada de Hierro",75,1);
+            blitzSlot(m,p,bal,ng,21,"sword_diamond",Material.DIAMOND_SWORD,"Espada de Diamante",150,1);
+            blitzSlot(m,p,bal,ng,22,"armor_chain",Material.CHAINMAIL_BOOTS,"Armadura Cota",35,1);
+            blitzSlot(m,p,bal,ng,23,"armor_iron",Material.IRON_BOOTS,"Armadura Hierro",80,1);
+            blitzSlot(m,p,bal,ng,24,"armor_diamond",Material.DIAMOND_BOOTS,"Armadura Diamante",160,1);
+            blitzSlot(m,p,bal,ng,28,"gapple",Material.GOLDEN_APPLE,"Manzana Dorada",20,1);
+            blitzSlot(m,p,bal,ng,29,"bow",Material.BOW,"Arco B\u00e1sico",45,1);
+        }else if(t==2){
+            blitzSlot(m,p,bal,ng,19,"pill",Material.SUGAR,"P\u00edldora de Tiempo (15s)",blitz2Rules.inflatedPrice(p.getUniqueId(),"pill",18),1);
+            blitzSlot(m,p,bal,ng,20,"insurance",Studio.material("TOTEM_OF_UNDYING","EMERALD"),"Seguro de Bancarrota",blitz2Rules.inflatedPrice(p.getUniqueId(),"insurance",30),1);
+            blitzSlot(m,p,bal,ng,21,"loan",Material.GOLD_NUGGET,"Pr\u00e9stamo Peligroso (+40)",blitz2Rules.inflatedPrice(p.getUniqueId(),"loan",0),1);
+            blitzSlot(m,p,bal,ng,22,"dice",Material.QUARTZ,"Dado del Destino",blitz2Rules.inflatedPrice(p.getUniqueId(),"dice",25),1);
+            blitzSlot(m,p,bal,ng,23,"express",Material.CHEST,"Tienda Express",20,1);
+            blitzSlot(m,p,bal,ng,28,"tool_compass",Material.COMPASS,"Br\u00fajula Rastreadora",35,1);
+            blitzSlot(m,p,bal,ng,29,"tool_recall",Material.ENDER_PEARL,"Regreso a Base",25,1);
+            blitzSlot(m,p,bal,ng,30,"tool_crystal",Material.GLASS,"Cristal de Emergencia",20,1);
+            blitzSlot(m,p,bal,ng,31,"tool_decoy",Material.NOTE_BLOCK,"Se\u00f1uelo de Sonido",20,1);
+            blitzSlot(m,p,bal,ng,32,"tool_anchor",Material.SLIME_BALL,"Ancla Puente",25,1);
+        }else{
+            blitzSlot(m,p,bal,ng,20,"repair_bed",Studio.material("RED_BED","BED"),"Reparar Cama (+1)",90,1);
+            blitzSlot(m,p,bal,ng,21,"alarm",Material.TRIPWIRE_HOOK,"Alarma / Fatiga",35,1);
+            blitzSlot(m,p,bal,ng,22,"upg_sharp",Material.IRON_SWORD,"Afilado I",50,1);
+            blitzSlot(m,p,bal,ng,23,"upg_prot",Material.IRON_CHESTPLATE,"Protecci\u00f3n",70,1);
+            blitzSlot(m,p,bal,ng,24,"upg_haste",Studio.material("GOLDEN_PICKAXE","GOLD_PICKAXE"),"Mina (Prisa)",120,1);
+        }
+        m.inv.setItem(49,item(Material.GOLD_INGOT,ChatColor.YELLOW+"Tu saldo: "+bal+" Oro",ChatColor.GRAY+"Pozo La Banca: "+ChatColor.GOLD+blitzBank.pool()+" Oro"));
+        p.openInventory(m.inv);
+    }
+    private void blitzSlot(BlitzShopMenu m,Player p,int bal,boolean ng,int slot,String key,Material mat,String name,int basePrice,int amt){
+        int cost=ng?Blitz2Rules.nightGold2Price(basePrice,key):basePrice;
+        int after=bal-cost;
+        String risk=Blitz2Rules.isSuicideBuy(after)?ChatColor.RED+"\u26a0 Riesgo de quiebra":ChatColor.GRAY+"Saldo seguro";
+        ItemStack it=new ItemStack(mat==null?Material.STONE:mat,Math.max(1,amt));
+        ItemMeta meta=it.getItemMeta();
+        if(meta!=null){
+            meta.setDisplayName((bal>=cost?ChatColor.GREEN:ChatColor.RED)+name);
+            meta.setLore(Arrays.asList(ChatColor.YELLOW+"Precio: "+cost+" Oro",ChatColor.GRAY+"Te quedan: "+after+" Oro",risk));
+            it.setItemMeta(meta);
+        }
+        m.inv.setItem(slot,it);m.keys.put(slot,key);m.costs.put(slot,cost);
+    }
+    private void handleBlitzShopClick(Player p,BlitzShopMenu m,int slot){
+        for(int i=0;i<4;i++)if(slot==1+i*2){openBlitzShopMenu(p,m.arena,i);return;}
+        String key=m.keys.get(slot);if(key==null)return;
+        Arena a=m.arena;Match.Member mem=a.match.member(p.getUniqueId());if(mem==null||!mem.alive())return;
+        int cost=m.costs.getOrDefault(slot,0);long nowMs=System.currentTimeMillis();
+        if("loan".equals(key)){
+            if(!blitz2Rules.tryTakeLoan(p.getUniqueId(),nowMs)){actionBarRouter.pushAlert(p.getUniqueId(),ChatColor.RED+"\u2717 M\u00e1ximo 3 pr\u00e9stamos",ActionBarRouter.P2_ALERT,nowMs,1800L);return;}
+            a.match.rewardIncursion(p.getUniqueId(),Blitz2Rules.LOAN_GOLD);blitz2Rules.recordInflatedBuy(p.getUniqueId(),"loan");
+            actionBarRouter.pushAlert(p.getUniqueId(),ChatColor.GOLD+"+40 Oro (drenaje x2 por 30s)",ActionBarRouter.P2_ALERT,nowMs,2000L);
+            openBlitzShopMenu(p,a,m.tab);return;
+        }
+        if(cost>0&&!a.match.spend(p.getUniqueId(),cost)){
+            playCue(p,io.recodex.bedwars.platform.audio.SoundCue.SHOP_DENY);
+            actionBarRouter.pushAlert(p.getUniqueId(),ChatColor.RED+"\u2717 Faltan "+cost+" Oro",ActionBarRouter.P2_ALERT,nowMs,1800L);
+            return;
+        }
+        if("pill".equals(key)){blitz2Rules.freezeDrain(p.getUniqueId(),nowMs,Blitz2Rules.PILL_FREEZE_SECONDS*1000L);blitz2Rules.recordInflatedBuy(p.getUniqueId(),"pill");}
+        else if("insurance".equals(key)){blitz2Rules.grantInsurance(p.getUniqueId());blitz2Rules.recordInflatedBuy(p.getUniqueId(),"insurance");}
+        else if("dice".equals(key)){blitz2Rules.recordInflatedBuy(p.getUniqueId(),"dice");if(new java.util.Random().nextBoolean())a.match.rewardIncursion(p.getUniqueId(),40);}
+        else if("repair_bed".equals(key)){if(!blitz2Rules.repairBed(mem.team)){a.match.rewardIncursion(p.getUniqueId(),cost);actionBarRouter.pushAlert(p.getUniqueId(),ChatColor.RED+"\u2717 No puedes reparar ahora",ActionBarRouter.P2_ALERT,nowMs,1800L);return;}}
+        else if("alarm".equals(key)){teamTraps.computeIfAbsent(tKey(a,mem.team),k->new ArrayList<>()).add("Fatiga");}
+        else if("upg_sharp".equals(key)){teamSharpness.put(tKey(a,mem.team),true);}
+        else if("upg_prot".equals(key)){String tk=tKey(a,mem.team);teamProtLevel.put(tk,Math.min(4,teamProtLevel.getOrDefault(tk,0)+1));}
+        else if("upg_haste".equals(key)){String tk=tKey(a,mem.team);teamHasteLevel.put(tk,Math.min(2,teamHasteLevel.getOrDefault(tk,0)+1));}
+        else{ItemStack cur=m.inv.getItem(slot);if(cur!=null)p.getInventory().addItem(cur.clone());}
+        playCue(p,io.recodex.bedwars.platform.audio.SoundCue.SHOP_BUY);
+        openBlitzShopMenu(p,a,m.tab);
+    }
     private static final class BlitzBankMenu implements InventoryHolder {
         final Arena arena; Inventory inv;
         BlitzBankMenu(Arena a){arena=a;}
@@ -4903,6 +5011,15 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 }
             }
         }
+        if(a.mode==Match.Mode.BLITZ&&a.match.state()==Match.State.LIVE&&live(p,a)
+                &&(e.getAction()==Action.RIGHT_CLICK_AIR||e.getAction()==Action.RIGHT_CLICK_BLOCK)){
+            ItemStack h=p.getItemInHand();
+            if(h!=null&&h.hasItemMeta()&&h.getItemMeta().hasDisplayName()&&h.getItemMeta().getDisplayName().contains("Tienda Express")){
+                consumeOneInHand(p,h);
+                openBlitzShopMenu(p,a,0);
+                e.setCancelled(true);return;
+            }
+        }
         if(e.getAction()==Action.PHYSICAL){e.setCancelled(true);return;}
         if(e.isCancelled()&&e.getAction()!=Action.RIGHT_CLICK_AIR)return;
         if(live(p,a)&&a.match.fracture()!=null){
@@ -5678,6 +5795,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 ||type==Material.OBSIDIAN||type==Material.LADDER||type==Material.SPONGE;
     }
     private void shop(Player p,Arena a){
+        if(a.mode==Match.Mode.BLITZ){openBlitzShopMenu(p,a,0);return;}
         InventoryHolder top=p.getOpenInventory().getTopInventory().getHolder();
         if(top instanceof Shop&&validShop(p,(Shop)top)){
             renderShop(p,(Shop)top);
@@ -6293,6 +6411,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 return;
             }
         }
+        if(top.getHolder() instanceof BlitzShopMenu){e.setCancelled(true);handleBlitzShopClick(p,(BlitzShopMenu)top.getHolder(),e.getRawSlot());return;}
         if(top.getHolder() instanceof BlitzBankMenu){e.setCancelled(true);handleBlitzBankClick(p,(BlitzBankMenu)top.getHolder(),e.getRawSlot());return;}
         if(top.getHolder() instanceof SpectatorMenu){e.setCancelled(true);handleSpectatorMenuClick(p,(SpectatorMenu)top.getHolder(),e);return;}
         if(top.getHolder() instanceof StudioProMenu){e.setCancelled(true);handleStudioMenuClick(p,(StudioProMenu)top.getHolder(),e);return;}
