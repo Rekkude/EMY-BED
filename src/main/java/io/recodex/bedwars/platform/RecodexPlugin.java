@@ -1106,7 +1106,31 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             if(a.mode==Match.Mode.CLASSIC&&!a.physicalEconomy)msg(s,"Aviso: arena CLASSIC con nexo BEACON heredado (sin camas reales ni economia fisica). Para la experiencia completa usa /rx studio classic "+id+" <2-8>.");
             return;
         }
+        if(op.equals("load")){
+            File ymlF=new File(arenaDir,id+".yml");
+            if(!ymlF.isFile())throw new IllegalArgumentException("No existe arenas/"+id+".yml");
+            World lw=Studio.open(id,false);
+            try{lw.setAutoSave(false);lw.setKeepSpawnInMemory(false);}catch(Throwable ignored){}
+            Arena la=Arena.load(id,lw,ymlF);register(la);
+            File tpl=new File(getDataFolder(),"world_templates/"+id);
+            try{ArenaWorldResetter.ensureTemplate(lw.getWorldFolder().toPath(),tpl.toPath());}catch(Throwable ignored){}
+            msg(s,"\u00a7a\u2713 Arena "+id+" cargada en vivo");return;
+        }
         Arena a=required(id);
+        if(op.equals("check")){
+            ArenaLiveAuditor.Report rep=runLiveAudit(a);
+            if(rep.findings.isEmpty())msg(s,"\u00a7a\u2713 LISTO: "+a.id+" sin hallazgos");
+            else for(ArenaLiveAuditor.Finding fn:rep.findings)msg(s,fn.format());
+            return;
+        }
+        if(op.equals("save")){
+            a.world.save();
+            File tpl=new File(getDataFolder(),"world_templates/"+a.id);
+            try{ArenaWorldResetter.restoreFromTemplate(a.world.getWorldFolder().toPath(),tpl.toPath());}catch(Throwable ex){getLogger().warning("[ArenaSave] "+ex.getMessage());}
+            ArenaLiveAuditor.Report rep=runLiveAudit(a);
+            msg(s,rep.hasBlockers()?"\u00a7e\u26a0 Guardada con "+rep.findings.size()+" hallazgo(s)":"\u00a7a\u2713 LISTO: "+a.id+" guardada y plantilla actualizada");
+            return;
+        }
         if(op.equals("validate")){String err=a.validate();msg(s,err==null?"Validacion correcta.":"Pendiente: "+err);return;}
         if(op.equals("start")){if(a.match.start()){startPlayers(a);msg(s,"Partida iniciada");}else throw new IllegalArgumentException("Se necesitan al menos 2 jugadores");return;}
         if(a.resetting||!a.match.members().isEmpty()||a.match.state()==Match.State.LIVE||a.match.state()==Match.State.FINISHED)throw new IllegalArgumentException("Arena ocupada");
@@ -1116,6 +1140,11 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 if(Journal.file(a).exists())throw new IllegalArgumentException("Journal pendiente; revisa log");
                 String err=a.validate();if(err!=null)throw new IllegalArgumentException(err);
                 if(!a.world.getPlayers().isEmpty())throw new IllegalArgumentException("Sal del mundo antes de publicar (/rx studio exit "+id+")");
+                ArenaLiveAuditor.Report aud=runLiveAudit(a);
+                if(aud.hasBlockers()){
+                    for(ArenaLiveAuditor.Finding fn:aud.findings)if(fn.status==ArenaLiveAuditor.Status.BLOQUEANTE)msg(s,fn.format());
+                    throw new IllegalArgumentException("Corrige los bloqueantes antes de publicar (/bed studio check "+id+")");
+                }
                 a.world.save();a.published=true;a.resetMatch();a.save();msg(s,"Publicada: /rx join "+a.id);break;}
             case "edit": {
                 if(!(s instanceof Player))throw new IllegalArgumentException("Solo jugador");
@@ -1183,7 +1212,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             else if(a.length==3)options=arenas.keySet();
         }
         else if(permissions.has(s,PermissionService.ADMIN)&&a[0].equalsIgnoreCase("studio")){
-            if(a.length==2)options=Arrays.asList("fracture","classic","quick","create","import","edit","exit","wizard","tour","mark","options","validate","publish","unpublish","start");
+            if(a.length==2)options=Arrays.asList("fracture","classic","quick","create","import","edit","exit","wizard","tour","mark","options","validate","check","load","save","publish","unpublish","start");
             else if(a.length==3)options=arenas.keySet();
             else if(a.length==4&&a[1].equalsIgnoreCase("mark"))options=Arrays.asList("spawn","anchor","generator","diamonds","relay");
             else if(a.length==4&&a[1].equalsIgnoreCase("options"))options=Arrays.asList("EVOLUTION","CLASSIC","BLITZ","FRACTURE");
@@ -3388,6 +3417,24 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             }catch(Exception e){a.published=false;getLogger().severe("Bloqueo por restauracion: "+a.id+" "+e.getMessage());jobs.remove();break;}
         }
         if(resets.isEmpty()){resetTask.cancel();resetTask=null;}
+    }
+    private ArenaLiveAuditor.Report runLiveAudit(Arena a){
+        ArenaLiveAuditor.Report rep=new ArenaLiveAuditor.Report();
+        if(a==null||a.world==null){rep.add(ArenaLiveAuditor.Status.BLOQUEANTE,"Mundo no cargado");return rep;}
+        Location c=a.relay;
+        ArenaLiveAuditor.checkCenter(rep,c!=null,c==null?0:c.getBlockX(),c==null?0:c.getBlockY(),c==null?0:c.getBlockZ());
+        for(int t=0;t<a.spawn.length;t++){
+            Location sp=a.spawn[t];
+            if(sp!=null){
+                Block feet=sp.getBlock(),head=feet.getRelative(0,1,0),ground=feet.getRelative(0,-1,0);
+                ArenaLiveAuditor.checkSpawn(rep,t,feet.getX(),feet.getY(),feet.getZ(),ground.getType().isSolid(),head.getType().name(),feet.getType().name());
+            }
+            ClassicBed bed=t<a.beds.length?a.beds[t]:null;
+            if(bed!=null&&bed.head!=null){
+                ArenaLiveAuditor.checkBed(rep,t,bed.head.getX(),bed.head.getY(),bed.head.getZ(),bed.head.getType().name(),a.inside(bed.head.getLocation()));
+            }
+        }
+        return rep;
     }
     private static void consumeOneInHand(Player p,ItemStack h){
         if(h==null)return;
