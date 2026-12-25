@@ -447,7 +447,8 @@ public final class ExperienceService {
             lines.add(teamBadge(i) + status + selfTag);
         }
         lines.add("\u00a73");
-        lines.add("\u00a7fBajas: \u00a7a" + viewer.kills() + (match.mode() == Match.Mode.BLITZ ? "  \u00a7fOro: \u00a7e" : "  \u00a7fCre: \u00a7e") + viewer.credits());
+        String oroCol=viewer.credits()==0?"\u00a74[QUIEBRA]":(viewer.credits()<15?"\u00a7c":"\u00a7e")+viewer.credits();
+        lines.add("\u00a7fBajas: \u00a7a" + viewer.kills() + (match.mode() == Match.Mode.BLITZ ? "  \u00a7fOro: " + oroCol : "  \u00a7fCre: \u00a7e" + viewer.credits()));
     }
 
     private static void fractureBody(List<String> lines, Match match, Match.Member viewer) {
