@@ -621,7 +621,7 @@ public final class ExperienceService {
     private static String prettyMode(Match.Mode mode) {
         switch (mode) {
             case CLASSIC: return "Cl\u00e1sico";
-            case BLITZ: return "Rel\u00e1mpago";
+            case BLITZ: return "Blitz";
             case FRACTURE: return "Fractura";
             default: return "Evoluci\u00f3n";
         }
@@ -636,7 +636,7 @@ public final class ExperienceService {
         if (clean.isEmpty()) return "Arena";
         String lower = clean.toLowerCase(Locale.ROOT);
         if (lower.equals("classic")) return "Cl\u00e1sico";
-        if (lower.equals("blitz")) return "Rel\u00e1mpago";
+        if (lower.equals("blitz")) return "Blitz";
         if (lower.equals("fracture")) return "Fractura";
         StringBuilder out = new StringBuilder(clean.length());
         boolean cap = true;

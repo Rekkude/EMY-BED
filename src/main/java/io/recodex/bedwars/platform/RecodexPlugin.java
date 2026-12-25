@@ -720,8 +720,32 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         victoryFireworkIds.clear();introAlreadyPlayed.clear();
         partyService.clearAll();rejoinService.clearAll();deltaRollback.clearAll();
     }
+    private final Set<String> blitzBedsEnsured=new HashSet<>();
+    private void ensureBlitzBedsInWorld(Arena a){
+        if(a==null||a.mode!=Match.Mode.BLITZ||a.world==null||a.anchor==null)return;
+        for(int t=0;t<a.anchor.length;t++){
+            Location anc=a.anchor[t];
+            if(anc==null)continue;
+            try{a.world.getChunkAt(anc).load();}catch(Throwable ignored){}
+            Block ab=anc.getBlock();
+            String an=ab.getType().name();
+            if(an.contains("BEACON")||an.contains("GLASS"))ab.setType(Material.AIR,false);
+            Block above=ab.getRelative(0,1,0);
+            String abn=above.getType().name();
+            if(abn.contains("BEACON")||abn.contains("GLASS"))above.setType(Material.AIR,false);
+            Block below=ab.getRelative(0,-1,0);
+            if(below.getType()==Material.OBSIDIAN&&an.contains("BEACON"))below.setType(Studio.material("END_STONE","ENDER_STONE"),false);
+            if(a.beds[t]==null&&a.spawn!=null&&t<a.spawn.length&&a.spawn[t]!=null){
+                double dx=a.spawn[t].getX()-anc.getX(),dz=a.spawn[t].getZ()-anc.getZ();
+                org.bukkit.block.BlockFace face=Math.abs(dx)>Math.abs(dz)?(dx>0?org.bukkit.block.BlockFace.EAST:org.bukkit.block.BlockFace.WEST):(dz>0?org.bukkit.block.BlockFace.SOUTH:org.bukkit.block.BlockFace.NORTH);
+                try{a.beds[t]=ClassicBed.parse(anc,face.name());}catch(Throwable ignored){}
+            }
+            if(a.beds[t]!=null)try{a.beds[t].restore();}catch(Throwable ignored){}
+        }
+    }
     private void register(Arena a){
         arenas.put(a.id,a);worlds.put(a.world,a);
+        if(a.mode==Match.Mode.BLITZ)ensureBlitzBedsInWorld(a);
         if(a.incursion!=null&&!incursions.supported())
             getLogger().warning(a.id+": Incursion desactivada; la API no permite entidades descartables.");
     }
@@ -1938,6 +1962,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     }
     private void spawnBedHolos(Arena a){
         clearBedHolos(a);
+        if(a!=null&&a.mode==Match.Mode.BLITZ)ensureBlitzBedsInWorld(a);
         // Floating bed hologram removed in favor of smart Action Bar while bed is exposed.
     }
     private void removeBedHolo(Arena a,int team){
@@ -3512,6 +3537,9 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         keepPlayersInPrelobby(a);
         if(!introActivePlayers.isEmpty()){
             for(Match.Member m:a.match.members()){if(introActivePlayers.contains(m.id)){CarrierFeedback.clear(a);return;}}
+        }
+        if(a.mode==Match.Mode.BLITZ&&a.match.state()==Match.State.WAITING&&blitzBedsEnsured.add(a.id)){
+            ensureBlitzBedsInWorld(a);
         }
         io.recodex.bedwars.platform.hud.BossBarArbiter.Entry top=experience.arbiterFor(a.id).active(System.currentTimeMillis());
         if(top!=null)CarrierFeedback.update(a,top.title,top.progress);
