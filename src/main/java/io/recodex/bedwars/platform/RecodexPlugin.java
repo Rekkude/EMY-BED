@@ -3466,9 +3466,16 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 try{
                     World nw=Studio.open(a.id,false);
                     try{nw.setAutoSave(false);nw.setKeepSpawnInMemory(false);}catch(Throwable ignored){}
-                    a.world=nw;worlds.put(nw,a);
-                    if(a.published)a.restoreBeds();
-                    a.resetMatch();
+                    File ymlFile=new File(new File(getDataFolder(),"arenas"),a.id+".yml");
+                    if(ymlFile.isFile()){
+                        Arena fresh=Arena.load(a.id,nw,ymlFile);
+                        register(fresh);
+                        if(fresh.published)fresh.restoreBeds();
+                    }else{
+                        a.world=nw;worlds.put(nw,a);
+                        if(a.published)a.restoreBeds();
+                        a.resetMatch();
+                    }
                     getLogger().info(ArenaWorldResetter.formatResetLog(a.id,finalElapsed));
                 }catch(Throwable ex){
                     a.published=false;getLogger().severe("[ArenaReset] Error recargando "+a.id+": "+ex.getMessage());

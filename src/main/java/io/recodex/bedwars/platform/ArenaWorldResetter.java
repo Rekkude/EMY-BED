@@ -38,6 +38,7 @@ public final class ArenaWorldResetter {
     /** Deletes target world directory and restores clean template copy. Returns elapsed ms. */
     public static long restoreFromTemplate(Path templateDir, Path worldDir) throws IOException {
         if (templateDir == null || worldDir == null || !Files.isDirectory(templateDir)) return -1L;
+        if (!Files.isRegularFile(templateDir.resolve("level.dat")) || !Files.isDirectory(templateDir.resolve("region"))) return -1L;
         long t0 = System.currentTimeMillis();
         if (Files.exists(worldDir)) deleteTree(worldDir);
         copyTreeFiltered(templateDir, worldDir);
