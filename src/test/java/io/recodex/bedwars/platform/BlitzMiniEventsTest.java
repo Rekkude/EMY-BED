@@ -51,10 +51,11 @@ public final class BlitzMiniEventsTest {
             check(ev != BlitzMiniEvents.MiniEvent.TAILWIND, "never repeats TAILWIND consecutively");
         }
 
-        // 6. Virtual Oro conversion in BLITZ + Night Gold discounts (min 1, exclusions untouched)
+        // 6. Casino-style virtual Oro conversion in BLITZ + Night Gold discounts (min 1, exclusions untouched)
         check(BlitzMiniEvents.blitzVirtualGoldPrice(4, "IRON_INGOT") == 4, "4 iron -> 4 virtual Oro");
-        check(BlitzMiniEvents.blitzVirtualGoldPrice(4, "GOLD_INGOT") == 8, "4 gold -> 8 virtual Oro");
-        check(BlitzMiniEvents.blitzVirtualGoldPrice(2, "EMERALD") == 20, "2 emerald -> 20 virtual Oro");
+        check(BlitzMiniEvents.blitzVirtualGoldPrice(4, "GOLD_INGOT") == 16, "4 gold -> 16 virtual Oro");
+        check(BlitzMiniEvents.blitzVirtualGoldPrice(6, "EMERALD") == 120, "6 emerald -> 120 virtual Oro");
+        check(BlitzMiniEvents.blitzVirtualGoldPrice(8, "DIAMOND") == 120, "8 diamond -> 120 virtual Oro");
         int ngBlocks = BlitzMiniEvents.nightGoldPrice(BlitzMiniEvents.blitzVirtualGoldPrice(10, "IRON_INGOT"), BlitzMiniEvents.DiscountTier.BLOCKS_UTILITY);
         check(ngBlocks == 7, "Night Gold -30% on 10 virtual Oro = 7");
         check(BlitzMiniEvents.nightGoldPrice(10, BlitzMiniEvents.DiscountTier.BLOCKS_UTILITY) == 7, "-30% of 10 = 7");

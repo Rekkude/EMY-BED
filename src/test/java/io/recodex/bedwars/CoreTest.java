@@ -195,6 +195,14 @@ public final class CoreTest {
         check(!mt.moveTeam(id(2),3),"moveTeam blocks full team");
         check(mt.startTest()&&mt.member(id(1)).team==3,"chosen team survives startTest");
         check(!mt.moveTeam(id(1),1),"moveTeam blocked after match starts");
+        // BLITZ casino steal: +5 base + 35% of victim credits (victim loses 50%, cap 500)
+        Match bz=new Match(2,1,Match.Mode.BLITZ,99);
+        bz.join(id(1));bz.join(id(2));bz.start();
+        bz.rewardIncursion(id(2),88); // 12 + 88 = 100 credits
+        int beforeKiller=bz.member(id(1)).credits(); // 12
+        bz.defeat(id(2),id(1),10,true,false);
+        check(bz.member(id(1)).credits()==beforeKiller+5+35,"BLITZ steal adds +5 + 35%");
+        check(bz.member(id(2)).credits()==50,"BLITZ victim loses 50%");
         System.out.println("PASS "+tests+" assertions; 1000 match lifecycles");
         // Isolated core: 8 arenas x 32 members; 20,000 simulated seconds.
         Match[] matches=new Match[8];List<Set<UUID>> occupants=new ArrayList<>();

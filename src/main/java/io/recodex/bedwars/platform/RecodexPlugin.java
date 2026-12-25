@@ -3744,8 +3744,20 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             }
         }
         Match.Member member=a.match.member(p.getUniqueId());
+        int vBefore=member==null?0:member.credits();
+        Match.Member kMem=resolvedKiller==null?null:a.match.member(resolvedKiller);
+        int kBefore=kMem==null?0:kMem.credits();
         Match.Defeat result=a.match.defeat(p.getUniqueId(),resolvedKiller,abilityTick,
                 a.lastBreath()&&a.beds[member.team]!=null,terminal);
+        if(a.mode==Match.Mode.BLITZ&&(result==Match.Defeat.RESPAWN||result==Match.Defeat.ELIMINATED)){
+            long nowMs=System.currentTimeMillis();
+            int lost=member==null?0:Math.max(0,vBefore-member.credits());
+            if(lost>0)actionBarRouter.pushAlert(p.getUniqueId(),ChatColor.RED+"-"+lost+" Oro",ActionBarRouter.P2_ALERT,nowMs,1800L);
+            if(kMem!=null){
+                int gained=Math.max(0,kMem.credits()-kBefore);
+                if(gained>0)actionBarRouter.pushAlert(kMem.id,ChatColor.GOLD+"+"+gained+" Oro",ActionBarRouter.P2_ALERT,nowMs,1800L);
+            }
+        }
         syncGeometry(a);
         if(a.mode==Match.Mode.CLASSIC&&(result==Match.Defeat.RESPAWN||result==Match.Defeat.ELIMINATED)){
             boolean finalKill=(result==Match.Defeat.ELIMINATED);

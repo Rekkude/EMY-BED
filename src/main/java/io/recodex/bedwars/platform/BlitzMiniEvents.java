@@ -119,14 +119,14 @@ public final class BlitzMiniEvents {
         return MiniEvent.TAILWIND;
     }
 
-    /** Converts physical shop cost into balanced virtual Oro credits for BLITZ (min 1). */
+    /** Converts physical shop cost into balanced casino-style virtual Oro credits for BLITZ (min 1). */
     public static int blitzVirtualGoldPrice(int baseCost, String currencyMatName) {
         if (baseCost <= 0) return baseCost;
         String m = currencyMatName == null ? "" : currencyMatName.trim().toUpperCase(Locale.ROOT);
         int mult = 1;
-        if (m.contains("GOLD")) mult = 2;
-        else if (m.contains("DIAMOND")) mult = 6;
-        else if (m.contains("EMERALD")) mult = 10;
+        if (m.contains("GOLD")) mult = 4;
+        else if (m.contains("DIAMOND")) mult = 15;
+        else if (m.contains("EMERALD")) mult = 20;
         return Math.max(1, baseCost * mult);
     }
 

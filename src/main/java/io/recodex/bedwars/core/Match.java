@@ -192,7 +192,8 @@ public final class Match {
         Member attacker=members.get(killer);
         if(attacker!=null&&attacker.active()&&attacker.team!=victim.team){
             attacker.kills++;
-            addCredits(attacker,5+(card(attacker.id,PowerDraft.Card.BOUNTY)?2:0));
+            int steal=mode==Mode.BLITZ?(victim.credits*35)/100:0;
+            addCredits(attacker,5+steal+(card(attacker.id,PowerDraft.Card.BOUNTY)?2:0));
         }
     }
     public boolean beginRescue(UUID helper,UUID target,long tick){
