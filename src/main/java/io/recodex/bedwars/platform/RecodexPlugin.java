@@ -1396,8 +1396,12 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                     double[] objPt=isl!=null?new double[]{isl.x,isl.y,isl.z}:new double[]{sp.getX(),sp.getY(),sp.getZ()};
                     double[] pos=CameraCurves.catmullRom(CameraCurves.autoGenerateIntroPath(
                             new double[]{mid.x,mid.y,mid.z},objPt,new double[]{sp.getX(),sp.getY(),sp.getZ()}),prog);
-                    float[] ang=CameraCurves.lookAt(pos,prog<0.5?new double[]{mid.x,mid.y,mid.z}:objPt);
-                    pose=new double[]{pos[0],pos[1],pos[2],ang[0],ang[1]};
+                    float[] angMid=CameraCurves.lookAt(pos,new double[]{mid.x,mid.y,mid.z});
+                    float[] angObj=CameraCurves.lookAt(pos,objPt);
+                    double blend=CameraCurves.apply(CameraCurves.Curve.SMOOTHSTEP,Math.max(0.0,Math.min(1.0,(prog-0.40)/0.30)));
+                    float yaw=CameraCurves.lerpYaw(angMid[0],angObj[0],blend);
+                    float pitch=CameraCurves.clampPitch((float)(angMid[1]+(angObj[1]-angMid[1])*blend));
+                    pose=new double[]{pos[0],pos[1],pos[2],yaw,pitch};
                 }else{
                     pose=io.recodex.bedwars.platform.shop.ClassicMechanics.ArenaCameraService.sampleIntroPose(
                             elapsed[0],durationSec,mid,isl,sp.getX(),sp.getY(),sp.getZ());
@@ -5866,9 +5870,25 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             int idx=slot-start;
             if(idx>=0&&idx<ta.spawn.length){
                 io.recodex.bedwars.platform.shop.PrelobbyState.SelectResult res=pre.trySelectTeam(p.getUniqueId(),idx);
-                if(res==io.recodex.bedwars.platform.shop.PrelobbyState.SelectResult.OK)MatchFeedback.action(p,ChatColor.GREEN+"\u2713 Equipo: "+ExperienceService.teamName(idx));
-                else if(res==io.recodex.bedwars.platform.shop.PrelobbyState.SelectResult.UNBALANCED)MatchFeedback.action(p,ChatColor.YELLOW+"\u26a0 Equipo desbalanceado");
-                else if(res==io.recodex.bedwars.platform.shop.PrelobbyState.SelectResult.TEAM_FULL)MatchFeedback.action(p,ChatColor.RED+"\u2717 Equipo lleno");
+                if(res==io.recodex.bedwars.platform.shop.PrelobbyState.SelectResult.OK){
+                    String tmsg=ChatColor.GREEN+"\u2713 Equipo: "+ExperienceService.teamName(idx);
+                    actionBarRouter.pushAlert(p.getUniqueId(),tmsg,ActionBarRouter.P2_ALERT,System.currentTimeMillis(),1800L);
+                    MatchFeedback.action(p,tmsg);
+                    Material wMat=Material.matchMaterial(BedMaterialAdapter.normalizeColor(BedMaterialAdapter.defaultColorForTeam(idx))+"_WOOL");
+                    if(wMat==null)wMat=Studio.material("WHITE_WOOL","WOOL");
+                    ItemStack wool=new ItemStack(wMat,1);
+                    ItemMeta wm=wool.getItemMeta();
+                    if(wm!=null){wm.setDisplayName(ChatColor.AQUA+"Escoger equipo ("+ExperienceService.teamName(idx)+")");wool.setItemMeta(wm);}
+                    p.getInventory().setItem(4,wool);
+                }else if(res==io.recodex.bedwars.platform.shop.PrelobbyState.SelectResult.UNBALANCED){
+                    String umsg=ChatColor.YELLOW+"\u26a0 Equipo desbalanceado";
+                    actionBarRouter.pushAlert(p.getUniqueId(),umsg,ActionBarRouter.P2_ALERT,System.currentTimeMillis(),1800L);
+                    MatchFeedback.action(p,umsg);
+                }else if(res==io.recodex.bedwars.platform.shop.PrelobbyState.SelectResult.TEAM_FULL){
+                    String fmsg=ChatColor.RED+"\u2717 Equipo lleno";
+                    actionBarRouter.pushAlert(p.getUniqueId(),fmsg,ActionBarRouter.P2_ALERT,System.currentTimeMillis(),1800L);
+                    MatchFeedback.action(p,fmsg);
+                }
                 openTeamsMenu(p,ta);
             }
             return;
