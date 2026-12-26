@@ -251,6 +251,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private final Map<String,Integer> teamSlimePads=new HashMap<>();
     private final Map<UUID,Long> npcReactionMs=new HashMap<>();
     private final Map<String,io.recodex.bedwars.platform.shop.PrelobbyState> prelobbies=new HashMap<>();
+    private final Map<String,List<Arena.Cell>> activePrelobbyCells=new HashMap<>();
     private final Map<String,io.recodex.bedwars.platform.shop.ClassicMechanics.ClassicProfile> activeMatchMode=new HashMap<>();
     private final Map<String,io.recodex.bedwars.platform.shop.AlmaEmy.CombatProfile> activeMatchCombat=new HashMap<>();
     private final Map<UUID,String> lastPlayedArena=new HashMap<>();
@@ -1490,6 +1491,15 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             msg(s,"\u00a7b\u2726 Stats "+sid+": \u00a7f"+st.get("blocks")+" bloques \u00a78| \u00a7f"+st.get("chunks")+" chunks \u00a78| \u00a7fCamas: "+st.get("beds")+" \u00a78| \u00a7fGens: "+st.get("generators")+" \u00a78| \u00a7fLuces: "+st.get("lights")+" \u00a78| \u00a7fPlantilla: "+st.get("template_kb")+" KB \u00a78| \u00a7fBlueprint: "+st.get("blueprint_kb")+" KB \u00a78| \u00a7fReset: "+st.get("last_reset_ms"));
             return;
         }
+        if(op.equals("prelobby")){
+            if(args.length<4)throw new IllegalArgumentException("/bed studio prelobby <arena> <build|clear|status>");
+            Arena pa=required(args[2].toLowerCase(Locale.ROOT));
+            String action=args[3].toLowerCase(Locale.ROOT);
+            int n=action.equals("build")?ensurePrelobbyBuilt(pa):(action.equals("clear")?clearPrelobby(pa):countPrelobbyBlocks(pa));
+            Location sp=findPrelobbyPlatform(pa);
+            msg(s,"[Prelobby] "+pa.id+" action="+action+" blocks="+n+" spawn=("+sp.getX()+", "+sp.getY()+", "+sp.getZ()+") tracked="+activePrelobbyCells.getOrDefault(pa.id,Collections.emptyList()).size());
+            return;
+        }
         if(op.equals("auditbackrooms")){
             Arena br=required("backrooms_4t");
             for(String line:BackroomsBuilder.auditLiveWorld(br.world))msg(s,line);
@@ -1687,14 +1697,90 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(a.resetting||!a.published||!a.match.join(p.getUniqueId()))throw new IllegalArgumentException("Arena cerrada, llena o en partida");
         try{sessions.capture(p);}catch(IOException e){a.match.leave(p.getUniqueId());throw e;}
         players.put(p.getUniqueId(),a);
-        try{Sessions.clear(p);Location joinLoc=findPrelobbyPlatform(a);if(!teleport(p,joinLoc))throw new IOException("Teleport fallido");Hud hud=huds.get(p.getUniqueId());if(hud==null){hud=new Hud(p);huds.put(p.getUniqueId(),hud);}CarrierFeedback.clear(p);giveWaitingHotbar(p);int initTeam=a.match.member(p.getUniqueId()).team;syncTeamWool(p,initTeam);lastJoinNoticeMs.put(p.getUniqueId(),System.currentTimeMillis());syncVisibilityFor(p);}
+        try{Sessions.clear(p);ensurePrelobbyBuilt(a);Location joinLoc=findPrelobbyPlatform(a);if(!teleport(p,joinLoc))throw new IOException("Teleport fallido");Hud hud=huds.get(p.getUniqueId());if(hud==null){hud=new Hud(p);huds.put(p.getUniqueId(),hud);}CarrierFeedback.clear(p);giveWaitingHotbar(p);int initTeam=a.match.member(p.getUniqueId()).team;syncTeamWool(p,initTeam);lastJoinNoticeMs.put(p.getUniqueId(),System.currentTimeMillis());syncVisibilityFor(p);}
         catch(Exception e){leave(p);throw new IOException("Entrada cancelada: "+e.getMessage(),e);}
     }
     private boolean teleport(Player p,Location loc){internal.add(p.getUniqueId());try{return p.teleport(loc);}finally{internal.remove(p.getUniqueId());}}
+    private File prelobbyBlueprintFile(Arena a){
+        File dir=new File(blueprintsDir(),a.id);
+        boolean modern=io.recodex.bedwars.platform.ClassicBed.supported();
+        File primary=new File(dir,modern?"prelobby.txt":"prelobby_1_8_8.txt");
+        if(primary.isFile())return primary;
+        File fallback=new File(dir,modern?"prelobby_1_8_8.txt":"prelobby.txt");
+        return fallback.isFile()?fallback:null;
+    }
+    private int ensurePrelobbyBuilt(Arena a){
+        if(a==null||a.world==null)return 0;
+        List<Arena.Cell> prev=activePrelobbyCells.get(a.id);
+        if(prev!=null&&!prev.isEmpty())return prev.size();
+        File f=prelobbyBlueprintFile(a);
+        if(f==null)return 0;
+        List<Arena.Cell> placed=new ArrayList<>();
+        try{
+            String[] lines=new String(java.nio.file.Files.readAllBytes(f.toPath()),java.nio.charset.StandardCharsets.UTF_8).split("\\r?\\n");
+            for(int i=0;i<lines.length;i++){
+                StudioBlueprint.BlockEntry be=StudioBlueprint.parseLine(lines[i],i+1);
+                if(be==null)continue;
+                int cx=be.x>>4,cz=be.z>>4;
+                if(!a.world.isChunkLoaded(cx,cz))a.world.loadChunk(cx,cz);
+                applyConstructEntry(a,be);
+                placed.add(new Arena.Cell(a.world.getBlockAt(be.x,be.y,be.z)));
+            }
+            if(!placed.isEmpty())activePrelobbyCells.put(a.id,placed);
+            getLogger().info("[Prelobby] "+a.id+": "+placed.size()+" bloques colocados desde "+f.getName());
+        }catch(Exception ex){
+            getLogger().warning("[Prelobby] Error colocando "+a.id+": "+ex.getMessage());
+        }
+        return placed.size();
+    }
+    private int clearPrelobby(Arena a){
+        if(a==null||a.world==null)return 0;
+        int cleared=0;
+        List<Arena.Cell> cells=activePrelobbyCells.remove(a.id);
+        if(cells!=null){
+            for(Arena.Cell c:cells){
+                Block b=a.world.getBlockAt(c.x,c.y,c.z);
+                if(b.getType()!=Material.AIR){b.setType(Material.AIR,false);cleared++;}
+            }
+        }
+        // Safety sweep across x,z in [-6,6], Y in [125,152] (removes barriers, chains, bars, lanterns, vines, glass, end_rods)
+        int maxY=Math.min(a.world.getMaxHeight()-1,152);
+        for(int x=-6;x<=6;x++){
+            for(int z=-6;z<=6;z++){
+                int cx=x>>4,cz=z>>4;
+                if(!a.world.isChunkLoaded(cx,cz))a.world.loadChunk(cx,cz);
+                for(int y=125;y<=maxY;y++){
+                    Block b=a.world.getBlockAt(x,y,z);
+                    if(b.getType()!=Material.AIR){b.setType(Material.AIR,false);cleared++;}
+                }
+            }
+        }
+        if(cleared>0)getLogger().info("[Prelobby] "+a.id+": "+cleared+" bloques retirados (Y=125..152)");
+        return cleared;
+    }
+    private int countPrelobbyBlocks(Arena a){
+        if(a==null||a.world==null)return 0;
+        int count=0,maxY=Math.min(a.world.getMaxHeight()-1,152);
+        for(int x=-6;x<=6;x++){
+            for(int z=-6;z<=6;z++){
+                int cx=x>>4,cz=z>>4;
+                if(!a.world.isChunkLoaded(cx,cz))a.world.loadChunk(cx,cz);
+                for(int y=125;y<=maxY;y++){
+                    if(a.world.getBlockAt(x,y,z).getType()!=Material.AIR)count++;
+                }
+            }
+        }
+        return count;
+    }
     private Location findPrelobbyPlatform(Arena a){
         if(a==null||a.world==null||a.relay==null)return a==null?null:a.relay;
+        int cx0=0>>4,cz0=0>>4;
+        if(!a.world.isChunkLoaded(cx0,cz0))a.world.loadChunk(cx0,cz0);
+        if(a.world.getBlockAt(0,125,0).getType().isSolid()&&!a.world.getBlockAt(0,126,0).getType().isSolid()&&!a.world.getBlockAt(0,127,0).getType().isSolid()){
+            return new Location(a.world,0.5,126.0,0.5,a.relay.getYaw(),a.relay.getPitch());
+        }
         int bx=a.relay.getBlockX(),bz=a.relay.getBlockZ(),baseY=a.relay.getBlockY();
-        int maxY=Math.min(a.world.getMaxHeight()-3,baseY+55);
+        int maxY=Math.min(a.world.getMaxHeight()-3,baseY+80);
         for(int y=baseY+8;y<=maxY;y++){
             Block below=a.world.getBlockAt(bx,y-1,bz);
             Block feet=a.world.getBlockAt(bx,y,bz);
@@ -2391,6 +2477,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         spawnIslandNpcs(a);
         initClassicWaystones(a);
         spawnBedHolos(a);
+        clearPrelobby(a);
         syncGeometry(a);
         getLogger().info("Inicio "+a.id+" modo "+a.mode+" seed "+a.match.seed());
         for(Match.Member m:a.match.members()){
@@ -4258,7 +4345,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         }
     }
     private void abort(Arena a){
-        cancelVictoryEffects(a.id);introAlreadyPlayed.remove(a.id);lastBlitzPhase.remove(a.id);
+        cancelVictoryEffects(a.id);introAlreadyPlayed.remove(a.id);lastBlitzPhase.remove(a.id);clearPrelobby(a);
         deltaRollback.clearArena(a.id);rejoinService.clearArena(a.id);
         for(int t=0;t<a.spawn.length;t++){String k=tKey(a,t);teamProtLevel.remove(k);teamSharpness.remove(k);teamHasteLevel.remove(k);teamForgeLevel.remove(k);teamHealPool.remove(k);teamTraps.remove(k);teamShopTheme.remove(k);teamUpgradeTheme.remove(k);teamBridgeAnchors.remove(k);siegePulse.clearTeam(k);teamSlimePads.remove(k);List<Entity> al=teamAllies.remove(k);if(al!=null)for(Entity en:al)if(en!=null&&en.isValid()){allyTeam.remove(en.getUniqueId());en.remove();}}
         clearArenaTrapWebs(a);
