@@ -24,7 +24,8 @@ public final class ArenaWorldResetter {
 
     public static boolean isExcluded(Path path) {
         if (path == null || path.getFileName() == null) return false;
-        return EXCLUDED_NAMES.contains(path.getFileName().toString().toLowerCase());
+        String name = path.getFileName().toString().toLowerCase();
+        return EXCLUDED_NAMES.contains(name) || name.endsWith(".backup");
     }
 
     /** Creates template snapshot only if it does not exist yet (never overwrites during live match). */

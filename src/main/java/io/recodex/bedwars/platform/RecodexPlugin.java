@@ -1181,6 +1181,27 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private final Map<String,Long> lastArenaResetMs=new HashMap<>();
     private final Set<String> studioOpLocks=new HashSet<>();
     private static boolean hasFlag(String[] args,String flag){for(String x:args)if(flag.equalsIgnoreCase(x))return true;return false;}
+    /** Cleanly unloads world (flushing Purpur async chunk I/O), snapshots template, and reloads arena. */
+    private boolean flushAndUpdateTemplate(Arena a,File tpl)throws Exception{
+        if(a==null||a.world==null)return false;
+        String aid=a.id;
+        World w=a.world;
+        if(!w.getPlayers().isEmpty()){
+            w.save();
+            return ArenaWorldResetter.updateTemplate(w.getWorldFolder().toPath(),tpl.toPath());
+        }
+        Path wDir=w.getWorldFolder().toPath();
+        arenas.remove(aid);
+        worlds.remove(w);
+        Bukkit.unloadWorld(w,true);
+        boolean ok=ArenaWorldResetter.updateTemplate(wDir,tpl.toPath());
+        World reloaded=Studio.openOrAdopt(aid);
+        try{reloaded.setAutoSave(false);reloaded.setKeepSpawnInMemory(false);}catch(Throwable ignored){}
+        File yml=new File(arenaDir,aid+".yml");
+        Arena ra=Arena.load(aid,reloaded,yml);
+        register(ra);
+        return ok;
+    }
     private static String detectedMcVersion(){
         String bv=Bukkit.getBukkitVersion();
         int dash=bv.indexOf('-');
@@ -1416,10 +1437,11 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 for(StudioBlueprint.BlockEntry be:vr.entries)applyConstructEntry(rebuilt,be);
                 if(vr.biome!=null&&!vr.biome.isEmpty())applyArenaBiome(fresh,vr.biome);
                 fresh.save();rebuilt.save();register(rebuilt);
-                ArenaWorldResetter.updateTemplate(fresh.getWorldFolder().toPath(),tpl.toPath());
+                flushAndUpdateTemplate(rebuilt,tpl);
+                Arena liveRebuilt=arenas.getOrDefault(rid,rebuilt);
                 lastArenaResetMs.put(rid,Math.max(0L,System.currentTimeMillis()-t0));
-                ArenaLiveAuditor.Report aud=runLiveAudit(rebuilt);
-                String valErr=rebuilt.validate();
+                ArenaLiveAuditor.Report aud=runLiveAudit(liveRebuilt);
+                String valErr=liveRebuilt.validate();
                 List<StudioBlueprint.Issue> errs=new ArrayList<>();
                 if(valErr!=null)errs.add(new StudioBlueprint.Issue(0,"VALIDATE",valErr));
                 for(ArenaLiveAuditor.Finding fn:aud.findings)if(fn.status==ArenaLiveAuditor.Status.BLOQUEANTE)errs.add(new StudioBlueprint.Issue(0,"CHECK",fn.message));
@@ -1477,7 +1499,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             Arena br=required("backrooms_4t");
             BackroomsBuilder.BuildSummary sum=BackroomsBuilder.rebuild(br);
             File tpl=new File(getDataFolder(),"world_templates/backrooms_4t");
-            try{ArenaWorldResetter.updateTemplate(br.world.getWorldFolder().toPath(),tpl.toPath());}catch(Throwable ex){getLogger().warning("[Backrooms] Template: "+ex.getMessage());}
+            try{flushAndUpdateTemplate(br,tpl);}catch(Throwable ex){getLogger().warning("[Backrooms] Template: "+ex.getMessage());}
             msg(s,"\u00a7a\u2713 backrooms_4t reconstruida: "+sum.totalBlocks+" bloques (birch_log="+sum.birchLogCount+", walls="+sum.wallBlocks+", cols="+sum.columnBlocks+", ceil="+sum.ceilingBlocks+")");
             msg(s,"Mid: "+sum.midCoord);
             for(String bc:sum.baseCoords)msg(s,"Base: "+bc);
@@ -2207,8 +2229,11 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         int spawned=0;
         for(int t=0;t<a.spawn.length;t++){
             Location base=a.spawn[t];if(base==null)continue;
-            Location shopLoc=findSolidSpot(base.clone().add(3,0,0),base.clone().add(1.5,0,0));
-            Location upgLoc=findSolidSpot(base.clone().add(-3,0,0),base.clone().add(-1.5,0,0));
+            double yawRad=Math.toRadians(base.getYaw());
+            double fx=-Math.sin(yawRad),fz=Math.cos(yawRad);
+            double rx=-fz,rz=fx;
+            Location shopLoc=findSolidSpot(base.clone().add(rx*3.5,0,rz*3.5),base.clone().add(rx*2.5,0,rz*2.5));
+            Location upgLoc=findSolidSpot(base.clone().add(-rx*3.5,0,-rz*3.5),base.clone().add(-rx*2.5,0,-rz*2.5));
             String tk=tKey(a,t);
             io.recodex.bedwars.platform.shop.AlmaEmy.NpcTheme sTheme=teamShopTheme.getOrDefault(tk,io.recodex.bedwars.platform.shop.AlmaEmy.NpcTheme.VILLAGER);
             io.recodex.bedwars.platform.shop.AlmaEmy.NpcTheme uTheme=teamUpgradeTheme.getOrDefault(tk,io.recodex.bedwars.platform.shop.AlmaEmy.NpcTheme.VILLAGER);
@@ -2254,8 +2279,8 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             try{en.getClass().getMethod("setPersistent",boolean.class).invoke(en,false);}catch(Throwable ignored){}
             // Lowered ~0.20 blocks so NPC holograms never overlap the BossBar; raise +0.30 for BLAZE smoke
             double blazeBoost=theme==io.recodex.bedwars.platform.shop.AlmaEmy.NpcTheme.BLAZE?0.30:0.0;
-            spawnNpcHolo(oriented.clone().add(0,2.10+blazeBoost,0),name,en.getUniqueId());
-            spawnNpcHolo(oriented.clone().add(0,1.84+blazeBoost,0),upgrades?UPGRADES_NPC_SUB:SHOP_NPC_SUB,en.getUniqueId());
+            spawnNpcHolo(oriented.clone().add(0,2.05+blazeBoost,0),name,en.getUniqueId());
+            spawnNpcHolo(oriented.clone().add(0,1.80+blazeBoost,0),upgrades?UPGRADES_NPC_SUB:SHOP_NPC_SUB,en.getUniqueId());
             arenaNpcs.put(en.getUniqueId(),upgrades);
             arenaNpcTeams.put(en.getUniqueId(),npcTeam);
             return true;
