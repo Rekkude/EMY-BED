@@ -6,15 +6,15 @@
   "time": 12500,
   "do_daylight_cycle": false,
   "do_weather_cycle": false,
-  "block_count": 31252,
+  "block_count": 37613,
   "chunk_count": 48,
   "bed_count": 8,
-  "generator_count": 13,
+  "generator_count": 15,
   "npc_count": 16,
   "bounds": {
     "min": [
       -59,
-      48,
+      44,
       -59
     ],
     "max": [
@@ -23,14 +23,8 @@
       59
     ]
   },
-  "sha256_construccion": "f8b142d3430b15cf9054ab5e696d040c66a37d3ebdc0d4a5d89388f33bd75e37",
-  "sha256_1_8_8": "3eb07009bf730f5ac05eea286afd0e470dab5c758e6d4f63ea23d88e733a0c0c",
-  "gaps_blocks": {
-    "mid_to_diamond": 14.0,
-    "mid_to_base": 20.54,
-    "base_to_diamond": 12.0,
-    "base_to_neighbor_base": 31.0
-  },
+  "sha256_construccion": "8f7602f1ce03cd0d07bf04c0f9f69851b03e31e4005ffc847229b3e25b397f35",
+  "sha256_1_8_8": "a54c3b963cf5d4b9ff12cfc9c96591c218021fc33bca7c5952880e282d12690b",
   "prelobby_cage": {
     "module": "mod_prelobby_jaula",
     "spawn": [
@@ -40,96 +34,6 @@
     ],
     "base_y": 125
   },
-  "intro_cameras": [
-    {
-      "id": "desde_la_jaula",
-      "title": "Desde La Jaula",
-      "t": [
-        0.0,
-        2.5
-      ],
-      "from": [
-        62.0,
-        110.0,
-        62.0
-      ],
-      "to": [
-        48.0,
-        86.0,
-        48.0
-      ],
-      "look_at": [
-        0.0,
-        65.0,
-        0.0
-      ],
-      "easing": "ease_out"
-    },
-    {
-      "id": "frente_muralla",
-      "title": "Frente a la Muralla",
-      "t": [
-        2.5,
-        5.2
-      ],
-      "from": [
-        -44.0,
-        67.0,
-        -18.0
-      ],
-      "to": [
-        -25.0,
-        67.5,
-        -10.0
-      ],
-      "look_at": [
-        -10.0,
-        69.0,
-        -4.0
-      ],
-      "easing": "ease_in_out"
-    },
-    {
-      "id": "atrapados_laberinto",
-      "title": "Atrapados en el Laberinto",
-      "t": [
-        5.2,
-        7.8
-      ],
-      "from": [
-        16.0,
-        75.0,
-        -16.0
-      ],
-      "to": [
-        6.0,
-        70.5,
-        -6.0
-      ],
-      "look_at": [
-        0.0,
-        64.0,
-        0.0
-      ],
-      "easing": "ease_in_out",
-      "adjusted_note": "y endpoint raised 68.0->70.5 to clear 81e054d inner ring at (6,68,-7)"
-    },
-    {
-      "id": "puertas_abren",
-      "title": "Las Puertas se Abren",
-      "t": [
-        7.8,
-        10.0
-      ],
-      "relative_to_base": [
-        0.0,
-        8.0,
-        8.0
-      ],
-      "look_at": "bed_bandera_mid",
-      "easing": "ease_out"
-    }
-  ],
   "generators": {
     "emerald": {
       "interval_s": 25,
@@ -138,6 +42,16 @@
           0.5,
           65.0,
           0.5
+        ],
+        [
+          0.5,
+          56.0,
+          -13.5
+        ],
+        [
+          0.5,
+          56.0,
+          14.5
         ]
       ]
     },
@@ -167,7 +81,6 @@
       ]
     }
   },
-  "saved_at": "2026-12-26T15:57:35.999280Z",
   "cameras": {
     "style": "thriller_epico_maze_runner",
     "duration_seconds": 10.0,
@@ -246,8 +159,7 @@
           64.0,
           0.0
         ],
-        "easing": "ease_in_out",
-        "adjusted_note": "y endpoint raised 68.0->70.5 to clear 81e054d inner ring at (6,68,-7)"
+        "easing": "ease_in_out"
       },
       {
         "id": "puertas_abren",
@@ -265,5 +177,95 @@
         "easing": "ease_out"
       }
     ]
-  }
+  },
+  "saved_at": "2026-12-26T16:37:38.446524Z",
+  "intro_cameras": [
+    {
+      "id": "desde_la_jaula",
+      "title": "Desde La Jaula",
+      "t": [
+        0.0,
+        2.5
+      ],
+      "from": [
+        62.0,
+        110.0,
+        62.0
+      ],
+      "to": [
+        48.0,
+        86.0,
+        48.0
+      ],
+      "look_at": [
+        0.0,
+        65.0,
+        0.0
+      ],
+      "easing": "ease_out"
+    },
+    {
+      "id": "frente_muralla",
+      "title": "Frente a la Muralla",
+      "t": [
+        2.5,
+        5.2
+      ],
+      "from": [
+        -44.0,
+        67.0,
+        -18.0
+      ],
+      "to": [
+        -25.0,
+        67.5,
+        -10.0
+      ],
+      "look_at": [
+        -10.0,
+        69.0,
+        -4.0
+      ],
+      "easing": "ease_in_out"
+    },
+    {
+      "id": "atrapados_laberinto",
+      "title": "Atrapados en el Laberinto",
+      "t": [
+        5.2,
+        7.8
+      ],
+      "from": [
+        16.0,
+        75.0,
+        -16.0
+      ],
+      "to": [
+        6.0,
+        70.5,
+        -6.0
+      ],
+      "look_at": [
+        0.0,
+        64.0,
+        0.0
+      ],
+      "easing": "ease_in_out"
+    },
+    {
+      "id": "puertas_abren",
+      "title": "Las Puertas se Abren",
+      "t": [
+        7.8,
+        10.0
+      ],
+      "relative_to_base": [
+        0.0,
+        8.0,
+        8.0
+      ],
+      "look_at": "bed_bandera_mid",
+      "easing": "ease_out"
+    }
+  ]
 }

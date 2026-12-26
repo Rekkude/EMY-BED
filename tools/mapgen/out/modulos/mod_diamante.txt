@@ -1,4 +1,4 @@
-# EMY-BED module mod_diamante (1.21.4)
+# EMY-BED module mod_diamante v2 (1.21.4)
 0 57 0 MOSSY_COBBLESTONE
 -1 58 0 COBBLESTONE
 0 58 -1 ANDESITE

@@ -1,4 +1,4 @@
-"""Modular Maze Runner pieces for `laberinto_claro` (8 teams, 13 islands, 0 bridges)."""
+"""Modular Maze Runner pieces for `laberinto_claro` v2 (2-level Mid + 3 emeralds + expansive stone forge)."""
 from __future__ import annotations
 
 import math
@@ -7,6 +7,7 @@ import random
 from core.voxel import VoxelScene
 
 FLOOR_Y = 64
+SUB_Y = 55  # Underground tunnel & emerald vault floor
 MID_RADIUS = 28
 DIAMOND_OFFSET = 46
 BASE_LONG = 53
@@ -15,12 +16,6 @@ BASE_SHORT = 22
 # Exact EMY-BED team indices (ExperienceService.teamName):
 # 0=Rojo, 1=Azul, 2=Verde, 3=Amarillo, 4=Aqua(cyan), 5=Blanco, 6=Rosa, 7=Gris
 TEAM_SPECS = [
-    # (idx, name, bed_mat, wool_mat, steps_cw, offset, yaw)
-    # Local base faces North (-Z).
-    # steps_cw=0 -> faces -Z (South pair, z=+53)
-    # steps_cw=1 -> faces +X (West pair,  x=-53)
-    # steps_cw=2 -> faces +Z (North pair, z=-53)
-    # steps_cw=3 -> faces -X (East pair,  x=+53)
     (0, "rojo",     "red_bed",    "red_wool",    0, (-BASE_SHORT, 0, BASE_LONG),   180.0),
     (1, "azul",     "blue_bed",   "blue_wool",   3, (BASE_LONG, 0, BASE_SHORT),     90.0),
     (2, "verde",    "green_bed",  "green_wool",  2, (BASE_SHORT, 0, -BASE_LONG),     0.0),
@@ -36,6 +31,12 @@ DIAMOND_OFFSETS = [
     (DIAMOND_OFFSET, 0, 0),    # Este
     (0, 0, DIAMOND_OFFSET),    # Sur
     (-DIAMOND_OFFSET, 0, 0),   # Oeste
+]
+
+EMERALD_COORDS = [
+    (0, FLOOR_Y, 0),     # #1 Superficie (La Caja)
+    (0, SUB_Y, -14),     # #2 Bóveda subterránea Norte
+    (0, SUB_Y, 14),      # #3 Bóveda subterránea Sur
 ]
 
 
@@ -67,7 +68,6 @@ def _glade_floor_grouped(x: int, z: int, rng: random.Random, radial_dist_to_path
     """Cohesive grouped patches (grass lawns, worn radial dirt paths, stone near walls)."""
     if radial_dist_to_path < 1.9:
         return "dirt" if rng.random() < 0.55 else "coarse_dirt"
-    # Low-frequency smooth patch field (zero noisy confetti!)
     wave = math.sin(x * 0.22 + 0.5) * math.cos(z * 0.22 - 0.3) + 0.45 * math.sin((x - z) * 0.16)
     if wave > 0.28:
         return "grass_block"
@@ -78,27 +78,25 @@ def _glade_floor_grouped(x: int, z: int, rng: random.Random, radial_dist_to_path
     return "mossy_cobblestone" if rng.random() < 0.55 else "cobblestone"
 
 
-def _place_vent_pad(scene: VoxelScene, gx: int, gz: int, center_mat: str) -> None:
-    scene.set(gx, FLOOR_Y, gz, center_mat)
+def _place_vent_pad(scene: VoxelScene, gx: int, gy: int, gz: int, center_mat: str) -> None:
+    scene.set(gx, gy, gz, center_mat)
     for dx in (-1, 0, 1):
         for dz in (-1, 0, 1):
             if dx == 0 and dz == 0:
                 continue
-            scene.set(gx + dx, FLOOR_Y, gz + dz, "iron_trapdoor", {"facing": "north", "half": "top", "open": "false"})
+            scene.set(gx + dx, gy, gz + dz, "iron_trapdoor", {"facing": "north", "half": "top", "open": "false"})
 
 
 def build_mid_labyrinth(seed: int = 5050) -> VoxelScene:
-    """R=28 circular Maze Runner labyrinth with 2 continuous concentric rings and clean 'La Caja'."""
+    """R=28 2-level Maze Runner labyrinth: Surface (Y=64) + structured Underground (Y=55..59, 2 vaults)."""
     rng = random.Random(seed)
     s = VoxelScene("mod_mid_labyrinth")
 
-    # 8 access angles pointing directly toward the 8 bases + 4 cardinal angles
     entry_angles = [math.atan2(off[2], off[0]) for _i, _n, _b, _w, _st, off, _y in TEAM_SPECS]
     cardinal_angles = [0.0, math.pi / 2, math.pi, -math.pi / 2]
 
     def angle_diff(a: float, b: float) -> float:
-        d = (a - b + math.pi) % (2 * math.pi) - math.pi
-        return abs(d)
+        return abs((a - b + math.pi) % (2 * math.pi) - math.pi)
 
     def min_path_dist(x: int, z: int) -> float:
         d = math.hypot(x, z)
@@ -107,7 +105,7 @@ def build_mid_labyrinth(seed: int = 5050) -> VoxelScene:
         ang = math.atan2(z, x)
         return min(d * angle_diff(ang, a) for a in (entry_angles + cardinal_angles))
 
-    # 1. Floor (Y=64, smooth grouped patches) + dirt rim (Y=63) + irregular rocky cone (Y=48..62)
+    # 1. Solidified rocky cone extended down to Y=44 (depth=20, keeping void kill=38)
     for x in range(-MID_RADIUS, MID_RADIUS + 1):
         for z in range(-MID_RADIUS, MID_RADIUS + 1):
             d = math.hypot(x, z)
@@ -116,17 +114,17 @@ def build_mid_labyrinth(seed: int = 5050) -> VoxelScene:
             s.set(x, FLOOR_Y, z, _glade_floor_grouped(x, z, rng, min_path_dist(x, z)))
             s.set(x, FLOOR_Y - 1, z, "coarse_dirt" if rng.random() < 0.5 else "dirt")
 
-    depth = 16
+    depth = 20  # Y=62 down to Y=44
     for dy in range(2, depth + 1):
-        frac = 1.0 - (dy - 1.0) / (depth + 0.5)
-        layer_r = MID_RADIUS * (frac ** 0.76)
+        frac = 1.0 - (dy - 1.0) / (depth + 1.5)
+        layer_r = MID_RADIUS * (frac ** 0.58)  # wider sturdy belly for underground ring & vaults
         lim = int(math.ceil(layer_r + 1))
         for x in range(-lim, lim + 1):
             for z in range(-lim, lim + 1):
-                if math.hypot(x, z) <= layer_r + (rng.random() - 0.5) * 1.1:
+                if math.hypot(x, z) <= layer_r + (rng.random() - 0.5) * 0.75:
                     s.set(x, FLOOR_Y - dy, z, _cone_rock(rng))
 
-    # 2. Outer wall (R=25..26, Y=65..70) with 8 wide arched gates (4 wide x 5 tall) + 4 cardinal arches
+    # 2. Outer wall (R=25..26, Y=65..70) with 8 wide arched gates + 4 cardinal arches
     for x in range(-MID_RADIUS, MID_RADIUS + 1):
         for z in range(-MID_RADIUS, MID_RADIUS + 1):
             d = math.hypot(x, z)
@@ -139,7 +137,7 @@ def build_mid_labyrinth(seed: int = 5050) -> VoxelScene:
                 if (in_gate or in_card) and y <= FLOOR_Y + 4:
                     continue
                 if (in_gate or in_card) and y == FLOOR_Y + 5:
-                    if d * min([angle_diff(ang, a) for a in (entry_angles + cardinal_angles)]) < 1.1:
+                    if d * min(angle_diff(ang, a) for a in (entry_angles + cardinal_angles)) < 1.1:
                         s.set(x, y, z, "iron_bars")
                     else:
                         s.set(x, y, z, _maze_stone(rng))
@@ -155,17 +153,15 @@ def build_mid_labyrinth(seed: int = 5050) -> VoxelScene:
                 if any(d * angle_diff(ang, a) < 2.6 for a in (entry_angles + cardinal_angles)):
                     continue
                 vdir = "west" if x > abs(z) else ("east" if -x > abs(z) else ("north" if z > 0 else "south"))
-                length = rng.randint(2, 4)
-                for y in range(FLOOR_Y + 6, FLOOR_Y + 6 - length, -1):
+                for y in range(FLOOR_Y + 6, FLOOR_Y + 6 - rng.randint(2, 4), -1):
                     if y >= FLOOR_Y + 3:
                         s.set(x, y, z, "vine", {vdir: "true"})
             if 26.8 <= d <= 28.2 and rng.random() < 0.08:
                 vdir = "west" if x > 0 else "east"
-                for dy in range(1, rng.randint(3, 6)):
+                for dy in range(1, rng.randint(4, 9)):
                     s.set(x, FLOOR_Y - dy, z, "vine", {vdir: "true"})
 
-    # 3. TWO continuous concentric Maze Runner rings (R=11..12 and R=18..19, Y=65..68)
-    #    Ring 1 (R=11..12): solid stone with 4 wide cardinal openings (aligned with La Caja!)
+    # 3. Surface continuous concentric Maze Runner rings (R=11..12 and R=18..19, Y=65..68)
     for x in range(-14, 15):
         for z in range(-14, 15):
             d = math.hypot(x, z)
@@ -175,10 +171,9 @@ def build_mid_labyrinth(seed: int = 5050) -> VoxelScene:
             if any(d * angle_diff(ang, ca) < 2.15 for ca in cardinal_angles):
                 continue
             s.set(x, FLOOR_Y, z, "cobblestone" if rng.random() < 0.55 else "mossy_cobblestone")
-            for y in range(FLOOR_Y + 1, FLOOR_Y + 5):  # Y=65..68
+            for y in range(FLOOR_Y + 1, FLOOR_Y + 5):
                 s.set(x, y, z, _maze_stone(rng))
 
-    #    Ring 2 (R=18..19): solid stone with 8 clean openings aligned with the 8 outer base gates!
     for x in range(-21, 22):
         for z in range(-21, 22):
             d = math.hypot(x, z)
@@ -188,10 +183,9 @@ def build_mid_labyrinth(seed: int = 5050) -> VoxelScene:
             if any(d * angle_diff(ang, ea) < 2.25 for ea in entry_angles):
                 continue
             s.set(x, FLOOR_Y, z, "cobblestone" if rng.random() < 0.55 else "mossy_cobblestone")
-            for y in range(FLOOR_Y + 1, FLOOR_Y + 5):  # Y=65..68
+            for y in range(FLOOR_Y + 1, FLOOR_Y + 5):
                 s.set(x, y, z, _maze_stone(rng))
 
-    #    4 clean short radial walls linking Ring 1 to Ring 2 along the 4 diagonal midlines (leaves 3+ wide lanes!)
     for ang_deg in (45, 135, 225, 315):
         rad = math.radians(ang_deg)
         for rr in (12.0, 13.0, 14.0, 15.0):
@@ -201,23 +195,145 @@ def build_mid_labyrinth(seed: int = 5050) -> VoxelScene:
             for y in range(FLOOR_Y + 1, FLOOR_Y + 5):
                 s.set(rx, y, rz, _maze_stone(rng))
 
-    # Discreet corner torches on inner La Caja border and cardinal gates
-    for tx, tz in ((3, 3), (-3, 3), (3, -3), (-3, -3), (10, 0), (-10, 0), (0, 10), (0, -10)):
-        if s.get(tx, FLOOR_Y + 1, tz) is None:
-            s.set(tx, FLOOR_Y + 1, tz, "torch")
-
-    # 4. Central Courtyard "La Caja" (7x7, flat Y=64, clearly framed in oak_planks + gravel interior)
+    # 4. Enhanced Central Courtyard "La Caja" (7x7, flat Y=64, spruce pillars, beams @ Y=69, iron_bars grates)
     for x in range(-3, 4):
         for z in range(-3, 4):
             on_rim = abs(x) == 3 or abs(z) == 3
             s.set(x, FLOOR_Y, z, "oak_planks" if on_rim else "gravel")
-            for y in range(FLOOR_Y + 1, FLOOR_Y + 9):
+            for y in range(FLOOR_Y + 1, FLOOR_Y + 8):
                 s.clear(x, y, z)
-    for tx, tz in ((3, 3), (-3, 3), (3, -3), (-3, -3)):
-        s.set(tx, FLOOR_Y + 1, tz, "torch")
+    # 4 corner spruce_log pillars + high overhead perimeter beams at Y=69 (>=4 blocks clear air Y=65..68!)
+    for px, pz in ((-3, -3), (3, -3), (-3, 3), (3, 3)):
+        for y in range(FLOOR_Y + 1, FLOOR_Y + 6):  # Y=65..69
+            s.set(px, y, pz, "spruce_log", {"axis": "y"})
+    for i in range(-2, 3):
+        s.set(i, FLOOR_Y + 5, -3, "spruce_planks")
+        s.set(i, FLOOR_Y + 5, 3, "spruce_planks")
+        s.set(-3, FLOOR_Y + 5, i, "spruce_planks")
+        s.set(3, FLOOR_Y + 5, i, "spruce_planks")
+    # 4 hanging lanterns in La Caja corners
+    for lx, lz in ((-2, -2), (2, -2), (-2, 2), (2, 2)):
+        s.set(lx, FLOOR_Y + 4, lz, "lantern", {"hanging": "true"})
+    # Iron bars viewing grates in La Caja corners looking down into underground shaft
+    for gx, gz in ((-2, -3), (2, -3), (-2, 3), (2, 3)):
+        s.set(gx, FLOOR_Y, gz, "iron_bars")
+        for y in range(SUB_Y + 1, FLOOR_Y):
+            s.clear(gx, y, gz)
 
-    _place_vent_pad(s, 0, 0, "emerald_block")
-    s.add_marker("emerald", pos=(0, FLOOR_Y + 1, 0))
+    # =========================================================================
+    # 5. STRUCTURED UNDERGROUND LEVEL (Y = 55..59, inside cone extended to Y=44)
+    # =========================================================================
+    # Carve clean 3x4 circular tunnel ring (r in 12.2..15.8 -> ~3.6 wide, floor Y=55, ceiling Y=59)
+    for x in range(-18, 19):
+        for z in range(-18, 19):
+            d = math.hypot(x, z)
+            if 12.2 <= d <= 15.8:
+                s.set(x, SUB_Y, z, _maze_stone(rng))
+                for y in range(SUB_Y + 1, SUB_Y + 5):  # Y=56..59 air
+                    s.clear(x, y, z)
+                s.set(x, SUB_Y + 5, z, _maze_stone(rng))  # Y=60 solid ceiling
+            elif 11.2 <= d < 12.2 or 15.8 < d <= 16.8:
+                for y in range(SUB_Y, SUB_Y + 6):
+                    s.set(x, y, z, _maze_stone(rng))
+
+    # Carve 2 opposite underground emerald vaults: North (0,55,-14) & South (0,55,+14)
+    for vx, vz in ((0, -14), (0, 14)):
+        for dx in range(-3, 4):
+            for dz in range(-3, 4):
+                s.set(vx + dx, SUB_Y, vz + dz, _maze_stone(rng))
+                for y in range(SUB_Y + 1, SUB_Y + 6):  # Y=56..60 tall vault ceiling
+                    s.clear(vx + dx, y, vz + dz)
+                s.set(vx + dx, SUB_Y + 6, vz + dz, _maze_stone(rng))
+        # Reinforcing spruce_log corner pillars + lanterns inside vault
+        for cx, cz in ((-3, -3), (3, -3), (-3, 3), (3, 3)):
+            for y in range(SUB_Y + 1, SUB_Y + 6):
+                s.set(vx + cx, y, vz + cz, "spruce_log", {"axis": "y"})
+        s.set(vx, SUB_Y + 5, vz, "lantern", {"hanging": "true"})
+
+    # 4 narrow 2-block walkways crossing open void pits cut straight down to Y=38 (East/West/NE/NW approaches)
+    # Place 4 vertical void pits centered on the East/West ring arcs (+14,0) and (-14,0) + NE/NW diagonals
+    for pit_cx, pit_cz in ((14, 0), (-14, 0)):
+        # Cut open void shaft vertically down to Y=38 (leaves 2-block center stone walkway!)
+        for dx in range(-2, 3):
+            for dz in range(-2, 3):
+                wx, wz = pit_cx + dx, pit_cz + dz
+                # Cut floor & everything below down to Y=38 EXCEPT the narrow 2-block walkway (dx in -1..0)
+                if dx in (-1, 0):
+                    s.set(wx, SUB_Y, wz, "oak_planks")
+                    # Add spruce_fence side posts warning players before crossing
+                    if abs(dz) == 2:
+                        s.set(wx, SUB_Y + 1, wz, "spruce_fence")
+                else:
+                    for y in range(38, SUB_Y + 1):
+                        s.clear(wx, y, wz)
+        # Bright lantern markers warning before both void gaps
+        s.set(pit_cx, SUB_Y + 4, pit_cz - 3, "lantern", {"hanging": "true"})
+        s.set(pit_cx, SUB_Y + 4, pit_cz + 3, "lantern", {"hanging": "true"})
+
+    # Also 2 smaller open void pits flanking the North/South ring (well lit, 2-block walkways)
+    for pit_cx, pit_cz in ((10, -10), (-10, 10)):
+        for dx in (-1, 0, 1):
+            for dz in (-1, 0, 1):
+                if dx == 0 and dz == 0:
+                    s.set(pit_cx, SUB_Y, pit_cz, "oak_planks")
+                elif abs(dx) == 1 and dz == 0:
+                    for y in range(38, SUB_Y + 1):
+                        s.clear(pit_cx + dx, y, pit_cz + dz)
+        s.set(pit_cx, SUB_Y + 4, pit_cz, "lantern", {"hanging": "true"})
+
+    # 2 sunken pit traps (3 blocks deep, floor Y=52) with ladders climbing back up!
+    for tx, tz in ((-10, -10), (10, 10)):
+        for dx in (-1, 0):
+            for dz in (-1, 0):
+                for y in range(SUB_Y - 2, SUB_Y + 1):
+                    s.clear(tx + dx, y, tz + dz)
+                s.set(tx + dx, SUB_Y - 3, tz + dz, "mossy_cobblestone")
+        # Ladder wall on +X side so players can ALWAYS climb out
+        for y in range(SUB_Y - 2, SUB_Y + 1):
+            s.set(tx, y, tz, "ladder", {"facing": "west"})
+
+    # Subtle spruce_log support arches & lanterns along underground ring
+    for ang_deg in (30, 60, 120, 150, 210, 240, 300, 330):
+        rad = math.radians(ang_deg)
+        lx = int(round(math.cos(rad) * 14.0))
+        lz = int(round(math.sin(rad) * 14.0))
+        if s.get(lx, SUB_Y + 4, lz) is None:
+            s.set(lx, SUB_Y + 4, lz, "lantern", {"hanging": "true"})
+        ix = int(round(math.cos(rad) * 12.2))
+        iz = int(round(math.sin(rad) * 12.2))
+        s.set(ix, SUB_Y + 1, iz, "spruce_fence")
+
+    # 4 wide (2-block) stairways descending from outer surface corridors (R=20..22, NOT inside La Caja!) down to Y=55
+    # Cardinal outer entries at (+20..21, 0), (-20..21, 0), (0, +20..21), (0, -20..21)
+    stair_dirs = [
+        (1, 0, "east"),
+        (-1, 0, "west"),
+        (0, 1, "south"),
+        (0, -1, "north"),
+    ]
+    for dx, dz, facing in stair_dirs:
+        rx, rz = -dz, dx
+        for step in range(9):  # descends Y=63 -> Y=55
+            sy = FLOOR_Y - 1 - step
+            dist = 22 - step
+            for w in (0, 1):
+                sx = dx * dist + rx * w
+                sz = dz * dist + rz * w
+                s.set(sx, sy, sz, "cobblestone")
+                for cy in range(sy + 1, sy + 5):
+                    if cy <= FLOOR_Y:
+                        s.clear(sx, cy, sz)
+        # Keep stairwell opening clear on Y=64
+        for w in (0, 1):
+            for dist in (21, 22, 23):
+                sx = dx * dist + rx * w
+                sz = dz * dist + rz * w
+                s.clear(sx, FLOOR_Y, sz)
+
+    # Place ALL 3 emerald generators (#1 surface La Caja, #2 subsuelo Norte, #3 subsuelo Sur)
+    for ex, ey, ez in EMERALD_COORDS:
+        _place_vent_pad(s, ex, ey, ez, "emerald_block")
+        s.add_marker("emerald", pos=(ex, ey + 1, ez))
     return s
 
 
@@ -228,8 +344,7 @@ def build_diamond_island(seed: int = 6060) -> VoxelScene:
 
     for x in range(-3, 4):
         for z in range(-3, 4):
-            d = math.hypot(x, z)
-            if d > 3.65:
+            if math.hypot(x, z) > 3.65:
                 continue
             fl = "mossy_cobblestone" if rng.random() < 0.45 else ("stone_bricks" if rng.random() < 0.72 else "coarse_dirt")
             s.set(x, FLOOR_Y, z, fl)
@@ -242,17 +357,15 @@ def build_diamond_island(seed: int = 6060) -> VoxelScene:
                 if math.hypot(x, z) <= rad + (rng.random() - 0.5) * 0.55:
                     s.set(x, FLOOR_Y - dy, z, _cone_rock(rng))
 
-    # Hanging edge vines
     for vx, vz, vdir in ((3, 0, "west"), (-3, 0, "east"), (0, 3, "north"), (0, -3, "south")):
         if rng.random() < 0.8:
             for dy in range(1, rng.randint(3, 5)):
                 s.set(vx, FLOOR_Y - dy, vz, "vine", {vdir: "true"})
 
-    _place_vent_pad(s, 0, 0, "diamond_block")
+    _place_vent_pad(s, 0, FLOOR_Y, 0, "diamond_block")
 
-    # High ceremonial arch behind the diamond pad (z=+2, columns at x=±3 -> zero touch on 3x3 trapdoor!)
     for col_x in (-3, 3):
-        for y in range(FLOOR_Y + 1, FLOOR_Y + 6):  # Y=65..69
+        for y in range(FLOOR_Y + 1, FLOOR_Y + 6):
             s.set(col_x, y, 2, _maze_stone(rng))
     s.set(-2, FLOOR_Y + 6, 2, _maze_stone(rng))
     s.set(2, FLOOR_Y + 6, 2, _maze_stone(rng))
@@ -265,7 +378,7 @@ def build_diamond_island(seed: int = 6060) -> VoxelScene:
 
 
 def build_team_base(team_name: str = "rojo", bed_mat: str = "red_bed", wool_mat: str = "red_wool", seed: int = 7070) -> VoxelScene:
-    """13x13 rustic Glade base facing North (-Z toward Mid), clear competitive interior."""
+    """13x13 rustic Glade base facing North (-Z toward Mid), clear interior + expansive 3x3 stone forge pad."""
     rng = random.Random(seed)
     s = VoxelScene(f"mod_base_{team_name}")
 
@@ -276,10 +389,15 @@ def build_team_base(team_name: str = "rojo", bed_mat: str = "red_bed", wool_mat:
             s.set(x, FLOOR_Y, z, fl)
             s.set(x, FLOOR_Y - 1, z, "coarse_dirt" if rng.random() < 0.5 else "dirt")
 
-    # Flat rear-central 3x3 forge pad flush at Y=64 (NO furnace, NO crafting_table, NO iron_block!)
-    for x in (-1, 0, 1):
-        for z in (2, 3, 4):
-            s.set(x, FLOOR_Y, z, "andesite" if (x == 0 and z == 3) else "cobblestone")
+    # Expansive flat 3x3 STONE forge pad flush at Y=64 (NO iron_block, NO furnace, NO relief!)
+    forge_mats = [
+        ("cobblestone", "cracked_stone_bricks", "andesite"),
+        ("smooth_stone", "andesite", "cobblestone"),
+        ("cracked_stone_bricks", "smooth_stone", "cobblestone"),
+    ]
+    for dz_i, z in enumerate((2, 3, 4)):
+        for dx_i, x in enumerate((-1, 0, 1)):
+            s.set(x, FLOOR_Y, z, forge_mats[dz_i][dx_i])
 
     # Flush 2x2 front exit ledge facing Mid (-Z), same Y=64 (NO step down, NO bridge)
     for x in (-1, 0):
@@ -287,7 +405,6 @@ def build_team_base(team_name: str = "rojo", bed_mat: str = "red_bed", wool_mat:
             s.set(x, FLOOR_Y, z, "oak_planks")
             s.set(x, FLOOR_Y - 1, z, "dirt")
 
-    # Rocky floating cone underneath (Y=54..62)
     for dy in range(2, 11):
         rad = 6.2 * (1.0 - (dy - 1.0) / 10.5)
         for x in range(-6, 7):
@@ -295,77 +412,67 @@ def build_team_base(team_name: str = "rojo", bed_mat: str = "red_bed", wool_mat:
                 if math.hypot(x, z) <= rad + (rng.random() - 0.5) * 0.65:
                     s.set(x, FLOOR_Y - dy, z, _cone_rock(rng))
 
-    # Decorative hanging vines under outer corners
     for vx, vz, vdir in ((-6, -5, "east"), (6, -5, "west"), (-5, 6, "north"), (5, 6, "north")):
         for dy in range(1, rng.randint(3, 6)):
             s.set(vx, FLOOR_Y - dy, vz, "vine", {vdir: "true"})
 
-    # 2. Rustic walls (cutaway: back & right full Y=65..70, left cutaway, front open toward Mid)
-    # Corner spruce log pillars
+    # 2. Rustic walls (spruce_log corners, cobblestone/mossy foundation, cutaway plank walls)
     for px in (-6, 6):
-        s.set(px, FLOOR_Y + 1, 6, "cobblestone")
+        s.set(px, FLOOR_Y + 1, 6, "mossy_cobblestone")
         for y in range(FLOOR_Y + 2, FLOOR_Y + 7):
             s.set(px, y, 6, "spruce_log", {"axis": "y"})
-    # Short front corner spruce posts (do not block sightlines)
     for px in (-6, 6):
         s.set(px, FLOOR_Y + 1, -6, "cobblestone")
         s.set(px, FLOOR_Y + 2, -6, "spruce_log", {"axis": "y"})
         s.set(px, FLOOR_Y + 3, -6, "spruce_log", {"axis": "y"})
 
-    # Back wall (z=+6, x=-5..5)
     for x in range(-5, 6):
-        s.set(x, FLOOR_Y + 1, 6, "cobblestone")
+        s.set(x, FLOOR_Y + 1, 6, "mossy_cobblestone" if x % 3 == 0 else "cobblestone")
         for y in range(FLOOR_Y + 2, FLOOR_Y + 7):
             s.set(x, y, 6, "spruce_planks" if y == FLOOR_Y + 6 else "oak_planks")
 
-    # Right wall (x=+6, z=-5..5)
     for z in range(-5, 6):
-        s.set(6, FLOOR_Y + 1, z, "cobblestone")
+        s.set(6, FLOOR_Y + 1, z, "mossy_cobblestone" if z % 3 == 0 else "cobblestone")
         for y in range(FLOOR_Y + 2, FLOOR_Y + 7):
             if z < -1 and y > FLOOR_Y + 3:
-                continue  # gentle cutaway at front-right for openness
+                continue
             s.set(6, y, z, "spruce_planks" if y == FLOOR_Y + 6 else "oak_planks")
 
-    # Left wall (x=-6, cutaway: full rear z=1..5, low parapet z=-5..0)
     for z in range(-5, 6):
-        s.set(-6, FLOOR_Y + 1, z, "cobblestone")
+        s.set(-6, FLOOR_Y + 1, z, "mossy_cobblestone" if z % 3 == 0 else "cobblestone")
         if z >= 1:
             for y in range(FLOOR_Y + 2, FLOOR_Y + 7):
                 s.set(-6, y, z, "spruce_planks" if y == FLOOR_Y + 6 else "oak_planks")
         else:
-            s.set(-6, FLOOR_Y + 2, z, "oak_fence")
+            s.set(-6, FLOOR_Y + 2, z, "spruce_fence")
 
-    # 3. Sloped wooden canopy roof over rear half (z=0..6 -> clear >=5 blocks headroom inside!)
+    # 3. Sloped rustic awning roof with mossy stone accents + 2 high hanging lanterns
     for x in range(-6, 7):
         s.set(x, FLOOR_Y + 6, 0, "spruce_slab", {"type": "top"})
         s.set(x, FLOOR_Y + 6, 1, "spruce_planks")
         s.set(x, FLOOR_Y + 7, 2, "spruce_stairs", {"facing": "south", "half": "bottom"})
-        s.set(x, FLOOR_Y + 7, 3, "spruce_planks")
+        s.set(x, FLOOR_Y + 7, 3, "mossy_stone_bricks" if x in (-4, 4) else "spruce_planks")
         s.set(x, FLOOR_Y + 7, 4, "spruce_planks")
-        s.set(x, FLOOR_Y + 7, 5, "spruce_planks")
+        s.set(x, FLOOR_Y + 7, 5, "mossy_stone_bricks" if x in (-2, 2) else "spruce_planks")
         s.set(x, FLOOR_Y + 7, 6, "spruce_planks")
 
-    # Hanging lanterns high under canopy (Y=69 -> 4 full blocks clear air Y=65..68!)
     s.set(-3, FLOOR_Y + 5, 1, "lantern", {"hanging": "true"})
-    s.set(0, FLOOR_Y + 6, 3, "lantern", {"hanging": "true"})
     s.set(3, FLOOR_Y + 5, 1, "lantern", {"hanging": "true"})
 
-    # 4. Team wool flag on upper rear-right corner (x=+6, z=+6): 6-block mast + solid 4x3 banner
-    for y in range(FLOOR_Y + 8, FLOOR_Y + 14):  # Y=72..77
-        s.set(6, y, 6, "oak_fence")
+    # 4. Rear-right spruce_fence mast + solid 4x3 team wool banner
+    for y in range(FLOOR_Y + 8, FLOOR_Y + 14):
+        s.set(6, y, 6, "spruce_fence")
     for fx in (5, 4, 3, 2):
-        for y in range(FLOOR_Y + 11, FLOOR_Y + 14):  # Y=75..77
+        for y in range(FLOOR_Y + 11, FLOOR_Y + 14):
             s.set(fx, y, 6, wool_mat)
 
-    # 5. Clear competitive interior (ZERO crafting_table, furnace, barrel, wheat, counter!)
+    # 5. Clear competitive interior (0 crafting_table, 0 furnace, 0 counter, 0 crops)
     s.set(-5, FLOOR_Y + 1, 5, "chest", {"facing": "north", "type": "single"})
     s.set(5, FLOOR_Y + 1, 5, "ender_chest", {"facing": "north"})
 
-    # Bed centered front-mid with >=2 clear blocks on every side
     s.set(0, FLOOR_Y + 1, -3, bed_mat, {"facing": "north", "part": "foot"})
     s.set(0, FLOOR_Y + 1, -4, bed_mat, {"facing": "north", "part": "head"})
 
-    # Semantic markers (rotated automatically with the base)
     s.add_marker("spawn", pos=(0, FLOOR_Y + 1, 1), team=team_name, facing="north")
     s.add_marker("forge", pos=(0, FLOOR_Y + 1, 3), team=team_name)
     s.add_marker("bed_foot", pos=(0, FLOOR_Y + 1, -3), team=team_name, mat=bed_mat, facing="north")
@@ -388,21 +495,19 @@ def build_prelobby_cage(base_y: int = 125) -> VoxelScene:
             if border:
                 is_corner = abs(x) == 5 and abs(z) == 5
                 if is_corner:
-                    for y in range(base_y + 1, base_y + 6):  # Y=126..130
+                    for y in range(base_y + 1, base_y + 6):
                         s.set(x, y, z, "spruce_log", {"axis": "y"})
                 else:
-                    for y in range(base_y + 1, base_y + 4):  # Y=126..128
+                    for y in range(base_y + 1, base_y + 4):
                         s.set(x, y, z, "iron_bars")
                     s.set(x, base_y + 4, z, "barrier")
                     s.set(x, base_y + 5, z, "barrier")
 
-    # 4 corner lanterns + 4 vertical chain cables climbing to Y=152
     for lx, lz in ((-4, -4), (4, -4), (-4, 4), (4, 4)):
         s.set(lx, base_y + 1, lz, "lantern", {"hanging": "false"})
     for cx, cz in ((-5, -5), (5, -5), (-5, 5), (5, 5)):
         for y in range(base_y + 6, 153):
             s.set(cx, y, cz, "chain", {"axis": "y"})
-    # Discreet hanging vines on 1 outer corner (+5, +6)
     for y in range(base_y + 4, base_y - 2, -1):
         s.set(5, y, 6, "vine", {"north": "true"})
     s.add_marker("prelobby_spawn", pos=(0, base_y + 1, 0))
