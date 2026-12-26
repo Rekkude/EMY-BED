@@ -255,6 +255,20 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private final Map<String,List<StudioBlueprint.BlockEntry>> prelobbyCache=new HashMap<>();
     private final Map<String,CustomIntroConfig> customIntroCache=new HashMap<>();
     private final BossBarService bossBarService=new BossBarService();
+    private final ZentexIsolation.ActionRateLimiter actionLimiter=new ZentexIsolation.ActionRateLimiter(ZentexIsolation.DEFAULT_RATE_LIMIT_MS);
+    private boolean isStandaloneLobby(){return getConfig().getBoolean("standalone-lobby",false);}
+    private boolean isDebug(){return getConfig().getBoolean("debug",false);}
+    private boolean isUnloadIdleArenas(){return getConfig().getBoolean("unload-idle-arenas",true);}
+    private boolean isBedWarsWorld(World w){
+        if(w==null)return false;
+        if(worlds.containsKey(w))return true;
+        Set<String> names=new HashSet<>();
+        for(World mw:worlds.keySet())if(mw!=null)names.add(mw.getName());
+        return ZentexIsolation.isBedWarsWorld(w.getName(),names,getConfig().getStringList("allowed-worlds"));
+    }
+    private boolean isInBedWarsSession(Player p){
+        return p!=null&&(arena(p)!=null||studioProRegistry.isEditing(p.getUniqueId()));
+    }
     private static java.lang.reflect.Method bukkitGetEntity;
     static {
         try{bukkitGetEntity=Bukkit.class.getMethod("getEntity",UUID.class);}catch(Throwable ignored){bukkitGetEntity=null;}
@@ -923,7 +937,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         for(String vid:new ArrayList<>(victoryTasks.keySet()))cancelVictoryEffects(vid);
         victoryFireworkIds.clear();introAlreadyPlayed.clear();
         partyService.clearAll();rejoinService.clearAll();deltaRollback.clearAll();
-        bossBarService.clearAll();BossBarAdapter.clearAll();prelobbyCache.clear();customIntroCache.clear();trackerTargets.clear();fragileBridges.clearAll();if(fragileTask!=null){fragileTask.cancel();fragileTask=null;}for(Arena ar:arenas.values())restoreVisualAtmosphere(ar);activeMatchPace.clear();activeMatchFragile.clear();activeMatchAtmosphere.clear();
+        bossBarService.clearAll();BossBarAdapter.clearAll();prelobbyCache.clear();customIntroCache.clear();trackerTargets.clear();fragileBridges.clearAll();if(fragileTask!=null){fragileTask.cancel();fragileTask=null;}for(Arena ar:arenas.values())restoreVisualAtmosphere(ar);activeMatchPace.clear();activeMatchFragile.clear();activeMatchAtmosphere.clear();actionLimiter.clearAll();
     }
     private final Set<String> blitzBedsEnsured=new HashSet<>();
     private void ensureBlitzBedsInWorld(Arena a){
@@ -1165,8 +1179,8 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             if(!(s instanceof Player))throw new IllegalArgumentException("Solo jugadores");
             Player p=(Player)s;if(!p.hasPermission("recodex.bedwars.play"))throw new IllegalArgumentException("Sin permiso");
             switch(sub){
-                case "join": case "jugar": if(args.length!=2)throw new IllegalArgumentException("/bed jugar <arena>");join(p,required(args[1]));break;
-                case "leave": case "salir": leave(p);break;
+                case "join": case "jugar": if(!actionLimiter.allow(p.getUniqueId(),"join",System.currentTimeMillis()))break; if(args.length!=2)throw new IllegalArgumentException("/bed jugar <arena>");join(p,required(args[1]));break;
+                case "leave": case "salir": if(!actionLimiter.allow(p.getUniqueId(),"leave",System.currentTimeMillis()))break; leave(p);break;
                 case "shop": case "tienda": {Arena a=arena(p);if(a==null||!canShop(p,a))throw new IllegalArgumentException("Tienda disponible en tu base durante la partida");shop(p,a);break;}
                 case "draft": case "poder":{
                     Arena a=arena(p);if(!live(p,a)||a.match.fracture()==null)throw new IllegalArgumentException("Draft solo en FRACTURE");
@@ -2660,8 +2674,13 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private void leave(Player p){
         stopTour(p,false);
         Arena a=players.remove(p.getUniqueId());if(a!=null){a.shopLastPurchase.remove(p.getUniqueId());a.regenSessions.remove(p.getUniqueId());a.classicBorderView.detach(p);a.reconnectUntil.remove(p.getUniqueId());a.match.leave(p.getUniqueId());if(a.mode==Match.Mode.FRACTURE&&a.match.state()!=Match.State.WAITING)syncGeometry(a);CarrierFeedback.clear(a);if(a.match.members().isEmpty()&&!a.resetting&&a.match.state()!=Match.State.WAITING)abort(a);}
-        bossBarService.removePlayer(p.getUniqueId());BossBarAdapter.remove(p.getUniqueId());CarrierFeedback.clear(p);
-        Hud hud=huds.get(p.getUniqueId());if(hud!=null){hud.notifications.clearAll();hud.lastNotification=null;hud.lobbyBarLabel=null;hud.lobbyBarFraction=-1;Arrays.fill(hud.old,null);Arrays.fill(hud.shown,false);for(String en:new HashSet<>(hud.board.getEntries()))hud.board.resetScores(en);}try{p.resetPlayerTime();}catch(Throwable ignored){}clearClassicPlayerState(p.getUniqueId());clearTablist(p);experience.removePlayer(p.getUniqueId());soundDirectors.remove(p.getUniqueId());lastJoinNoticeMs.remove(p.getUniqueId());if(a!=null){io.recodex.bedwars.platform.shop.PrelobbyState pre=prelobbies.get(a.id);if(pre!=null)pre.removePlayer(p.getUniqueId());}recover(p);if(!worlds.containsKey(p.getWorld()))giveLobbyHotbar(p);syncVisibilityFor(p);
+        bossBarService.removePlayer(p.getUniqueId());BossBarAdapter.remove(p.getUniqueId());CarrierFeedback.clear(p);actionLimiter.clearPlayer(p.getUniqueId());
+        Hud hud=huds.get(p.getUniqueId());if(hud!=null){hud.notifications.clearAll();hud.lastNotification=null;hud.lobbyBarLabel=null;hud.lobbyBarFraction=-1;Arrays.fill(hud.old,null);Arrays.fill(hud.shown,false);for(String en:new HashSet<>(hud.board.getEntries()))hud.board.resetScores(en);}try{p.resetPlayerTime();}catch(Throwable ignored){}clearClassicPlayerState(p.getUniqueId());clearTablist(p);experience.removePlayer(p.getUniqueId());soundDirectors.remove(p.getUniqueId());lastJoinNoticeMs.remove(p.getUniqueId());if(a!=null){io.recodex.bedwars.platform.shop.PrelobbyState pre=prelobbies.get(a.id);if(pre!=null)pre.removePlayer(p.getUniqueId());}recover(p);if(isStandaloneLobby()&&!worlds.containsKey(p.getWorld()))giveLobbyHotbar(p);syncVisibilityFor(p);
+        String destCmd=getConfig().getString("leave-command-destination","").trim();
+        if(!destCmd.isEmpty()&&isEnabled()&&p.isOnline()&&a!=null){
+            final String fc=destCmd.startsWith("/")?destCmd.substring(1):destCmd;
+            getServer().getScheduler().runTask(this,()->{if(p.isOnline())p.performCommand(fc);});
+        }
     }
     private void recover(Player p){
         if(!sessions.pending(p))return;
@@ -3871,10 +3890,11 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         for(Arena a:new ArrayList<>(arenas.values())){
             try{updateArena(a);}catch(Exception e){getLogger().severe("Arena "+a.id+" detenida: "+e);a.published=false;abort(a);}
         }
-        for(Player p:Bukkit.getOnlinePlayers()) if(arena(p)==null&&!worlds.containsKey(p.getWorld())) updateLobbyHud(p);
+        for(Player p:Bukkit.getOnlinePlayers()) if(isStandaloneLobby()&&arena(p)==null&&!worlds.containsKey(p.getWorld())) updateLobbyHud(p);
     }
-    /** Lobby/prelobby HUD for players outside arenas: real counts only. */
+    /** Lobby/prelobby HUD for players outside arenas: real counts only (standalone-lobby mode only). */
     private void updateLobbyHud(Player p){
+        if(!isStandaloneLobby()||p==null||arena(p)!=null||worlds.containsKey(p.getWorld()))return;
         Hud hud=huds.get(p.getUniqueId());if(hud==null)return;
         int classic=0,blitz=0,fracture=0;
         for(Arena a:arenas.values()) if(a.published){
@@ -5869,7 +5889,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true) public void place(BlockPlaceEvent e){
         Arena a=worlds.get(e.getBlock().getWorld());
         if(a==null){
-            if(!Bukkit.getWorlds().isEmpty()&&e.getBlock().getWorld()==Bukkit.getWorlds().get(0)&&!studioProRegistry.isEditing(e.getPlayer().getUniqueId())&&e.getPlayer().getGameMode()!=GameMode.CREATIVE)e.setCancelled(true);
+            if(isStandaloneLobby()&&!Bukkit.getWorlds().isEmpty()&&e.getBlock().getWorld()==Bukkit.getWorlds().get(0)&&!studioProRegistry.isEditing(e.getPlayer().getUniqueId())&&e.getPlayer().getGameMode()!=GameMode.CREATIVE)e.setCancelled(true);
             return;
         }
         boolean isEdit=editor(e.getPlayer(),a)||studioProRegistry.isEditing(e.getPlayer().getUniqueId());
@@ -5959,7 +5979,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true) public void blockBreak(BlockBreakEvent e){
         Arena a=worlds.get(e.getBlock().getWorld());
         if(a==null){
-            if(!Bukkit.getWorlds().isEmpty()&&e.getBlock().getWorld()==Bukkit.getWorlds().get(0)&&!studioProRegistry.isEditing(e.getPlayer().getUniqueId())&&e.getPlayer().getGameMode()!=GameMode.CREATIVE)e.setCancelled(true);
+            if(isStandaloneLobby()&&!Bukkit.getWorlds().isEmpty()&&e.getBlock().getWorld()==Bukkit.getWorlds().get(0)&&!studioProRegistry.isEditing(e.getPlayer().getUniqueId())&&e.getPlayer().getGameMode()!=GameMode.CREATIVE)e.setCancelled(true);
             return;
         }
         boolean isEdit=editor(e.getPlayer(),a)||studioProRegistry.isEditing(e.getPlayer().getUniqueId());
@@ -6159,6 +6179,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         Player p=e.getPlayer();
         Arena a=arena(p);
         boolean isStudio=studioProRegistry.isEditing(p.getUniqueId());
+        if(!ZentexIsolation.shouldHandlePlayerEvent(isStandaloneLobby(),a!=null,isBedWarsWorld(p.getWorld()),isStudio))return;
         ItemStack dropped=e.getItemDrop().getItemStack();
         boolean isLobby=isLobbyItem(dropped);
         boolean isSpec=a!=null&&p.getGameMode()==GameMode.SPECTATOR;
@@ -6248,7 +6269,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                     if(name.contains("Salir")){leave(p);return;}
                     if(name.contains("Equipo")){openTeamsMenu(p,a);return;}
                     if(name.contains("Votaciones")){openVotesMenu(p,a);return;}
-                    getLogger().info("[EMY-BED] Prelobby item click: "+name+" action="+e.getAction()+" arena="+a.id);
+                    if(isDebug())getLogger().info("[EMY-BED] Prelobby item click: "+name+" action="+e.getAction()+" arena="+a.id);
                     return;
                 }
                 if(a==null){
@@ -6591,6 +6612,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(e instanceof PlayerTeleportEvent||e.getTo()==null)return;
         Arena a=arena(e.getPlayer());
         if(a==null){
+            if(!isStandaloneLobby())return;
             World lw=Bukkit.getWorlds().isEmpty()?null:Bukkit.getWorlds().get(0);
             if(lw!=null&&e.getTo().getWorld()==lw&&!worlds.containsKey(lw)){
                 Location sp=lobbySpawnLocation();
@@ -6664,7 +6686,13 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         }
     }
     @EventHandler public void changedWorld(org.bukkit.event.player.PlayerChangedWorldEvent e){
-        syncVisibilityFor(e.getPlayer());
+        Player p=e.getPlayer();
+        Arena a=arena(p);
+        if(ZentexIsolation.shouldExitSessionOnWorldChange(a!=null,isBedWarsWorld(p.getWorld()))){
+            leave(p);
+            return;
+        }
+        syncVisibilityFor(p);
     }
     @EventHandler public void kick(org.bukkit.event.player.PlayerKickEvent e){
         Player p=e.getPlayer();Arena a=arena(p);
@@ -6672,7 +6700,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     }
     @EventHandler public void quit(PlayerQuitEvent e){
         Player p=e.getPlayer();UUID id=p.getUniqueId();Arena a=arena(p);
-        playerVisual.remove(id);playerSound.remove(id);menuActions.remove(id);
+        playerVisual.remove(id);playerSound.remove(id);menuActions.remove(id);actionLimiter.clearPlayer(id);
         CarrierFeedback.clear(p);
         bossBarService.removePlayer(id);BossBarAdapter.remove(id);
         stopTour(p,true);soundDirectors.remove(id);experience.removePlayer(id);respawningUntil.remove(id);
@@ -6716,6 +6744,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     }
     @EventHandler public void join(PlayerJoinEvent e){
         Player p=e.getPlayer();UUID id=p.getUniqueId();Arena a=arena(p);
+        if(!ZentexIsolation.shouldHandleLobbyJoin(isStandaloneLobby(),a!=null))return;
         bossBarService.removePlayer(id);BossBarAdapter.remove(id);CarrierFeedback.clear(p);
         io.recodex.bedwars.platform.hud.PreferenceStore.Settings saved=preferences.load(id);
         playerVisual.put(id,saved.visual);playerSound.put(id,saved.sound);
@@ -7772,7 +7801,9 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             return;
         }
         if(top.getHolder() instanceof VotesMenu){
-            e.setCancelled(true);VotesMenu vm=(VotesMenu)top.getHolder();int slot=e.getRawSlot();
+            e.setCancelled(true);
+            if(!actionLimiter.allow(p.getUniqueId(),"vote",System.currentTimeMillis()))return;
+            VotesMenu vm=(VotesMenu)top.getHolder();int slot=e.getRawSlot();
             if(slot==49){p.closeInventory();return;}
             if(slot==40){
                 actionBarRouter.pushAlert(p.getUniqueId(),ChatColor.LIGHT_PURPLE+"\u2726 El Impostor de la Cama: pr\u00f3xima Fase B",ActionBarRouter.P2_ALERT,System.currentTimeMillis(),1800L);
@@ -7877,6 +7908,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             return;
         }
         if(top.getHolder() instanceof Shop){
+            if(!actionLimiter.allow(p.getUniqueId(),"shop",System.currentTimeMillis())){e.setCancelled(true);return;}
             shopClick(p,(Shop)top.getHolder(),e);
         }else if(a!=null){
             InventoryType tt=e.getView().getTopInventory().getType();
