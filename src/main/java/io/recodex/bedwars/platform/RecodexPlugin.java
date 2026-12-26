@@ -1184,6 +1184,17 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             return;
         }
         String op=args[1].toLowerCase(Locale.ROOT);
+        if(op.equals("rebuildbackrooms")){
+            Arena br=required("backrooms_4t");
+            BackroomsBuilder.BuildSummary sum=BackroomsBuilder.rebuild(br);
+            File tpl=new File(getDataFolder(),"world_templates/backrooms_4t");
+            try{ArenaWorldResetter.updateTemplate(br.world.getWorldFolder().toPath(),tpl.toPath());}catch(Throwable ex){getLogger().warning("[Backrooms] Template: "+ex.getMessage());}
+            msg(s,"\u00a7a\u2713 backrooms_4t reconstruida: "+sum.totalBlocks+" bloques (birch_log="+sum.birchLogCount+", walls="+sum.wallBlocks+", cols="+sum.columnBlocks+", ceil="+sum.ceilingBlocks+")");
+            msg(s,"Mid: "+sum.midCoord);
+            for(String bc:sum.baseCoords)msg(s,"Base: "+bc);
+            for(String dc:sum.diamondCoords)msg(s,"Diamante: "+dc);
+            return;
+        }
         if(op.equals("bootstrap")){
             String[] names={"demo_classic","demo_blitz","demo_fracture"};
             int created=0,skipped=0;
