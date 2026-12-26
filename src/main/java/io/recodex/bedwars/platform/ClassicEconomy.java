@@ -51,14 +51,16 @@ final class ClassicEconomy {
         for (int team = 0; team < arena.generator.length; team++) {
             Location base = arena.generator[team];
             // Team Iron/Gold forge: clean base block ONLY (NO hologram!), reserved timings & caps.
-            sources.add(new Source(base, Material.IRON_INGOT, io.recodex.bedwars.platform.shop.AlmaEmy.BASE_IRON_INTERVAL_SEC, io.recodex.bedwars.platform.shop.AlmaEmy.groundCapIron(largeTeams), team, "H", null, Material.IRON_BLOCK));
+            Material ironBase="laberinto_claro".equals(arena.id)?null:Material.IRON_BLOCK;
+            sources.add(new Source(base, Material.IRON_INGOT, io.recodex.bedwars.platform.shop.AlmaEmy.BASE_IRON_INTERVAL_SEC, io.recodex.bedwars.platform.shop.AlmaEmy.groundCapIron(largeTeams), team, "H", null, ironBase));
             sources.add(new Source(base, Material.GOLD_INGOT, io.recodex.bedwars.platform.shop.AlmaEmy.BASE_GOLD_INTERVAL_SEC, io.recodex.bedwars.platform.shop.AlmaEmy.groundCapGold(largeTeams), team, "O", null, null));
             if (arena.diamonds[team] != null) {
                 sources.add(new Source(arena.diamonds[team], Material.DIAMOND, 30.0, io.recodex.bedwars.platform.shop.AlmaEmy.groundCapDiamond(largeTeams), team, "D", ChatColor.AQUA + "" + ChatColor.BOLD + "\u25c6 DIAMANTE " + ChatColor.DARK_GRAY + "\u2022 " + ChatColor.YELLOW + "Nv. I", Material.DIAMOND_BLOCK));
             }
         }
-        if (arena.relay != null) {
-            sources.add(new Source(arena.relay, Material.EMERALD, 55.0, io.recodex.bedwars.platform.shop.AlmaEmy.groundCapEmerald(largeTeams), -1, "E", ChatColor.GREEN + "" + ChatColor.BOLD + "\u25c6 ESMERALDA " + ChatColor.DARK_GRAY + "\u2022 " + ChatColor.YELLOW + "Nv. I", Material.EMERALD_BLOCK));
+        for (Location emPos : arena.getEmeralds()) {
+            if (emPos == null) continue;
+            sources.add(new Source(emPos, Material.EMERALD, 55.0, io.recodex.bedwars.platform.shop.AlmaEmy.groundCapEmerald(largeTeams), -1, "E", ChatColor.GREEN + "" + ChatColor.BOLD + "\u25c6 ESMERALDA " + ChatColor.DARK_GRAY + "\u2022 " + ChatColor.YELLOW + "Nv. I", Material.EMERALD_BLOCK));
         }
         placeBaseBlocksAndHolograms();
     }
@@ -254,7 +256,12 @@ final class ClassicEconomy {
                 source.drop.setItemStack(stack);
             }
         } else {
-            source.drop = source.position.getWorld().dropItem(source.position, new ItemStack(source.material));
+            Location dropLoc = source.position;
+            if (source.team >= 0 && (source.material == Material.IRON_INGOT || source.material == Material.GOLD_INGOT)) {
+                double[] off = forgeDropOffset(Math.random(), Math.random());
+                dropLoc = source.position.clone().add(off[0], 0.0, off[1]);
+            }
+            source.drop = source.position.getWorld().dropItem(dropLoc, new ItemStack(source.material));
             if (setPersistent != null) {
                 try { setPersistent.invoke(source.drop, false); } catch (Throwable ignored) {}
             }
@@ -262,6 +269,10 @@ final class ClassicEconomy {
             source.drop.setVelocity(new org.bukkit.util.Vector());
             source.drop.setPickupDelay(10);
         }
+    }
+
+    static double[] forgeDropOffset(double randX, double randZ) {
+        return new double[]{(randX * 2.0 - 1.0) * 0.65, (randZ * 2.0 - 1.0) * 0.65};
     }
 
     /** Compact stored amounts for the viewer's base plus the shared relay: "H12 O3 D1 E0". */

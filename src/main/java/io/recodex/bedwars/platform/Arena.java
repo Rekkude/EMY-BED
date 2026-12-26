@@ -14,6 +14,12 @@ final class Arena {
     final Location[] spawn, anchor, generator;
     final ClassicBed[] beds;
     final Location[] diamonds;
+    final List<Location> emeralds=new ArrayList<>();
+    List<Location> getEmeralds(){
+        if(!emeralds.isEmpty())return Collections.unmodifiableList(emeralds);
+        if(relay!=null)return Collections.singletonList(relay);
+        return Collections.emptyList();
+    }
     boolean physicalEconomy;
     boolean lastBreathTest;
     boolean innerRegenTest;
@@ -110,6 +116,11 @@ final class Arena {
         if(innerRegenTest)y.set("inner-regen-test",true);
         if(lastBreathTest)y.set("last-breath-test",true);
         for(int i=0;i<diamonds.length;i++)put(y,"team."+i+".diamonds",diamonds[i]);
+        if(!emeralds.isEmpty()){
+            List<List<Double>> el=new ArrayList<>();
+            for(Location l:emeralds)if(l!=null)el.add(Arrays.asList(l.getX(),l.getY(),l.getZ()));
+            y.set("emeralds",el);
+        }
         if(geometry!=null)geometry.save(y);
         if(incursionRules!=null)incursionRules.save(y);
         y.save(file);
@@ -127,6 +138,18 @@ final class Arena {
         a.physicalEconomy=y.getBoolean("physical-economy");
         String dn=y.getString("display-name",null);if(dn!=null&&!dn.trim().isEmpty())a.displayName=dn.trim();
         for(int i=0;i<n;i++)a.diamonds[i]=get(y,"team."+i+".diamonds",w);
+        if(y.contains("emeralds")){
+            List<?> rawEm=y.getList("emeralds");
+            if(rawEm!=null)for(Object o:rawEm){
+                if(o instanceof List){
+                    List<?> coords=(List<?>)o;
+                    if(coords.size()>=3&&coords.get(0) instanceof Number&&coords.get(1) instanceof Number&&coords.get(2) instanceof Number){
+                        double ex=((Number)coords.get(0)).doubleValue(),ey=((Number)coords.get(1)).doubleValue(),ez=((Number)coords.get(2)).doubleValue();
+                        if(Double.isFinite(ex)&&Double.isFinite(ey)&&Double.isFinite(ez))a.emeralds.add(new Location(w,ex,ey,ez));
+                    }
+                }
+            }
+        }
         if(y.contains("fracture"))a.geometry=FractureMap.load(a,y);
         a.innerRegenTest=y.getBoolean("inner-regen-test",false);
         a.lastBreathTest=y.getBoolean("last-breath-test",false);
