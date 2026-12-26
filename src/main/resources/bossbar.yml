@@ -1,0 +1,57 @@
+# EMY-BED - Configuracion de BossBar dual (1.8.8 / 1.21.4 / Bedrock)
+# Soporta codigos & y placeholders:
+# %arena%, %players%, %max%, %countdown%, %event%, %time%, %team%, %mode%
+# Colores validos: RED, PURPLE, YELLOW, GREEN, BLUE, WHITE
+# Estilos validos: SOLID, SEGMENTED_6, SEGMENTED_10
+
+enabled: true
+
+lobby:
+  enabled: true
+  color: BLUE
+  style: SOLID
+  progress: 1.0
+  frame-interval-seconds: 4
+  frames:
+    - "&b&lEMY-BED &8• &fConectados: &a%players%&7/&f%max%"
+    - "&6&lCLÁSICO &8• &f7 herramientas tácticas activas"
+    - "&e&lVOTACIONES &8• &fRitmo, puentes frágiles y clima"
+
+waiting:
+  enabled: true
+  color: GREEN
+  style: SOLID
+  title: "&a&l%arena% &8• &fEsperando jugadores &e%players%&7/&f%max%"
+
+starting:
+  enabled: true
+  color: YELLOW
+  style: SOLID
+  title: "&e&l%arena% &8• &fInicio en &6%countdown%s &7(%players%/%max%)"
+
+intro:
+  enabled: false
+  color: PURPLE
+  style: SOLID
+  title: "&d&l%arena% &8• &fPreparando partida (%mode%)"
+
+base:
+  enabled: true
+  color: BLUE
+  style: SOLID
+  title: "&b&l%event% &8| &fEn &b%time%"
+
+event:
+  enabled: true
+  color: YELLOW
+  style: SEGMENTED_10
+  duration-seconds: 5
+  title: "&e&l✦ %event% &8| &f%arena%"
+
+critical:
+  enabled: true
+  color: RED
+  pulse-color: YELLOW
+  style: SEGMENTED_6
+  duration-seconds: 5
+  title: "&c&l✖ %event% &8| &f%team%"

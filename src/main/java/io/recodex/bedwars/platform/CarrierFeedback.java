@@ -36,43 +36,17 @@ final class CarrierFeedback {
         if(label.contains("DIAMANTE")||label.contains("ESMERALDA"))return styleSeg6;
         return styleSolid;
     }
-    /** Idempotent: identical title/progress does not resend BossBar packets. */
+    /** Disabled: all BossBars are unified through BossBarService + BossBarAdapter. */
     static void update(Arena a,String label,double fraction){
-        if(create==null)return;
-        fraction=Math.max(0,Math.min(1,fraction));
-        if(a.carrierBar!=null&&label.equals(a.carrierBarLabel)&&Math.abs(fraction-a.carrierBarFraction)<1e-6)return;
-        try{
-            Object wanted=pickColor(label);
-            Object wantedStyle=pickStyle(label);
-            if(a.carrierBar==null){
-                a.carrierBar=create.invoke(null,label,wanted,wantedStyle,flags);
-                for(io.recodex.bedwars.core.Match.Member m:a.match.members()){Player p=Bukkit.getPlayer(m.id);if(p!=null)add.invoke(a.carrierBar,p);}
-            }else{
-                title.invoke(a.carrierBar,label);
-                if(setColor!=null)setColor.invoke(a.carrierBar,wanted);
-                if(setStyle!=null)setStyle.invoke(a.carrierBar,wantedStyle);
-            }
-            progress.invoke(a.carrierBar,fraction);
-            a.carrierBarLabel=label;a.carrierBarFraction=fraction;
-        }catch(Exception|LinkageError ignored){clear(a);}
+        clear(a);
     }
     static void clear(Arena a){
         if(a.carrierBar!=null){try{removeAll.invoke(a.carrierBar);}catch(Exception ignored){}a.carrierBar=null;}
         a.carrierBarLabel=null;a.carrierBarFraction=-1;
     }
-    /** Per-player BossBar used outside matches (lobby/prelobby); independent from arena bars. */
+    /** Disabled: lobby BossBars are unified through BossBarService + BossBarAdapter. */
     static void update(Player p,String label,double fraction){
-        if(create==null)return;
-        fraction=Math.max(0,Math.min(1,fraction));
-        Object bar=playerBars.get(p.getUniqueId());
-        try{
-            if(bar==null){
-                bar=create.invoke(null,label,color,styleSolid,flags);
-                add.invoke(bar,p);
-                playerBars.put(p.getUniqueId(),bar);
-            }else title.invoke(bar,label);
-            progress.invoke(bar,fraction);
-        }catch(Exception|LinkageError ignored){clear(p);}
+        clear(p);
     }
     static void clear(Player p){
         Object bar=playerBars.remove(p.getUniqueId());

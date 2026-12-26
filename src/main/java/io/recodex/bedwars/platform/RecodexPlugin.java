@@ -613,7 +613,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     }
     private static final String[] YAML_RESOURCES={
         "pvp.yml","messages.yml","sounds.yml","beds.yml","npcs.yml",
-        "prelobby.yml","cameras.yml","scoreboards.yml","tab.yml","cosmetics.yml",
+        "prelobby.yml","cameras.yml","scoreboards.yml","tab.yml","cosmetics.yml","bossbar.yml",
         "shops/classic.yml","shops/blitz.yml","shops/fracture.yml",
         "upgrades/classic.yml","upgrades/blitz.yml","upgrades/fracture.yml",
         "events/classic.yml","events/blitz.yml","events/fracture.yml"
@@ -686,6 +686,30 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         }
         pvpConfig=yamlStore.get("pvp.yml");
         applyTacticalYamlOverrides();
+        applyBossBarYaml();
+    }
+    private void applyBossBarYaml(){
+        bossBarService.resetDefaults();
+        org.bukkit.configuration.file.YamlConfiguration y=yamlStore.get("bossbar.yml");
+        if(y==null)return;
+        bossBarService.setGlobalEnabled(y.getBoolean("enabled",true));
+        for(BossBarService.Section sec:BossBarService.Section.values()){
+            String k=sec.name().toLowerCase(Locale.ROOT);
+            BossBarService.SectionConfig def=bossBarService.configFor(sec);
+            if(!y.isConfigurationSection(k))continue;
+            boolean en=y.getBoolean(k+".enabled",def.enabled);
+            BossBarService.Color col=BossBarService.Color.parseSafe(y.getString(k+".color",def.color.name()),def.color);
+            String pulseRaw=y.getString(k+".pulse-color",def.pulseColor==null?null:def.pulseColor.name());
+            BossBarService.Color pulse=(pulseRaw==null||pulseRaw.trim().isEmpty())?null:BossBarService.Color.parseSafe(pulseRaw,def.pulseColor);
+            BossBarService.Style sty=BossBarService.Style.parseSafe(y.getString(k+".style",def.style.name()),def.style);
+            double prog=y.getDouble(k+".progress",def.progress);
+            long durMs=Math.max(1L,y.getLong(k+".duration-seconds",def.durationMs/1000L))*1000L;
+            long frameMs=Math.max(1L,y.getLong(k+".frame-interval-seconds",def.frameIntervalMs/1000L))*1000L;
+            String title=y.getString(k+".title",def.title);
+            List<String> frames=y.isList(k+".frames")?y.getStringList(k+".frames"):def.frames;
+            if(frames!=null&&frames.isEmpty())frames=def.frames;
+            bossBarService.setSectionConfig(sec,new BossBarService.SectionConfig(en,col,pulse,sty,prog,durMs,frameMs,title,frames));
+        }
     }
     private io.recodex.bedwars.platform.shop.PvpKnockbackPolicy.Profile currentPvpProfile(){
         String presetName=pvpConfig!=null?pvpConfig.getString("preset",getConfig().getString("pvp.preset","bedwars_classic")):getConfig().getString("pvp.preset","bedwars_classic");
@@ -1674,7 +1698,37 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(op.equals("bossbar")){
             String sub=args.length>=3?args[2].toLowerCase(Locale.ROOT):"status";
             if("clear".equals(sub)){bossBarService.clearAll();BossBarAdapter.clearAll();}
-            msg(s,"[BossBar] adapter="+(BossBarAdapter.isModern()?"NATIVE_1.9+":"LEGACY_1.8.8")+" trackedPlayers="+bossBarService.trackedPlayers()+" trackedArenas="+bossBarService.trackedArenas()+" activeBars="+BossBarAdapter.activeCount()+" caches=(prelobby:"+prelobbyCache.size()+",intro:"+customIntroCache.size()+")");
+            else if("reload".equals(sub)){
+                File bf=new File(getDataFolder(),"bossbar.yml");
+                if(!bf.exists())try{saveResource("bossbar.yml",false);}catch(Throwable ignored){}
+                if(bf.exists())yamlStore.put("bossbar.yml",org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(bf));
+                applyBossBarYaml();
+                bossBarService.clearAll();BossBarAdapter.clearAll();
+                msg(s,"\u00a7a\u2713 bossbar.yml recargado (global="+(bossBarService.isGlobalEnabled()?"ON":"OFF")+")");
+            }else if("preview".equals(sub)){
+                if(!(s instanceof Player))throw new IllegalArgumentException("Solo jugadores pueden previsualizar BossBar");
+                if(args.length<4)throw new IllegalArgumentException("/bed studio bossbar preview <lobby|waiting|starting|event|critical>");
+                Player pp=(Player)s;
+                BossBarService.Section sec;
+                try{sec=BossBarService.Section.valueOf(args[3].toUpperCase(Locale.ROOT));}
+                catch(IllegalArgumentException ex){throw new IllegalArgumentException("Seccion invalida: lobby|waiting|starting|event|critical");}
+                BossBarService.SectionConfig sc=bossBarService.configFor(sec);
+                Map<String,String> pv=new HashMap<>();
+                pv.put("arena","Laberinto Claro");pv.put("players","4");pv.put("max","8");
+                pv.put("countdown","5");pv.put("event","DIAMANTE II");pv.put("time","01:30");
+                pv.put("team","Rojo");pv.put("mode","Cl\u00e1sico");
+                String txt=BossBarService.formatPlaceholders(sc.resolveFrame(System.currentTimeMillis()),pv);
+                long nowMs=System.currentTimeMillis();
+                BossBarService.Priority pr=sec==BossBarService.Section.CRITICAL?BossBarService.Priority.CRITICAL
+                        :sec==BossBarService.Section.EVENT?BossBarService.Priority.EVENT
+                        :(sec==BossBarService.Section.WAITING||sec==BossBarService.Section.STARTING)?BossBarService.Priority.START
+                        :BossBarService.Priority.BASE;
+                bossBarService.setPlayerAlert(pp.getUniqueId(),txt,sc.progress,sc.resolveColor(nowMs),sc.style,pr,nowMs,5000L);
+                BossBarService.BarState ds=bossBarService.resolveIfDirty(pp.getUniqueId(),null,nowMs);
+                if(ds!=null)BossBarAdapter.apply(pp,ds);
+                msg(s,"\u00a7b\u2726 Preview BossBar: \u00a7f"+sec.name()+" \u00a77(5s)");
+            }
+            msg(s,"[BossBar] adapter="+(BossBarAdapter.isModern()?"NATIVE_1.9+":"LEGACY_1.8.8")+" global="+(bossBarService.isGlobalEnabled()?"ON":"OFF")+" trackedPlayers="+bossBarService.trackedPlayers()+" trackedArenas="+bossBarService.trackedArenas()+" activeBars="+BossBarAdapter.activeCount()+" caches=(prelobby:"+prelobbyCache.size()+",intro:"+customIntroCache.size()+")");
             return;
         }
         if(op.equals("introinfo")){
@@ -2606,6 +2660,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private void leave(Player p){
         stopTour(p,false);
         Arena a=players.remove(p.getUniqueId());if(a!=null){a.shopLastPurchase.remove(p.getUniqueId());a.regenSessions.remove(p.getUniqueId());a.classicBorderView.detach(p);a.reconnectUntil.remove(p.getUniqueId());a.match.leave(p.getUniqueId());if(a.mode==Match.Mode.FRACTURE&&a.match.state()!=Match.State.WAITING)syncGeometry(a);CarrierFeedback.clear(a);if(a.match.members().isEmpty()&&!a.resetting&&a.match.state()!=Match.State.WAITING)abort(a);}
+        bossBarService.removePlayer(p.getUniqueId());BossBarAdapter.remove(p.getUniqueId());CarrierFeedback.clear(p);
         Hud hud=huds.get(p.getUniqueId());if(hud!=null){hud.notifications.clearAll();hud.lastNotification=null;hud.lobbyBarLabel=null;hud.lobbyBarFraction=-1;Arrays.fill(hud.old,null);Arrays.fill(hud.shown,false);for(String en:new HashSet<>(hud.board.getEntries()))hud.board.resetScores(en);}try{p.resetPlayerTime();}catch(Throwable ignored){}clearClassicPlayerState(p.getUniqueId());clearTablist(p);experience.removePlayer(p.getUniqueId());soundDirectors.remove(p.getUniqueId());lastJoinNoticeMs.remove(p.getUniqueId());if(a!=null){io.recodex.bedwars.platform.shop.PrelobbyState pre=prelobbies.get(a.id);if(pre!=null)pre.removePlayer(p.getUniqueId());}recover(p);if(!worlds.containsKey(p.getWorld()))giveLobbyHotbar(p);syncVisibilityFor(p);
     }
     private void recover(Player p){
@@ -3830,9 +3885,21 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         int online=Bukkit.getOnlinePlayers().size();
         io.recodex.bedwars.platform.hud.HudDirector director=experience.directorFor(p.getUniqueId(),40);
         director.setProfile(visual(p));
-        String bar="EMY-BED \u00b7 "+online+(online==1?" jugador":" jugadores");
         double fraction=Math.min(1.0,(double)online/Math.max(1,getServer().getMaxPlayers()));
-        hud.updateLobby(p,director,ExperienceService.lobbySidebar(online,classic,blitz,fracture,ticks,results==null?0L:results.entryOf(p.getUniqueId()).wins,results==null?0L:results.entryOf(p.getUniqueId()).kills),bar,fraction,scoreboardTitleAnim());
+        long nowMs=System.currentTimeMillis();
+        Map<String,String> lv=new HashMap<>();
+        lv.put("players",String.valueOf(online));
+        lv.put("online",String.valueOf(online));
+        lv.put("max",String.valueOf(Math.max(1,getServer().getMaxPlayers())));
+        if(!bossBarService.isSectionEnabled(BossBarService.Section.LOBBY)){
+            bossBarService.removePlayer(p.getUniqueId());
+            BossBarAdapter.remove(p.getUniqueId());
+            CarrierFeedback.clear(p);
+        }else{
+            BossBarService.BarState lobbyBar=bossBarService.resolveLobbyIfDirty(p.getUniqueId(),nowMs,fraction,lv);
+            if(lobbyBar!=null)BossBarAdapter.apply(p,lobbyBar);
+        }
+        hud.updateLobby(p,director,ExperienceService.lobbySidebar(online,classic,blitz,fracture,ticks,results==null?0L:results.entryOf(p.getUniqueId()).wins,results==null?0L:results.entryOf(p.getUniqueId()).kills),"",fraction,scoreboardTitleAnim());
     }
     private void updateArena(Arena a)throws IOException{
         List<UUID> expiredReconnects=new ArrayList<>();
@@ -4361,21 +4428,48 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             ensureBlitzBedsInWorld(a);
         }
         long nowMs=System.currentTimeMillis();
+        if(!bossBarService.isGlobalEnabled()){
+            bossBarService.clearArena(a.id);
+            for(Match.Member m:a.match.members())BossBarAdapter.remove(m.id);
+            CarrierFeedback.clear(a);
+            return;
+        }
         io.recodex.bedwars.platform.hud.BossBarArbiter.Entry top=experience.arbiterFor(a.id).active(nowMs);
         if(top!=null){
             String t=top.title==null?"":top.title;
-            BossBarService.Priority prio;BossBarService.Color col;BossBarService.Style sty;
+            BossBarService.Section sec;
+            BossBarService.Priority prio;
             if(t.contains("CAMA DESTRUIDA")||t.contains("MUERTE")||t.contains("TRAMPA")||t.contains("SIN REAPARICI")){
-                prio=BossBarService.Priority.CRITICAL;col=BossBarService.Color.RED;sty=BossBarService.Style.SEGMENTED_6;
+                sec=BossBarService.Section.CRITICAL;prio=BossBarService.Priority.CRITICAL;
             }else if(t.contains("DIAMANTE")||t.contains("ESMERALDA")||t.contains("TACTICO")||t.contains("CAMAS EXPUESTAS")||t.contains("DESTRUIDA")){
-                prio=BossBarService.Priority.EVENT;col=t.contains("ESMERALDA")?BossBarService.Color.PURPLE:BossBarService.Color.YELLOW;sty=BossBarService.Style.SEGMENTED_10;
-            }else if(a.match.state()==Match.State.WAITING||a.match.state()==Match.State.COUNTDOWN||t.contains("Inicio en")){
-                prio=BossBarService.Priority.START;col=a.match.state()==Match.State.COUNTDOWN?BossBarService.Color.YELLOW:BossBarService.Color.GREEN;sty=BossBarService.Style.SOLID;
+                sec=BossBarService.Section.EVENT;prio=BossBarService.Priority.EVENT;
+            }else if(a.match.state()==Match.State.COUNTDOWN||t.contains("Inicio en")){
+                sec=BossBarService.Section.STARTING;prio=BossBarService.Priority.START;
+            }else if(a.match.state()==Match.State.WAITING){
+                sec=BossBarService.Section.WAITING;prio=BossBarService.Priority.START;
             }else{
-                prio=BossBarService.Priority.BASE;col=BossBarService.Color.BLUE;sty=BossBarService.Style.SOLID;
+                sec=BossBarService.Section.BASE;prio=BossBarService.Priority.BASE;
             }
-            if(prio.weight>=BossBarService.Priority.EVENT.weight)bossBarService.pushArenaAlert(a.id,t,top.progress,col,sty,prio,nowMs,5000L);
-            else bossBarService.setArenaBase(a.id,t,top.progress,col,sty,prio);
+            BossBarService.SectionConfig cfg=bossBarService.configFor(sec);
+            if(!cfg.enabled){
+                bossBarService.clearArena(a.id);
+                for(Match.Member m:a.match.members())BossBarAdapter.remove(m.id);
+                return;
+            }
+            BossBarService.Color col=cfg.resolveColor(nowMs);
+            BossBarService.Style sty=cfg.style;
+            String renderedTitle=t;
+            if(sec==BossBarService.Section.WAITING||sec==BossBarService.Section.STARTING){
+                Map<String,String> mv=new HashMap<>();
+                mv.put("arena",a.id);
+                mv.put("players",String.valueOf(a.match.members().size()));
+                mv.put("max",String.valueOf(a.capacity*a.spawn.length));
+                mv.put("countdown",String.valueOf(a.match.countdown()));
+                mv.put("mode",a.mode.name());
+                renderedTitle=BossBarService.formatPlaceholders(cfg.title,mv);
+            }
+            if(prio.weight>=BossBarService.Priority.EVENT.weight)bossBarService.pushArenaAlert(a.id,renderedTitle,top.progress,col,sty,prio,nowMs,cfg.durationMs);
+            else bossBarService.setArenaBase(a.id,renderedTitle,top.progress,col,sty,prio);
             for(Match.Member m:a.match.members()){
                 BossBarService.BarState dirty=bossBarService.resolveIfDirty(m.id,a.id,nowMs);
                 if(dirty!=null){Player pl=Bukkit.getPlayer(m.id);if(pl!=null)BossBarAdapter.apply(pl,dirty);}
@@ -4744,6 +4838,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     }
     private void abort(Arena a){
         cancelVictoryEffects(a.id);introAlreadyPlayed.remove(a.id);lastBlitzPhase.remove(a.id);clearPrelobby(a);bossBarService.clearArena(a.id);
+        for(Match.Member bm:a.match.members()){bossBarService.removePlayer(bm.id);BossBarAdapter.remove(bm.id);}
         deltaRollback.clearArena(a.id);rejoinService.clearArena(a.id);
         for(int t=0;t<a.spawn.length;t++){String k=tKey(a,t);teamProtLevel.remove(k);teamSharpness.remove(k);teamHasteLevel.remove(k);teamForgeLevel.remove(k);teamHealPool.remove(k);teamTraps.remove(k);teamShopTheme.remove(k);teamUpgradeTheme.remove(k);teamBridgeAnchors.remove(k);siegePulse.clearTeam(k);teamSlimePads.remove(k);List<Entity> al=teamAllies.remove(k);if(al!=null)for(Entity en:al)if(en!=null&&en.isValid()){allyTeam.remove(en.getUniqueId());en.remove();}}
         clearArenaTrapWebs(a);
@@ -6621,6 +6716,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     }
     @EventHandler public void join(PlayerJoinEvent e){
         Player p=e.getPlayer();UUID id=p.getUniqueId();Arena a=arena(p);
+        bossBarService.removePlayer(id);BossBarAdapter.remove(id);CarrierFeedback.clear(p);
         io.recodex.bedwars.platform.hud.PreferenceStore.Settings saved=preferences.load(id);
         playerVisual.put(id,saved.visual);playerSound.put(id,saved.sound);
         Hud existing=huds.get(id);if(existing==null)huds.put(id,new Hud(p));
@@ -7930,9 +8026,6 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         void updateLobby(Player p,io.recodex.bedwars.platform.hud.HudDirector director,List<String> desired,String barLabel,double barFraction,boolean animEnabled){
             render(p,director,desired);
             updateTitle(animEnabled);
-            if(!barLabel.equals(lobbyBarLabel)||Math.abs(barFraction-lobbyBarFraction)>1e-6){
-                CarrierFeedback.update(p,barLabel,barFraction);lobbyBarLabel=barLabel;lobbyBarFraction=barFraction;
-            }
             flushNotifications(p);
         }
     }
