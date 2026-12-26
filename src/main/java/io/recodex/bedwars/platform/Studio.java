@@ -10,12 +10,27 @@ import io.recodex.bedwars.platform.defense.SmartDefense.Facing;
 final class Studio {
     static boolean idValid(String id){return id!=null&&id.matches("[a-z0-9][a-z0-9_-]{0,23}");}
     static World open(String id,boolean create)throws IOException{
+        return open(id,create,false);
+    }
+    static World openOrAdopt(String id)throws IOException{
+        return open(id,false,true);
+    }
+    static World open(String id,boolean create,boolean adoptExisting)throws IOException{
         if(!idValid(id))throw new IOException("ID invalido (a-z, 0-9, _ y -)");
         String name="rx_"+id;
         Path root=Bukkit.getWorldContainer().toPath().toAbsolutePath().normalize();
         Path dir=root.resolve(name);
         if(Files.isSymbolicLink(dir))throw new IOException("No se permiten enlaces simbolicos");
-        if(Bukkit.getWorld(name)!=null)throw new IOException("Mundo ya cargado; no se adopta un mundo activo");
+        World existing=Bukkit.getWorld(name);
+        if(existing!=null){
+            if(!adoptExisting)throw new IOException("Mundo ya cargado; no se adopta un mundo activo");
+            if(Bukkit.getWorlds().get(0).equals(existing))throw new IOException("No se puede utilizar el mundo principal");
+            try{World.class.getMethod("setKeepSpawnInMemory",boolean.class).invoke(existing,false);}catch(ReflectiveOperationException ignored){}
+            existing.setAutoSave(false);existing.setPVP(true);existing.setStorm(false);existing.setThundering(false);
+            disableRule(existing,"doMobSpawning","DO_MOB_SPAWNING","SPAWN_MOBS");disableRule(existing,"doDaylightCycle","DO_DAYLIGHT_CYCLE","ADVANCE_TIME");
+            disableRule(existing,"announceAdvancements","ANNOUNCE_ADVANCEMENTS","SHOW_ADVANCEMENT_MESSAGES");
+            return existing;
+        }
         if(create&&Files.exists(dir))throw new IOException("Ya existe "+name+"; usa import");
         if(!create&&(!Files.isRegularFile(dir.resolve("level.dat"),LinkOption.NOFOLLOW_LINKS)||!Files.isDirectory(dir)))throw new IOException("Copia primero un mundo compatible en "+name);
         if(!create){
