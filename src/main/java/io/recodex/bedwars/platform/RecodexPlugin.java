@@ -7,6 +7,7 @@ import io.recodex.bedwars.platform.lens.CameraPoint;
 import io.recodex.bedwars.platform.lens.LensSession;
 import java.util.function.IntConsumer;
 import java.io.*;
+import java.nio.file.Path;
 import java.util.*;
 import org.bukkit.*;
 import org.bukkit.block.Block;
@@ -1177,6 +1178,110 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         StudioTour(Arena arena,LensSession session,Location origin,boolean postMatch){this.arena=arena;this.session=session;this.origin=origin;this.postMatch=postMatch;}
     }
     private Arena required(String id){Arena a=arenas.get(id.toLowerCase(Locale.ROOT));if(a==null)throw new IllegalArgumentException("Arena inexistente");return a;}
+    private final Map<String,Long> lastArenaResetMs=new HashMap<>();
+    private final Set<String> studioOpLocks=new HashSet<>();
+    private static boolean hasFlag(String[] args,String flag){for(String x:args)if(flag.equalsIgnoreCase(x))return true;return false;}
+    private static String detectedMcVersion(){
+        String bv=Bukkit.getBukkitVersion();
+        int dash=bv.indexOf('-');
+        return dash>0?bv.substring(0,dash):bv;
+    }
+    private File blueprintsDir(){File d=new File(getDataFolder(),"blueprints");d.mkdirs();return d;}
+    private void logStudioApplyErrors(String cmd,String arenaId,List<StudioBlueprint.Issue> issues){
+        if(issues==null||issues.isEmpty())return;
+        try{
+            File f=new File(getDataFolder(),"studio-apply.log");
+            StringBuilder sb=new StringBuilder();
+            String ts=java.time.Instant.now().toString();
+            for(StudioBlueprint.Issue it:issues){
+                sb.append(ts).append(" [").append(cmd).append("] arena=").append(arenaId)
+                  .append(" line=").append(it.line).append(" code=").append(it.code)
+                  .append(" msg=").append(StudioBlueprint.stripCodes(it.message)).append("\n");
+            }
+            java.nio.file.Files.write(f.toPath(),sb.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                    java.nio.file.StandardOpenOption.CREATE,java.nio.file.StandardOpenOption.APPEND);
+        }catch(Throwable ignored){}
+    }
+    private void applyConstructEntry(Arena a,StudioBlueprint.BlockEntry be){
+        if(a==null||a.world==null||be==null)return;
+        Block b=a.world.getBlockAt(be.x,be.y,be.z);
+        Material fallback=Material.matchMaterial(be.material);
+        if(fallback==null)fallback=Studio.material(be.material,"STONE");
+        if(fallback==null)fallback=Material.STONE;
+        if(be.blockData!=null&&!be.blockData.isEmpty()){
+            try{
+                Class<?> bdCls=Class.forName("org.bukkit.block.data.BlockData");
+                Object data=Bukkit.class.getMethod("createBlockData",String.class).invoke(null,be.blockData);
+                Block.class.getMethod("setBlockData",bdCls,boolean.class).invoke(b,data,Boolean.FALSE);
+                return;
+            }catch(Throwable ignored){}
+        }
+        b.setType(fallback,false);
+    }
+    private Map<String,Object> scanArenaStats(Arena a){
+        int blocks=0,chunks=0,beds=0,emeralds=0,diamonds=0,lights=0;
+        int minX=Integer.MAX_VALUE,minY=Integer.MAX_VALUE,minZ=Integer.MAX_VALUE;
+        int maxX=Integer.MIN_VALUE,maxY=Integer.MIN_VALUE,maxZ=Integer.MIN_VALUE;
+        Set<Long> seenChunks=new HashSet<>();
+        int r=Math.min(80,Math.max(48,a.radius));
+        int minScanY=Math.max(0,a.floor-5);
+        int maxScanY=Math.min(a.world.getMaxHeight()-1,140);
+        for(int x=-r;x<=r;x++){
+            for(int z=-r;z<=r;z++){
+                if(!a.world.getChunkAt(x>>4,z>>4).isLoaded())a.world.getChunkAt(x>>4,z>>4).load(false);
+                for(int y=minScanY;y<=maxScanY;y++){
+                    Material m=a.world.getBlockAt(x,y,z).getType();
+                    if(m==Material.AIR)continue;
+                    blocks++;
+                    String n=m.name();
+                    if(n.endsWith("_BED")||"BED_BLOCK".equals(n))beds++;
+                    else if(m==Material.EMERALD_BLOCK)emeralds++;
+                    else if(m==Material.DIAMOND_BLOCK)diamonds++;
+                    if(StudioBlueprint.isLightEmitting(n))lights++;
+                    seenChunks.add((((long)(x>>4))<<32)^((z>>4)&0xffffffffL));
+                    if(x<minX)minX=x;if(x>maxX)maxX=x;
+                    if(y<minY)minY=y;if(y>maxY)maxY=y;
+                    if(z<minZ)minZ=z;if(z>maxZ)maxZ=z;
+                }
+            }
+        }
+        chunks=seenChunks.size();
+        if(blocks==0){minX=minY=minZ=maxX=maxY=maxZ=0;}
+        long tplBytes=StudioBlueprint.folderSizeBytes(new File(getDataFolder(),"world_templates/"+a.id).toPath());
+        long bpBytes=StudioBlueprint.folderSizeBytes(new File(blueprintsDir(),a.id).toPath());
+        int npcs=a.spawn==null?0:(a.spawn.length*2+(a.mode==Match.Mode.BLITZ?1:0));
+        int gens=emeralds+diamonds+(a.generator==null?0:a.generator.length);
+        Map<String,Object> st=new LinkedHashMap<>();
+        st.put("blocks",blocks);st.put("chunks",chunks);
+        st.put("beds",beds/2);st.put("teams",a.spawn==null?0:a.spawn.length);
+        st.put("emeralds",emeralds);st.put("diamonds",diamonds);st.put("generators",gens);
+        st.put("npcs",npcs);st.put("lights",lights);
+        st.put("min_x",minX);st.put("min_y",minY);st.put("min_z",minZ);
+        st.put("max_x",maxX);st.put("max_y",maxY);st.put("max_z",maxZ);
+        st.put("template_kb",tplBytes/1024L);st.put("blueprint_kb",bpBytes/1024L);
+        Long lastR=lastArenaResetMs.get(a.id);
+        st.put("last_reset_ms",lastR==null?"N/D":lastR);
+        return st;
+    }
+    private String detectArenaBiome(Arena a){
+        if(a==null||a.world==null)return "";
+        try{
+            Object bio=a.world.getClass().getMethod("getBiome",int.class,int.class,int.class).invoke(a.world,0,64,0);
+            if(bio==null)return "";
+            String s=bio.toString();
+            return s.contains(":")?s:("minecraft:"+s.toLowerCase(Locale.ROOT));
+        }catch(Throwable ignored){return "";}
+    }
+    private void applyArenaBiome(World w,String biome){
+        if(w==null||biome==null||biome.isEmpty()||biome.endsWith("the_void"))return;
+        try{
+            for(int bx=-64;bx<64;bx+=16){
+                for(int bz=-64;bz<64;bz+=16){
+                    Bukkit.dispatchCommand(Bukkit.getConsoleSender(),"execute in minecraft:"+w.getName()+" run fillbiome "+bx+" 32 "+bz+" "+(bx+15)+" 95 "+(bz+15)+" "+biome);
+                }
+            }
+        }catch(Throwable ignored){}
+    }
     private void studio(CommandSender s,String[] args)throws Exception{
         if(args.length<2){
             if(s instanceof Player){openStudioMain((Player)s);return;}
@@ -1184,6 +1289,185 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             return;
         }
         String op=args[1].toLowerCase(Locale.ROOT);
+        boolean jsonOut=hasFlag(args,"--json");
+        boolean quietOut=hasFlag(args,"--quiet");
+        boolean dryRun=hasFlag(args,"--dry-run");
+        String mcVer=detectedMcVersion();
+        if(op.equals("status")){
+            String filterId=args.length>=3&&!args[2].startsWith("--")?args[2].toLowerCase(Locale.ROOT):null;
+            if(filterId!=null&&!StudioBlueprint.isSafeArenaId(filterId)){
+                if(jsonOut){s.sendMessage(StudioBlueprint.buildJsonResponse(false,"status",filterId,mcVer,null,Collections.singletonList(new StudioBlueprint.Issue(0,"INVALID_ID","ID de arena invalido")),Collections.emptyList(),Collections.emptyMap()));return;}
+                throw new IllegalArgumentException("ID invalido");
+            }
+            List<String> ids=new ArrayList<>(arenas.keySet());Collections.sort(ids);
+            Map<String,Object> st=new LinkedHashMap<>();
+            st.put("arenas_total",arenas.size());
+            if(filterId!=null){
+                Arena fa=arenas.get(filterId);
+                if(fa==null){
+                    if(jsonOut){s.sendMessage(StudioBlueprint.buildJsonResponse(false,"status",filterId,mcVer,null,Collections.singletonList(new StudioBlueprint.Issue(0,"NOT_FOUND","Arena no encontrada")),Collections.emptyList(),st));return;}
+                    throw new IllegalArgumentException("Arena no encontrada: "+filterId);
+                }
+                st.put("state",fa.match.state().name());st.put("players",fa.match.members().size());
+                Long lr=lastArenaResetMs.get(fa.id);st.put("last_reset_ms",lr==null?"N/D":lr);
+            }else{
+                st.put("arenas",String.join(",",ids));
+                int totalPl=0;for(Arena ar:arenas.values())totalPl+=ar.match.members().size();
+                st.put("players_total",totalPl);
+            }
+            if(jsonOut){s.sendMessage(StudioBlueprint.buildJsonResponse(true,"status",filterId==null?"":filterId,mcVer,null,Collections.emptyList(),Collections.emptyList(),st));return;}
+            if(quietOut){s.sendMessage("OK status arenas="+arenas.size());return;}
+            msg(s,"\u00a7bArenas ("+arenas.size()+"): \u00a7f"+String.join(", ",ids));
+            return;
+        }
+        if(op.equals("blueprint")){
+            if(args.length<4||!"save".equalsIgnoreCase(args[2]))throw new IllegalArgumentException("/bed studio blueprint save <arena>");
+            String bid=args[3].toLowerCase(Locale.ROOT);
+            if(!StudioBlueprint.isSafeArenaId(bid))throw new IllegalArgumentException("ID invalido (anti path-traversal)");
+            Arena ba=required(bid);
+            if(!studioOpLocks.add(bid))throw new IllegalArgumentException("Operacion concurrente de Studio en "+bid);
+            try{
+                if(ba.match.state()==Match.State.LIVE||!ba.match.members().isEmpty())throw new IllegalArgumentException("No puedes guardar blueprint con partida en curso o jugadores dentro");
+                Path targetDir=new File(blueprintsDir(),bid).toPath();
+                Path tmpDir=targetDir.resolveSibling(bid+".tmp-"+System.nanoTime());
+                java.nio.file.Files.createDirectories(tmpDir);
+                ba.save();ba.world.save();
+                File srcYml=new File(arenaDir,bid+".yml");
+                java.nio.file.Files.copy(srcYml.toPath(),tmpDir.resolve("arena.yml"),java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                StringBuilder txt=new StringBuilder("# EMY-BED construccion.txt v1\n");
+                int blocks=0,beds=0,emeralds=0,diamonds=0;
+                int minX=Integer.MAX_VALUE,minY=Integer.MAX_VALUE,minZ=Integer.MAX_VALUE,maxX=Integer.MIN_VALUE,maxY=Integer.MIN_VALUE,maxZ=Integer.MIN_VALUE;
+                Set<Long> seenChunks=new HashSet<>();
+                int r=Math.min(80,Math.max(48,ba.radius));
+                int minScanY=Math.max(0,ba.floor-5),maxScanY=Math.min(ba.world.getMaxHeight()-1,140);
+                for(int x=-r;x<=r;x++)for(int z=-r;z<=r;z++){
+                    if(!ba.world.getChunkAt(x>>4,z>>4).isLoaded())ba.world.getChunkAt(x>>4,z>>4).load(false);
+                    for(int y=minScanY;y<=maxScanY;y++){
+                        Block bk=ba.world.getBlockAt(x,y,z);Material m=bk.getType();if(m==Material.AIR)continue;
+                        String bd=null;
+                        try{Object o=Block.class.getMethod("getBlockData").invoke(bk);if(o!=null){String ds=o.getClass().getMethod("getAsString").invoke(o).toString();if(ds.contains("["))bd=ds;}}catch(Throwable ignored){}
+                        txt.append(new StudioBlueprint.BlockEntry(x,y,z,m.name(),bd).formatLine()).append('\n');
+                        blocks++;String n=m.name();
+                        if(n.endsWith("_BED")||"BED_BLOCK".equals(n))beds++;
+                        else if(m==Material.EMERALD_BLOCK)emeralds++;
+                        else if(m==Material.DIAMOND_BLOCK)diamonds++;
+                        seenChunks.add((((long)(x>>4))<<32)^((z>>4)&0xffffffffL));
+                        if(x<minX)minX=x;if(x>maxX)maxX=x;if(y<minY)minY=y;if(y>maxY)maxY=y;if(z<minZ)minZ=z;if(z>maxZ)maxZ=z;
+                    }
+                }
+                if(blocks==0){minX=minY=minZ=maxX=maxY=maxZ=0;}
+                byte[] buildBytes=txt.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                java.nio.file.Files.write(tmpDir.resolve("construccion.txt"),buildBytes);
+                String sha=StudioBlueprint.sha256Hex(buildBytes);
+                String biome=detectArenaBiome(ba);
+                int npcs=ba.spawn==null?0:(ba.spawn.length*2+(ba.mode==Match.Mode.BLITZ?1:0));
+                int gens=emeralds+diamonds+(ba.generator==null?0:ba.generator.length);
+                String meta=StudioBlueprint.buildMetadataJson(bid,mcVer,biome,blocks,seenChunks.size(),beds/2,gens,npcs,minX,minY,minZ,maxX,maxY,maxZ,sha,java.time.Instant.now().toString());
+                java.nio.file.Files.write(tmpDir.resolve("metadata.json"),meta.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                StudioBlueprint.atomicReplaceDir(tmpDir,targetDir);
+                long kb=StudioBlueprint.folderSizeBytes(targetDir)/1024L;
+                msg(s,"\u00a7a\u2713 Blueprint guardado: \u00a7f"+targetDir+" \u00a77("+blocks+" bloques, "+seenChunks.size()+" chunks, "+kb+" KB)");
+            }finally{studioOpLocks.remove(bid);}
+            return;
+        }
+        if(op.equals("rebuild")){
+            if(args.length<3)throw new IllegalArgumentException("/bed studio rebuild <arena> [--dry-run] [--json] [--quiet]");
+            String rid=args[2].toLowerCase(Locale.ROOT);
+            if(!StudioBlueprint.isSafeArenaId(rid)){
+                List<StudioBlueprint.Issue> es=Collections.singletonList(new StudioBlueprint.Issue(0,"INVALID_ID","ID invalido (anti path-traversal)"));
+                if(jsonOut){s.sendMessage(StudioBlueprint.buildJsonResponse(false,"rebuild",rid,mcVer,dryRun,es,Collections.emptyList(),Collections.emptyMap()));return;}
+                throw new IllegalArgumentException("ID invalido (anti path-traversal)");
+            }
+            Path bpDir=new File(blueprintsDir(),rid).toPath();
+            StudioBlueprint.ValidationResult vr=StudioBlueprint.validateBlueprintDir(bpDir,mcVer);
+            if(!vr.errors.isEmpty())logStudioApplyErrors("rebuild",rid,vr.errors);
+            Map<String,Object> st=new LinkedHashMap<>();
+            st.put("blocks",vr.blockCount);st.put("biome",vr.biome);st.put("sha256",vr.actualSha256);
+            if(dryRun||!vr.ok){
+                if(jsonOut){s.sendMessage(StudioBlueprint.buildJsonResponse(vr.ok,"rebuild",rid,mcVer,dryRun,vr.errors,vr.warnings,st));return;}
+                if(quietOut){s.sendMessage((vr.ok?"OK":"ERROR")+" rebuild "+rid+" dry_run="+dryRun+" blocks="+vr.blockCount);return;}
+                if(vr.ok)msg(s,"\u00a7a\u2713 Dry-run OK: "+rid+" ("+vr.blockCount+" bloques, bioma="+vr.biome+")");
+                else for(StudioBlueprint.Issue it:vr.errors)msg(s,"\u00a7c\u2717 "+it.message);
+                return;
+            }
+            if(!studioOpLocks.add(rid))throw new IllegalArgumentException("Operacion concurrente de Studio en "+rid);
+            try{
+                Arena existing=arenas.get(rid);
+                if(existing!=null&&(existing.match.state()==Match.State.LIVE||!existing.match.members().isEmpty()||!existing.world.getPlayers().isEmpty())){
+                    int cnt=existing.match.members().size()+existing.world.getPlayers().size();
+                    List<StudioBlueprint.Issue> es=Collections.singletonList(new StudioBlueprint.Issue(0,"OCCUPIED","Arena ocupada ("+cnt+" jugador(es) dentro)"));
+                    if(jsonOut){s.sendMessage(StudioBlueprint.buildJsonResponse(false,"rebuild",rid,mcVer,false,es,Collections.emptyList(),st));return;}
+                    throw new IllegalArgumentException("Arena ocupada ("+cnt+" jugador(es) dentro)");
+                }
+                long t0=System.currentTimeMillis();
+                File tpl=new File(getDataFolder(),"world_templates/"+rid);
+                if(existing!=null&&existing.world!=null){
+                    World oldW=existing.world;
+                    Path oldDir=oldW.getWorldFolder().toPath();
+                    arenas.remove(rid);worlds.remove(oldW);
+                    Bukkit.unloadWorld(oldW,false);
+                    StudioBlueprint.deleteTree(oldDir);
+                }
+                StudioBlueprint.deleteTree(tpl.toPath());
+                World fresh=Studio.open(rid,true);
+                File dstYml=new File(arenaDir,rid+".yml");
+                java.nio.file.Files.copy(bpDir.resolve("arena.yml"),dstYml.toPath(),java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                Arena rebuilt=Arena.load(rid,fresh,dstYml);
+                for(StudioBlueprint.BlockEntry be:vr.entries)applyConstructEntry(rebuilt,be);
+                if(vr.biome!=null&&!vr.biome.isEmpty())applyArenaBiome(fresh,vr.biome);
+                fresh.save();rebuilt.save();register(rebuilt);
+                ArenaWorldResetter.updateTemplate(fresh.getWorldFolder().toPath(),tpl.toPath());
+                lastArenaResetMs.put(rid,Math.max(0L,System.currentTimeMillis()-t0));
+                ArenaLiveAuditor.Report aud=runLiveAudit(rebuilt);
+                String valErr=rebuilt.validate();
+                List<StudioBlueprint.Issue> errs=new ArrayList<>();
+                if(valErr!=null)errs.add(new StudioBlueprint.Issue(0,"VALIDATE",valErr));
+                for(ArenaLiveAuditor.Finding fn:aud.findings)if(fn.status==ArenaLiveAuditor.Status.BLOQUEANTE)errs.add(new StudioBlueprint.Issue(0,"CHECK",fn.message));
+                boolean ok=errs.isEmpty();
+                st.put("elapsed_ms",lastArenaResetMs.get(rid));
+                if(jsonOut){s.sendMessage(StudioBlueprint.buildJsonResponse(ok,"rebuild",rid,mcVer,false,errs,vr.warnings,st));return;}
+                if(quietOut){s.sendMessage((ok?"OK":"ERROR")+" rebuild "+rid+" blocks="+vr.blockCount+" ms="+lastArenaResetMs.get(rid));return;}
+                msg(s,(ok?"\u00a7a\u2713 ":"\u00a7e\u26a0 ")+"Rebuild "+rid+": "+vr.blockCount+" bloques en "+lastArenaResetMs.get(rid)+" ms");
+            }finally{studioOpLocks.remove(rid);}
+            return;
+        }
+        if(op.equals("apply")){
+            if(args.length<4)throw new IllegalArgumentException("/bed studio apply <arena> <archivo> [--dry-run] [--json] [--quiet]");
+            String aid=args[2].toLowerCase(Locale.ROOT);
+            if(!StudioBlueprint.isSafeArenaId(aid))throw new IllegalArgumentException("ID invalido");
+            Arena aa=required(aid);
+            File src=new File(args[3]);
+            if(!src.isFile())src=new File(new File(blueprintsDir(),aid),args[3]);
+            List<StudioBlueprint.Issue> errs=new ArrayList<>();
+            List<StudioBlueprint.BlockEntry> parsed=new ArrayList<>();
+            if(!src.isFile()){errs.add(new StudioBlueprint.Issue(0,"NOT_FOUND","No existe "+args[3]));}
+            else{
+                String[] lines=new String(java.nio.file.Files.readAllBytes(src.toPath()),java.nio.charset.StandardCharsets.UTF_8).split("\\r?\\n");
+                for(int i=0;i<lines.length;i++){
+                    try{StudioBlueprint.BlockEntry be=StudioBlueprint.parseLine(lines[i],i+1);if(be!=null)parsed.add(be);}
+                    catch(IllegalArgumentException ex){errs.add(new StudioBlueprint.Issue(i+1,"PARSE_ERROR",ex.getMessage()));}
+                }
+            }
+            if(!errs.isEmpty())logStudioApplyErrors("apply",aid,errs);
+            boolean ok=errs.isEmpty();
+            if(ok&&!dryRun){for(StudioBlueprint.BlockEntry be:parsed)applyConstructEntry(aa,be);aa.world.save();}
+            Map<String,Object> st=new LinkedHashMap<>();st.put("blocks",parsed.size());
+            if(jsonOut){s.sendMessage(StudioBlueprint.buildJsonResponse(ok,"apply",aid,mcVer,dryRun,errs,Collections.emptyList(),st));return;}
+            if(quietOut){s.sendMessage((ok?"OK":"ERROR")+" apply "+aid+" blocks="+parsed.size());return;}
+            msg(s,ok?("\u00a7a\u2713 Apply "+aid+": "+parsed.size()+" bloques"+(dryRun?" (dry-run)":"")):("\u00a7c\u2717 Apply "+aid+": "+errs.size()+" error(es)"));
+            return;
+        }
+        if(op.equals("stats")){
+            if(args.length<3)throw new IllegalArgumentException("/bed studio stats <arena> [--json] [--quiet]");
+            String sid=args[2].toLowerCase(Locale.ROOT);
+            if(!StudioBlueprint.isSafeArenaId(sid))throw new IllegalArgumentException("ID invalido");
+            Arena sa=required(sid);
+            Map<String,Object> st=scanArenaStats(sa);
+            if(jsonOut){s.sendMessage(StudioBlueprint.buildJsonResponse(true,"stats",sid,mcVer,null,Collections.emptyList(),Collections.emptyList(),st));return;}
+            if(quietOut){s.sendMessage("OK stats "+sid+" blocks="+st.get("blocks")+" chunks="+st.get("chunks")+" beds="+st.get("beds")+" lights="+st.get("lights"));return;}
+            msg(s,"\u00a7b\u2726 Stats "+sid+": \u00a7f"+st.get("blocks")+" bloques \u00a78| \u00a7f"+st.get("chunks")+" chunks \u00a78| \u00a7fCamas: "+st.get("beds")+" \u00a78| \u00a7fGens: "+st.get("generators")+" \u00a78| \u00a7fLuces: "+st.get("lights")+" \u00a78| \u00a7fPlantilla: "+st.get("template_kb")+" KB \u00a78| \u00a7fBlueprint: "+st.get("blueprint_kb")+" KB \u00a78| \u00a7fReset: "+st.get("last_reset_ms"));
+            return;
+        }
         if(op.equals("auditbackrooms")){
             Arena br=required("backrooms_4t");
             for(String line:BackroomsBuilder.auditLiveWorld(br.world))msg(s,line);
@@ -1245,6 +1529,16 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         Arena a=required(id);
         if(op.equals("check")){
             ArenaLiveAuditor.Report rep=runLiveAudit(a);
+            if(jsonOut){
+                List<StudioBlueprint.Issue> es=new ArrayList<>();List<String> ws=new ArrayList<>();
+                for(ArenaLiveAuditor.Finding fn:rep.findings){
+                    if(fn.status==ArenaLiveAuditor.Status.BLOQUEANTE)es.add(new StudioBlueprint.Issue(0,"CHECK",fn.message));
+                    else if(fn.status==ArenaLiveAuditor.Status.AVISO)ws.add(fn.message);
+                }
+                Map<String,Object> st=new LinkedHashMap<>();st.put("overall",rep.overall().name());st.put("findings",rep.findings.size());
+                s.sendMessage(StudioBlueprint.buildJsonResponse(!rep.hasBlockers(),"check",a.id,mcVer,null,es,ws,st));return;
+            }
+            if(quietOut){s.sendMessage((rep.hasBlockers()?"ERROR":"OK")+" check "+a.id+" overall="+rep.overall().name()+" findings="+rep.findings.size());return;}
             if(rep.findings.isEmpty())msg(s,"\u00a7a\u2713 LISTO: "+a.id+" sin hallazgos");
             else for(ArenaLiveAuditor.Finding fn:rep.findings)msg(s,fn.format());
             return;
@@ -1259,7 +1553,15 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             msg(s,rep.hasBlockers()?"\u00a7e\u26a0 Guardada con "+rep.findings.size()+" hallazgo(s)":"\u00a7a\u2713 LISTO: "+a.id+" guardada y plantilla actualizada");
             return;
         }
-        if(op.equals("validate")){String err=a.validate();msg(s,err==null?"Validacion correcta.":"Pendiente: "+err);return;}
+        if(op.equals("validate")){
+            String err=a.validate();
+            if(jsonOut){
+                List<StudioBlueprint.Issue> es=err==null?Collections.emptyList():Collections.singletonList(new StudioBlueprint.Issue(0,"VALIDATE",err));
+                s.sendMessage(StudioBlueprint.buildJsonResponse(err==null,"validate",a.id,mcVer,null,es,Collections.emptyList(),Collections.emptyMap()));return;
+            }
+            if(quietOut){s.sendMessage((err==null?"OK":"ERROR")+" validate "+a.id+(err==null?"":" "+err));return;}
+            msg(s,err==null?"Validacion correcta.":"Pendiente: "+err);return;
+        }
         if(op.equals("start")){if(a.match.start()){startPlayers(a);msg(s,"Partida iniciada");}else throw new IllegalArgumentException("Se necesitan al menos 2 jugadores");return;}
         if(a.resetting||!a.match.members().isEmpty()||a.match.state()==Match.State.LIVE||a.match.state()==Match.State.FINISHED)throw new IllegalArgumentException("Arena ocupada");
         switch(op){
@@ -1348,7 +1650,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             if(a.length==2)options=Arrays.asList("tnt","fireball");
         }
         else if(permissions.has(s,PermissionService.ADMIN)&&a[0].equalsIgnoreCase("studio")){
-            if(a.length==2)options=Arrays.asList("bootstrap","fracture","classic","blitz","quick","create","import","edit","exit","wizard","tour","mark","options","validate","check","load","save","publish","unpublish","start");
+            if(a.length==2)options=Arrays.asList("bootstrap","fracture","classic","blitz","quick","create","import","edit","exit","wizard","tour","mark","options","validate","check","load","save","publish","unpublish","start","blueprint","rebuild","apply","status","stats");
             else if(a.length==3)options=arenas.keySet();
             else if(a.length==4&&a[1].equalsIgnoreCase("mark"))options=Arrays.asList("spawn","anchor","generator","diamonds","relay");
             else if(a.length==4&&a[1].equalsIgnoreCase("options"))options=Arrays.asList("EVOLUTION","CLASSIC","BLITZ","FRACTURE");
