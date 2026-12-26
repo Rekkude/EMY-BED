@@ -1491,6 +1491,17 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             msg(s,"\u00a7b\u2726 Stats "+sid+": \u00a7f"+st.get("blocks")+" bloques \u00a78| \u00a7f"+st.get("chunks")+" chunks \u00a78| \u00a7fCamas: "+st.get("beds")+" \u00a78| \u00a7fGens: "+st.get("generators")+" \u00a78| \u00a7fLuces: "+st.get("lights")+" \u00a78| \u00a7fPlantilla: "+st.get("template_kb")+" KB \u00a78| \u00a7fBlueprint: "+st.get("blueprint_kb")+" KB \u00a78| \u00a7fReset: "+st.get("last_reset_ms"));
             return;
         }
+        if(op.equals("introinfo")){
+            if(args.length<3)throw new IllegalArgumentException("/bed studio introinfo <arena>");
+            Arena ia=required(args[2].toLowerCase(Locale.ROOT));
+            CustomIntroConfig ic=loadCustomIntroConfig(ia.id);
+            if(ic==null){
+                msg(s,"[Intro] "+ia.id+" source=GLOBAL(cameras.yml) prelobby_blocks="+countPrelobbyBlocks(ia));
+            }else{
+                msg(s,"[Intro] "+ia.id+" source=CUSTOM duration="+ic.durationSec+"s shots="+ic.shots.size()+" end_sound="+ic.endSound+" prelobby_blocks="+countPrelobbyBlocks(ia));
+            }
+            return;
+        }
         if(op.equals("prelobby")){
             if(args.length<4)throw new IllegalArgumentException("/bed studio prelobby <arena> <build|clear|status>");
             Arena pa=required(args[2].toLowerCase(Locale.ROOT));
@@ -1870,18 +1881,142 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             getLogger().warning("[EMY-BED] No se pudo generar mini lobby: "+ex.getMessage());
         }
     }
+    private static final class CustomIntroShot {
+        final String id, title, easing;
+        final double tStart, tEnd;
+        final double[] from, to, lookAt, relBase;
+        final boolean relative;
+        CustomIntroShot(String id,String title,String easing,double tStart,double tEnd,double[] from,double[] to,double[] lookAt,double[] relBase,boolean relative){
+            this.id=id;this.title=title;this.easing=easing;this.tStart=tStart;this.tEnd=tEnd;
+            this.from=from;this.to=to;this.lookAt=lookAt;this.relBase=relBase;this.relative=relative;
+        }
+    }
+    private static final class CustomIntroConfig {
+        final double durationSec;
+        final String endSound;
+        final List<CustomIntroShot> shots;
+        CustomIntroConfig(double durationSec,String endSound,List<CustomIntroShot> shots){
+            this.durationSec=durationSec;this.endSound=endSound;this.shots=shots;
+        }
+    }
+    private static double[] parseJsonDoubleArray(String json,String key){
+        java.util.regex.Matcher m=java.util.regex.Pattern.compile("\""+java.util.regex.Pattern.quote(key)+"\"\\s*:\\s*\\[([^\\]]+)\\]").matcher(json);
+        if(!m.find())return null;
+        String[] parts=m.group(1).split(",");
+        double[] out=new double[parts.length];
+        for(int i=0;i<parts.length;i++){
+            try{out[i]=Double.parseDouble(parts[i].trim());}catch(NumberFormatException ex){return null;}
+        }
+        return out;
+    }
+    private static String parseJsonStr(String json,String key){
+        java.util.regex.Matcher m=java.util.regex.Pattern.compile("\""+java.util.regex.Pattern.quote(key)+"\"\\s*:\\s*\"([^\"]*)\"").matcher(json);
+        return m.find()?m.group(1):null;
+    }
+    private static double parseJsonNum(String json,String key,double def){
+        java.util.regex.Matcher m=java.util.regex.Pattern.compile("\""+java.util.regex.Pattern.quote(key)+"\"\\s*:\\s*(-?[0-9]+(?:\\.[0-9]+)?)").matcher(json);
+        if(!m.find())return def;
+        try{return Double.parseDouble(m.group(1));}catch(NumberFormatException ex){return def;}
+    }
+    private CustomIntroConfig loadCustomIntroConfig(String arenaId){
+        File metaFile=new File(new File(blueprintsDir(),arenaId),"metadata.json");
+        if(!metaFile.isFile())return null;
+        try{
+            String json=new String(java.nio.file.Files.readAllBytes(metaFile.toPath()),java.nio.charset.StandardCharsets.UTF_8);
+            int camIdx=json.indexOf("\"cameras\"");
+            int shotsIdx=json.indexOf("\"intro_shots\"",camIdx>=0?camIdx:0);
+            if(shotsIdx<0)shotsIdx=json.indexOf("\"intro_cameras\"");
+            if(shotsIdx<0)return null;
+            int arrStart=json.indexOf('[',shotsIdx);
+            if(arrStart<0)return null;
+            int depth=0,arrEnd=-1;
+            for(int i=arrStart;i<json.length();i++){
+                char ch=json.charAt(i);
+                if(ch=='[')depth++;
+                else if(ch==']'){depth--;if(depth==0){arrEnd=i;break;}}
+            }
+            if(arrEnd<=arrStart)return null;
+            String arr=json.substring(arrStart+1,arrEnd);
+            List<CustomIntroShot> shots=new ArrayList<>();
+            int objStart=-1,objDepth=0;
+            for(int i=0;i<arr.length();i++){
+                char ch=arr.charAt(i);
+                if(ch=='{'){if(objDepth==0)objStart=i;objDepth++;}
+                else if(ch=='}'){
+                    objDepth--;
+                    if(objDepth==0&&objStart>=0){
+                        String obj=arr.substring(objStart,i+1);
+                        double[] t=parseJsonDoubleArray(obj,"t");
+                        double[] from=parseJsonDoubleArray(obj,"from");
+                        double[] to=parseJsonDoubleArray(obj,"to");
+                        double[] look=parseJsonDoubleArray(obj,"look_at");
+                        double[] rel=parseJsonDoubleArray(obj,"relative_to_base");
+                        if(t!=null&&t.length>=2&&((from!=null&&from.length>=3)||(rel!=null&&rel.length>=3))){
+                            shots.add(new CustomIntroShot(
+                                    parseJsonStr(obj,"id"),parseJsonStr(obj,"title"),parseJsonStr(obj,"easing"),
+                                    t[0],t[1],from,to!=null&&to.length>=3?to:from,look,rel,rel!=null&&rel.length>=3
+                            ));
+                        }
+                        objStart=-1;
+                    }
+                }
+            }
+            if(shots.isEmpty())return null;
+            double maxEnd=0.0;for(CustomIntroShot sh:shots)if(sh.tEnd>maxEnd)maxEnd=sh.tEnd;
+            String scope=camIdx>=0?json.substring(camIdx,arrStart):json;
+            double dur=parseJsonNum(scope,"duration_seconds",maxEnd>0?maxEnd:10.0);
+            String endSound=parseJsonStr(scope,"end_sound");
+            return new CustomIntroConfig(Math.max(1.0,dur),endSound,shots);
+        }catch(Throwable ex){
+            getLogger().warning("[EMY-BED] Error leyendo cameras.intro_shots en "+arenaId+": "+ex.getMessage());
+            return null;
+        }
+    }
+    private static double[] sampleCustomShotPose(CustomIntroConfig cfg,double elapsed,Location sp,Location relay){
+        CustomIntroShot sh=cfg.shots.get(cfg.shots.size()-1);
+        for(CustomIntroShot cand:cfg.shots){if(elapsed>=cand.tStart&&elapsed<=cand.tEnd){sh=cand;break;}}
+        double span=Math.max(0.05,sh.tEnd-sh.tStart);
+        double u=Math.max(0.0,Math.min(1.0,(elapsed-sh.tStart)/span));
+        if(sh.easing!=null&&sh.easing.contains("ease_out"))u=1.0-(1.0-u)*(1.0-u);
+        else if(sh.easing!=null&&sh.easing.contains("ease_in_out"))u=u*u*(3.0-2.0*u);
+        double[] pos;
+        double[] target;
+        if(sh.relative&&sp!=null){
+            double yawRad=Math.toRadians(sp.getYaw());
+            double fx=-Math.sin(yawRad),fz=Math.cos(yawRad);
+            double rx=-fz,rz=fx;
+            double back=sh.relBase[2],right=sh.relBase[0],up=sh.relBase[1];
+            double sx=sp.getX()-fx*back+rx*right;
+            double sy=sp.getY()+up;
+            double sz=sp.getZ()-fz*back+rz*right;
+            pos=new double[]{sx,sy,sz};
+            target=relay!=null?new double[]{relay.getX(),relay.getY()+1.5,relay.getZ()}:new double[]{sp.getX()+fx*8,sp.getY()+1.0,sp.getZ()+fz*8};
+        }else{
+            pos=new double[]{
+                    sh.from[0]+(sh.to[0]-sh.from[0])*u,
+                    sh.from[1]+(sh.to[1]-sh.from[1])*u,
+                    sh.from[2]+(sh.to[2]-sh.from[2])*u
+            };
+            target=sh.lookAt!=null&&sh.lookAt.length>=3?sh.lookAt:(relay!=null?new double[]{relay.getX(),relay.getY(),relay.getZ()}:pos);
+        }
+        float[] ang=CameraCurves.lookAt(pos,target);
+        return new double[]{pos[0],pos[1],pos[2],ang[0],ang[1]};
+    }
     private void runIntroThenStart(Arena a,Runnable finish){
         cancelIntro(a);
+        // Remove prelobby cleanly (Y=125..152) BEFORE launching camera so nothing blocks any shot
+        clearPrelobby(a);
         if(!getConfig().getBoolean("cameras.intro.enabled",true)||a==null||a.world==null||a.relay==null||a.match.members().isEmpty()){
             getLogger().info("[EMY-BED] Intro omitida en "+(a==null?"null":a.id)+": enabled="+getConfig().getBoolean("cameras.intro.enabled",true)+" world="+(a!=null&&a.world!=null)+" relay="+(a!=null&&a.relay!=null)+" members="+(a==null?0:a.match.members().size()));
             finish.run();return;
         }
         initClassicWaystones(a);
-        getLogger().info("[EMY-BED] Intro iniciada en "+a.id+": "+(a.mode==Match.Mode.BLITZ?getConfig().getDouble("cameras.blitz-intro-seconds",5.0):getConfig().getDouble("cameras.intro.duration-seconds",8.0))+"s, "+a.match.members().size()+" jugadores, "+cameraService.waystones(a.id).size()+" waystones");
+        final CustomIntroConfig customIntro=loadCustomIntroConfig(a.id);
         org.bukkit.configuration.file.YamlConfiguration camCfg=yaml("cameras.yml");
         final String modeKeyDur=a.mode==Match.Mode.BLITZ?"blitz":(a.mode==Match.Mode.FRACTURE?"fracture":"classic");
         final double defaultDur=CameraCurves.introDurationForMode(a.mode.name());
-        final double durationSec=Math.max(1.0,camCfg!=null?camCfg.getDouble("intro.durations."+modeKeyDur,camCfg.getDouble("duration-seconds",defaultDur)):defaultDur);
+        final double durationSec=customIntro!=null?customIntro.durationSec:Math.max(1.0,camCfg!=null?camCfg.getDouble("intro.durations."+modeKeyDur,camCfg.getDouble("duration-seconds",defaultDur)):defaultDur);
+        getLogger().info("[EMY-BED] Intro iniciada en "+a.id+": "+durationSec+"s, source="+(customIntro!=null?("CUSTOM("+customIntro.shots.size()+" tomas)"):"GLOBAL(cameras.yml)")+", "+a.match.members().size()+" jugadores, "+cameraService.waystones(a.id).size()+" waystones");
         final CameraCurves.Curve introCurve=CameraCurves.parseCurve(camCfg!=null?camCfg.getString("intro.curve",camCfg.getString("curve","CATMULL_ROM")):"CATMULL_ROM");
         final long introStartedMs=System.currentTimeMillis();
         final long stepTicks=Math.max(1L,camCfg!=null?camCfg.getLong("step-ticks",1L):getConfig().getLong("cameras.intro.step-ticks",1L));
@@ -1935,6 +2070,10 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                         if(mm!=null&&mm.team>=0&&mm.team<a.spawn.length&&a.spawn[mm.team]!=null)teleport(pl,a.spawn[mm.team]);
                         pl.setGameMode(GameMode.SURVIVAL);
                         pl.setCanPickupItems(true);
+                        if(customIntro!=null&&customIntro.endSound!=null&&!customIntro.endSound.isEmpty()){
+                            Sound es=resolveSound(customIntro.endSound,"NOTE_PLING");
+                            if(es!=null)try{pl.playSound(pl.getLocation(),es,0.7f,0.8f);}catch(Throwable ignored){}
+                        }
                     }
                 }
                 finish.run();
@@ -1968,7 +2107,9 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                     if(("team_island_"+mm.team).equals(pt.id)){isl=pt;break;}
                 }
                 double[] pose;
-                if(introCurve==CameraCurves.Curve.CATMULL_ROM&&mid!=null){
+                if(customIntro!=null){
+                    pose=sampleCustomShotPose(customIntro,elapsed[0],sp,a.relay);
+                }else if(introCurve==CameraCurves.Curve.CATMULL_ROM&&mid!=null){
                     double prog=Math.max(0.0,Math.min(1.0,elapsed[0]/Math.max(0.1,durationSec)));
                     double[] objPt=isl!=null?new double[]{isl.x,isl.y,isl.z}:new double[]{sp.getX(),sp.getY(),sp.getZ()};
                     double[] pos=CameraCurves.catmullRom(CameraCurves.autoGenerateIntroPath(
