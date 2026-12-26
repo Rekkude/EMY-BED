@@ -111,7 +111,7 @@ def build_arena_yml(scene: VoxelScene) -> str:
 def validate_scene(scene: VoxelScene) -> list[str]:
     counts = scene.counts()
     errors = []
-    for forbidden in ("stripped_bamboo_block", "moss_block", "moss_carpet", "birch_log", "nether_bricks", "crafting_table", "furnace", "barrel", "iron_block"):
+    for forbidden in ("stripped_bamboo_block", "moss_block", "moss_carpet", "birch_log", "nether_bricks", "crafting_table", "furnace", "barrel", "iron_block", "ladder"):
         if counts.get(forbidden, 0) > 0:
             errors.append(f"Forbidden block {forbidden}={counts[forbidden]}")
     if counts.get("emerald_block", 0) != 3:
@@ -250,10 +250,10 @@ def main() -> None:
     rnd.BG_FOG = (212, 174, 122)
     render_top_down_y64(arena, PREV_DIR / "01_planta_y64.png", floor_y=FLOOR_Y)
     render_side_profile(arena, PREV_DIR / "02_corte_lateral.png", z_band=(-12, 12))
-    render_isometric(arena, PREV_DIR / "03_iso_arena.png", "laberinto_claro v2 — Vista Isométrica (13 islas, 0 puentes)", tile_w=8, tile_h=4, cube_h=5)
+    render_isometric(arena, PREV_DIR / "03_iso_arena.png", "laberinto_claro v3 — Vista Isométrica (13 islas, Mid 3 niveles)", tile_w=8, tile_h=4, cube_h=5)
     red_npcs = [(-4, FLOOR_Y + 1, -1, "TIENDA", (60, 180, 220)), (4, FLOOR_Y + 1, -1, "MEJORAS", (80, 200, 90))]
     render_isometric(mod_base_red, PREV_DIR / "04_iso_base_roja.png", "mod_base_roja v2 — Base 13x13 (forja 3x3 piedra plana)", tile_w=28, tile_h=14, cube_h=17, yaw_steps=2, extra_npcs=red_npcs)
-    render_isometric(mod_mid, PREV_DIR / "05_zoom_mid_caja.png", "mod_mid_labyrinth v2 — La Caja mejorada y 2 anillos", tile_w=12, tile_h=6, cube_h=7)
+    render_isometric(mod_mid, PREV_DIR / "05_zoom_mid_caja.png", "mod_mid_labyrinth v3 — 3 Niveles Abiertos y Balcones", tile_w=12, tile_h=6, cube_h=7)
 
     # 06: Underground top-down slice at Y=55 (floor Y=55, obstacles Y=56, emerald vaults #2 & #3, void pits & ladders)
     sub_scene = VoxelScene("subsuelo_y55")
@@ -277,15 +277,23 @@ def main() -> None:
             c = rnd._color(blk.material)
             draw.rectangle([px, py, px + sc - 1, py + sc - 1], fill=c, outline=rnd._shade(c, 0.85))
     draw.rectangle([0, 0, prof_img_w, 38], fill=(42, 38, 28))
-    draw.text((12, 10), "07_corte_subsuelo — Corte Z/Y en X=0 (La Caja Y=64 + Bóvedas Y=55)", fill=(242, 232, 188), font=rnd._font(14))
+    draw.text((12, 10), "07_corte_subsuelo v3 — Corte Z/Y en X=0 (3 niveles + foso hueco)", fill=(242, 232, 188), font=rnd._font(14))
     img.save(PREV_DIR / "07_corte_subsuelo.png")
 
+    # 08: Nivel 3 top-down slice at Y=48 (hollow central pit, crossed walkways, rock arches, stone stairs)
+    n3_scene = VoxelScene("nivel3_y48")
+    for (x, y, z), blk in mod_mid.blocks.items():
+        if 46 <= y <= 49:
+            n3_scene.blocks[(x, y, z)] = blk
+    render_top_down_y64(n3_scene, PREV_DIR / "08_nivel3_y48.png", floor_y=48)
+
     c = arena.counts()
-    print(f"OK laberinto_claro v2: blocks_1_21_4={len(arena.blocks)}, blocks_1_8_8={len(arena_188.blocks)}, chunks={len(chunks)}, schem={schem_ok}")
-    print(f"  emerald={c.get('emerald_block',0)}, diamond={c.get('diamond_block',0)}, iron_trapdoor={c.get('iron_trapdoor',0)}, chest={c.get('chest',0)}, ender_chest={c.get('ender_chest',0)}, ladder={c.get('ladder',0)}")
-    print(f"  beds=" + ",".join(f"{n}={c.get(bm,0)//2}" for _i,n,bm,*_ in TEAM_SPECS))
-    print(f"  wool=" + ",".join(f"{n}={c.get(wm,0)}" for _i,n,_b,wm,*_ in TEAM_SPECS))
+    mc = mod_mid.counts()
+    print(f"OK laberinto_claro v3: blocks_1_21_4={len(arena.blocks)}, blocks_1_8_8={len(arena_188.blocks)}, chunks={len(chunks)}, schem={schem_ok}")
+    print(f"  ladder={c.get('ladder',0)}, mid_lantern={mc.get('lantern',0)}, total_lantern={c.get('lantern',0)}, mid_torch={mc.get('torch',0)}, mid_glowstone={mc.get('glowstone',0)}")
+    print(f"  emerald={c.get('emerald_block',0)}, diamond={c.get('diamond_block',0)}, iron_trapdoor={c.get('iron_trapdoor',0)}, chest={c.get('chest',0)}, ender_chest={c.get('ender_chest',0)}")
     print(f"  intro_collisions={coll}")
+    print(f"  emeralds={EMERALD_COORDS}")
     print(f"  sha256={sha}")
 
 

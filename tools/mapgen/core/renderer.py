@@ -78,6 +78,9 @@ BLOCK_COLORS: Dict[str, Tuple[int, int, int]] = {
     "light_gray_stained_glass": (196, 202, 202),
     "barrier": (220, 60, 60),
     "ladder": (168, 128, 66),
+    "stone_brick_stairs": (122, 122, 120),
+    "cobblestone_stairs": (108, 108, 108),
+    "cobblestone_wall": (104, 106, 102),
 }
 
 BG_FOG = (212, 202, 152)  # Level 0 warm yellow fog backdrop

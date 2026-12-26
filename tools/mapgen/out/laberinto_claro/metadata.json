@@ -6,7 +6,7 @@
   "time": 12500,
   "do_daylight_cycle": false,
   "do_weather_cycle": false,
-  "block_count": 37613,
+  "block_count": 24931,
   "chunk_count": 48,
   "bed_count": 8,
   "generator_count": 15,
@@ -23,8 +23,8 @@
       59
     ]
   },
-  "sha256_construccion": "8f7602f1ce03cd0d07bf04c0f9f69851b03e31e4005ffc847229b3e25b397f35",
-  "sha256_1_8_8": "a54c3b963cf5d4b9ff12cfc9c96591c218021fc33bca7c5952880e282d12690b",
+  "sha256_construccion": "2715974ac93b32fba0de9d1dd6efb55da2595098ecfbabe780ec7e8e703ca0bc",
+  "sha256_1_8_8": "76ab0a3fba7447a3bcaf42348c68aee04cc364df8aeeb1123a8fba0cb8a0a5ee",
   "prelobby_cage": {
     "module": "mod_prelobby_jaula",
     "spawn": [
@@ -44,14 +44,14 @@
           0.5
         ],
         [
-          0.5,
-          56.0,
-          -13.5
-        ],
-        [
-          0.5,
+          14.5,
           56.0,
           14.5
+        ],
+        [
+          -13.5,
+          56.0,
+          -13.5
         ]
       ]
     },
@@ -178,7 +178,7 @@
       }
     ]
   },
-  "saved_at": "2026-12-26T16:37:38.446524Z",
+  "saved_at": "2026-12-26T17:02:24.435738Z",
   "intro_cameras": [
     {
       "id": "desde_la_jaula",
