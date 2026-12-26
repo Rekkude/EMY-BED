@@ -42,83 +42,92 @@
   },
   "intro_cameras": [
     {
+      "id": "desde_la_jaula",
+      "title": "Desde La Jaula",
       "t": [
         0.0,
         2.5
       ],
       "from": [
-        68,
-        102,
-        68
+        62.0,
+        110.0,
+        62.0
       ],
       "to": [
-        68,
-        102,
-        68
+        48.0,
+        86.0,
+        48.0
       ],
       "look_at": [
-        0,
-        66,
-        0
+        0.0,
+        65.0,
+        0.0
       ],
-      "note": "Plano general 13 islas"
+      "easing": "ease_out"
     },
     {
+      "id": "frente_muralla",
+      "title": "Frente a la Muralla",
       "t": [
         2.5,
-        5.0
+        5.2
       ],
       "from": [
-        -48,
-        73,
-        -20
+        -44.0,
+        67.0,
+        -18.0
       ],
       "to": [
-        -28,
-        70,
-        -12
+        -25.0,
+        67.5,
+        -10.0
       ],
       "look_at": [
-        -6,
-        67,
-        -2
+        -10.0,
+        69.0,
+        -4.0
       ],
-      "note": "Aproximaci\u00f3n arco del muro"
+      "easing": "ease_in_out"
     },
     {
+      "id": "atrapados_laberinto",
+      "title": "Atrapados en el Laberinto",
       "t": [
-        5.0,
-        7.5
+        5.2,
+        7.8
       ],
       "from": [
-        14,
-        84,
-        -14
+        16.0,
+        75.0,
+        -16.0
       ],
       "to": [
-        6,
-        74,
-        -6
+        6.0,
+        70.5,
+        -6.0
       ],
       "look_at": [
-        0,
-        64,
-        0
+        0.0,
+        64.0,
+        0.0
       ],
-      "note": "Picado laberinto a La Caja"
+      "easing": "ease_in_out",
+      "adjusted_note": "y endpoint raised 68.0->70.5 to clear 81e054d inner ring at (6,68,-7)"
     },
     {
+      "id": "puertas_abren",
+      "title": "Las Puertas se Abren",
       "t": [
-        7.5,
+        7.8,
         10.0
       ],
       "relative_to_base": [
-        0,
-        8,
-        8
+        0.0,
+        8.0,
+        8.0
       ],
-      "look_at": "bed_and_mid",
-      "note": "\u00d3rbita base propia"
+      "look_at": "bed_bandera_mid",
+      "easing": "ease_out"
     }
   ],
   "generators": {
@@ -158,5 +167,103 @@
       ]
     }
   },
-  "saved_at": "2026-12-26T15:57:35.999280Z"
+  "saved_at": "2026-12-26T15:57:35.999280Z",
+  "cameras": {
+    "style": "thriller_epico_maze_runner",
+    "duration_seconds": 10.0,
+    "curve": "CATMULL_ROM",
+    "easing": "dynamic_fast",
+    "end_sound": "BLOCK_PISTON_EXTEND",
+    "end_sound_pitch": 0.6,
+    "intro_shots": [
+      {
+        "id": "desde_la_jaula",
+        "title": "Desde La Jaula",
+        "t": [
+          0.0,
+          2.5
+        ],
+        "from": [
+          62.0,
+          110.0,
+          62.0
+        ],
+        "to": [
+          48.0,
+          86.0,
+          48.0
+        ],
+        "look_at": [
+          0.0,
+          65.0,
+          0.0
+        ],
+        "easing": "ease_out"
+      },
+      {
+        "id": "frente_muralla",
+        "title": "Frente a la Muralla",
+        "t": [
+          2.5,
+          5.2
+        ],
+        "from": [
+          -44.0,
+          67.0,
+          -18.0
+        ],
+        "to": [
+          -25.0,
+          67.5,
+          -10.0
+        ],
+        "look_at": [
+          -10.0,
+          69.0,
+          -4.0
+        ],
+        "easing": "ease_in_out"
+      },
+      {
+        "id": "atrapados_laberinto",
+        "title": "Atrapados en el Laberinto",
+        "t": [
+          5.2,
+          7.8
+        ],
+        "from": [
+          16.0,
+          75.0,
+          -16.0
+        ],
+        "to": [
+          6.0,
+          70.5,
+          -6.0
+        ],
+        "look_at": [
+          0.0,
+          64.0,
+          0.0
+        ],
+        "easing": "ease_in_out",
+        "adjusted_note": "y endpoint raised 68.0->70.5 to clear 81e054d inner ring at (6,68,-7)"
+      },
+      {
+        "id": "puertas_abren",
+        "title": "Las Puertas se Abren",
+        "t": [
+          7.8,
+          10.0
+        ],
+        "relative_to_base": [
+          0.0,
+          8.0,
+          8.0
+        ],
+        "look_at": "bed_bandera_mid",
+        "easing": "ease_out"
+      }
+    ]
+  }
 }

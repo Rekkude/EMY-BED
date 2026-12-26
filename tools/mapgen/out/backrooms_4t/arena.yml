@@ -117,3 +117,9 @@ team:
     - 0.0
     - 0.0
 physical-economy: true
+
+cameras:
+  style: found_footage_liminal
+  duration-seconds: 10.0
+  curve: CATMULL_ROM
+  end-sound: BLOCK_BEACON_AMBIENT
