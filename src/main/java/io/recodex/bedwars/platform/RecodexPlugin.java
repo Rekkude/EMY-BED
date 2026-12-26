@@ -252,6 +252,13 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private final Map<UUID,Long> npcReactionMs=new HashMap<>();
     private final Map<String,io.recodex.bedwars.platform.shop.PrelobbyState> prelobbies=new HashMap<>();
     private final Map<String,List<Arena.Cell>> activePrelobbyCells=new HashMap<>();
+    private final Map<String,List<StudioBlueprint.BlockEntry>> prelobbyCache=new HashMap<>();
+    private final Map<String,CustomIntroConfig> customIntroCache=new HashMap<>();
+    private final BossBarService bossBarService=new BossBarService();
+    private static java.lang.reflect.Method bukkitGetEntity;
+    static {
+        try{bukkitGetEntity=Bukkit.class.getMethod("getEntity",UUID.class);}catch(Throwable ignored){bukkitGetEntity=null;}
+    }
     private final Map<String,io.recodex.bedwars.platform.shop.ClassicMechanics.ClassicProfile> activeMatchMode=new HashMap<>();
     private final Map<String,io.recodex.bedwars.platform.shop.AlmaEmy.CombatProfile> activeMatchCombat=new HashMap<>();
     private final Map<UUID,String> lastPlayedArena=new HashMap<>();
@@ -721,6 +728,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         for(String vid:new ArrayList<>(victoryTasks.keySet()))cancelVictoryEffects(vid);
         victoryFireworkIds.clear();introAlreadyPlayed.clear();
         partyService.clearAll();rejoinService.clearAll();deltaRollback.clearAll();
+        bossBarService.clearAll();BossBarAdapter.clearAll();prelobbyCache.clear();customIntroCache.clear();
     }
     private final Set<String> blitzBedsEnsured=new HashSet<>();
     private void ensureBlitzBedsInWorld(Arena a){
@@ -1395,6 +1403,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(op.equals("rebuild")){
             if(args.length<3)throw new IllegalArgumentException("/bed studio rebuild <arena> [--dry-run] [--json] [--quiet]");
             String rid=args[2].toLowerCase(Locale.ROOT);
+            prelobbyCache.remove(rid);customIntroCache.remove(rid);
             if(!StudioBlueprint.isSafeArenaId(rid)){
                 List<StudioBlueprint.Issue> es=Collections.singletonList(new StudioBlueprint.Issue(0,"INVALID_ID","ID invalido (anti path-traversal)"));
                 if(jsonOut){s.sendMessage(StudioBlueprint.buildJsonResponse(false,"rebuild",rid,mcVer,dryRun,es,Collections.emptyList(),Collections.emptyMap()));return;}
@@ -1489,6 +1498,12 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             if(jsonOut){s.sendMessage(StudioBlueprint.buildJsonResponse(true,"stats",sid,mcVer,null,Collections.emptyList(),Collections.emptyList(),st));return;}
             if(quietOut){s.sendMessage("OK stats "+sid+" blocks="+st.get("blocks")+" chunks="+st.get("chunks")+" beds="+st.get("beds")+" lights="+st.get("lights"));return;}
             msg(s,"\u00a7b\u2726 Stats "+sid+": \u00a7f"+st.get("blocks")+" bloques \u00a78| \u00a7f"+st.get("chunks")+" chunks \u00a78| \u00a7fCamas: "+st.get("beds")+" \u00a78| \u00a7fGens: "+st.get("generators")+" \u00a78| \u00a7fLuces: "+st.get("lights")+" \u00a78| \u00a7fPlantilla: "+st.get("template_kb")+" KB \u00a78| \u00a7fBlueprint: "+st.get("blueprint_kb")+" KB \u00a78| \u00a7fReset: "+st.get("last_reset_ms"));
+            return;
+        }
+        if(op.equals("bossbar")){
+            String sub=args.length>=3?args[2].toLowerCase(Locale.ROOT):"status";
+            if("clear".equals(sub)){bossBarService.clearAll();BossBarAdapter.clearAll();}
+            msg(s,"[BossBar] adapter="+(BossBarAdapter.isModern()?"NATIVE_1.9+":"LEGACY_1.8.8")+" trackedPlayers="+bossBarService.trackedPlayers()+" trackedArenas="+bossBarService.trackedArenas()+" activeBars="+BossBarAdapter.activeCount()+" caches=(prelobby:"+prelobbyCache.size()+",intro:"+customIntroCache.size()+")");
             return;
         }
         if(op.equals("introinfo")){
@@ -1726,22 +1741,30 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(prev!=null&&!prev.isEmpty())return prev.size();
         File f=prelobbyBlueprintFile(a);
         if(f==null)return 0;
-        List<Arena.Cell> placed=new ArrayList<>();
-        try{
-            String[] lines=new String(java.nio.file.Files.readAllBytes(f.toPath()),java.nio.charset.StandardCharsets.UTF_8).split("\\r?\\n");
-            for(int i=0;i<lines.length;i++){
-                StudioBlueprint.BlockEntry be=StudioBlueprint.parseLine(lines[i],i+1);
-                if(be==null)continue;
-                int cx=be.x>>4,cz=be.z>>4;
-                if(!a.world.isChunkLoaded(cx,cz))a.world.loadChunk(cx,cz);
-                applyConstructEntry(a,be);
-                placed.add(new Arena.Cell(a.world.getBlockAt(be.x,be.y,be.z)));
+        List<StudioBlueprint.BlockEntry> entries=prelobbyCache.get(a.id);
+        if(entries==null){
+            entries=new ArrayList<>();
+            try{
+                String[] lines=new String(java.nio.file.Files.readAllBytes(f.toPath()),java.nio.charset.StandardCharsets.UTF_8).split("\\r?\\n");
+                for(int i=0;i<lines.length;i++){
+                    StudioBlueprint.BlockEntry be=StudioBlueprint.parseLine(lines[i],i+1);
+                    if(be!=null)entries.add(be);
+                }
+                if(!entries.isEmpty())prelobbyCache.put(a.id,entries);
+            }catch(Exception ex){
+                getLogger().warning("[Prelobby] Error colocando "+a.id+": "+ex.getMessage());
+                return 0;
             }
-            if(!placed.isEmpty())activePrelobbyCells.put(a.id,placed);
-            getLogger().info("[Prelobby] "+a.id+": "+placed.size()+" bloques colocados desde "+f.getName());
-        }catch(Exception ex){
-            getLogger().warning("[Prelobby] Error colocando "+a.id+": "+ex.getMessage());
         }
+        List<Arena.Cell> placed=new ArrayList<>(entries.size());
+        for(StudioBlueprint.BlockEntry be:entries){
+            int cx=be.x>>4,cz=be.z>>4;
+            if(!a.world.isChunkLoaded(cx,cz))a.world.loadChunk(cx,cz);
+            applyConstructEntry(a,be);
+            placed.add(new Arena.Cell(a.world.getBlockAt(be.x,be.y,be.z)));
+        }
+        if(!placed.isEmpty())activePrelobbyCells.put(a.id,placed);
+        getLogger().info("[Prelobby] "+a.id+": "+placed.size()+" bloques colocados desde "+f.getName());
         return placed.size();
     }
     private int clearPrelobby(Arena a){
@@ -1919,8 +1942,9 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         try{return Double.parseDouble(m.group(1));}catch(NumberFormatException ex){return def;}
     }
     private CustomIntroConfig loadCustomIntroConfig(String arenaId){
+        if(customIntroCache.containsKey(arenaId))return customIntroCache.get(arenaId);
         File metaFile=new File(new File(blueprintsDir(),arenaId),"metadata.json");
-        if(!metaFile.isFile())return null;
+        if(!metaFile.isFile()){customIntroCache.put(arenaId,null);return null;}
         try{
             String json=new String(java.nio.file.Files.readAllBytes(metaFile.toPath()),java.nio.charset.StandardCharsets.UTF_8);
             int camIdx=json.indexOf("\"cameras\"");
@@ -1966,7 +1990,9 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             String scope=camIdx>=0?json.substring(camIdx,arrStart):json;
             double dur=parseJsonNum(scope,"duration_seconds",maxEnd>0?maxEnd:10.0);
             String endSound=parseJsonStr(scope,"end_sound");
-            return new CustomIntroConfig(Math.max(1.0,dur),endSound,shots);
+            CustomIntroConfig cfg=new CustomIntroConfig(Math.max(1.0,dur),endSound,shots);
+            customIntroCache.put(arenaId,cfg);
+            return cfg;
         }catch(Throwable ex){
             getLogger().warning("[EMY-BED] Error leyendo cameras.intro_shots en "+arenaId+": "+ex.getMessage());
             return null;
@@ -2539,6 +2565,13 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     }
     private org.bukkit.entity.Entity resolveEntity(Arena a,UUID id){
         if(a==null||a.world==null||id==null)return null;
+        if(bukkitGetEntity!=null){
+            try{
+                Object en=bukkitGetEntity.invoke(null,id);
+                if(en instanceof org.bukkit.entity.Entity)return (org.bukkit.entity.Entity)en;
+                return null;
+            }catch(Throwable ignored){}
+        }
         for(org.bukkit.entity.Entity en:a.world.getEntities())if(id.equals(en.getUniqueId()))return en;
         return null;
     }
@@ -4125,9 +4158,31 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(a.mode==Match.Mode.BLITZ&&a.match.state()==Match.State.WAITING&&blitzBedsEnsured.add(a.id)){
             ensureBlitzBedsInWorld(a);
         }
-        io.recodex.bedwars.platform.hud.BossBarArbiter.Entry top=experience.arbiterFor(a.id).active(System.currentTimeMillis());
-        if(top!=null)CarrierFeedback.update(a,top.title,top.progress);
-        else CarrierFeedback.clear(a);
+        long nowMs=System.currentTimeMillis();
+        io.recodex.bedwars.platform.hud.BossBarArbiter.Entry top=experience.arbiterFor(a.id).active(nowMs);
+        if(top!=null){
+            String t=top.title==null?"":top.title;
+            BossBarService.Priority prio;BossBarService.Color col;BossBarService.Style sty;
+            if(t.contains("CAMA DESTRUIDA")||t.contains("MUERTE")||t.contains("TRAMPA")||t.contains("SIN REAPARICI")){
+                prio=BossBarService.Priority.CRITICAL;col=BossBarService.Color.RED;sty=BossBarService.Style.SEGMENTED_6;
+            }else if(t.contains("DIAMANTE")||t.contains("ESMERALDA")||t.contains("TACTICO")||t.contains("CAMAS EXPUESTAS")||t.contains("DESTRUIDA")){
+                prio=BossBarService.Priority.EVENT;col=t.contains("ESMERALDA")?BossBarService.Color.PURPLE:BossBarService.Color.YELLOW;sty=BossBarService.Style.SEGMENTED_10;
+            }else if(a.match.state()==Match.State.WAITING||a.match.state()==Match.State.COUNTDOWN||t.contains("Inicio en")){
+                prio=BossBarService.Priority.START;col=a.match.state()==Match.State.COUNTDOWN?BossBarService.Color.YELLOW:BossBarService.Color.GREEN;sty=BossBarService.Style.SOLID;
+            }else{
+                prio=BossBarService.Priority.BASE;col=BossBarService.Color.BLUE;sty=BossBarService.Style.SOLID;
+            }
+            if(prio.weight>=BossBarService.Priority.EVENT.weight)bossBarService.pushArenaAlert(a.id,t,top.progress,col,sty,prio,nowMs,5000L);
+            else bossBarService.setArenaBase(a.id,t,top.progress,col,sty,prio);
+            for(Match.Member m:a.match.members()){
+                BossBarService.BarState dirty=bossBarService.resolveIfDirty(m.id,a.id,nowMs);
+                if(dirty!=null){Player pl=Bukkit.getPlayer(m.id);if(pl!=null)BossBarAdapter.apply(pl,dirty);}
+            }
+        }else{
+            bossBarService.clearArena(a.id);
+            for(Match.Member m:a.match.members())BossBarAdapter.remove(m.id);
+            CarrierFeedback.clear(a);
+        }
     }
     private void notifyHud(Arena a,int team,String channel,io.recodex.bedwars.platform.hud.NotificationQueue.Priority priority,String text,long ttlMillis){
         for(Match.Member member:a.match.members()){
@@ -4486,7 +4541,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         }
     }
     private void abort(Arena a){
-        cancelVictoryEffects(a.id);introAlreadyPlayed.remove(a.id);lastBlitzPhase.remove(a.id);clearPrelobby(a);
+        cancelVictoryEffects(a.id);introAlreadyPlayed.remove(a.id);lastBlitzPhase.remove(a.id);clearPrelobby(a);bossBarService.clearArena(a.id);
         deltaRollback.clearArena(a.id);rejoinService.clearArena(a.id);
         for(int t=0;t<a.spawn.length;t++){String k=tKey(a,t);teamProtLevel.remove(k);teamSharpness.remove(k);teamHasteLevel.remove(k);teamForgeLevel.remove(k);teamHealPool.remove(k);teamTraps.remove(k);teamShopTheme.remove(k);teamUpgradeTheme.remove(k);teamBridgeAnchors.remove(k);siegePulse.clearTeam(k);teamSlimePads.remove(k);List<Entity> al=teamAllies.remove(k);if(al!=null)for(Entity en:al)if(en!=null&&en.isValid()){allyTeam.remove(en.getUniqueId());en.remove();}}
         clearArenaTrapWebs(a);
@@ -6346,6 +6401,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         Player p=e.getPlayer();UUID id=p.getUniqueId();Arena a=arena(p);
         playerVisual.remove(id);playerSound.remove(id);menuActions.remove(id);
         CarrierFeedback.clear(p);
+        bossBarService.removePlayer(id);BossBarAdapter.remove(id);
         stopTour(p,true);soundDirectors.remove(id);experience.removePlayer(id);respawningUntil.remove(id);
         if(studioSessions!=null)studioSessions.release(id);
         if(studioTemplates!=null)studioTemplates.release(id);
