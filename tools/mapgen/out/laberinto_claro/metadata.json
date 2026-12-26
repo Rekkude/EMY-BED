@@ -6,7 +6,7 @@
   "time": 12500,
   "do_daylight_cycle": false,
   "do_weather_cycle": false,
-  "block_count": 31142,
+  "block_count": 31252,
   "chunk_count": 48,
   "bed_count": 8,
   "generator_count": 13,
@@ -23,11 +23,11 @@
       59
     ]
   },
-  "sha256_construccion": "585f398f7afda310fc36a672a0c539abd606f92e8e7d725a6812dd70a90f7f4c",
-  "sha256_1_8_8": "b449e33a160b0031077a23b8fcd82db75211b0dadf65423afe59eaf7823b10a8",
+  "sha256_construccion": "f8b142d3430b15cf9054ab5e696d040c66a37d3ebdc0d4a5d89388f33bd75e37",
+  "sha256_1_8_8": "3eb07009bf730f5ac05eea286afd0e470dab5c758e6d4f63ea23d88e733a0c0c",
   "gaps_blocks": {
     "mid_to_diamond": 14.0,
-    "mid_to_base": 20.84,
+    "mid_to_base": 20.54,
     "base_to_diamond": 12.0,
     "base_to_neighbor_base": 31.0
   },
@@ -158,5 +158,5 @@
       ]
     }
   },
-  "saved_at": "2026-12-26T15:49:16.549099Z"
+  "saved_at": "2026-12-26T15:57:35.999280Z"
 }
