@@ -34,3 +34,26 @@ currencies:
   - GOLD
   - DIAMOND
   - EMERALD
+
+tactical:
+  tracker:
+    max-per-match: 1
+    shop-cooldown-seconds: 0
+  clutch_pad:
+    max-per-match: 2
+    shop-cooldown-seconds: 45
+  recall:
+    max-per-match: 2
+    shop-cooldown-seconds: 60
+  trap_web:
+    max-per-match: 5
+    shop-cooldown-seconds: 35
+  slime_pad:
+    max-per-match: 3
+    shop-cooldown-seconds: 30
+  bridge_anchor:
+    max-per-match: 3
+    shop-cooldown-seconds: 35
+  decoy_bell:
+    max-per-match: 3
+    shop-cooldown-seconds: 30

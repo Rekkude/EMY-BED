@@ -1,17 +1,27 @@
 package io.recodex.bedwars.platform;
 
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
 /**
- * Pure-Java rules for CLASSIC votable Tactical EMY mode (1.8.8 & 1.21.4 safe).
- * Zero RNG, zero snowballs, deterministic cooldowns & channel cancellation.
+ * Pure-Java rules for the 7 CLASSIC EMY tactical tools (1.8.8 & 1.21.4 safe).
+ * Enabled by default in CLASSIC without requiring a prelobby vote.
+ * Supports YAML overrides for max-per-match and shop cooldowns.
  */
 public final class TacticalEmyRules {
     public enum Variant {
         CLASSIC_PURE,
         TACTICAL_EMY
+    }
+
+    public enum BuyStatus {
+        OK,
+        BED_ALIVE,
+        INV_FULL,
+        LIMIT_REACHED,
+        COOLDOWN
     }
 
     public static final int PULSE_FIRST_SEC = 150;   // 02:30
@@ -30,20 +40,32 @@ public final class TacticalEmyRules {
     public static final long KNOCK_PULSE_COOLDOWN_MS = 12_000L;
 
     public enum TacticalItem {
-        EMERGENCY_CRYSTAL(1, 2, 45_000L),
-        BASE_RETURN(1, 3, 30_000L),
-        TRACKER_COMPASS(1, 1, 0L),
-        SOUND_DECOY(1, 3, 20_000L),
-        BRIDGE_ANCHOR(1, 2, 25_000L);
+        TRACKER_COMPASS("tracker", 1, 1, 0L, true),
+        EMERGENCY_CRYSTAL("clutch_pad", 1, 2, 45_000L, false),
+        BASE_RETURN("recall", 1, 2, 60_000L, false),
+        RETENTION_NET("trap_web", 1, 5, 35_000L, false),
+        SLIME_PAD("slime_pad", 1, 3, 30_000L, false),
+        BRIDGE_ANCHOR("bridge_anchor", 1, 3, 35_000L, false),
+        SOUND_DECOY("decoy_bell", 1, 3, 30_000L, false);
 
+        public final String shopId;
         public final int maxInventory;
         public final int maxPerMatch;
         public final long cooldownMs;
+        public final boolean requiresBedDestroyed;
 
-        TacticalItem(int maxInventory, int maxPerMatch, long cooldownMs) {
+        TacticalItem(String shopId, int maxInventory, int maxPerMatch, long cooldownMs, boolean requiresBedDestroyed) {
+            this.shopId = shopId;
             this.maxInventory = maxInventory;
             this.maxPerMatch = maxPerMatch;
             this.cooldownMs = cooldownMs;
+            this.requiresBedDestroyed = requiresBedDestroyed;
+        }
+
+        public static TacticalItem byShopId(String id) {
+            if (id == null) return null;
+            for (TacticalItem t : values()) if (t.shopId.equalsIgnoreCase(id)) return t;
+            return null;
         }
     }
 
@@ -51,18 +73,76 @@ public final class TacticalEmyRules {
     private final Map<UUID, Long> wallCooldowns = new HashMap<>();
     private final Map<UUID, Long> pulseCooldowns = new HashMap<>();
     private final Map<UUID, Map<TacticalItem, Integer>> matchPurchases = new HashMap<>();
+    private final Map<UUID, Map<TacticalItem, Long>> shopCooldowns = new HashMap<>();
+    private final Map<TacticalItem, Integer> maxOverrides = new EnumMap<>(TacticalItem.class);
+    private final Map<TacticalItem, Long> cooldownOverridesMs = new EnumMap<>(TacticalItem.class);
 
+    public void setRuleOverride(TacticalItem item, int maxPerMatch, long cooldownMs) {
+        if (item == null) return;
+        if (maxPerMatch > 0) maxOverrides.put(item, maxPerMatch);
+        if (cooldownMs >= 0L) cooldownOverridesMs.put(item, cooldownMs);
+    }
+
+    public void clearRuleOverrides() {
+        maxOverrides.clear();
+        cooldownOverridesMs.clear();
+    }
+
+    public int maxPerMatch(TacticalItem item) {
+        if (item == null) return 0;
+        Integer ov = maxOverrides.get(item);
+        return ov != null ? ov : item.maxPerMatch;
+    }
+
+    public long shopCooldownMs(TacticalItem item) {
+        if (item == null) return 0L;
+        Long ov = cooldownOverridesMs.get(item);
+        return ov != null ? ov : item.cooldownMs;
+    }
+
+    public long remainingShopCooldownMs(UUID id, TacticalItem item, long nowMs) {
+        if (id == null || item == null) return 0L;
+        Map<TacticalItem, Long> m = shopCooldowns.get(id);
+        if (m == null) return 0L;
+        Long ready = m.get(item);
+        if (ready == null || nowMs >= ready) return 0L;
+        return ready - nowMs;
+    }
+
+    public long remainingShopCooldownSec(UUID id, TacticalItem item, long nowMs) {
+        long ms = remainingShopCooldownMs(id, item, nowMs);
+        return ms <= 0L ? 0L : (ms + 999L) / 1000L;
+    }
+
+    public BuyStatus checkBuy(UUID id, TacticalItem item, int currentInInv, long nowMs, boolean ownBedAlive) {
+        if (id == null || item == null) return BuyStatus.LIMIT_REACHED;
+        if (item.requiresBedDestroyed && ownBedAlive) return BuyStatus.BED_ALIVE;
+        if (purchasedCount(id, item) >= maxPerMatch(item)) return BuyStatus.LIMIT_REACHED;
+        if (currentInInv >= item.maxInventory) return BuyStatus.INV_FULL;
+        if (remainingShopCooldownMs(id, item, nowMs) > 0L) return BuyStatus.COOLDOWN;
+        return BuyStatus.OK;
+    }
+
+    /** Backwards-compatible helper ignoring shop cooldown and bed status. */
     public boolean canBuyTactical(UUID id, TacticalItem item, int currentInInv) {
-        if (id == null || item == null) return false;
-        if (currentInInv >= item.maxInventory) return false;
-        return purchasedCount(id, item) < item.maxPerMatch;
+        return checkBuy(id, item, currentInInv, Long.MAX_VALUE, false) == BuyStatus.OK;
     }
 
     public boolean recordTacticalPurchase(UUID id, TacticalItem item, int currentInInv) {
-        if (!canBuyTactical(id, item, currentInInv)) return false;
-        Map<TacticalItem, Integer> m = matchPurchases.computeIfAbsent(id, k -> new HashMap<>());
-        m.put(item, m.getOrDefault(item, 0) + 1);
-        return true;
+        return recordTacticalPurchase(id, item, currentInInv, 0L, false) == BuyStatus.OK;
+    }
+
+    public BuyStatus recordTacticalPurchase(UUID id, TacticalItem item, int currentInInv, long nowMs, boolean ownBedAlive) {
+        BuyStatus st = checkBuy(id, item, currentInInv, nowMs, ownBedAlive);
+        if (st != BuyStatus.OK) return st;
+        matchPurchases.computeIfAbsent(id, k -> new EnumMap<>(TacticalItem.class))
+                .put(item, purchasedCount(id, item) + 1);
+        long cd = shopCooldownMs(item);
+        if (cd > 0L && nowMs > 0L) {
+            shopCooldowns.computeIfAbsent(id, k -> new EnumMap<>(TacticalItem.class))
+                    .put(item, nowMs + cd);
+        }
+        return BuyStatus.OK;
     }
 
     public int purchasedCount(UUID id, TacticalItem item) {
@@ -73,7 +153,24 @@ public final class TacticalEmyRules {
 
     public int remainingPurchases(UUID id, TacticalItem item) {
         if (item == null) return 0;
-        return Math.max(0, item.maxPerMatch - purchasedCount(id, item));
+        return Math.max(0, maxPerMatch(item) - purchasedCount(id, item));
+    }
+
+    /**
+     * Pure storage guard: allows buying in plugin menus and moving inside player's own inventory;
+     * blocks only moving a tactical tool into an external chest / ender chest / container.
+     */
+    public static boolean shouldBlockTacticalStorage(
+            boolean isPluginMenu,
+            boolean isExternalContainer,
+            boolean clickedTopInventory,
+            boolean isShiftClick,
+            boolean hasTacticalCurrent,
+            boolean hasTacticalCursor) {
+        if (isPluginMenu || !isExternalContainer) return false;
+        if (clickedTopInventory && (hasTacticalCursor || hasTacticalCurrent)) return true;
+        if (isShiftClick && hasTacticalCurrent) return true;
+        return false;
     }
 
     public static Variant resolveVote(int pureVotes, int tacticalVotes) {
@@ -136,11 +233,15 @@ public final class TacticalEmyRules {
         recallCooldowns.remove(id);
         wallCooldowns.remove(id);
         pulseCooldowns.remove(id);
+        matchPurchases.remove(id);
+        shopCooldowns.remove(id);
     }
 
     public void clearAll() {
         recallCooldowns.clear();
         wallCooldowns.clear();
         pulseCooldowns.clear();
+        matchPurchases.clear();
+        shopCooldowns.clear();
     }
 }
