@@ -104,9 +104,9 @@ public final class BackroomsBuilder {
         return mat("LIGHT_GRAY_CONCRETE", "QUARTZ_BLOCK");
     }
 
-    /** Clears the arena build volume cleanly before reconstructing. */
+    /** Clears the full arena build volume (including legacy Y=120 studio islands) before reconstructing. */
     public static void clearVolume(World w) {
-        int minX = -62, maxX = 62, minZ = -62, maxZ = 62, minY = 42, maxY = 82;
+        int minX = -64, maxX = 64, minZ = -64, maxZ = 64, minY = 30, maxY = 140;
         for (int x = minX; x <= maxX; x++) {
             for (int z = minZ; z <= maxZ; z++) {
                 if (!w.getChunkAt(x >> 4, z >> 4).isLoaded()) w.getChunkAt(x >> 4, z >> 4).load(true);
@@ -360,9 +360,16 @@ public final class BackroomsBuilder {
         try { w.getClass().getMethod("setGameRuleValue", String.class, String.class).invoke(w, "doDaylightCycle", "false"); } catch (Throwable ignored) {}
         try { w.getClass().getMethod("setGameRuleValue", String.class, String.class).invoke(w, "doWeatherCycle", "false"); } catch (Throwable ignored) {}
 
-        // Apply custom biome `emybed:backrooms_level0` on 1.21.4+ (safe fallback on 1.8.8)
+        // Apply custom biome `emybed:backrooms_level0` in tiled <=32768-block slices (1.21.4+, safe fallback on 1.8.8)
         try {
-            Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "execute in minecraft:" + w.getName() + " run fillbiome -56 32 -56 56 96 56 emybed:backrooms_level0");
+            for (int bx = -64; bx < 64; bx += 16) {
+                for (int bz = -64; bz < 64; bz += 16) {
+                    String cmd = "execute in minecraft:" + w.getName()
+                            + " run fillbiome " + bx + " 32 " + bz + " " + (bx + 15) + " 95 " + (bz + 15)
+                            + " emybed:backrooms_level0";
+                    Bukkit.dispatchCommand(Bukkit.getConsoleSender(), cmd);
+                }
+            }
         } catch (Throwable ignored) {}
 
         a.save();
