@@ -270,3 +270,41 @@ def build_diamond_island(seed: int = 4040) -> VoxelScene:
     s.set(2, FLOOR_Y + 3, 2, "iron_bars")
     s.add_marker("diamond", pos=(0, FLOOR_Y + 1, 0))
     return s
+
+
+def build_prelobby_backrooms(base_y: int = 125) -> VoxelScene:
+    """11x11 Backrooms Level 0 floating prelobby at (0, 125, 0) with translucent floor & skylight."""
+    s = VoxelScene("mod_prelobby_backrooms")
+    for x in range(-5, 6):
+        for z in range(-5, 6):
+            border = abs(x) == 5 or abs(z) == 5
+            is_inner = abs(x) <= 3 and abs(z) <= 3
+            if is_inner:
+                s.set(x, base_y, z, "light_gray_stained_glass")
+            else:
+                s.set(x, base_y, z, "smooth_sandstone" if (x + z) % 2 == 0 else "sandstone")
+            # Perimeter safety: 1-block sandstone curb + glass + barrier up to Y=129
+            if border:
+                is_corner = abs(x) == 5 and abs(z) == 5
+                if is_corner:
+                    for y in range(base_y + 1, base_y + 5):  # Y=126..129
+                        s.set(x, y, z, "cut_sandstone" if y % 2 == 0 else "sandstone")
+                    s.set(x, base_y + 5, z, "sea_lantern")  # Y=130
+                else:
+                    s.set(x, base_y + 1, z, "sandstone")
+                    s.set(x, base_y + 2, z, "glass")
+                    s.set(x, base_y + 3, z, "glass")
+                    s.set(x, base_y + 4, z, "barrier")
+                    s.set(x, base_y + 5, z, "polished_diorite" if (x + z) % 2 == 0 else "light_gray_concrete")
+
+    # 2 sleek hanging horizontal end_rod tubes along z=-3 and z=+3 (held by chains from connected cross-beams)
+    for bx in (-2, 2):
+        for bz in range(-4, 5):
+            s.set(bx, base_y + 5, bz, "polished_diorite" if bz % 2 == 0 else "light_gray_concrete")
+    for cz in (-3, 3):
+        s.set(-2, base_y + 4, cz, "chain", {"axis": "y"})
+        s.set(2, base_y + 4, cz, "chain", {"axis": "y"})
+        for lx in range(-2, 3):
+            s.set(lx, base_y + 3, cz, "end_rod", {"facing": "east"})
+    s.add_marker("prelobby_spawn", pos=(0, base_y + 1, 0))
+    return s

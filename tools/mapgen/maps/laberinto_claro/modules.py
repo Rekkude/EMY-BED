@@ -380,26 +380,30 @@ def build_prelobby_cage(base_y: int = 125) -> VoxelScene:
     for x in range(-5, 6):
         for z in range(-5, 6):
             border = abs(x) == 5 or abs(z) == 5
-            if border:
-                s.set(x, base_y, z, "smooth_stone" if (x + z) % 2 == 0 else "spruce_planks")
-            else:
+            is_inner = abs(x) <= 3 and abs(z) <= 3
+            if is_inner:
                 s.set(x, base_y, z, "light_gray_stained_glass" if (x + z) % 2 == 0 else "glass")
-            # Perimeter iron bars + invisible barrier cap
+            else:
+                s.set(x, base_y, z, "smooth_stone" if (x + z) % 2 == 0 else "spruce_planks")
             if border:
-                for y in range(base_y + 1, base_y + 5):
-                    s.set(x, y, z, "iron_bars")
-                s.set(x, base_y + 5, z, "barrier")
+                is_corner = abs(x) == 5 and abs(z) == 5
+                if is_corner:
+                    for y in range(base_y + 1, base_y + 6):  # Y=126..130
+                        s.set(x, y, z, "spruce_log", {"axis": "y"})
+                else:
+                    for y in range(base_y + 1, base_y + 4):  # Y=126..128
+                        s.set(x, y, z, "iron_bars")
+                    s.set(x, base_y + 4, z, "barrier")
+                    s.set(x, base_y + 5, z, "barrier")
 
-    # Top frame & 4 corner chains climbing to Y=152
-    for x in range(-5, 6):
-        s.set(x, base_y + 5, -5, "smooth_stone")
-        s.set(x, base_y + 5, 5, "smooth_stone")
-    for z in range(-5, 6):
-        s.set(-5, base_y + 5, z, "smooth_stone")
-        s.set(5, base_y + 5, z, "smooth_stone")
+    # 4 corner lanterns + 4 vertical chain cables climbing to Y=152
+    for lx, lz in ((-4, -4), (4, -4), (-4, 4), (4, 4)):
+        s.set(lx, base_y + 1, lz, "lantern", {"hanging": "false"})
     for cx, cz in ((-5, -5), (5, -5), (-5, 5), (5, 5)):
-        s.set(cx, base_y + 1, cz, "lantern", {"hanging": "false"})
         for y in range(base_y + 6, 153):
             s.set(cx, y, cz, "chain", {"axis": "y"})
+    # Discreet hanging vines on 1 outer corner (+5, +6)
+    for y in range(base_y + 4, base_y - 2, -1):
+        s.set(5, y, 6, "vine", {"north": "true"})
     s.add_marker("prelobby_spawn", pos=(0, base_y + 1, 0))
     return s
