@@ -166,7 +166,7 @@ public final class BackroomsBuilder {
                 }
             }
         }
-        // Thin 1-block thick floating false office ceiling (Y = 72, cross/rounded ~5x5..7x7)
+        // Thin 1-block thick floating false office ceiling (Y = 72, cross/rounded 6x6)
         Material seaLantern = mat("SEA_LANTERN", "GLOWSTONE");
         for (int dx = -2; dx <= 3; dx++) {
             for (int dz = -2; dz <= 3; dz++) {
@@ -177,20 +177,20 @@ public final class BackroomsBuilder {
                 s.ceilingBlocks++;
             }
         }
-        // Hanging horizontal fluorescent bar (Y = 70) held by 2 vertical chains (Y = 71)
+        // Hanging horizontal fluorescent bar (Y = 70) held by 2 vertical chains (Y = 71) in open air (gap from pillar!)
         boolean modernEndRod = Studio.material("END_ROD", "END_ROD") != null;
         Material chainMat = mat("CHAIN", "IRON_FENCE");
         if (modernEndRod) {
-            set(w, cx - 1, FLOOR_Y + 7, cz + 2, chainMat, s);
-            set(w, cx + 2, FLOOR_Y + 7, cz + 2, chainMat, s);
+            set(w, cx - 1, FLOOR_Y + 7, cz + 3, chainMat, s);
+            set(w, cx + 2, FLOOR_Y + 7, cz + 3, chainMat, s);
             for (int lx = cx - 1; lx <= cx + 2; lx++) {
-                setData(w, lx, FLOOR_Y + 6, cz + 2, "minecraft:end_rod[facing=east]", seaLantern, s);
+                setData(w, lx, FLOOR_Y + 6, cz + 3, "minecraft:end_rod[facing=east]", seaLantern, s);
             }
         } else {
-            set(w, cx - 1, FLOOR_Y + 7, cz + 2, chainMat, s);
-            set(w, cx + 2, FLOOR_Y + 7, cz + 2, chainMat, s);
+            set(w, cx - 1, FLOOR_Y + 7, cz + 3, chainMat, s);
+            set(w, cx + 2, FLOOR_Y + 7, cz + 3, chainMat, s);
             for (int lx = cx; lx <= cx + 1; lx++) {
-                set(w, lx, FLOOR_Y + 6, cz + 2, seaLantern, s);
+                set(w, lx, FLOOR_Y + 6, cz + 3, seaLantern, s);
             }
         }
     }
@@ -240,18 +240,18 @@ public final class BackroomsBuilder {
             s.wallBlocks++;
             for (int y = FLOOR_Y + 2; y <= FLOOR_Y + 5; y++) setWall(w, wx, y, wz, rng, false, s);
         }
-        // Left side wall (r = -5, f = -5..4) - full length along bed side
+        // Right side wall (r = 5, f = -4..4) - full length
         for (int f = -4; f <= 4; f++) {
-            int wx = cx + fx * f + rx * (-5);
-            int wz = cz + fz * f + rz * (-5);
+            int wx = cx + fx * f + rx * 5;
+            int wz = cz + fz * f + rz * 5;
             set(w, wx, FLOOR_Y + 1, wz, baseMold, s);
             s.wallBlocks++;
             for (int y = FLOOR_Y + 2; y <= FLOOR_Y + 5; y++) setWall(w, wx, y, wz, rng, false, s);
         }
-        // Right side wall (r = 5, f = -4..1) - cutaway front for clean visibility & PvP
+        // Left side wall (r = -5, f = -4..1) - half cutaway for visibility & PvP
         for (int f = -4; f <= 1; f++) {
-            int wx = cx + fx * f + rx * 5;
-            int wz = cz + fz * f + rz * 5;
+            int wx = cx + fx * f + rx * (-5);
+            int wz = cz + fz * f + rz * (-5);
             set(w, wx, FLOOR_Y + 1, wz, baseMold, s);
             s.wallBlocks++;
             for (int y = FLOOR_Y + 2; y <= FLOOR_Y + 5; y++) setWall(w, wx, y, wz, rng, false, s);
@@ -362,11 +362,66 @@ public final class BackroomsBuilder {
 
         // Apply custom biome `emybed:backrooms_level0` on 1.21.4+ (safe fallback on 1.8.8)
         try {
-            Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "execute in minecraft:" + w.getName() + " run fillbiome -64 32 -64 64 96 64 emybed:backrooms_level0");
+            Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "execute in minecraft:" + w.getName() + " run fillbiome -56 32 -56 56 96 56 emybed:backrooms_level0");
         } catch (Throwable ignored) {}
 
         a.save();
         w.save();
         return s;
+    }
+
+    /** Scans the REAL live loaded world for forbidden blocks, beds, generators, bridges & biomes. */
+    public static java.util.List<String> auditLiveWorld(World w) {
+        int birchLog = 0, netherBricks = 0, blackWool = 0, yellowWool = 0, redWool = 0, stoneBricks = 0;
+        int emeralds = 0, diamonds = 0, bedHalves = 0, ironTrapdoors = 0, bridgeBlocks = 0, endRods = 0;
+        int midCeilingBlocksY72 = 0, midCeilingAboveY73 = 0;
+        for (int x = -60; x <= 60; x++) {
+            for (int z = -60; z <= 60; z++) {
+                if (!w.getChunkAt(x >> 4, z >> 4).isLoaded()) w.getChunkAt(x >> 4, z >> 4).load(false);
+                double distMid = Math.sqrt(x * x + z * z);
+                boolean inBridgeGapMid = distMid > 19.5 && distMid < 38.0
+                        && (Math.abs(x) <= 2 || Math.abs(z) <= 2);
+                for (int y = 40; y <= 135; y++) {
+                    Material m = w.getBlockAt(x, y, z).getType();
+                    if (m == Material.AIR) continue;
+                    String n = m.name();
+                    if ("BIRCH_LOG".equals(n)) birchLog++;
+                    else if ("NETHER_BRICKS".equals(n) || "NETHER_BRICK".equals(n)) netherBricks++;
+                    else if ("BLACK_WOOL".equals(n)) blackWool++;
+                    else if ("YELLOW_WOOL".equals(n)) yellowWool++;
+                    else if ("RED_WOOL".equals(n)) redWool++;
+                    else if (n.contains("STONE_BRICK")) stoneBricks++;
+                    else if (m == Material.EMERALD_BLOCK) emeralds++;
+                    else if (m == Material.DIAMOND_BLOCK) diamonds++;
+                    else if (n.endsWith("_BED") || "BED_BLOCK".equals(n)) bedHalves++;
+                    else if ("IRON_TRAPDOOR".equals(n)) ironTrapdoors++;
+                    else if ("END_ROD".equals(n)) endRods++;
+                    if (inBridgeGapMid && y >= 62 && y <= 66) bridgeBlocks++;
+                    if (distMid <= 16.0 && y == 72) midCeilingBlocksY72++;
+                    if (distMid <= 16.0 && y >= 73) midCeilingAboveY73++;
+                }
+            }
+        }
+        java.util.List<String> out = new java.util.ArrayList<>();
+        out.add("AUDIT_BLOCKS birch_log=" + birchLog + " nether_bricks=" + netherBricks
+                + " black_wool=" + blackWool + " yellow_wool=" + yellowWool + " red_wool=" + redWool
+                + " stone_bricks=" + stoneBricks);
+        out.add("AUDIT_OBJ emeralds=" + emeralds + " diamonds=" + diamonds
+                + " beds=" + (bedHalves / 2) + " (halves=" + bedHalves + ") iron_trapdoors=" + ironTrapdoors
+                + " end_rods=" + endRods);
+        out.add("AUDIT_BRIDGES mid_to_base_gap_blocks=" + bridgeBlocks
+                + " mid_ceil_y72=" + midCeilingBlocksY72 + " mid_above_y73=" + midCeilingAboveY73);
+        int[][] probe = {{0, 64, 0}, {0, 64, 46}, {46, 64, 0}, {0, 64, -46}, {-46, 64, 0}};
+        StringBuilder bs = new StringBuilder("AUDIT_BIOMES");
+        for (int[] p : probe) {
+            String bn = "unknown";
+            try {
+                Object bio = w.getClass().getMethod("getBiome", int.class, int.class, int.class).invoke(w, p[0], p[1], p[2]);
+                bn = bio == null ? "null" : bio.toString();
+            } catch (Throwable ignored) {}
+            bs.append(" (").append(p[0]).append(",").append(p[2]).append(")=").append(bn);
+        }
+        out.add(bs.toString());
+        return out;
     }
 }

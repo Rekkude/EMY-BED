@@ -1184,6 +1184,11 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             return;
         }
         String op=args[1].toLowerCase(Locale.ROOT);
+        if(op.equals("auditbackrooms")){
+            Arena br=required("backrooms_4t");
+            for(String line:BackroomsBuilder.auditLiveWorld(br.world))msg(s,line);
+            return;
+        }
         if(op.equals("rebuildbackrooms")){
             Arena br=required("backrooms_4t");
             BackroomsBuilder.BuildSummary sum=BackroomsBuilder.rebuild(br);
