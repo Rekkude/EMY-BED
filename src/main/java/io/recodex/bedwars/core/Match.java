@@ -39,7 +39,10 @@ public final class Match {
     private final Map<UUID, Member> members = new LinkedHashMap<>();
     private final Map<UUID,Member> roster=new LinkedHashMap<>();
     private final Team[] teams;
-    private final int capacity, duration;
+    private final int capacity;
+    private int duration;
+    private final int baseDuration;
+    private double classicPaceFactor = 1.0;
     private final Mode mode;
     private final Random rng;
     private final Fracture fracture;
@@ -61,9 +64,18 @@ public final class Match {
         this.teams=new Team[teams];
         for(int i=0;i<teams;i++) this.teams[i]=new Team();
         this.capacity=capacity; this.mode=Objects.requireNonNull(mode); this.seed=seed; this.rng=new Random(seed);
-        this.duration=mode==Mode.FRACTURE?Fracture.DURATION:mode==Mode.BLITZ?360:1500;
+        this.baseDuration=mode==Mode.FRACTURE?Fracture.DURATION:mode==Mode.BLITZ?360:1500;
+        this.duration=this.baseDuration;
         this.fracture=mode==Mode.FRACTURE?new Fracture(teams,seed):null;
     }
+    /** Applies MatchPace phaseTimeFactor (1.0 Normal, 0.70 Rápido, 0.55 Frenético) for CLASSIC global phases. */
+    public void setClassicPaceFactor(double factor){
+        if(mode!=Mode.CLASSIC)return;
+        double clamped=Math.max(0.25,Math.min(2.0,factor));
+        this.classicPaceFactor=clamped;
+        this.duration=Math.max(360,(int)Math.round(this.baseDuration*clamped));
+    }
+    public double classicPaceFactor(){return classicPaceFactor;}
     public ClassicPhase classicPhase(){
         if(mode!=Mode.CLASSIC || seconds<duration-300)return ClassicPhase.NORMAL;
         if(seconds<duration-240)return ClassicPhase.NO_RESPAWN;

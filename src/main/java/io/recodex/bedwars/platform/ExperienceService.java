@@ -266,13 +266,15 @@ public final class ExperienceService {
                             (double) toBeds / 45.0);
                 }
                 if (alwaysVisible) {
-                    int phaseStart = (elapsed / 240) * 240;
-                    int left = Math.max(0, (phaseStart + 240) - elapsed);
-                    String label = elapsed < 240 ? "DIAMANTE II" : elapsed < 480 ? "ESMERALDA II" : elapsed < 720 ? "DIAMANTE III" : elapsed < 960 ? "ESMERALDA III" : "CAMAS";
+                    int step = Math.max(30, (int) Math.round(240 * Math.max(0.25, match.classicPaceFactor())));
+                    int phaseIdx = elapsed / step;
+                    int phaseStart = phaseIdx * step;
+                    int left = Math.max(0, (phaseStart + step) - elapsed);
+                    String label = phaseIdx == 0 ? "DIAMANTE II" : phaseIdx == 1 ? "ESMERALDA II" : phaseIdx == 2 ? "DIAMANTE III" : phaseIdx == 3 ? "ESMERALDA III" : "CAMAS";
                     return new BossBarArbiter.Entry(
                             "classic", 10,
                             "\u00a7b\u00a7l\u25c6 " + label + " \u00a78| \u00a7fEn \u00a7b" + formatTime(left),
-                            (double) left / 240.0);
+                            (double) left / step);
                 }
                 return null;
             }

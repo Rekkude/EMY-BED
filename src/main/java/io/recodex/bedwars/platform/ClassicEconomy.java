@@ -149,16 +149,18 @@ final class ClassicEconomy {
         for (Source source : sources) {
             if (io.recodex.bedwars.platform.shop.ClassicMechanics.shouldPauseGenerator(source.material.name(), source.team, activeTeams)) continue;
             int forgeLv = (source.team >= 0 && teamForgeLevels != null) ? teamForgeLevels.getOrDefault(source.team, 0) : 0;
+            int scaledPhaseSec = Math.max(0, (int) Math.round(seconds / Math.max(0.25, matchPace.phaseTimeFactor)));
             double baseInt = source.interval;
-            if (source.material == Material.DIAMOND) baseInt = io.recodex.bedwars.platform.shop.AlmaEmy.diamondIntervalSec(seconds);
-            else if (source.material == Material.EMERALD && source.team < 0) baseInt = io.recodex.bedwars.platform.shop.AlmaEmy.emeraldIntervalSec(seconds);
+            if (source.material == Material.DIAMOND) baseInt = io.recodex.bedwars.platform.shop.AlmaEmy.diamondIntervalSec(scaledPhaseSec) * matchPace.midDropFactor;
+            else if (source.material == Material.EMERALD && source.team < 0) baseInt = io.recodex.bedwars.platform.shop.AlmaEmy.emeraldIntervalSec(scaledPhaseSec) * matchPace.midDropFactor;
+            else if (source.team >= 0 && (source.material == Material.IRON_INGOT || source.material == Material.GOLD_INGOT)) baseInt = source.interval / Math.max(0.5, matchPace.forgeSpeedMult);
             double effDouble = source.team >= 0
                     ? io.recodex.bedwars.platform.shop.AlmaEmy.forgeIntervalSec(baseInt, forgeLv, turbo)
                     : io.recodex.bedwars.platform.shop.AlmaEmy.forgeIntervalSec(baseInt, 0, turbo);
             int effInterval = Math.max(1, (int) Math.round(effDouble));
             if (source.holoTop != null && source.holoTop.isValid()) {
-                if (source.material == Material.DIAMOND) source.holoTop.setCustomName(ChatColor.AQUA + "" + ChatColor.BOLD + "\u25c6 DIAMANTE " + ChatColor.DARK_GRAY + "\u2022 " + ChatColor.YELLOW + "Nv. " + io.recodex.bedwars.platform.shop.AlmaEmy.diamondTierRoman(seconds));
-                else if (source.material == Material.EMERALD) source.holoTop.setCustomName(ChatColor.GREEN + "" + ChatColor.BOLD + "\u25c6 ESMERALDA " + ChatColor.DARK_GRAY + "\u2022 " + ChatColor.YELLOW + "Nv. " + io.recodex.bedwars.platform.shop.AlmaEmy.emeraldTierRoman(seconds));
+                if (source.material == Material.DIAMOND) source.holoTop.setCustomName(ChatColor.AQUA + "" + ChatColor.BOLD + "\u25c6 DIAMANTE " + ChatColor.DARK_GRAY + "\u2022 " + ChatColor.YELLOW + "Nv. " + io.recodex.bedwars.platform.shop.AlmaEmy.diamondTierRoman(scaledPhaseSec));
+                else if (source.material == Material.EMERALD) source.holoTop.setCustomName(ChatColor.GREEN + "" + ChatColor.BOLD + "\u25c6 ESMERALDA " + ChatColor.DARK_GRAY + "\u2022 " + ChatColor.YELLOW + "Nv. " + io.recodex.bedwars.platform.shop.AlmaEmy.emeraldTierRoman(scaledPhaseSec));
             }
             if (source.holoTimer != null && source.holoTimer.isValid()) {
                 int rem = Math.max(0, effInterval - (int) Math.floor(source.acc));
@@ -194,7 +196,12 @@ final class ClassicEconomy {
     }
 
     private boolean fairSplitEnabled = true;
+    private io.recodex.bedwars.platform.shop.PrelobbyState.MatchPace matchPace = io.recodex.bedwars.platform.shop.PrelobbyState.MatchPace.NORMAL;
     private int splitCursor = 0;
+
+    void setMatchPace(io.recodex.bedwars.platform.shop.PrelobbyState.MatchPace pace) {
+        this.matchPace = pace == null ? io.recodex.bedwars.platform.shop.PrelobbyState.MatchPace.NORMAL : pace;
+    }
     private Set<Integer> activeTeams;
     private org.bukkit.scheduler.BukkitTask spinnerTask;
     private long spinnerTick = 0L;

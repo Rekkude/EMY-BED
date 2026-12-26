@@ -5,7 +5,11 @@ import java.util.*;
 /**
  * Clean-room MIT pure-Java state machine for EMY-BED CLASSIC group prelobby:
  * - Deterministic anti-stacking team selection & final assignment
- * - 1-vote-per-category voting (PURO/PLUS, FAST/TACTICAL) with 3s lock & deterministic tie-break
+ * - Phase A voting (1 vote/player/category, 3s lock, deterministic tie-break to defaults):
+ *   1) MatchPace: NORMAL (default) | FAST | FRENETIC
+ *   2) FragileBridges: OFF (default) | ON
+ *   3) VisualAtmosphere: MAP_DEFAULT (default) | DAY | SUNSET | NIGHT | STORM
+ * - Legacy mode/combat votes retained for backward compatibility with existing tests.
  * - Synchronized countdown transitions (20s standard, 10s when full, cancel if < minPlayers)
  */
 public final class PrelobbyState {
@@ -19,11 +23,63 @@ public final class PrelobbyState {
     public enum SelectResult { OK, ALREADY_IN_TEAM, TEAM_FULL, UNBALANCED, INVALID_TEAM }
     public enum VoteResult { OK, LOCKED, INVALID }
 
+    public enum MatchPace {
+        NORMAL("Normal", 1.0, 1.0, 1.0),
+        FAST("R\u00e1pido", 1.5, 0.75, 0.70),
+        FRENETIC("Fren\u00e9tico", 2.0, 0.55, 0.55);
+
+        public final String displayName;
+        /** Multiplier for base Iron/Gold forge speed (higher = faster). */
+        public final double forgeSpeedMult;
+        /** Multiplier for Diamond/Emerald drop intervals (lower = faster). */
+        public final double midDropFactor;
+        /** Multiplier for global phase timestamps/durations (lower = shorter). */
+        public final double phaseTimeFactor;
+
+        MatchPace(String displayName, double forgeSpeedMult, double midDropFactor, double phaseTimeFactor) {
+            this.displayName = displayName;
+            this.forgeSpeedMult = forgeSpeedMult;
+            this.midDropFactor = midDropFactor;
+            this.phaseTimeFactor = phaseTimeFactor;
+        }
+    }
+
+    public enum FragileBridges {
+        OFF("Desactivado"),
+        ON("Activado");
+
+        public final String displayName;
+        FragileBridges(String displayName) { this.displayName = displayName; }
+    }
+
+    public enum VisualAtmosphere {
+        MAP_DEFAULT("Mapa", -1L, false),
+        DAY("D\u00eda", 6000L, false),
+        SUNSET("Atardecer", 12500L, false),
+        NIGHT("Noche", 18000L, false),
+        STORM("Tormenta visual", 18000L, true);
+
+        public final String displayName;
+        /** World/player time tick, or -1 to respect the map's native time. */
+        public final long timeTick;
+        /** Cosmetic rain only (no lightning damage, no fire/TNT extinguishing). */
+        public final boolean storm;
+
+        VisualAtmosphere(String displayName, long timeTick, boolean storm) {
+            this.displayName = displayName;
+            this.timeTick = timeTick;
+            this.storm = storm;
+        }
+    }
+
     private final int teamCount;
     private final int teamSize;
     private final Map<UUID, Integer> manualTeam = new HashMap<>();
     private final Map<UUID, ClassicMechanics.ClassicProfile> modeVotes = new HashMap<>();
     private final Map<UUID, AlmaEmy.CombatProfile> combatVotes = new HashMap<>();
+    private final Map<UUID, MatchPace> paceVotes = new HashMap<>();
+    private final Map<UUID, FragileBridges> fragileVotes = new HashMap<>();
+    private final Map<UUID, VisualAtmosphere> atmosphereVotes = new HashMap<>();
 
     public PrelobbyState(int teamCount, int teamSize) {
         if (teamCount < 2 || teamCount > 8) throw new IllegalArgumentException("teamCount out of range");
@@ -74,12 +130,6 @@ public final class PrelobbyState {
         return out;
     }
 
-    /**
-     * Deterministic final team assignment:
-     * 1. Keep valid manual selections.
-     * 2. Assign remaining players (sorted by UUID) to the team with fewest players.
-     * 3. Returns null if fewer than 2 teams end up occupied.
-     */
     public Map<UUID, Integer> resolveFinalTeams(Collection<UUID> players) {
         Map<UUID, Integer> out = new LinkedHashMap<>();
         int[] counts = new int[teamCount];
@@ -114,6 +164,83 @@ public final class PrelobbyState {
         return out;
     }
 
+    // --- Phase A Votes ---
+    public VoteResult votePace(UUID id, MatchPace pace, int countdownRemaining) {
+        if (id == null || pace == null) return VoteResult.INVALID;
+        if (countdownRemaining >= 0 && countdownRemaining <= VOTE_LOCK_SEC) return VoteResult.LOCKED;
+        paceVotes.put(id, pace);
+        return VoteResult.OK;
+    }
+
+    public VoteResult voteFragile(UUID id, FragileBridges fragile, int countdownRemaining) {
+        if (id == null || fragile == null) return VoteResult.INVALID;
+        if (countdownRemaining >= 0 && countdownRemaining <= VOTE_LOCK_SEC) return VoteResult.LOCKED;
+        fragileVotes.put(id, fragile);
+        return VoteResult.OK;
+    }
+
+    public VoteResult voteAtmosphere(UUID id, VisualAtmosphere atm, int countdownRemaining) {
+        if (id == null || atm == null) return VoteResult.INVALID;
+        if (countdownRemaining >= 0 && countdownRemaining <= VOTE_LOCK_SEC) return VoteResult.LOCKED;
+        atmosphereVotes.put(id, atm);
+        return VoteResult.OK;
+    }
+
+    public MatchPace paceVoteOf(UUID id) { return paceVotes.get(id); }
+    public FragileBridges fragileVoteOf(UUID id) { return fragileVotes.get(id); }
+    public VisualAtmosphere atmosphereVoteOf(UUID id) { return atmosphereVotes.get(id); }
+
+    public int countPace(MatchPace p) {
+        int n = 0; for (MatchPace v : paceVotes.values()) if (v == p) n++; return n;
+    }
+
+    public int countFragile(FragileBridges f) {
+        int n = 0; for (FragileBridges v : fragileVotes.values()) if (v == f) n++; return n;
+    }
+
+    public int countAtmosphere(VisualAtmosphere a) {
+        int n = 0; for (VisualAtmosphere v : atmosphereVotes.values()) if (v == a) n++; return n;
+    }
+
+    /** Deterministic tie-break: NORMAL wins ties (order NORMAL -> FAST -> FRENETIC). */
+    public MatchPace winningPace() {
+        MatchPace best = MatchPace.NORMAL;
+        int bestCount = countPace(MatchPace.NORMAL);
+        for (MatchPace p : new MatchPace[]{MatchPace.FAST, MatchPace.FRENETIC}) {
+            int c = countPace(p);
+            if (c > bestCount) { best = p; bestCount = c; }
+        }
+        return best;
+    }
+
+    /** Deterministic tie-break: OFF wins ties. */
+    public FragileBridges winningFragile() {
+        return countFragile(FragileBridges.ON) > countFragile(FragileBridges.OFF)
+                ? FragileBridges.ON : FragileBridges.OFF;
+    }
+
+    /** Deterministic tie-break: MAP_DEFAULT wins ties (order MAP_DEFAULT -> DAY -> SUNSET -> NIGHT -> STORM). */
+    public VisualAtmosphere winningAtmosphere() {
+        VisualAtmosphere best = VisualAtmosphere.MAP_DEFAULT;
+        int bestCount = countAtmosphere(VisualAtmosphere.MAP_DEFAULT);
+        for (VisualAtmosphere a : VisualAtmosphere.values()) {
+            if (a == VisualAtmosphere.MAP_DEFAULT) continue;
+            int c = countAtmosphere(a);
+            if (c > bestCount) { best = a; bestCount = c; }
+        }
+        return best;
+    }
+
+    public static String summaryLine(MatchPace pace, FragileBridges fragile, VisualAtmosphere atm) {
+        MatchPace p = pace == null ? MatchPace.NORMAL : pace;
+        FragileBridges f = fragile == null ? FragileBridges.OFF : fragile;
+        VisualAtmosphere a = atm == null ? VisualAtmosphere.MAP_DEFAULT : atm;
+        return "\u00a7bRitmo: \u00a7f" + p.displayName
+                + " \u00a78\u2022 \u00a7bPuentes fr\u00e1giles: \u00a7f" + f.displayName
+                + " \u00a78\u2022 \u00a7bAmbiente: \u00a7f" + a.displayName;
+    }
+
+    // --- Legacy votes (kept for backward compatibility) ---
     public VoteResult voteMode(UUID id, ClassicMechanics.ClassicProfile profile, int countdownRemaining) {
         if (id == null || profile == null) return VoteResult.INVALID;
         if (countdownRemaining >= 0 && countdownRemaining <= VOTE_LOCK_SEC) return VoteResult.LOCKED;
@@ -139,19 +266,16 @@ public final class PrelobbyState {
         int n = 0; for (AlmaEmy.CombatProfile v : combatVotes.values()) if (v == p) n++; return n;
     }
 
-    /** Deterministic tie-break: PURO wins ties. */
     public ClassicMechanics.ClassicProfile winningMode() {
         return countMode(ClassicMechanics.ClassicProfile.PLUS) > countMode(ClassicMechanics.ClassicProfile.PURO)
                 ? ClassicMechanics.ClassicProfile.PLUS : ClassicMechanics.ClassicProfile.PURO;
     }
 
-    /** Deterministic tie-break: FAST wins ties. */
     public AlmaEmy.CombatProfile winningCombat() {
         return countCombat(AlmaEmy.CombatProfile.TACTICAL) > countCombat(AlmaEmy.CombatProfile.FAST)
                 ? AlmaEmy.CombatProfile.TACTICAL : AlmaEmy.CombatProfile.FAST;
     }
 
-    /** Synchronized countdown transition rule. Returns -1 when paused in WAITING. */
     public static int nextCountdown(int currentSec, int players, int minPlayers, int maxPlayers) {
         if (players < minPlayers) return -1;
         if (currentSec < 0) return players >= maxPlayers ? FULL_COUNTDOWN_SEC : STANDARD_COUNTDOWN_SEC;
@@ -163,11 +287,17 @@ public final class PrelobbyState {
         manualTeam.remove(id);
         modeVotes.remove(id);
         combatVotes.remove(id);
+        paceVotes.remove(id);
+        fragileVotes.remove(id);
+        atmosphereVotes.remove(id);
     }
 
     public void clearAll() {
         manualTeam.clear();
         modeVotes.clear();
         combatVotes.clear();
+        paceVotes.clear();
+        fragileVotes.clear();
+        atmosphereVotes.clear();
     }
 }
