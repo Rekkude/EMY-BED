@@ -1,0 +1,162 @@
+{
+  "schema_version": 1,
+  "arena_id": "laberinto_claro",
+  "mc_version": "1.21.4",
+  "biome": "emybed:laberinto_claro",
+  "time": 12500,
+  "do_daylight_cycle": false,
+  "do_weather_cycle": false,
+  "block_count": 31142,
+  "chunk_count": 48,
+  "bed_count": 8,
+  "generator_count": 13,
+  "npc_count": 16,
+  "bounds": {
+    "min": [
+      -59,
+      48,
+      -59
+    ],
+    "max": [
+      59,
+      77,
+      59
+    ]
+  },
+  "sha256_construccion": "585f398f7afda310fc36a672a0c539abd606f92e8e7d725a6812dd70a90f7f4c",
+  "sha256_1_8_8": "b449e33a160b0031077a23b8fcd82db75211b0dadf65423afe59eaf7823b10a8",
+  "gaps_blocks": {
+    "mid_to_diamond": 14.0,
+    "mid_to_base": 20.84,
+    "base_to_diamond": 12.0,
+    "base_to_neighbor_base": 31.0
+  },
+  "prelobby_cage": {
+    "module": "mod_prelobby_jaula",
+    "spawn": [
+      0.5,
+      126.0,
+      0.5
+    ],
+    "base_y": 125
+  },
+  "intro_cameras": [
+    {
+      "t": [
+        0.0,
+        2.5
+      ],
+      "from": [
+        68,
+        102,
+        68
+      ],
+      "to": [
+        68,
+        102,
+        68
+      ],
+      "look_at": [
+        0,
+        66,
+        0
+      ],
+      "note": "Plano general 13 islas"
+    },
+    {
+      "t": [
+        2.5,
+        5.0
+      ],
+      "from": [
+        -48,
+        73,
+        -20
+      ],
+      "to": [
+        -28,
+        70,
+        -12
+      ],
+      "look_at": [
+        -6,
+        67,
+        -2
+      ],
+      "note": "Aproximaci\u00f3n arco del muro"
+    },
+    {
+      "t": [
+        5.0,
+        7.5
+      ],
+      "from": [
+        14,
+        84,
+        -14
+      ],
+      "to": [
+        6,
+        74,
+        -6
+      ],
+      "look_at": [
+        0,
+        64,
+        0
+      ],
+      "note": "Picado laberinto a La Caja"
+    },
+    {
+      "t": [
+        7.5,
+        10.0
+      ],
+      "relative_to_base": [
+        0,
+        8,
+        8
+      ],
+      "look_at": "bed_and_mid",
+      "note": "\u00d3rbita base propia"
+    }
+  ],
+  "generators": {
+    "emerald": {
+      "interval_s": 25,
+      "coords": [
+        [
+          0.5,
+          65.0,
+          0.5
+        ]
+      ]
+    },
+    "diamond": {
+      "interval_s": 25,
+      "coords": [
+        [
+          0.5,
+          65.0,
+          -45.5
+        ],
+        [
+          46.5,
+          65.0,
+          0.5
+        ],
+        [
+          0.5,
+          65.0,
+          46.5
+        ],
+        [
+          -45.5,
+          65.0,
+          0.5
+        ]
+      ]
+    }
+  },
+  "saved_at": "2026-12-26T15:49:16.549099Z"
+}
