@@ -3057,14 +3057,15 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         }catch(Throwable ignored){}
     }
     private static final class IslandBalloon {
+        final int team;
         final ArmorStand stand;
         final LivingEntity leashMob;
         final LeashHitch hitch;
         final Location baseLoc;
         final org.bukkit.block.Block fenceBlock;
         final Material origFenceType;
-        IslandBalloon(ArmorStand stand,LivingEntity leashMob,LeashHitch hitch,Location baseLoc,org.bukkit.block.Block fenceBlock,Material origFenceType){
-            this.stand=stand;this.leashMob=leashMob;this.hitch=hitch;this.baseLoc=baseLoc;this.fenceBlock=fenceBlock;this.origFenceType=origFenceType;
+        IslandBalloon(int team,ArmorStand stand,LivingEntity leashMob,LeashHitch hitch,Location baseLoc,org.bukkit.block.Block fenceBlock,Material origFenceType){
+            this.team=team;this.stand=stand;this.leashMob=leashMob;this.hitch=hitch;this.baseLoc=baseLoc;this.fenceBlock=fenceBlock;this.origFenceType=origFenceType;
         }
     }
     private final Map<String,List<IslandBalloon>> arenaBalloons=new HashMap<>();
@@ -3085,17 +3086,59 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             }
             Material mat=CosmeticsManager.resolveBalloonMaterial(chosen,t);
             if(mat==null)continue;
-            // Offset behind/beside spawn so bed and generator stay clear
-            double rad=Math.toRadians(sp.getYaw());
-            double bx=sp.getX()+Math.sin(rad)*3.5+Math.cos(rad)*2.5;
-            double bz=sp.getZ()-Math.cos(rad)*3.5+Math.sin(rad)*2.5;
-            org.bukkit.block.Block fence=a.world.getBlockAt((int)Math.floor(bx),sp.getBlockY(),(int)Math.floor(bz));
+            // Anchor 3.5 blocks diagonally behind bed, away from center (a.relay)
+            Location bedRef=(a.anchor!=null&&t<a.anchor.length&&a.anchor[t]!=null)?a.anchor[t]:sp;
+            double dx,dz;
+            if(a.relay!=null){
+                double vx=bedRef.getX()-a.relay.getX();
+                double vz=bedRef.getZ()-a.relay.getZ();
+                double len=Math.sqrt(vx*vx+vz*vz);
+                if(len>0.1){
+                    vx/=len;vz/=len;
+                    // Rotate slightly for diagonal placement behind the bed
+                    double ang=Math.toRadians(28.0);
+                    double ca=Math.cos(ang),sa=Math.sin(ang);
+                    dx=(vx*ca-vz*sa)*3.5;
+                    dz=(vx*sa+vz*ca)*3.5;
+                }else{
+                    dx=2.5;dz=2.5;
+                }
+            }else{
+                double rad=Math.toRadians(sp.getYaw());
+                dx=Math.sin(rad)*3.5+Math.cos(rad)*1.5;
+                dz=-Math.cos(rad)*3.5+Math.sin(rad)*1.5;
+            }
+            int tx=(int)Math.floor(bedRef.getX()+dx);
+            int ty=bedRef.getBlockY();
+            int tz=(int)Math.floor(bedRef.getZ()+dz);
+            org.bukkit.block.Block fence=null;
+            outerSearch:
+            for(int ox=0;ox<=1;ox++){
+                for(int oz=0;oz<=1;oz++){
+                    int[] xSigns=ox==0?new int[]{0}:new int[]{-1,1};
+                    int[] zSigns=oz==0?new int[]{0}:new int[]{-1,1};
+                    for(int sx:xSigns){
+                        for(int sz:zSigns){
+                            int cx=tx+sx,cz=tz+sz;
+                            for(int dy=1;dy>=-2;dy--){
+                                org.bukkit.block.Block ground=a.world.getBlockAt(cx,ty+dy-1,cz);
+                                org.bukkit.block.Block above=a.world.getBlockAt(cx,ty+dy,cz);
+                                if(ground.getType().isSolid()&&!ground.isLiquid()&&above.getType()==Material.AIR){
+                                    fence=above;
+                                    break outerSearch;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if(fence==null)fence=a.world.getBlockAt(tx,ty,tz);
             Material origType=fence.getType();
             if(origType==Material.AIR){
                 Material fMat=Studio.material("OAK_FENCE","FENCE");
                 try{fence.setType(fMat,false);}catch(Throwable ignored){}
             }
-            Location topLoc=new Location(a.world,fence.getX()+0.5,fence.getY()+6.5,fence.getZ()+0.5);
+            Location topLoc=new Location(a.world,fence.getX()+0.5,fence.getY()+6.0,fence.getZ()+0.5);
             ArmorStand st=a.world.spawn(topLoc,ArmorStand.class);
             st.setVisible(false);st.setGravity(false);st.setBasePlate(false);st.setArms(false);
             try{st.setMarker(true);}catch(Throwable ignored){}
@@ -3125,7 +3168,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                     }
                 }
             }catch(Throwable ignored){}
-            list.add(new IslandBalloon(st,leashMob,hitch,topLoc,fence,origType));
+            list.add(new IslandBalloon(t,st,leashMob,hitch,topLoc,fence,origType));
         }
         if(!list.isEmpty())arenaBalloons.put(a.id,list);
     }
@@ -3138,25 +3181,45 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             if(a==null||a.match.state()!=Match.State.LIVE||a.world==null||a.world.getPlayers().isEmpty())continue;
             int idx=0;
             for(IslandBalloon b:en.getValue()){
-                double dy=Math.sin(tick*0.08+idx*0.7)*0.18;
+                double dy=Math.sin(tick*0.08+idx*0.7)*0.14;
                 Location target=b.baseLoc.clone().add(0,dy,0);
-                target.setYaw((float)((tick*1.5)%360.0));
-                try{if(b.stand!=null&&b.stand.isValid())b.stand.teleport(target);}catch(Throwable ignored){}
+                try{
+                    if(b.stand!=null&&b.stand.isValid()){
+                        b.stand.teleport(target);
+                        b.stand.setHeadPose(new org.bukkit.util.EulerAngle(0.0,(tick*0.03+idx*0.5)%(Math.PI*2.0),0.0));
+                    }
+                }catch(Throwable ignored){}
                 try{if(b.leashMob!=null&&b.leashMob.isValid())b.leashMob.teleport(target.clone().add(0,1.2,0));}catch(Throwable ignored){}
                 idx++;
             }
         }
     }
+    private void despawnBalloon(IslandBalloon b){
+        if(b==null)return;
+        try{if(b.leashMob!=null&&b.leashMob.isValid()){b.leashMob.setLeashHolder(null);b.leashMob.remove();}}catch(Throwable ignored){}
+        try{if(b.hitch!=null&&b.hitch.isValid())b.hitch.remove();}catch(Throwable ignored){}
+        try{if(b.stand!=null&&b.stand.isValid())b.stand.remove();}catch(Throwable ignored){}
+        try{if(b.fenceBlock!=null&&b.origFenceType==Material.AIR)b.fenceBlock.setType(Material.AIR,false);}catch(Throwable ignored){}
+    }
+    private void removeTeamIslandBalloon(Arena a,int team){
+        if(a==null)return;
+        List<IslandBalloon> list=arenaBalloons.get(a.id);
+        if(list==null||list.isEmpty())return;
+        Iterator<IslandBalloon> it=list.iterator();
+        while(it.hasNext()){
+            IslandBalloon b=it.next();
+            if(b.team==team){
+                despawnBalloon(b);
+                it.remove();
+            }
+        }
+        if(list.isEmpty())arenaBalloons.remove(a.id);
+    }
     private void clearIslandBalloons(Arena a){
         if(a==null)return;
         List<IslandBalloon> list=arenaBalloons.remove(a.id);
         if(list==null)return;
-        for(IslandBalloon b:list){
-            try{if(b.leashMob!=null&&b.leashMob.isValid()){b.leashMob.setLeashHolder(null);b.leashMob.remove();}}catch(Throwable ignored){}
-            try{if(b.hitch!=null&&b.hitch.isValid())b.hitch.remove();}catch(Throwable ignored){}
-            try{if(b.stand!=null&&b.stand.isValid())b.stand.remove();}catch(Throwable ignored){}
-            try{if(b.fenceBlock!=null&&b.origFenceType==Material.AIR)b.fenceBlock.setType(Material.AIR,false);}catch(Throwable ignored){}
-        }
+        for(IslandBalloon b:list)despawnBalloon(b);
     }
     private void clearIslandNpcs(Arena a){
         clearIslandBalloons(a);
@@ -3184,6 +3247,33 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         clearBedHolos(a);
         if(a!=null&&a.mode==Match.Mode.BLITZ)ensureBlitzBedsInWorld(a);
         // Floating bed hologram removed in favor of smart Action Bar while bed is exposed.
+    }
+    private void joinWithParty(Player p,Arena target){
+        if(p==null||target==null)return;
+        try{
+            join(p,target);
+            PartyManager.Party pt=partyManager!=null?partyManager.partyOf(p.getUniqueId()):null;
+            if(pt!=null&&pt.leader.equals(p.getUniqueId())){
+                for(UUID mid:pt.members){
+                    if(mid.equals(p.getUniqueId()))continue;
+                    Player mp=Bukkit.getPlayer(mid);
+                    if(mp!=null&&mp.isOnline()&&arena(mp)==null)try{join(mp,target);}catch(Exception ignored){}
+                }
+            }
+        }catch(Exception ex){msg(p,"\u00a7c"+ex.getMessage());}
+    }
+    private void joinRandomModeArena(Player p,Match.Mode targetMode,int cap){
+        Arena best=null;
+        int bestPlayers=-1;
+        for(Arena ar:arenas.values()){
+            if(!ar.published||ar.resetting||ar.mode!=targetMode||ar.capacity!=cap)continue;
+            if(ar.match.state()!=Match.State.WAITING&&ar.match.state()!=Match.State.COUNTDOWN)continue;
+            int cur=ar.match.members().size();
+            int max=ar.capacity*ar.spawn.length;
+            if(cur<max&&cur>bestPlayers){best=ar;bestPlayers=cur;}
+        }
+        if(best==null){msg(p,"\u00a7cNo hay salas disponibles de \u00a7e"+targetMode.name()+" ("+cap+"v"+cap+")\u00a7c.");return;}
+        joinWithParty(p,best);
     }
     private void removeBedHolo(Arena a,int team){
         ArmorStand holo=bedHolos.remove(tKey(a,team));
@@ -5161,7 +5251,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             String catLabel=title.substring(CosmeticsManager.GUI_CAT_PREFIX.length());
             CosmeticsManager.Category cat=CosmeticsManager.categoryByLabel(catLabel);
             if(cat==null)return;
-            int[] slots={10,11,12,13,14,15,16,1,2};
+            int[] slots=CosmeticsManager.slotsForCount(cat.options.length);
             for(int i=0;i<cat.options.length&&i<slots.length;i++){
                 if(e.getRawSlot()==slots[i]){
                     String opt=cat.options[i];
@@ -5186,36 +5276,64 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             }
             return;
         }
+        if(title.startsWith(LobbyModeNpcManager.GUI_MAPS_PREFIX)){
+            e.setCancelled(true);
+            if(lobbyModeNpcManager==null)return;
+            int slot=e.getRawSlot();
+            Match.Mode targetMode=lobbyModeNpcManager.getViewerMode(p.getUniqueId());
+            int cap=lobbyModeNpcManager.getViewerCap(p.getUniqueId());
+            if(slot==45){
+                p.closeInventory();
+                if(targetMode!=null)joinRandomModeArena(p,targetMode,cap);
+                return;
+            }
+            if(slot==49){
+                if(targetMode!=null)lobbyModeNpcManager.openMethodGui(p,targetMode,cap);
+                return;
+            }
+            if(slot==53){
+                p.closeInventory();
+                return;
+            }
+            if(slot>=0&&slot<45){
+                List<String> ids=lobbyModeNpcManager.getViewerMapList(p.getUniqueId());
+                if(slot<ids.size()){
+                    Arena target=arenas.get(ids.get(slot));
+                    if(target==null||!target.published||target.resetting){msg(p,"\u00a7cEse mapa ya no est\u00e1 disponible.");return;}
+                    if(target.match.state()==Match.State.LIVE){msg(p,"\u00a7cEsa partida ya est\u00e1 en curso.");return;}
+                    p.closeInventory();
+                    joinWithParty(p,target);
+                }
+            }
+            return;
+        }
         if(title.startsWith(LobbyModeNpcManager.GUI_PREFIX)){
-            String mName=title.substring(LobbyModeNpcManager.GUI_PREFIX.length()).trim();
-            Match.Mode targetMode=AdminArenaManager.parseMode(mName);
+            String rest=title.substring(LobbyModeNpcManager.GUI_PREFIX.length()).trim();
+            int sep=rest.indexOf(" \u00a78\u00b7 \u00a7f");
+            if(sep>0&&lobbyModeNpcManager!=null){
+                Match.Mode targetMode=AdminArenaManager.parseMode(rest.substring(0,sep).trim());
+                if(targetMode!=null){
+                    e.setCancelled(true);
+                    int slot=e.getRawSlot();
+                    int cap=lobbyModeNpcManager.getViewerCap(p.getUniqueId());
+                    if(slot==11){
+                        p.closeInventory();
+                        joinRandomModeArena(p,targetMode,cap);
+                    }else if(slot==15){
+                        lobbyModeNpcManager.openMapPickerGui(p,targetMode,cap,arenas.values());
+                    }else if(slot==22){
+                        lobbyModeNpcManager.openModeGui(p,targetMode,arenas.values());
+                    }
+                    return;
+                }
+            }
+            Match.Mode targetMode=AdminArenaManager.parseMode(rest);
             if(targetMode!=null){
                 e.setCancelled(true);
                 int slot=e.getRawSlot();
                 int cap=slot==11?1:(slot==13?2:(slot==15?4:-1));
-                if(cap<0)return;
-                p.closeInventory();
-                Arena best=null;
-                int bestPlayers=-1;
-                for(Arena ar:arenas.values()){
-                    if(!ar.published||ar.resetting||ar.mode!=targetMode||ar.capacity!=cap)continue;
-                    if(ar.match.state()!=Match.State.WAITING&&ar.match.state()!=Match.State.COUNTDOWN)continue;
-                    int cur=ar.match.members().size();
-                    int max=ar.capacity*ar.spawn.length;
-                    if(cur<max&&cur>bestPlayers){best=ar;bestPlayers=cur;}
-                }
-                if(best==null){msg(p,"\u00a7cNo hay salas disponibles de \u00a7e"+targetMode.name()+" ("+cap+"v"+cap+")\u00a7c.");return;}
-                try{
-                    join(p,best);
-                    PartyManager.Party pt=partyManager!=null?partyManager.partyOf(p.getUniqueId()):null;
-                    if(pt!=null&&pt.leader.equals(p.getUniqueId())){
-                        for(UUID mid:pt.members){
-                            if(mid.equals(p.getUniqueId()))continue;
-                            Player mp=Bukkit.getPlayer(mid);
-                            if(mp!=null&&mp.isOnline()&&arena(mp)==null)try{join(mp,best);}catch(Exception ignored){}
-                        }
-                    }
-                }catch(Exception ex){msg(p,"\u00a7c"+ex.getMessage());}
+                if(cap<0||lobbyModeNpcManager==null)return;
+                lobbyModeNpcManager.openMethodGui(p,targetMode,cap);
                 return;
             }
         }
@@ -5886,6 +6004,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(a==null||!bedsDestroyedArenas.add(a.id))return;
         for(int t=0;t<a.beds.length;t++){
             if(a.beds[t]!=null)a.beds[t].remove();
+            removeTeamIslandBalloon(a,t);
             removeBedHolo(a,t);
         }
         clearBedHolos(a);
@@ -7634,7 +7753,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                     signal(a,"blitz-event",90,ChatColor.RED+""+ChatColor.BOLD+"\u2715 CAMA DESTRUIDA \u2022 "+tNameB,1.0,4000L);
                 }
             }
-            boolean bedMode=a.usesBeds()||a.mode==Match.Mode.CLASSIC;String tName=ExperienceService.teamName(t);if(a.match.destroy(p.getUniqueId(),t)){statsRepo.recordBedBreak(p.getUniqueId());if(!a.match.test()&&economyManager!=null){long bc=getConfig().getLong("economy.rewards.bed-break",40L);economyManager.give(p.getUniqueId(),bc);msg(p,"\u00a76+"+bc+" monedas \u00a77(Cama destruida)");}if(!a.match.test()&&legendTop!=null)legendTop.recordStat(p.getUniqueId(),p.getName(),LegendBalloonsTop.Metric.BEDS,1);if(cosmeticsManager!=null&&a.anchor[t]!=null&&getConfig().getBoolean("features.cosmetics-enabled",true)&&getConfig().getBoolean("cosmetics.bed-break-effects",true))cosmeticsManager.playBedBreakEffect(p.getUniqueId(),a.anchor[t]);removeBedHolo(a,t);if(a.usesBeds()&&a.beds[t]!=null)a.beds[t].remove();if(bedMode&&a.mode==Match.Mode.CLASSIC)spawnBedMemorial(a,t,p.getName());awardsTracker.recordBed(p.getUniqueId());for(Match.Member m:a.match.members()){Player pl=Bukkit.getPlayer(m.id);if(pl!=null){playCue(pl,io.recodex.bedwars.platform.audio.SoundCue.BED_DESTROYED);if(bedMode&&m.team==t){MatchFeedback.title(pl,ChatColor.RED+"\u00a1Cama destruida!",ChatColor.GRAY+"Ya no reaparecer\u00e1s");pl.sendMessage(epicMessages.bedDestroyedOwn());if(a.mode==Match.Mode.BLITZ&&getConfig().getBoolean("modes.blitz.last-breath.enabled",true)&&blitzState.lastBreath.triggerOnce(a.id,t,System.currentTimeMillis(),getConfig().getLong("modes.blitz.last-breath.last-breath-seconds",6L)*1000L)){int lbTicks=(int)(getConfig().getLong("modes.blitz.last-breath.last-breath-seconds",6L)*20L);PotionEffectType spd=effectType("SPEED","SPEED");if(spd!=null)pl.addPotionEffect(new PotionEffect(spd,lbTicks,0));PotionEffectType abs=effectType("ABSORPTION","ABSORPTION");if(abs!=null)pl.addPotionEffect(new PotionEffect(abs,lbTicks,0));MatchFeedback.action(pl,io.recodex.bedwars.platform.blitz.BlitzMechanics.LastBreathPolicy.ACTION_BAR);}}}}if(bedMode)signal(a,"event",80,"\u00a7c\u00a7l\u2715 CAMA DESTRUIDA \u00a78| \u00a7f"+tName,1.0,4000L);broadcastRaw(a,bedMode?epicMessages.bedDestroyed(teamColorCode(t)+tName,p.getName()):"Nexo de "+tName+" destruido por "+p.getName());notifyHud(a,-1,"bed",io.recodex.bedwars.platform.hud.NotificationQueue.Priority.ALERT,(bedMode?"Cama ":"Nexo ")+tName+" destruida",4000);}else if(a.mode==Match.Mode.BLITZ){long nw=System.currentTimeMillis();if(nw>=blitzNexusWarnUntil.getOrDefault(p.getUniqueId(),0L)){blitzNexusWarnUntil.put(p.getUniqueId(),nw+2000L);actionBarRouter.pushAlert(p.getUniqueId(),BlitzMessages.BED_PROTECTED,ActionBarRouter.P2_ALERT,nw,1600L);}}else msg(p,bedMode?"No puedes romper tu propia cama o ya cay\u00f3":"Nexo propio, inactivo o ya destruido");return;}
+            boolean bedMode=a.usesBeds()||a.mode==Match.Mode.CLASSIC;String tName=ExperienceService.teamName(t);if(a.match.destroy(p.getUniqueId(),t)){statsRepo.recordBedBreak(p.getUniqueId());if(!a.match.test()&&economyManager!=null){long bc=getConfig().getLong("economy.rewards.bed-break",40L);economyManager.give(p.getUniqueId(),bc);msg(p,"\u00a76+"+bc+" monedas \u00a77(Cama destruida)");}if(!a.match.test()&&legendTop!=null)legendTop.recordStat(p.getUniqueId(),p.getName(),LegendBalloonsTop.Metric.BEDS,1);if(cosmeticsManager!=null&&a.anchor[t]!=null&&getConfig().getBoolean("features.cosmetics-enabled",true)&&getConfig().getBoolean("cosmetics.bed-break-effects",true))cosmeticsManager.playBedBreakEffect(p.getUniqueId(),a.anchor[t]);removeTeamIslandBalloon(a,t);removeBedHolo(a,t);if(a.usesBeds()&&a.beds[t]!=null)a.beds[t].remove();if(bedMode&&a.mode==Match.Mode.CLASSIC)spawnBedMemorial(a,t,p.getName());awardsTracker.recordBed(p.getUniqueId());for(Match.Member m:a.match.members()){Player pl=Bukkit.getPlayer(m.id);if(pl!=null){playCue(pl,io.recodex.bedwars.platform.audio.SoundCue.BED_DESTROYED);if(bedMode&&m.team==t){MatchFeedback.title(pl,ChatColor.RED+"\u00a1Cama destruida!",ChatColor.GRAY+"Ya no reaparecer\u00e1s");pl.sendMessage(epicMessages.bedDestroyedOwn());if(a.mode==Match.Mode.BLITZ&&getConfig().getBoolean("modes.blitz.last-breath.enabled",true)&&blitzState.lastBreath.triggerOnce(a.id,t,System.currentTimeMillis(),getConfig().getLong("modes.blitz.last-breath.last-breath-seconds",6L)*1000L)){int lbTicks=(int)(getConfig().getLong("modes.blitz.last-breath.last-breath-seconds",6L)*20L);PotionEffectType spd=effectType("SPEED","SPEED");if(spd!=null)pl.addPotionEffect(new PotionEffect(spd,lbTicks,0));PotionEffectType abs=effectType("ABSORPTION","ABSORPTION");if(abs!=null)pl.addPotionEffect(new PotionEffect(abs,lbTicks,0));MatchFeedback.action(pl,io.recodex.bedwars.platform.blitz.BlitzMechanics.LastBreathPolicy.ACTION_BAR);}}}}if(bedMode)signal(a,"event",80,"\u00a7c\u00a7l\u2715 CAMA DESTRUIDA \u00a78| \u00a7f"+tName,1.0,4000L);broadcastRaw(a,bedMode?epicMessages.bedDestroyed(teamColorCode(t)+tName,p.getName()):"Nexo de "+tName+" destruido por "+p.getName());notifyHud(a,-1,"bed",io.recodex.bedwars.platform.hud.NotificationQueue.Priority.ALERT,(bedMode?"Cama ":"Nexo ")+tName+" destruida",4000);}else if(a.mode==Match.Mode.BLITZ){long nw=System.currentTimeMillis();if(nw>=blitzNexusWarnUntil.getOrDefault(p.getUniqueId(),0L)){blitzNexusWarnUntil.put(p.getUniqueId(),nw+2000L);actionBarRouter.pushAlert(p.getUniqueId(),BlitzMessages.BED_PROTECTED,ActionBarRouter.P2_ALERT,nw,1600L);}}else msg(p,bedMode?"No puedes romper tu propia cama o ya cay\u00f3":"Nexo propio, inactivo o ya destruido");return;}
         if(a.mode==Match.Mode.CLASSIC&&trapWebCells.contains(new Arena.Cell(e.getBlock()))){
             e.getBlock().setType(Material.AIR,false);
             trapWebCells.remove(new Arena.Cell(e.getBlock()));

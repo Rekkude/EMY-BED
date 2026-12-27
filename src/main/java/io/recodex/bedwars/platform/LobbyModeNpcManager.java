@@ -6,26 +6,34 @@ import org.bukkit.entity.*;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.metadata.FixedMetadataValue;
 import org.bukkit.plugin.java.JavaPlugin;
 import io.recodex.bedwars.core.Match;
 
 /**
  * Per-mode animated NPCs in the BedWars lobby:
- * - CLASSIC: VILLAGER (static gold/yellow title)
- * - BLITZ: BLAZE (fast shine sweep animation)
- * - FRACTURE: WITHER_SKELETON (subtle purple/gray/fuchsia pulse/glitch)
- * Configurable via mode-npcs.<MODE>.entity in config.yml.
- * Silent, no-AI, invulnerable, internal customName hidden, dual 1.8.8 / 1.21.4.
+ * - No visible customName (uses ScoreboardTag + Metadata + UUID map so hover never shows internal tags)
+ * - 3-step selector flow:
+ *   1) EMY · <MODO> (SOLOS / DUOS / SQUADS)
+ *   2) EMY · <MODO> · <CAT> (Partida Aleatoria vs Escoger Mapa)
+ *   3) EMY · Mapas · <MODO> (54-slot sorted map picker: waiting -> empty A-Z -> live)
+ * Dual 1.8.8 / 1.21.4 compatible.
  */
 public final class LobbyModeNpcManager {
     public static final String ENTITY_TAG = "EMY_MODE_NPC_";
+    public static final String SB_TAG_PREFIX = "emy_mode_npc_";
+    public static final String META_KEY = "emy_mode_npc";
     public static final String GUI_PREFIX = "\u00a76EMY \u00a78\u00b7 \u00a7f";
+    public static final String GUI_MAPS_PREFIX = "\u00a76EMY \u00a78\u00b7 \u00a7fMapas \u00a78\u00b7 \u00a7e";
 
     private final JavaPlugin plugin;
     private final List<Entity> spawned = new ArrayList<>();
     private final Map<UUID, Match.Mode> entityToMode = new HashMap<>();
     private final Map<Match.Mode, ArmorStand> titleLines = new EnumMap<>(Match.Mode.class);
     private final Map<Match.Mode, ArmorStand> countLines = new EnumMap<>(Match.Mode.class);
+    private final Map<UUID, Match.Mode> viewerMode = new HashMap<>();
+    private final Map<UUID, Integer> viewerCap = new HashMap<>();
+    private final Map<UUID, List<String>> viewerMapList = new HashMap<>();
     private int animFrame = 0;
 
     public LobbyModeNpcManager(JavaPlugin plugin) {
@@ -44,13 +52,53 @@ public final class LobbyModeNpcManager {
         World w = Bukkit.getWorld(wn);
         if (w != null) {
             for (Entity e : w.getEntities()) {
+                boolean remove = false;
+                if (hasModeTag(e) || e.hasMetadata(META_KEY)) remove = true;
                 String cn = e.getCustomName();
                 if (cn != null && (cn.startsWith(ENTITY_TAG)
                     || cn.contains("\u00a77Clic para jugar"))) {
+                    remove = true;
+                }
+                if (remove) {
                     try { e.remove(); } catch (Throwable ignored) {}
                 }
             }
         }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static boolean hasModeTag(Entity e) {
+        if (e == null) return false;
+        try {
+            Set<String> tags = (Set<String>) e.getClass().getMethod("getScoreboardTags").invoke(e);
+            if (tags != null) {
+                for (String t : tags) if (t.startsWith(SB_TAG_PREFIX)) return true;
+            }
+        } catch (Throwable ignored) {}
+        return false;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Match.Mode readModeTag(Entity e) {
+        if (e == null) return null;
+        try {
+            Set<String> tags = (Set<String>) e.getClass().getMethod("getScoreboardTags").invoke(e);
+            if (tags != null) {
+                for (String t : tags) {
+                    if (t.startsWith(SB_TAG_PREFIX)) {
+                        return Match.Mode.valueOf(t.substring(SB_TAG_PREFIX.length()));
+                    }
+                }
+            }
+        } catch (Throwable ignored) {}
+        return null;
+    }
+
+    private static void addModeTag(Entity e, Match.Mode mode) {
+        if (e == null || mode == null) return;
+        try {
+            e.getClass().getMethod("addScoreboardTag", String.class).invoke(e, SB_TAG_PREFIX + mode.name());
+        } catch (Throwable ignored) {}
     }
 
     public void respawnAll(Collection<Arena> arenas) {
@@ -111,11 +159,15 @@ public final class LobbyModeNpcManager {
         return 2.35;
     }
 
+    @SuppressWarnings({"unchecked", "rawtypes"})
     private void spawnOne(Location loc, Match.Mode mode, int playing) {
         EntityType type = resolveEntityType(mode);
         Entity ent = loc.getWorld().spawnEntity(loc, type);
-        ent.setCustomName(ENTITY_TAG + mode.name());
+        // Clear customName completely so Minecraft never renders internal tag on hover
+        ent.setCustomName(null);
         ent.setCustomNameVisible(false);
+        addModeTag(ent, mode);
+        ent.setMetadata(META_KEY, new FixedMetadataValue(plugin, mode.name()));
         if (ent instanceof LivingEntity) {
             LivingEntity lv = (LivingEntity) ent;
             lv.setRemoveWhenFarAway(false);
@@ -125,7 +177,6 @@ public final class LobbyModeNpcManager {
             try { lv.getClass().getMethod("setCollidable", boolean.class).invoke(lv, false); } catch (Throwable ignored) {}
             try { lv.getClass().getMethod("setGravity", boolean.class).invoke(lv, false); } catch (Throwable ignored) {}
         }
-        // Safe fallback on 1.8.8 if WITHER_SKELETON fell back to SKELETON
         if (mode == Match.Mode.FRACTURE && ent.getType().name().equals("SKELETON")) {
             try {
                 Class<?> stCls = Class.forName("org.bukkit.entity.Skeleton$SkeletonType");
@@ -137,8 +188,8 @@ public final class LobbyModeNpcManager {
         entityToMode.put(ent.getUniqueId(), mode);
 
         double hTop = holoHeightFor(ent.getType());
-        ArmorStand title = spawnHolo(loc.clone().add(0, hTop, 0), animatedTitleFor(mode, 0));
-        ArmorStand sub = spawnHolo(loc.clone().add(0, hTop - 0.28, 0), formatCountLine(playing));
+        ArmorStand title = spawnHolo(loc.clone().add(0, hTop, 0), animatedTitleFor(mode, 0), mode);
+        ArmorStand sub = spawnHolo(loc.clone().add(0, hTop - 0.28, 0), formatCountLine(playing), mode);
         spawned.add(title);
         spawned.add(sub);
         entityToMode.put(title.getUniqueId(), mode);
@@ -164,9 +215,7 @@ public final class LobbyModeNpcManager {
     }
 
     private static String animatedTitleFor(Match.Mode mode, int frame) {
-        if (mode == Match.Mode.CLASSIC) {
-            return "\u00a7e\u00a7lCLASSIC";
-        }
+        if (mode == Match.Mode.CLASSIC) return "\u00a7e\u00a7lCLASSIC";
         if (mode == Match.Mode.BLITZ) {
             String word = "BLITZ";
             int pos = frame % 12;
@@ -181,7 +230,6 @@ public final class LobbyModeNpcManager {
             }
             return sb.toString();
         }
-        // FRACTURE: subtle purple/gray/fuchsia pulse/glitch
         int step = (frame / 4) % 4;
         if (step == 0) return "\u00a75\u00a7lFRACTURE";
         if (step == 1) return "\u00a7d\u00a7lFR\u00a78\u00a7lAC\u00a75\u00a7lTURE";
@@ -202,6 +250,11 @@ public final class LobbyModeNpcManager {
         if (e == null) return null;
         Match.Mode m = entityToMode.get(e.getUniqueId());
         if (m != null) return m;
+        m = readModeTag(e);
+        if (m != null) return m;
+        if (e.hasMetadata(META_KEY) && !e.getMetadata(META_KEY).isEmpty()) {
+            try { return Match.Mode.valueOf(e.getMetadata(META_KEY).get(0).asString()); } catch (Throwable ignored) {}
+        }
         String cn = e.getCustomName();
         if (cn != null && cn.startsWith(ENTITY_TAG)) {
             try { return Match.Mode.valueOf(cn.substring(ENTITY_TAG.length())); } catch (Throwable ignored) {}
@@ -209,7 +262,13 @@ public final class LobbyModeNpcManager {
         return null;
     }
 
+    public Match.Mode getViewerMode(UUID id) { return viewerMode.get(id); }
+    public int getViewerCap(UUID id) { return viewerCap.getOrDefault(id, 2); }
+    public List<String> getViewerMapList(UUID id) { return viewerMapList.getOrDefault(id, Collections.emptyList()); }
+
+    /** Step 1: Choose category (SOLOS / DUOS / SQUADS). */
     public void openModeGui(Player p, Match.Mode mode, Collection<Arena> arenas) {
+        viewerMode.put(p.getUniqueId(), mode);
         Inventory inv = Bukkit.createInventory(null, 27, GUI_PREFIX + mode.name());
         ItemStack pane = makeGlass();
         for (int i = 0; i < 27; i++) inv.setItem(i, pane);
@@ -229,9 +288,90 @@ public final class LobbyModeNpcManager {
             inv.setItem(slots[i], makeItem(icons[i], "\u00a7e\u00a7l" + labels[i],
                 "\u00a77En cola / jugando: \u00a7a" + playing,
                 "\u00a77Salas disponibles: \u00a7f" + rooms,
-                "\u00a7aClic para jugar"));
+                "\u00a7aClic para continuar"));
         }
         p.openInventory(inv);
+    }
+
+    /** Step 2: Two clear paths (Partida Aleatoria vs Escoger Mapa). */
+    public void openMethodGui(Player p, Match.Mode mode, int cap) {
+        viewerMode.put(p.getUniqueId(), mode);
+        viewerCap.put(p.getUniqueId(), cap);
+        String catLabel = cap == 1 ? "SOLOS" : (cap == 2 ? "DUOS" : "SQUADS");
+        Inventory inv = Bukkit.createInventory(null, 27, GUI_PREFIX + mode.name() + " \u00a78\u00b7 \u00a7f" + catLabel);
+        ItemStack pane = makeGlass();
+        for (int i = 0; i < 27; i++) inv.setItem(i, pane);
+        inv.setItem(11, makeItem(Studio.material("ENDER_EYE", "EYE_OF_ENDER"), "\u00a7a\u00a7lPartida Aleatoria",
+            "\u00a77Te une a la mejor sala",
+            "\u00a77de \u00a7e" + mode.name() + " " + catLabel + "\u00a77 (con tu party)."));
+        inv.setItem(15, makeItem(Studio.material("MAP", "EMPTY_MAP"), "\u00a7e\u00a7lEscoger Mapa",
+            "\u00a77Explora las salas activas",
+            "\u00a77ordenadas por estado y jugadores."));
+        inv.setItem(22, makeItem(Material.ARROW, "\u00a7eVolver", "\u00a77Regresar a categor\u00edas"));
+        p.openInventory(inv);
+    }
+
+    /** Step 3: Sorted 54-slot Map Picker (waiting -> empty A-Z -> live). */
+    public void openMapPickerGui(Player p, Match.Mode mode, int cap, Collection<Arena> arenas) {
+        viewerMode.put(p.getUniqueId(), mode);
+        viewerCap.put(p.getUniqueId(), cap);
+        String catLabel = cap == 1 ? "SOLOS" : (cap == 2 ? "DUOS" : "SQUADS");
+        List<Arena> waiting = new ArrayList<>();
+        List<Arena> empty = new ArrayList<>();
+        List<Arena> live = new ArrayList<>();
+        for (Arena a : arenas) {
+            if (!a.published || a.mode != mode || a.capacity != cap) continue;
+            if (a.match.state() == Match.State.LIVE) live.add(a);
+            else if (!a.match.members().isEmpty()) waiting.add(a);
+            else empty.add(a);
+        }
+        waiting.sort((a, b) -> Integer.compare(b.match.members().size(), a.match.members().size()));
+        empty.sort((a, b) -> (a.displayName != null ? a.displayName : a.id).compareToIgnoreCase(b.displayName != null ? b.displayName : b.id));
+        live.sort((a, b) -> a.id.compareToIgnoreCase(b.id));
+        List<Arena> ordered = new ArrayList<>();
+        ordered.addAll(waiting);
+        ordered.addAll(empty);
+        ordered.addAll(live);
+
+        Inventory inv = Bukkit.createInventory(null, 54, GUI_MAPS_PREFIX + mode.name());
+        ItemStack pane = makeGlass();
+        for (int i = 0; i < 54; i++) inv.setItem(i, pane);
+        List<String> ids = new ArrayList<>();
+        for (int i = 0; i < ordered.size() && i < 45; i++) {
+            Arena a = ordered.get(i);
+            ids.add(a.id);
+            int cur = a.match.members().size();
+            int max = a.capacity * a.spawn.length;
+            boolean isLive = a.match.state() == Match.State.LIVE;
+            boolean isWait = !isLive && cur > 0;
+            ItemStack icon = woolIcon(isLive ? 14 : (isWait ? 4 : 5), isLive ? "RED_WOOL" : (isWait ? "YELLOW_WOOL" : "LIME_WOOL"));
+            String dn = a.displayName != null ? a.displayName : a.id;
+            String status = isLive ? "\u00a7cEn juego" : (isWait ? "\u00a7eEsperando jugadores" : "\u00a7aDisponible");
+            ItemMeta im = icon.getItemMeta();
+            if (im != null) {
+                im.setDisplayName((isLive ? "\u00a7c" : (isWait ? "\u00a7e" : "\u00a7a")) + dn);
+                im.setLore(Arrays.asList(
+                    "\u00a77Estado: " + status,
+                    "\u00a77Modo: \u00a7f" + mode.name() + " \u00a78\u2502 \u00a7f" + catLabel,
+                    "\u00a77Jugadores: \u00a7f" + cur + "/" + max,
+                    isLive ? "\u00a78Partida en curso" : "\u00a7aClic: entrar"
+                ));
+                icon.setItemMeta(im);
+            }
+            inv.setItem(i, icon);
+        }
+        viewerMapList.put(p.getUniqueId(), ids);
+        inv.setItem(45, makeItem(Studio.material("ENDER_EYE", "EYE_OF_ENDER"), "\u00a7aPartida Aleatoria", "\u00a77Unirse a la mejor sala"));
+        inv.setItem(49, makeItem(Material.ARROW, "\u00a7eVolver", "\u00a77Elegir m\u00e9todo"));
+        inv.setItem(53, makeItem(Studio.material("BARRIER", "REDSTONE"), "\u00a7cCerrar"));
+        p.openInventory(inv);
+    }
+
+    private static ItemStack woolIcon(int legacyData, String modernName) {
+        Material m = Material.matchMaterial(modernName);
+        if (m != null) return new ItemStack(m, 1);
+        Material old = Material.matchMaterial("WOOL");
+        return old != null ? new ItemStack(old, 1, (short) legacyData) : new ItemStack(Material.PAPER, 1);
     }
 
     private static String formatCountLine(int n) {
@@ -247,7 +387,7 @@ public final class LobbyModeNpcManager {
         return total;
     }
 
-    private static ArmorStand spawnHolo(Location loc, String text) {
+    private ArmorStand spawnHolo(Location loc, String text, Match.Mode mode) {
         ArmorStand st = loc.getWorld().spawn(loc, ArmorStand.class);
         st.setVisible(false);
         st.setGravity(false);
@@ -256,6 +396,8 @@ public final class LobbyModeNpcManager {
         try { st.setSmall(true); } catch (Throwable ignored) {}
         try { st.setMarker(true); } catch (Throwable ignored) {}
         try { st.getClass().getMethod("setInvulnerable", boolean.class).invoke(st, true); } catch (Throwable ignored) {}
+        addModeTag(st, mode);
+        st.setMetadata(META_KEY, new FixedMetadataValue(plugin, mode.name()));
         st.setCustomName(text);
         st.setCustomNameVisible(true);
         return st;
