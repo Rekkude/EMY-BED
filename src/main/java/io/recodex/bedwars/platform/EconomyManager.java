@@ -68,6 +68,7 @@ public final class EconomyManager {
                 if ("CRIT".equals(k)) return 250L;
                 if ("FLAME".equals(k)) return 350L;
                 if ("HEART".equals(k)) return 400L;
+                if ("EMERALD_GLINT".equals(k)) return 650L;
                 return 450L;
             case FINAL_SOUND:
                 if ("LEVEL_UP".equals(k)) return 250L;
@@ -78,26 +79,43 @@ public final class EconomyManager {
                 if ("SMOKE".equals(k)) return 600L;
                 if ("SPARKS".equals(k)) return 750L;
                 if ("HEARTS".equals(k)) return 850L;
+                if ("ELECTRIC_LIGHTNING".equals(k)) return 1400L;
                 return 1000L;
             case BED:
                 if ("FLAMES".equals(k)) return 700L;
                 if ("SOFT_LIGHTNING".equals(k)) return 850L;
+                if ("INK_CLOUD".equals(k)) return 1200L;
                 return 1000L;
             case BALLOON:
                 if ("GOLD".equals(k)) return 800L;
                 if ("EMERALD".equals(k)) return 1000L;
                 if ("DIAMOND".equals(k)) return 1200L;
-                if ("CRIMSON".equals(k)) return 1350L;
+                if ("CRIMSON".equals(k)) return 1300L;
+                if ("OBSIDIAN".equals(k)) return 1400L;
+                if ("BLAZE".equals(k) || "BLAZE_FIRE".equals(k)) return 1500L;
+                if ("ICE".equals(k) || "ICE_CYAN".equals(k)) return 1500L;
+                if ("POKEBALL".equals(k)) return 1800L;
+                if ("PLANET".equals(k)) return 1850L;
+                if ("STEAMPUNK".equals(k)) return 1950L;
+                if ("DRAGON".equals(k)) return 2400L;
                 return 1500L;
             case VICTORY:
                 if ("SOFT_LIGHTNING".equals(k)) return 1200L;
                 if ("GOLD_RAIN".equals(k)) return 1600L;
+                if ("DRAGON_RING".equals(k)) return 2500L;
                 return 2000L;
             case SHOP_NPC:
-                if ("SKELETON".equals(k)) return 1400L;
-                if ("WITCH".equals(k)) return 1800L;
-                if ("BLAZE".equals(k)) return 2200L;
-                return 2500L;
+                if ("BLACKSMITH".equals(k)) return 1200L;
+                if ("LIBRARIAN".equals(k)) return 1300L;
+                if ("WITHER_SKELETON".equals(k)) return 1800L;
+                if ("WITCH".equals(k)) return 1900L;
+                return 2200L;
+            case WAR_CRY:
+                if ("BELL".equals(k)) return 500L;
+                if ("SOFT_THUNDER".equals(k)) return 650L;
+                if ("HORN".equals(k)) return 800L;
+                if ("BATTLE_SHOUT".equals(k)) return 1000L;
+                return 600L;
             default:
                 return 500L;
         }
