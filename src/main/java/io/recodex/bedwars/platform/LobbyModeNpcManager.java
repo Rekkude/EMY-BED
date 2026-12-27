@@ -10,9 +10,12 @@ import org.bukkit.plugin.java.JavaPlugin;
 import io.recodex.bedwars.core.Match;
 
 /**
- * Per-mode Villager NPCs (CLASSIC, BLITZ, FRACTURE) in the BedWars lobby.
- * Silent, no-AI, invulnerable, with 2-line holograms and full cleanup on enable/disable.
- * Dual 1.8.8 / 1.21.4 compatible.
+ * Per-mode animated NPCs in the BedWars lobby:
+ * - CLASSIC: VILLAGER (static gold/yellow title)
+ * - BLITZ: BLAZE (fast shine sweep animation)
+ * - FRACTURE: WITHER_SKELETON (subtle purple/gray/fuchsia pulse/glitch)
+ * Configurable via mode-npcs.<MODE>.entity in config.yml.
+ * Silent, no-AI, invulnerable, internal customName hidden, dual 1.8.8 / 1.21.4.
  */
 public final class LobbyModeNpcManager {
     public static final String ENTITY_TAG = "EMY_MODE_NPC_";
@@ -21,7 +24,9 @@ public final class LobbyModeNpcManager {
     private final JavaPlugin plugin;
     private final List<Entity> spawned = new ArrayList<>();
     private final Map<UUID, Match.Mode> entityToMode = new HashMap<>();
+    private final Map<Match.Mode, ArmorStand> titleLines = new EnumMap<>(Match.Mode.class);
     private final Map<Match.Mode, ArmorStand> countLines = new EnumMap<>(Match.Mode.class);
+    private int animFrame = 0;
 
     public LobbyModeNpcManager(JavaPlugin plugin) {
         this.plugin = plugin;
@@ -33,6 +38,7 @@ public final class LobbyModeNpcManager {
         }
         spawned.clear();
         entityToMode.clear();
+        titleLines.clear();
         countLines.clear();
         String wn = plugin.getConfig().getString("worlds.bedwars-lobby", "world");
         World w = Bukkit.getWorld(wn);
@@ -82,26 +88,105 @@ public final class LobbyModeNpcManager {
         respawnAll(arenas);
     }
 
-    private void spawnOne(Location loc, Match.Mode mode, int playing) {
-        Villager v = loc.getWorld().spawn(loc, Villager.class);
-        v.setCustomName(ENTITY_TAG + mode.name());
-        v.setCustomNameVisible(false);
-        v.setRemoveWhenFarAway(false);
-        try { v.getClass().getMethod("setAI", boolean.class).invoke(v, false); } catch (Throwable ignored) {}
-        try { v.getClass().getMethod("setSilent", boolean.class).invoke(v, true); } catch (Throwable ignored) {}
-        try { v.getClass().getMethod("setInvulnerable", boolean.class).invoke(v, true); } catch (Throwable ignored) {}
-        try { v.getClass().getMethod("setCollidable", boolean.class).invoke(v, false); } catch (Throwable ignored) {}
-        try { v.getClass().getMethod("setGravity", boolean.class).invoke(v, false); } catch (Throwable ignored) {}
-        spawned.add(v);
-        entityToMode.put(v.getUniqueId(), mode);
+    private EntityType resolveEntityType(Match.Mode mode) {
+        String def = mode == Match.Mode.CLASSIC ? "VILLAGER"
+            : (mode == Match.Mode.BLITZ ? "BLAZE" : "WITHER_SKELETON");
+        String configured = plugin.getConfig().getString("mode-npcs." + mode.name() + ".entity", def);
+        if (configured != null && !configured.trim().isEmpty()) {
+            try { return EntityType.valueOf(configured.trim().toUpperCase(Locale.ROOT)); } catch (Throwable ignored) {}
+        }
+        try { return EntityType.valueOf(def); } catch (Throwable ignored) {}
+        if (mode == Match.Mode.FRACTURE) {
+            try { return EntityType.valueOf("SKELETON"); } catch (Throwable ignored) {}
+        }
+        return EntityType.VILLAGER;
+    }
 
-        ArmorStand title = spawnHolo(loc.clone().add(0, 2.35, 0), "\u00a7e\u00a7l" + mode.name());
-        ArmorStand sub = spawnHolo(loc.clone().add(0, 2.07, 0), formatCountLine(playing));
+    private double holoHeightFor(EntityType type) {
+        if (type == null) return 2.35;
+        String n = type.name();
+        if (n.equals("WITHER_SKELETON")) return 2.90;
+        if (n.equals("WITHER")) return 3.60;
+        if (n.equals("BLAZE")) return 2.30;
+        return 2.35;
+    }
+
+    private void spawnOne(Location loc, Match.Mode mode, int playing) {
+        EntityType type = resolveEntityType(mode);
+        Entity ent = loc.getWorld().spawnEntity(loc, type);
+        ent.setCustomName(ENTITY_TAG + mode.name());
+        ent.setCustomNameVisible(false);
+        if (ent instanceof LivingEntity) {
+            LivingEntity lv = (LivingEntity) ent;
+            lv.setRemoveWhenFarAway(false);
+            try { lv.getClass().getMethod("setAI", boolean.class).invoke(lv, false); } catch (Throwable ignored) {}
+            try { lv.getClass().getMethod("setSilent", boolean.class).invoke(lv, true); } catch (Throwable ignored) {}
+            try { lv.getClass().getMethod("setInvulnerable", boolean.class).invoke(lv, true); } catch (Throwable ignored) {}
+            try { lv.getClass().getMethod("setCollidable", boolean.class).invoke(lv, false); } catch (Throwable ignored) {}
+            try { lv.getClass().getMethod("setGravity", boolean.class).invoke(lv, false); } catch (Throwable ignored) {}
+        }
+        // Safe fallback on 1.8.8 if WITHER_SKELETON fell back to SKELETON
+        if (mode == Match.Mode.FRACTURE && ent.getType().name().equals("SKELETON")) {
+            try {
+                Class<?> stCls = Class.forName("org.bukkit.entity.Skeleton$SkeletonType");
+                Object wither = Enum.valueOf((Class<Enum>) stCls.asSubclass(Enum.class), "WITHER");
+                ent.getClass().getMethod("setSkeletonType", stCls).invoke(ent, wither);
+            } catch (Throwable ignored) {}
+        }
+        spawned.add(ent);
+        entityToMode.put(ent.getUniqueId(), mode);
+
+        double hTop = holoHeightFor(ent.getType());
+        ArmorStand title = spawnHolo(loc.clone().add(0, hTop, 0), animatedTitleFor(mode, 0));
+        ArmorStand sub = spawnHolo(loc.clone().add(0, hTop - 0.28, 0), formatCountLine(playing));
         spawned.add(title);
         spawned.add(sub);
         entityToMode.put(title.getUniqueId(), mode);
         entityToMode.put(sub.getUniqueId(), mode);
+        titleLines.put(mode, title);
         countLines.put(mode, sub);
+    }
+
+    /** Called every 3 ticks. Paused automatically when world has no players. */
+    public void tickAnimations() {
+        String wn = plugin.getConfig().getString("worlds.bedwars-lobby", "world");
+        World w = Bukkit.getWorld(wn);
+        if (w == null || w.getPlayers().isEmpty() || titleLines.isEmpty()) return;
+        animFrame = (animFrame + 1) % 60;
+        for (Map.Entry<Match.Mode, ArmorStand> en : titleLines.entrySet()) {
+            Match.Mode mode = en.getKey();
+            if (mode == Match.Mode.CLASSIC) continue;
+            ArmorStand st = en.getValue();
+            if (st != null && st.isValid()) {
+                st.setCustomName(animatedTitleFor(mode, animFrame));
+            }
+        }
+    }
+
+    private static String animatedTitleFor(Match.Mode mode, int frame) {
+        if (mode == Match.Mode.CLASSIC) {
+            return "\u00a7e\u00a7lCLASSIC";
+        }
+        if (mode == Match.Mode.BLITZ) {
+            String word = "BLITZ";
+            int pos = frame % 12;
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < word.length(); i++) {
+                int d = Math.abs(i - pos);
+                if (pos >= 7) sb.append("\u00a76\u00a7l");
+                else if (d == 0) sb.append("\u00a7f\u00a7l");
+                else if (d == 1) sb.append("\u00a7e\u00a7l");
+                else sb.append("\u00a76\u00a7l");
+                sb.append(word.charAt(i));
+            }
+            return sb.toString();
+        }
+        // FRACTURE: subtle purple/gray/fuchsia pulse/glitch
+        int step = (frame / 4) % 4;
+        if (step == 0) return "\u00a75\u00a7lFRACTURE";
+        if (step == 1) return "\u00a7d\u00a7lFR\u00a78\u00a7lAC\u00a75\u00a7lTURE";
+        if (step == 2) return "\u00a75\u00a7lFRAC\u00a7d\u00a7lTU\u00a78\u00a7lRE";
+        return "\u00a75\u00a7lFRACTURE";
     }
 
     public void refreshCounts(Collection<Arena> arenas) {

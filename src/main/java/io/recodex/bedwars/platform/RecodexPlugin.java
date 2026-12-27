@@ -927,6 +927,9 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             if(legendTop!=null&&getConfig().getBoolean("features.top-3d-enabled",true))legendTop.tickBobAndParticles();
             if(getConfig().getBoolean("features.island-balloons-enabled",true))tickIslandBalloons();
         },2L,2L);
+        getServer().getScheduler().runTaskTimer(this,()->{
+            if(lobbyModeNpcManager!=null)lobbyModeNpcManager.tickAnimations();
+        },3L,3L);
         if(arenas.values().stream().anyMatch(a->a.innerRegenTest))modernRegenInput=registerRegenInput();
         registerSwapHandPing();
         if(arenas.values().stream().anyMatch(a->a.lastBreathTest||a.innerRegenTest))
@@ -4306,6 +4309,9 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                         continue;
                     }
                 }
+                if(isBedWarsLobbyName(wn)&&cosmeticsManager!=null&&getConfig().getBoolean("features.cosmetics-enabled",true)){
+                    cosmeticsManager.playLobbyAura(p);
+                }
                 if((isStandaloneLobby()||activeLobbyPlayers.contains(p.getUniqueId()))&&!worlds.containsKey(p.getWorld())) updateLobbyHud(p);
             }
         }
@@ -5134,19 +5140,17 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                     }
                 }
             }else{
-                if(slot==12)partyManager.startInvitePrompt(p);
-                else if(slot==14){p.closeInventory();openMenu(p,Menu.Kind.MAIN);}
-                else if(slot==16){if(pt.leader.equals(p.getUniqueId()))partyManager.disband(p);else partyManager.leave(p);p.closeInventory();}
+                if(slot==13)partyManager.startInvitePrompt(p);
+                else if(slot==15){if(pt.leader.equals(p.getUniqueId()))partyManager.disband(p);else partyManager.leave(p);p.closeInventory();}
             }
             return;
         }
         if(title.equals(CosmeticsManager.GUI_MAIN_TITLE)){
             e.setCancelled(true);
             if(cosmeticsManager==null)return;
-            int[] slots={10,11,12,13,14,15,16};
             CosmeticsManager.Category[] cats=CosmeticsManager.Category.values();
-            for(int i=0;i<cats.length&&i<slots.length;i++){
-                if(e.getRawSlot()==slots[i]){cosmeticsManager.openCategoryGui(p,cats[i],economyManager,getConfig());return;}
+            for(int i=0;i<cats.length&&i<CosmeticsManager.MAIN_SLOTS.length;i++){
+                if(e.getRawSlot()==CosmeticsManager.MAIN_SLOTS[i]){cosmeticsManager.openCategoryGui(p,cats[i],economyManager,getConfig());return;}
             }
             return;
         }
@@ -5157,10 +5161,14 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             String catLabel=title.substring(CosmeticsManager.GUI_CAT_PREFIX.length());
             CosmeticsManager.Category cat=CosmeticsManager.categoryByLabel(catLabel);
             if(cat==null)return;
-            int[] slots={10,11,12,13,14,15,16};
+            int[] slots={10,11,12,13,14,15,16,1,2};
             for(int i=0;i<cat.options.length&&i<slots.length;i++){
                 if(e.getRawSlot()==slots[i]){
                     String opt=cat.options[i];
+                    if(e.isRightClick()){
+                        cosmeticsManager.previewOption(p,cat,opt);
+                        return;
+                    }
                     boolean owned=economyManager==null||cosmeticsManager.isUnlocked(p.getUniqueId(),cat,opt);
                     long price=EconomyManager.priceOf(cat,opt,getConfig());
                     if(!owned&&price>0L){
@@ -8632,7 +8640,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         inv.clear();
         if(getConfig().getBoolean("features.party-item-in-lobby",true))inv.setItem(2,PartyManager.createHotbarItem());
         inv.setItem(4,item(Material.EMERALD,"\u00a7aCosm\u00e9ticos \u00a78(\u00a77Clic der.\u00a78)","\u00a77Efectos, globos y monedas"));
-        inv.setItem(8,item(Material.REDSTONE,"\u00a7eVolver al Hub","\u00a77Clic derecho para salir al Hub"));
+        inv.setItem(6,item(Material.REDSTONE,"\u00a7eVolver al Hub","\u00a77Clic derecho para salir al Hub"));
     }
     private static void syncTeamWool(Player p,int teamIdx){
         if(p==null||teamIdx<0)return;

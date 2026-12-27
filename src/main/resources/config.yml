@@ -73,6 +73,17 @@ chat:
   show-head-121: false
 
 # ============================================================
+# NPCs DE MODALIDAD EN EL LOBBY DE BEDWARS (world)
+# ============================================================
+mode-npcs:
+  CLASSIC:
+    entity: "VILLAGER"
+  BLITZ:
+    entity: "BLAZE"
+  FRACTURE:
+    entity: "WITHER_SKELETON"
+
+# ============================================================
 # ECONOMIA PROPIA DE BEDWARS (solo cosmeticos, cero pay-to-win)
 # ============================================================
 economy:

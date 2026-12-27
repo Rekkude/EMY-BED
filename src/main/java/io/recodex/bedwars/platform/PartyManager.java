@@ -345,14 +345,11 @@ public final class PartyManager {
                 boolean online = Bukkit.getPlayer(id) != null;
                 lore.add((party.leader.equals(id) ? "\u00a7e\u2605 " : "\u00a77- ") + (online ? "\u00a7f" : "\u00a78") + n);
             }
-            inv.setItem(10, makeItem(Material.PAPER, "\u00a7eMiembros \u00a7f" + party.members.size() + "/" + MAX_MEMBERS, lore.toArray(new String[0])));
-            inv.setItem(12, makeItem(Studio.material("NAME_TAG", "ENDER_CHEST"), "\u00a7aInvitar jugador",
+            inv.setItem(11, makeItem(Material.PAPER, "\u00a7eMiembros \u00a7f" + party.members.size() + "/" + MAX_MEMBERS, lore.toArray(new String[0])));
+            inv.setItem(13, makeItem(Studio.material("NAME_TAG", "ENDER_CHEST"), "\u00a7aInvitar jugador",
                 "\u00a77Escribe el nick en chat (20s)"));
-            inv.setItem(14, makeItem(Material.COMPASS, "\u00a7bJugar juntos",
-                "\u00a77Abre el selector de BedWars",
-                "\u00a77y lleva a tu fiesta si hay espacio."));
             boolean isLeader = party.leader.equals(p.getUniqueId());
-            inv.setItem(16, makeItem(isLeader ? Material.TNT : Material.REDSTONE,
+            inv.setItem(15, makeItem(isLeader ? Material.TNT : Material.REDSTONE,
                 isLeader ? "\u00a7cDisolver fiesta" : "\u00a7cSalir de la fiesta",
                 "\u00a77Clic para confirmar"));
         }
