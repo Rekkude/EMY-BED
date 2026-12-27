@@ -1,0 +1,116 @@
+package io.recodex.bedwars.platform;
+
+import java.io.*;
+import java.util.*;
+import org.bukkit.configuration.file.FileConfiguration;
+import org.bukkit.configuration.file.YamlConfiguration;
+
+/**
+ * Own balanced BedWars coins economy persisted in economy.yml (cosmetics only, zero pay-to-win).
+ * Includes anti-farming cooldown for repeat kills on the same victim.
+ */
+public final class EconomyManager {
+    private final File file;
+    private final YamlConfiguration cfg;
+    private final Map<String, Long> lastKillRewardMs = new HashMap<>();
+
+    public EconomyManager(File dataFolder) {
+        this.file = new File(dataFolder, "economy.yml");
+        this.cfg = YamlConfiguration.loadConfiguration(file);
+    }
+
+    public long balance(UUID id) {
+        return id == null ? 0L : Math.max(0L, cfg.getLong("balances." + id, 0L));
+    }
+
+    public void set(UUID id, long amount) {
+        if (id == null) return;
+        cfg.set("balances." + id, Math.max(0L, amount));
+        save();
+    }
+
+    public long give(UUID id, long amount) {
+        if (id == null || amount <= 0L) return balance(id);
+        long next = balance(id) + amount;
+        set(id, next);
+        return next;
+    }
+
+    public boolean take(UUID id, long amount) {
+        if (id == null || amount < 0L) return false;
+        long cur = balance(id);
+        if (cur < amount) return false;
+        set(id, cur - amount);
+        return true;
+    }
+
+    public boolean canClaimKillReward(UUID killer, UUID victim, int antiFarmSeconds) {
+        if (killer == null || victim == null || killer.equals(victim)) return false;
+        long now = System.currentTimeMillis();
+        long cdMs = Math.max(1, antiFarmSeconds) * 1000L;
+        String key = killer + ":" + victim;
+        Long prev = lastKillRewardMs.get(key);
+        if (prev != null && (now - prev) < cdMs) return false;
+        lastKillRewardMs.put(key, now);
+        return true;
+    }
+
+    public void save() {
+        try { cfg.save(file); } catch (IOException ignored) {}
+    }
+
+    public static long defaultPrice(CosmeticsManager.Category cat, String opt) {
+        if (opt == null) return 0L;
+        String k = opt.toUpperCase(Locale.ROOT);
+        if ("NONE".equals(k) || "DEFAULT".equals(k) || "VILLAGER".equals(k) || "CLASSIC".equals(k)) return 0L;
+        switch (cat) {
+            case ARROW:
+                if ("CRIT".equals(k)) return 250L;
+                if ("FLAME".equals(k)) return 350L;
+                if ("HEART".equals(k)) return 400L;
+                return 450L;
+            case FINAL_SOUND:
+                if ("LEVEL_UP".equals(k)) return 250L;
+                if ("ANVIL".equals(k)) return 350L;
+                if ("THUNDER".equals(k)) return 450L;
+                return 500L;
+            case KILL:
+                if ("SMOKE".equals(k)) return 600L;
+                if ("SPARKS".equals(k)) return 750L;
+                if ("HEARTS".equals(k)) return 850L;
+                return 1000L;
+            case BED:
+                if ("FLAMES".equals(k)) return 700L;
+                if ("SOFT_LIGHTNING".equals(k)) return 850L;
+                return 1000L;
+            case BALLOON:
+                if ("GOLD".equals(k)) return 800L;
+                if ("EMERALD".equals(k)) return 1000L;
+                if ("DIAMOND".equals(k)) return 1200L;
+                if ("CRIMSON".equals(k)) return 1350L;
+                return 1500L;
+            case VICTORY:
+                if ("SOFT_LIGHTNING".equals(k)) return 1200L;
+                if ("GOLD_RAIN".equals(k)) return 1600L;
+                return 2000L;
+            case SHOP_NPC:
+                if ("SKELETON".equals(k)) return 1400L;
+                if ("WITCH".equals(k)) return 1800L;
+                if ("BLAZE".equals(k)) return 2200L;
+                return 2500L;
+            default:
+                return 500L;
+        }
+    }
+
+    public static long priceOf(CosmeticsManager.Category cat, String opt, FileConfiguration config) {
+        long def = defaultPrice(cat, opt);
+        if (config == null || opt == null) return def;
+        String path = "economy.prices." + cat.name().toLowerCase(Locale.ROOT) + "." + opt.toLowerCase(Locale.ROOT);
+        return Math.max(0L, config.getLong(path, def));
+    }
+
+    public void clearCooldowns() {
+        lastKillRewardMs.clear();
+    }
+}

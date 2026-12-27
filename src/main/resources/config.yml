@@ -71,6 +71,18 @@ announcements:
 
 chat:
   show-head-121: false
+
+# ============================================================
+# ECONOMIA PROPIA DE BEDWARS (solo cosmeticos, cero pay-to-win)
+# ============================================================
+economy:
+  anti-farm-seconds: 10
+  rewards:
+    kill: 10
+    final-kill: 25
+    bed-break: 40
+    win: 80
+    participation: 15
 # Comando opcional (ej. "lobby" o "spawn") o vacio para restaurar snapshot previo al ejecutar /bed leave.
 leave-command-destination: ""
 # Lista opcional de mundos adicionales pertenecientes a BedWars (por defecto solo rx_*).

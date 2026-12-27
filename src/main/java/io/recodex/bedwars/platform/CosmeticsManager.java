@@ -57,6 +57,20 @@ public final class CosmeticsManager {
         save();
     }
 
+    public boolean isUnlocked(UUID id, Category cat, String option) {
+        if (option == null) return false;
+        String k = option.toUpperCase(Locale.ROOT);
+        if ("NONE".equals(k) || "DEFAULT".equals(k) || "VILLAGER".equals(k) || "CLASSIC".equals(k)) return true;
+        if (id == null) return false;
+        return cfg.getBoolean(id + ".unlocked." + cat.name() + "." + k, false);
+    }
+
+    public void unlock(UUID id, Category cat, String option) {
+        if (id == null || option == null) return;
+        cfg.set(id + ".unlocked." + cat.name() + "." + option.toUpperCase(Locale.ROOT), true);
+        save();
+    }
+
     public void save() {
         try { cfg.save(file); } catch (IOException ignored) {}
     }
@@ -97,6 +111,10 @@ public final class CosmeticsManager {
     }
 
     public void openMainGui(Player p) {
+        openMainGui(p, null);
+    }
+
+    public void openMainGui(Player p, EconomyManager econ) {
         Inventory inv = Bukkit.createInventory(null, 27, GUI_MAIN_TITLE);
         ItemStack pane = makeGlass();
         for (int i = 0; i < 27; i++) inv.setItem(i, pane);
@@ -109,10 +127,18 @@ public final class CosmeticsManager {
                 "\u00a77Equipado: \u00a7a" + eq,
                 "\u00a77Clic para elegir"));
         }
+        if (econ != null) {
+            inv.setItem(22, makeItem(Material.GOLD_INGOT, "\u00a76Tus monedas: \u00a7e" + econ.balance(p.getUniqueId()),
+                "\u00a77Gana monedas jugando BedWars."));
+        }
         p.openInventory(inv);
     }
 
     public void openCategoryGui(Player p, Category cat) {
+        openCategoryGui(p, cat, null, null);
+    }
+
+    public void openCategoryGui(Player p, Category cat, EconomyManager econ, org.bukkit.configuration.file.FileConfiguration mainCfg) {
         Inventory inv = Bukkit.createInventory(null, 27, GUI_CAT_PREFIX + cat.label);
         ItemStack pane = makeGlass();
         for (int i = 0; i < 27; i++) inv.setItem(i, pane);
@@ -121,12 +147,20 @@ public final class CosmeticsManager {
         for (int i = 0; i < cat.options.length && i < slots.length; i++) {
             String opt = cat.options[i];
             boolean equipped = opt.equalsIgnoreCase(current);
-            Material m = equipped ? Studio.material("LIME_DYE", "EMERALD") : cat.icon;
+            boolean owned = econ == null || isUnlocked(p.getUniqueId(), cat, opt);
+            long price = EconomyManager.priceOf(cat, opt, mainCfg);
+            if (!owned && price == 0L) owned = true;
+            Material m = equipped ? Studio.material("LIME_DYE", "EMERALD") : (owned ? cat.icon : Material.GOLD_NUGGET);
+            String line2 = equipped ? "\u00a7aEquipado \u2713"
+                : (owned ? "\u00a7bDesbloqueado \u00a77(Clic para equipar)" : "\u00a76Precio: \u00a7e" + price + " monedas");
             inv.setItem(slots[i], makeItem(m,
-                (equipped ? "\u00a7a" : "\u00a7f") + optionLabel(opt),
-                equipped ? "\u00a7aEquipado \u2713" : "\u00a77Clic para equipar"));
+                (equipped ? "\u00a7a" : (owned ? "\u00a7f" : "\u00a77")) + optionLabel(opt),
+                line2));
         }
         inv.setItem(22, makeItem(Material.ARROW, "\u00a7eVolver", "\u00a77Regresar a categor\u00edas"));
+        if (econ != null) {
+            inv.setItem(26, makeItem(Material.GOLD_INGOT, "\u00a76Monedas: \u00a7e" + econ.balance(p.getUniqueId())));
+        }
         p.openInventory(inv);
     }
 
