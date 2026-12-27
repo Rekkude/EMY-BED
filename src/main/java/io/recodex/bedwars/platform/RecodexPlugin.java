@@ -4047,15 +4047,23 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 "Un proyecto hecho con ganas para jugar tranquilos, sin pay-to-win y con todos en igualdad.",
                 "Con o sin rango, aqu\u00ed vales lo mismo. Gracias por darte una vuelta por el server.",
                 "\u00bfTe apetece algo m\u00e1s chill? El Survival 1.21.11 te espera en emy.lat (Bedrock: 25096).",
-                "Usa la br\u00fajula para explorar. Si entras con cuenta original, /premium activa el autologin."
+                "Usa la br\u00fajula para explorar. Si entras con cuenta original, /premium activa el autologin.",
+                "Nada de ventajas pagadas ni cofres raros: aqu\u00ed todos juegan en igualdad de condiciones.",
+                "\u00bfVienes desde 1.8.9 o 1.21.4? Todo el server est\u00e1 afinado para que juegues c\u00f3modo.",
+                "\u00bfEncontraste un bug o tienes una idea? Cu\u00e9ntanoslo, este proyecto crece con la comunidad.",
+                "Hoy es buen d\u00eda para una partida tranquila. Si ves a alguien nuevo, dale la bienvenida."
             };
             String[] bwAnns={
                 "Tienes 3 modos en la br\u00fajula: CLASSIC (puro), BLITZ (r\u00e1pido) y FRACTURE (ca\u00f3tico).",
                 "Al entrar a una sala, recuerda usar la votaci\u00f3n del prelobby para elegir el mapa y el ritmo.",
                 "\u00bfPartida r\u00e1pida o estrat\u00e9gica? Arma tu party y prueba BLITZ si tienes poco tiempo.",
-                "Este espacio se construye junto a la comunidad. Juega limpio, disfruta y p\u00e1salo bien."
+                "Este espacio se construye junto a la comunidad. Juega limpio, disfruta y p\u00e1salo bien.",
+                "En BedWars no gana el que m\u00e1s dinero tiene, sino el que mejor protege su cama.",
+                "Tip r\u00e1pido: defender con cabeza ahorra m\u00e1s partidas que rushear sin mirar atr\u00e1s.",
+                "\u00bfQuieres algo impredecible? FRACTURE cambia las reglas en plena partida.",
+                "Usa la esmeralda o la br\u00fajula para revisar las 10 salas disponibles y unirte al instante."
             };
-            int idx=(int)((ticks/270)%4);
+            int idx=(int)((ticks/270)%hubAnns.length);
             for(Player pl:Bukkit.getOnlinePlayers()){
                 if(arena(pl)!=null||pl.getWorld()==null)continue;
                 String wname=pl.getWorld().getName();
@@ -4930,8 +4938,9 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         lbLines.add(0,"\u00a77"+shortFullDate()+" ");
         int roleIdx=Math.min(2,lbLines.size());
         lbLines.add(roleIdx,"\u00a7fRol: "+roleDisplayName(p)+" ");
-        if(!lbLines.isEmpty())lbLines.set(lbLines.size()-1,"\u00a79");
+        if(!lbLines.isEmpty())lbLines.remove(lbLines.size()-1);
         hud.updateLobby(p,director,lbLines,"",fraction,scoreboardTitleAnim());
+        try{hud.obj.getScore("\u00a79").setScore(0);}catch(Throwable ignored){}
         applyIpShineToBoard(hud.board);
         applyTabSortTeams(hud.board);
     }
