@@ -917,6 +917,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         }
         getServer().getPluginManager().registerEvents(this,this);getCommand("rx").setTabCompleter(this);
         getServer().getScheduler().runTaskTimer(this,this::update,20L,20L);
+        getServer().getScheduler().runTaskTimer(this,this::tickIpShine,3L,3L);
         if(arenas.values().stream().anyMatch(a->a.innerRegenTest))modernRegenInput=registerRegenInput();
         registerSwapHandPing();
         if(arenas.values().stream().anyMatch(a->a.lastBreathTest||a.innerRegenTest))
@@ -4041,19 +4042,25 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             try{updateArena(a);}catch(Exception e){getLogger().severe("Arena "+a.id+" detenida: "+e);a.published=false;abort(a);}
         }
         if(ticks%10==0)hubMusicStep=(hubMusicStep+1)%32;
-        if(ticks>0&&ticks%300==0){
-            String[] anns={
-                "Usa la br\u00fajula para entrar a BedWars (CLASSIC, BLITZ o FRACTURE).",
-                "Survival 1.21.11 disponible en emy.lat (Bedrock: 25096).",
-                "\u00bfCuenta original? Usa /premium para autologin y UUID oficial."
+        if(ticks>0&&ticks%270==0){
+            String[] hubAnns={
+                "Un proyecto hecho con ganas para jugar tranquilos, sin pay-to-win y con todos en igualdad.",
+                "Con o sin rango, aqu\u00ed vales lo mismo. Gracias por darte una vuelta por el server.",
+                "\u00bfTe apetece algo m\u00e1s chill? El Survival 1.21.11 te espera en emy.lat (Bedrock: 25096).",
+                "Usa la br\u00fajula para explorar. Si entras con cuenta original, /premium activa el autologin."
             };
-            String ann=anns[(int)((ticks/300)%anns.length)];
+            String[] bwAnns={
+                "Tienes 3 modos en la br\u00fajula: CLASSIC (puro), BLITZ (r\u00e1pido) y FRACTURE (ca\u00f3tico).",
+                "Al entrar a una sala, recuerda usar la votaci\u00f3n del prelobby para elegir el mapa y el ritmo.",
+                "\u00bfPartida r\u00e1pida o estrat\u00e9gica? Arma tu party y prueba BLITZ si tienes poco tiempo.",
+                "Este espacio se construye junto a la comunidad. Juega limpio, disfruta y p\u00e1salo bien."
+            };
+            int idx=(int)((ticks/270)%4);
             for(Player pl:Bukkit.getOnlinePlayers()){
                 if(arena(pl)!=null||pl.getWorld()==null)continue;
                 String wname=pl.getWorld().getName();
-                if("hub_spawn".equalsIgnoreCase(wname)||"world".equalsIgnoreCase(wname)){
-                    msg(pl,"\u00a7f"+ann);
-                }
+                if("hub_spawn".equalsIgnoreCase(wname))msg(pl,"\u00a7f"+hubAnns[idx]);
+                else if("world".equalsIgnoreCase(wname))msg(pl,"\u00a7f"+bwAnns[idx]);
             }
         }
         for(Player p:Bukkit.getOnlinePlayers()){
@@ -4365,6 +4372,57 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(brand.contains("forge"))return "\u00a78[\u00a76FG\u00a78]";
         return "\u00a78[\u00a77V\u00a78]";
     }
+    private int ipShineFrame=0;
+    private static String encodeShineSlice(String slice,int startIndex,int frame,int totalLen){
+        boolean pause=frame>=totalLen+2;
+        StringBuilder out=new StringBuilder();
+        char prev=0;
+        for(int k=0;k<slice.length();k++){
+            int i=startIndex+k;
+            char col;
+            if(pause){
+                col='e';
+            }else{
+                int d=Math.abs(i-(frame-1));
+                col=d==0?'f':(d==1?'e':'6');
+            }
+            if(col!=prev){out.append('\u00a7').append(col);prev=col;}
+            out.append(slice.charAt(k));
+        }
+        return safeTeamPrefix(out.toString());
+    }
+    private void applyIpShineToBoard(Scoreboard sb){
+        if(sb==null)return;
+        try{
+            String ip=serverIpDisplay();
+            int len=ip.length();
+            int mid=Math.min(6,len);
+            String pref=encodeShineSlice(ip.substring(0,mid),0,ipShineFrame,len);
+            String suf=mid<len?encodeShineSlice(ip.substring(mid),mid,ipShineFrame,len):"";
+            org.bukkit.scoreboard.Team t=sb.getTeam("emy_ip_shine");
+            if(t==null)t=sb.registerNewTeam("emy_ip_shine");
+            if(!t.hasEntry("\u00a79"))t.addEntry("\u00a79");
+            t.setPrefix(pref);
+            t.setSuffix(suf.length()<16?suf+" ":suf);
+        }catch(Throwable ignored){}
+    }
+    private void tickIpShine(){
+        String ip=serverIpDisplay();
+        int cycle=ip.length()+14;
+        ipShineFrame=(ipShineFrame+1)%cycle;
+        for(Player p:Bukkit.getOnlinePlayers()){
+            if(p==null||!p.isOnline()||p.getWorld()==null||arena(p)!=null)continue;
+            String wn=p.getWorld().getName();
+            if("hub_spawn".equalsIgnoreCase(wn)||"world".equalsIgnoreCase(wn)){
+                try{
+                    Scoreboard sb=p.getScoreboard();
+                    if(sb!=null&&sb.getTeam("emy_ip_shine")!=null){
+                        applyIpShineToBoard(sb);
+                    }
+                }catch(Throwable ignored){}
+            }
+        }
+    }
     private void updateDomainTablist(Player p){
         if(p==null||!p.isOnline())return;
         String wn=p.getWorld()!=null?p.getWorld().getName():"";
@@ -4375,7 +4433,10 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             return;
         }
         if("hub_spawn".equalsIgnoreCase(wn)||arena(p)==null){
-            setTabHeaderFooter(p,"","");
+            String label="hub_spawn".equalsIgnoreCase(wn)?"Hub":"BedWars";
+            String hdr="\u00a76\u00a7lEMY \u00a78\u00b7 \u00a7f"+label;
+            String ftr="\u00a77ping \u00a7a"+playerPingMs(p)+"ms \u00a78\u2502 \u00a77en l\u00ednea \u00a7f"+Bukkit.getOnlinePlayers().size()+" \u00a78\u2502 \u00a7e"+serverIpDisplay();
+            setTabHeaderFooter(p,hdr,ftr);
             try{p.setPlayerListName(luckPermsPrefix(p)+p.getName()+" "+clientBrandBadge(p));}catch(Throwable ignored){}
             try{applyTabSortTeams(p.getScoreboard());}catch(Throwable ignored){}
         }
@@ -4806,19 +4867,20 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             obj.setDisplaySlot(DisplaySlot.SIDEBAR);
             obj.setDisplayName("\u00a76\u00a7lEMY \u00a78\u00b7 \u00a7fHUB");
             String[] lines={
-                "\u00a77"+shortFullDate(),
+                "\u00a77"+shortFullDate()+" ",
                 "\u00a71",
-                "\u00a7fJugador: \u00a7e"+p.getName(),
-                "\u00a7fRol: "+roleDisplayName(p),
-                "\u00a7fPing: \u00a7a"+playerPingMs(p)+"ms",
-                "\u00a7fEn l\u00ednea: \u00a7f"+Bukkit.getOnlinePlayers().size(),
+                "\u00a7fJugador: \u00a7e"+p.getName()+" ",
+                "\u00a7fRol: "+roleDisplayName(p)+" ",
+                "\u00a7fPing: \u00a7a"+playerPingMs(p)+"ms ",
+                "\u00a7fEn l\u00ednea: \u00a7f"+Bukkit.getOnlinePlayers().size()+" ",
                 "\u00a72",
-                "\u00a7e"+serverIpDisplay()
+                "\u00a79"
             };
             int score=lines.length;
             for(String line:lines){
                 obj.getScore(line).setScore(score--);
             }
+            applyIpShineToBoard(sb);
             applyTabSortTeams(sb);
             p.setScoreboard(sb);
         }catch(Throwable ignored){}
@@ -4865,10 +4927,12 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             if(lobbyBar!=null)BossBarAdapter.apply(p,lobbyBar);
         }
         List<String> lbLines=new ArrayList<>(ExperienceService.lobbySidebar(online,classic,blitz,fracture,ticks,results==null?0L:results.entryOf(p.getUniqueId()).wins,results==null?0L:results.entryOf(p.getUniqueId()).kills));
-        lbLines.add(0,"\u00a77"+shortFullDate());
+        lbLines.add(0,"\u00a77"+shortFullDate()+" ");
         int roleIdx=Math.min(2,lbLines.size());
-        lbLines.add(roleIdx,"\u00a77rol      "+roleDisplayName(p));
+        lbLines.add(roleIdx,"\u00a7fRol: "+roleDisplayName(p)+" ");
+        if(!lbLines.isEmpty())lbLines.set(lbLines.size()-1,"\u00a79");
         hud.updateLobby(p,director,lbLines,"",fraction,scoreboardTitleAnim());
+        applyIpShineToBoard(hud.board);
         applyTabSortTeams(hud.board);
     }
     private void updateArena(Arena a)throws IOException{
