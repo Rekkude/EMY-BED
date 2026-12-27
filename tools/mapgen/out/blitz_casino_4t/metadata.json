@@ -1,0 +1,30 @@
+{
+  "arena_id": "blitz_casino_4t",
+  "display_name": "Casino All-In",
+  "mode": "BLITZ",
+  "teams": 4,
+  "block_count": 13435,
+  "bounds": {
+    "min": [
+      -71,
+      58,
+      -71
+    ],
+    "max": [
+      71,
+      79,
+      71
+    ]
+  },
+  "sha256_1_21": "0b66cecfffa06f4ef89fdbca130d22f5b1c6b49e166ea00796c541d9a0830c56",
+  "sha256_1_8_8": "19b48ae90b5d4138c5a593855863e6fd35df9aff25dca568b123a2131ab9a478",
+  "schem_exported": true,
+  "bed_lives": 3,
+  "gold_bank": true,
+  "spawn_balloon_offset": [
+    -3.8,
+    4.3,
+    0
+  ],
+  "lobby_npc_mode": "BLITZ"
+}
