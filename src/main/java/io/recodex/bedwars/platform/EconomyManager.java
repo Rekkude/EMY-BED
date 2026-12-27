@@ -69,22 +69,30 @@ public final class EconomyManager {
                 if ("FLAME".equals(k)) return 350L;
                 if ("HEART".equals(k)) return 400L;
                 if ("EMERALD_GLINT".equals(k)) return 650L;
+                if ("RAINBOW".equals(k)) return 850L;
+                if ("MAGMA_TRAIL".equals(k)) return 750L;
                 return 450L;
             case FINAL_SOUND:
                 if ("LEVEL_UP".equals(k)) return 250L;
                 if ("ANVIL".equals(k)) return 350L;
                 if ("THUNDER".equals(k)) return 450L;
+                if ("GLASS_SHATTER".equals(k)) return 550L;
+                if ("BEACON".equals(k)) return 750L;
                 return 500L;
             case KILL:
                 if ("SMOKE".equals(k)) return 600L;
                 if ("SPARKS".equals(k)) return 750L;
                 if ("HEARTS".equals(k)) return 850L;
+                if ("CONFETTI_BURST".equals(k)) return 1100L;
+                if ("DARK_WHIRLWIND".equals(k)) return 1300L;
                 if ("ELECTRIC_LIGHTNING".equals(k)) return 1400L;
                 return 1000L;
             case BED:
                 if ("FLAMES".equals(k)) return 700L;
                 if ("SOFT_LIGHTNING".equals(k)) return 850L;
                 if ("INK_CLOUD".equals(k)) return 1200L;
+                if ("SOLAR_ERUPTION".equals(k)) return 1450L;
+                if ("STAR_SHOWER".equals(k)) return 1600L;
                 return 1000L;
             case BALLOON:
                 if ("GOLD".equals(k)) return 800L;
@@ -102,6 +110,8 @@ public final class EconomyManager {
             case VICTORY:
                 if ("SOFT_LIGHTNING".equals(k)) return 1200L;
                 if ("GOLD_RAIN".equals(k)) return 1600L;
+                if ("EMERALD_THRONE".equals(k)) return 2200L;
+                if ("METEOR_STORM".equals(k)) return 2400L;
                 if ("DRAGON_RING".equals(k)) return 2500L;
                 return 2000L;
             case SHOP_NPC:
@@ -110,11 +120,21 @@ public final class EconomyManager {
                 if ("WITHER_SKELETON".equals(k)) return 1800L;
                 if ("WITCH".equals(k)) return 1900L;
                 return 2200L;
+            case KILL_MESSAGE:
+                if ("CYBER".equals(k)) return 950L;
+                if ("MYTHIC".equals(k)) return 1400L;
+                return 650L;
+            case LOBBY_AURA:
+                if ("EMERALD_RING".equals(k)) return 900L;
+                if ("ASTRAL_FLASH".equals(k)) return 1300L;
+                return 600L;
             case WAR_CRY:
                 if ("BELL".equals(k)) return 500L;
                 if ("SOFT_THUNDER".equals(k)) return 650L;
                 if ("HORN".equals(k)) return 800L;
                 if ("BATTLE_SHOUT".equals(k)) return 1000L;
+                if ("ENDER_ROAR".equals(k)) return 1150L;
+                if ("WARDEN_ECHO".equals(k)) return 1350L;
                 return 600L;
             default:
                 return 500L;

@@ -3162,8 +3162,8 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 }
                 // ArmorStand helmet sits ~1.7 blocks above stand feet, so stand at +4.3 places balloon center at fence + 6.0
                 Location standLoc=new Location(a.world,fence.getX()+0.5,fence.getY()+4.3,fence.getZ()+0.5);
-                // Leash anchor mob sits at fence + 5.75 (just below balloon bottom) so rope is long, taut, and visible
-                Location mobLoc=new Location(a.world,fence.getX()+0.5,fence.getY()+5.75,fence.getZ()+0.5);
+                // Leash anchor mob sits at fence + 5.10 so the rope exits cleanly from the balloon base
+                Location mobLoc=new Location(a.world,fence.getX()+0.5,fence.getY()+5.10,fence.getZ()+0.5);
                 ArmorStand st=a.world.spawn(standLoc,ArmorStand.class);
                 st.setVisible(false);st.setGravity(false);st.setBasePlate(false);st.setArms(false);
                 try{st.setSmall(false);}catch(Throwable ignored){}
