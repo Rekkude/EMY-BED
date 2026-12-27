@@ -17,11 +17,10 @@ import org.bukkit.util.EulerAngle;
 /**
  * EMY · Salón de Leyendas:
  * - Period stats (DIARIO, MENSUAL, GLOBAL) in stats_periods.yml with automatic cutoff
- * - 1 floating #1 head animated in 3D (vertical bob + pitch/yaw/roll EulerAngle + 2-particle aura)
- * - Clean 8-line Top 5 hologram (0.28 block vertical spacing) positioned below the #1 head (+1.10 gap)
- * - Automatic 35s rotation across metrics & periods
- * - 54-slot GUI ("EMY · Top 10") with metric/period filters & personal rank summary
- * - Safe cleanup on enable/disable to never duplicate ArmorStands
+ * - 1 floating #1 head animated in 3D (gold block trophy fallback when empty)
+ * - Rotation bounce + soft chime (<16 blocks) every 35s
+ * - Clean 8-line Top 5 hologram (0.28 block vertical spacing)
+ * - Symmetric 54-slot GUI ("EMY · Top 10") with cached player heads
  */
 public final class LegendBalloonsTop {
     public static final String GUI_TITLE = "\u00a76EMY \u00a78\u00b7 \u00a7fTop 10";
@@ -30,7 +29,7 @@ public final class LegendBalloonsTop {
 
     public enum Metric {
         WINS("wins", "Victorias", Material.GOLD_INGOT),
-        BEDS("beds", "Camas Destruidas", Studio.material("RED_BED", "BED")),
+        BEDS("beds", "Camas", Studio.material("RED_BED", "BED")),
         KILLS("kills", "Asesinatos", Material.IRON_SWORD),
         FINAL_KILLS("final_kills", "Asesinatos Finales", Material.DIAMOND_SWORD);
 
@@ -69,13 +68,15 @@ public final class LegendBalloonsTop {
     private final YamlConfiguration cfg;
     private final List<Entity> spawned = new ArrayList<>();
     private final List<ArmorStand> holoLines = new ArrayList<>();
+    private final Map<String, ItemStack> skullCache = new HashMap<>();
     private ArmorStand headStand;
     private Location headBaseLoc;
-    private double headVisualOffsetY = 1.65;
+    private final double headVisualOffsetY = 1.65;
     private final Map<UUID, Metric> viewerMetric = new HashMap<>();
     private final Map<UUID, Period> viewerPeriod = new HashMap<>();
     private int rotationIndex = 0;
     private long animTick = 0L;
+    private int bounceFrames = 0;
     private Location center;
 
     public LegendBalloonsTop(JavaPlugin plugin) {
@@ -178,7 +179,7 @@ public final class LegendBalloonsTop {
                     String cn = e.getCustomName();
                     if (cn != null && (cn.startsWith(ENTITY_TAG)
                         || cn.contains("SAL\u00d3N DE LEYENDAS")
-                        || cn.contains("Clic der.: Top 10")
+                        || cn.contains("Shift+Clic: periodo")
                         || cn.contains("\u00a78\u2502 \u00a77clic: men\u00fa"))) {
                         try { e.remove(); } catch (Throwable ignored) {}
                     }
@@ -198,8 +199,15 @@ public final class LegendBalloonsTop {
             long val = en != null ? en.value : 0L;
             lines[2 + i] = colors[i] + "#" + (i + 1) + " \u00a7f" + nick + " \u00a78\u2014 \u00a7e" + val;
         }
-        lines[7] = "\u00a78Clic der.: Top 10 & filtros  \u2502  Shift+Clic: periodo";
+        lines[7] = "\u00a78Clic: Top 10  \u2502  Shift+Clic: periodo";
         return lines;
+    }
+
+    private ItemStack resolveTopHelmet(List<Entry> list) {
+        if (list == null || list.isEmpty() || list.get(0).value <= 0) {
+            return new ItemStack(Material.GOLD_BLOCK, 1);
+        }
+        return getCachedSkull(list.get(0).name);
     }
 
     public void respawnBalloons() {
@@ -211,7 +219,6 @@ public final class LegendBalloonsTop {
         List<Entry> list = top(metric, period, 5);
         String[] lines = buildLines(metric, period, list);
 
-        // Bottom line at center.y + 0.45, step up 0.28 per line (8 lines -> top line at +2.41)
         double topLineY = center.getY() + 0.45 + (lines.length - 1) * LINE_STEP;
         for (int i = 0; i < lines.length; i++) {
             Location lineLoc = new Location(center.getWorld(), center.getX(), topLineY - i * LINE_STEP, center.getZ(), center.getYaw(), 0f);
@@ -220,18 +227,14 @@ public final class LegendBalloonsTop {
             holoLines.add(hs);
         }
 
-        // #1 floating 3D head positioned +1.10 blocks above the first hologram line (never overlaps text)
         double visualHeadY = topLineY + 1.10;
-        // Normal-size ArmorStand helmet center sits ~1.65 blocks above feet
         headBaseLoc = new Location(center.getWorld(), center.getX(), visualHeadY - headVisualOffsetY, center.getZ(), center.getYaw(), 0f);
         headStand = spawnStand(headBaseLoc, false, false);
         headStand.setCustomName(ENTITY_TAG + "_HEAD");
         headStand.setCustomNameVisible(false);
-        String topName = !list.isEmpty() ? list.get(0).name : "MHF_Question";
-        try { headStand.setHelmet(makeSkull(topName)); } catch (Throwable ignored) {}
+        try { headStand.setHelmet(resolveTopHelmet(list)); } catch (Throwable ignored) {}
         spawned.add(headStand);
 
-        // Invisible clickable hitbox stand over hologram area for easy right-click
         Location clickLoc = new Location(center.getWorld(), center.getX(), center.getY() + 0.4, center.getZ(), center.getYaw(), 0f);
         ArmorStand clickBox = spawnStand(clickLoc, false, false);
         clickBox.setCustomName(ENTITY_TAG + "_CLICK");
@@ -252,8 +255,7 @@ public final class LegendBalloonsTop {
             ArmorStand hs = holoLines.get(i);
             if (hs != null && hs.isValid()) hs.setCustomName(lines[i]);
         }
-        String topName = !list.isEmpty() ? list.get(0).name : "MHF_Question";
-        try { headStand.setHelmet(makeSkull(topName)); } catch (Throwable ignored) {}
+        try { headStand.setHelmet(resolveTopHelmet(list)); } catch (Throwable ignored) {}
     }
 
     public boolean isTopEntity(Entity e) {
@@ -262,7 +264,7 @@ public final class LegendBalloonsTop {
         String cn = e.getCustomName();
         return cn != null && (cn.startsWith(ENTITY_TAG)
             || cn.contains("SAL\u00d3N DE LEYENDAS")
-            || cn.contains("Clic der.: Top 10"));
+            || cn.contains("Shift+Clic: periodo"));
     }
 
     /** Called every 2 ticks (~0.1s). Paused automatically when world has no players. */
@@ -272,7 +274,12 @@ public final class LegendBalloonsTop {
         if (headStand == null || !headStand.isValid() || headBaseLoc == null) return;
         animTick += 2L;
         double tick = animTick;
-        double dy = Math.sin(tick * 0.08) * 0.14;
+        double bounce = 0.0;
+        if (bounceFrames > 0) {
+            bounce = Math.sin((bounceFrames / 8.0) * Math.PI) * 0.35;
+            bounceFrames--;
+        }
+        double dy = Math.sin(tick * 0.08) * 0.14 + bounce;
         Location target = headBaseLoc.clone().add(0, dy, 0);
         try { headStand.teleport(target); } catch (Throwable ignored) {}
         double pitch = Math.sin(tick * 0.05) * 0.18;
@@ -280,7 +287,6 @@ public final class LegendBalloonsTop {
         double roll = Math.cos(tick * 0.06) * 0.14;
         try { headStand.setHeadPose(new EulerAngle(pitch, yaw, roll)); } catch (Throwable ignored) {}
 
-        // Minimal 2-particle rotating aura every 4 ticks (0 FPS impact on 1.8.9)
         if (animTick % 4L == 0L) {
             double ang = tick * 0.12;
             double r = 0.65;
@@ -294,7 +300,20 @@ public final class LegendBalloonsTop {
 
     public void rotateNext() {
         rotationIndex = (rotationIndex + 1) % (Metric.values().length * Period.values().length);
+        bounceFrames = 8;
         updateContentInPlace();
+        if (center != null && center.getWorld() != null && !center.getWorld().getPlayers().isEmpty()) {
+            Sound chime = null;
+            try { chime = Sound.valueOf("BLOCK_NOTE_BLOCK_CHIME"); } catch (Throwable ignored) {}
+            if (chime == null) try { chime = Sound.valueOf("NOTE_PLING"); } catch (Throwable ignored) {}
+            if (chime != null) {
+                for (Player pl : center.getWorld().getPlayers()) {
+                    if (pl.getLocation().distanceSquared(center) <= 256.0) {
+                        try { pl.playSound(pl.getLocation(), chime, 0.25f, 1.5f); } catch (Throwable ignored) {}
+                    }
+                }
+            }
+        }
     }
 
     public Metric currentMetric() {
@@ -325,42 +344,48 @@ public final class LegendBalloonsTop {
         ItemStack pane = makeGlass();
         for (int i = 0; i < 54; i++) inv.setItem(i, pane);
 
+        // Top row: categories (slots 1, 3, 5, 7)
         Metric[] ms = Metric.values();
         int[] mSlots = {1, 3, 5, 7};
         for (int i = 0; i < ms.length; i++) {
             boolean sel = ms[i] == m;
-            inv.setItem(mSlots[i], makeItem(ms[i].icon,
-                (sel ? "\u00a7a\u00a7l" : "\u00a7e") + ms[i].label,
-                sel ? "\u00a7aSeleccionado \u2713" : "\u00a77Clic para filtrar"));
+            ItemStack btn = makeItem(ms[i].icon,
+                (sel ? "\u00a7a\u00a7l" : "\u00a7e") + ms[i].label + (sel ? " \u2713" : ""),
+                sel ? "\u00a7aACTIVA" : "\u00a77Clic para filtrar");
+            if (sel) addGlow(btn);
+            inv.setItem(mSlots[i], btn);
         }
 
+        // Center: Top 10 (slots 19-23, 28-32) with cached heads
         List<Entry> all = top(m, per, 200);
         int[] tSlots = {19, 20, 21, 22, 23, 28, 29, 30, 31, 32};
         for (int i = 0; i < 10; i++) {
+            String rc = i == 0 ? "\u00a76" : (i == 1 ? "\u00a7b" : (i == 2 ? "\u00a7e" : "\u00a77"));
             if (i < all.size()) {
                 Entry en = all.get(i);
                 boolean on = Bukkit.getPlayer(en.id) != null;
-                ItemStack sk = makeSkull(en.name);
+                ItemStack sk = getCachedSkull(en.name).clone();
                 ItemMeta sm = sk.getItemMeta();
                 if (sm != null) {
-                    sm.setDisplayName("\u00a76#" + (i + 1) + " \u00a7f" + en.name + " " + (on ? "\u00a7a\u25cf" : "\u00a78\u25cb"));
+                    sm.setDisplayName(rc + "#" + (i + 1) + " \u00a7f" + en.name + " " + (on ? "\u00a7a\u25cf" : "\u00a78\u25cb"));
                     sm.setLore(Arrays.asList("\u00a7e" + en.value + " \u00a77" + m.label, "\u00a78Periodo: " + per.label));
                     sk.setItemMeta(sm);
                 }
                 inv.setItem(tSlots[i], sk);
             } else {
-                inv.setItem(tSlots[i], makeItem(Material.PAPER, "\u00a77#" + (i + 1) + " \u00a78---", "\u00a78Sin registros"));
+                inv.setItem(tSlots[i], makeItem(Material.PAPER, rc + "#" + (i + 1) + " \u00a78---", "\u00a78Sin registros"));
             }
         }
 
-        String resetInfo = resetCountdown(per);
+        // Bottom row: periods (47, 48, 49) + personal summary (51) + close (53)
         Period[] ps = Period.values();
-        int[] pSlots = {45, 46, 47};
+        int[] pSlots = {47, 48, 49};
         for (int i = 0; i < ps.length; i++) {
             boolean sel = ps[i] == per;
-            inv.setItem(pSlots[i], makeItem(sel ? Studio.material("LIME_DYE", "EMERALD") : Studio.material("CLOCK", "WATCH"),
-                (sel ? "\u00a7a\u00a7l" : "\u00a7f") + ps[i].label,
-                sel ? "\u00a7aActivo \u2713" : "\u00a77Clic para cambiar",
+            Material pm = sel ? Studio.material("LIME_DYE", "EMERALD") : Studio.material("CLOCK", "WATCH");
+            inv.setItem(pSlots[i], makeItem(pm,
+                (sel ? "\u00a7a\u00a7l" : "\u00a7f") + ps[i].label + (sel ? " \u2713" : ""),
+                sel ? "\u00a7a\u2713 ACTIVO" : "\u00a77Clic para cambiar",
                 "\u00a78" + resetCountdown(ps[i])));
         }
 
@@ -381,11 +406,16 @@ public final class LegendBalloonsTop {
         } else {
             summary = "\u00a77Sin puesto a\u00fan en \u00a7e" + per.label;
         }
-        inv.setItem(51, makeItem(makeSkull(p.getName()).getType(), "\u00a7eTu resumen",
-            summary, "\u00a78" + resetInfo));
+        ItemStack myHead = getCachedSkull(p.getName()).clone();
+        ItemMeta mm = myHead.getItemMeta();
+        if (mm != null) {
+            mm.setDisplayName("\u00a7eTu puesto");
+            mm.setLore(Arrays.asList(summary, "\u00a78" + m.label + " \u2502 " + per.label));
+            myHead.setItemMeta(mm);
+        }
+        inv.setItem(51, myHead);
 
-        inv.setItem(53, makeItem(Material.ENDER_PEARL, "\u00a7bCambiar periodo r\u00e1pido",
-            "\u00a77Alterna Diario / Mensual / Global"));
+        inv.setItem(53, makeItem(Studio.material("BARRIER", "REDSTONE"), "\u00a7cCerrar", "\u00a77Clic para salir"));
         p.openInventory(inv);
     }
 
@@ -396,12 +426,48 @@ public final class LegendBalloonsTop {
         else if (slot == 3) m = Metric.BEDS;
         else if (slot == 5) m = Metric.KILLS;
         else if (slot == 7) m = Metric.FINAL_KILLS;
-        else if (slot == 45) per = Period.DAILY;
-        else if (slot == 46) per = Period.MONTHLY;
-        else if (slot == 47) per = Period.GLOBAL;
-        else if (slot == 53) { cycleViewerFilter(p); return; }
+        else if (slot == 47) per = Period.DAILY;
+        else if (slot == 48) per = Period.MONTHLY;
+        else if (slot == 49) per = Period.GLOBAL;
+        else if (slot == 53) { p.closeInventory(); return; }
         else return;
         openTopGui(p, m, per);
+    }
+
+    private ItemStack getCachedSkull(String owner) {
+        String key = (owner == null || owner.isEmpty()) ? "MHF_Question" : owner.toLowerCase(Locale.ROOT);
+        ItemStack cached = skullCache.get(key);
+        if (cached != null) return cached;
+        Material m = Studio.material("PLAYER_HEAD", "SKULL_ITEM");
+        ItemStack is = m.name().equals("SKULL_ITEM") ? new ItemStack(m, 1, (short) 3) : new ItemStack(m, 1);
+        try {
+            SkullMeta sm = (SkullMeta) is.getItemMeta();
+            if (sm != null && owner != null && !owner.isEmpty()) {
+                sm.setOwner(owner);
+                is.setItemMeta(sm);
+            }
+        } catch (Throwable ignored) {}
+        skullCache.put(key, is);
+        return is;
+    }
+
+    private static void addGlow(ItemStack item) {
+        try {
+            org.bukkit.enchantments.Enchantment ench = org.bukkit.enchantments.Enchantment.getByName("UNBREAKING");
+            if (ench == null) ench = org.bukkit.enchantments.Enchantment.getByName("DURABILITY");
+            if (ench != null) item.addUnsafeEnchantment(ench, 1);
+            ItemMeta meta = item.getItemMeta();
+            if (meta != null) {
+                try {
+                    Class<?> flagCls = Class.forName("org.bukkit.inventory.ItemFlag");
+                    Object hide = Enum.valueOf((Class<Enum>) flagCls.asSubclass(Enum.class), "HIDE_ENCHANTS");
+                    Object arr = java.lang.reflect.Array.newInstance(flagCls, 1);
+                    java.lang.reflect.Array.set(arr, 0, hide);
+                    meta.getClass().getMethod("addItemFlags", arr.getClass()).invoke(meta, arr);
+                } catch (Throwable ignored) {}
+                item.setItemMeta(meta);
+            }
+        } catch (Throwable ignored) {}
     }
 
     private static String resetCountdown(Period per) {
@@ -432,19 +498,6 @@ public final class LegendBalloonsTop {
         st.setCustomName(text);
         st.setCustomNameVisible(true);
         return st;
-    }
-
-    private static ItemStack makeSkull(String owner) {
-        Material m = Studio.material("PLAYER_HEAD", "SKULL_ITEM");
-        ItemStack is = m.name().equals("SKULL_ITEM") ? new ItemStack(m, 1, (short) 3) : new ItemStack(m, 1);
-        try {
-            SkullMeta sm = (SkullMeta) is.getItemMeta();
-            if (sm != null && owner != null && !owner.isEmpty()) {
-                sm.setOwner(owner);
-                is.setItemMeta(sm);
-            }
-        } catch (Throwable ignored) {}
-        return is;
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
