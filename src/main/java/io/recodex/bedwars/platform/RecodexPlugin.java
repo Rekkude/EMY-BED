@@ -4061,14 +4061,16 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 "En BedWars no gana el que m\u00e1s dinero tiene, sino el que mejor protege su cama.",
                 "Tip r\u00e1pido: defender con cabeza ahorra m\u00e1s partidas que rushear sin mirar atr\u00e1s.",
                 "\u00bfQuieres algo impredecible? FRACTURE cambia las reglas en plena partida.",
-                "Usa la esmeralda o la br\u00fajula para revisar las 10 salas disponibles y unirte al instante."
+                "Usa la esmeralda o la br\u00fajula para revisar las 10 salas disponibles y unirte al instante.",
+                "\u00bfProteges tu cama? Haz Shift + clic derecho para poner bloques, o usa el modo adaptativo."
             };
-            int idx=(int)((ticks/270)%hubAnns.length);
+            int hIdx=(int)((ticks/270)%hubAnns.length);
+            int bIdx=(int)((ticks/270)%bwAnns.length);
             for(Player pl:Bukkit.getOnlinePlayers()){
                 if(arena(pl)!=null||pl.getWorld()==null)continue;
                 String wname=pl.getWorld().getName();
-                if("hub_spawn".equalsIgnoreCase(wname))msg(pl,"\u00a7f"+hubAnns[idx]);
-                else if("world".equalsIgnoreCase(wname))msg(pl,"\u00a7f"+bwAnns[idx]);
+                if("hub_spawn".equalsIgnoreCase(wname))msg(pl,"\u00a7f"+hubAnns[hIdx]);
+                else if("world".equalsIgnoreCase(wname))msg(pl,"\u00a7f"+bwAnns[bIdx]);
             }
         }
         for(Player p:Bukkit.getOnlinePlayers()){
@@ -7590,7 +7592,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 }
             }
             e.setUseInteractedBlock(Event.Result.DENY);
-            if(canDefend(p,a)&&a.anchorAt(e.getClickedBlock())==a.match.member(p.getUniqueId()).team&&p.isSneaking()){
+            if(canDefend(p,a)&&a.anchorAt(e.getClickedBlock())==a.match.member(p.getUniqueId()).team&&p.isSneaking()&&!(e.getItem()!=null&&e.getItem().getType().isBlock())){
                 e.setCancelled(true);upgradesMenu(p,a);
             }else if(canShop(p,a)&&p.isSneaking()&&(e.getItem()==null||e.getItem().getType()==Material.AIR)){e.setCancelled(true);shop(p,a);}
             else if(live(p,a)&&e.getItem()!=null&&(buildMaterial(e.getItem().getType())||e.getItem().getType()==Material.TNT)){
