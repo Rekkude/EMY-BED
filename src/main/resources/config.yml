@@ -4,6 +4,7 @@
 standalone-lobby: false
 debug: false
 unload-idle-arenas: true
+server-ip-display: "play.emy.lat"
 # Comando opcional (ej. "lobby" o "spawn") o vacio para restaurar snapshot previo al ejecutar /bed leave.
 leave-command-destination: ""
 # Lista opcional de mundos adicionales pertenecientes a BedWars (por defecto solo rx_*).

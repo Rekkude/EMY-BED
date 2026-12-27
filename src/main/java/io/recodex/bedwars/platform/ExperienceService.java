@@ -88,6 +88,12 @@ public final class ExperienceService {
         return lines;
     }
 
+    private static volatile String serverIp = "play.emy.lat";
+    public static String serverIp() { return serverIp; }
+    public static void setServerIp(String ip) {
+        if (ip != null && !ip.trim().isEmpty()) serverIp = ip.trim();
+    }
+
     public static List<String> sidebar(Match match, Match.Member viewer, int teams, String arenaId) {
         return sidebar(match, viewer, teams, arenaId, null);
     }
@@ -133,7 +139,7 @@ public final class ExperienceService {
             int maxPlayers,
             boolean compact188) {
         List<String> lines = new ArrayList<>();
-        String footer = "\u00a7eemy-bed.local";
+        String footer = "\u00a7e" + serverIp;
         String header = arenaHeader(match.mode(), arenaId);
         Match.State state = match.state();
         if (state == Match.State.WAITING) {
@@ -490,7 +496,7 @@ public final class ExperienceService {
         lines.add("\u00a73");
         String bounty = Blitz2Rules.hasBounty(bal, streak) ? " \u00a76[\u2605]" : "";
         lines.add("\u00a7fB: \u00a7a" + viewer.kills() + " \u00a78\u2022 \u00a7fR: \u00a7e" + streak + bounty);
-        lines.add("\u00a7eemy-bed.local");
+        lines.add("\u00a7e" + serverIp);
         return lines;
     }
 
@@ -705,7 +711,7 @@ public final class ExperienceService {
         lines.add("\u00a7fVictorias: \u00a7a" + wins);
         lines.add("\u00a7fEliminaciones: \u00a7a" + kills);
         lines.add("\u00a73");
-        lines.add("\u00a7eemy-bed.local");
+        lines.add("\u00a7e" + serverIp);
         return lines;
     }
 

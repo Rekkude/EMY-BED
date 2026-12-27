@@ -16,6 +16,12 @@ final class Sessions {
     Sessions(File dir){this.dir=dir;dir.mkdirs();}
     File file(Player p){return new File(dir,p.getUniqueId()+".yml");}
     boolean pending(Player p){return file(p).isFile();}
+    void discard(Player p){
+        if(p==null)return;
+        boards.remove(p.getUniqueId());
+        File f=file(p);
+        if(f.isFile()){try{Files.deleteIfExists(f.toPath());}catch(IOException ignored){}}
+    }
     void capture(Player p)throws IOException{
         File f=file(p);if(f.exists())throw new IOException("Existe una sesion pendiente; recuperala primero");
         YamlConfiguration y=new YamlConfiguration();Location l=p.getLocation();

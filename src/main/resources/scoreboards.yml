@@ -1,5 +1,5 @@
 # EMY-BED - Scoreboards configurables (splitLegacy188 <= 16 prefix/suffix + dirty-checking)
-server-ip: "emy-bed.local"
+server-ip: "play.emy.lat"
 title-animation: true
 
 lobby:

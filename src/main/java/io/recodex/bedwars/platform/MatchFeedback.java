@@ -25,6 +25,10 @@ final class MatchFeedback {
     }
 
     static void action(Player player, String text) {
+        if (player != null && text != null && !text.isEmpty() && player.getWorld() != null) {
+            String wn = player.getWorld().getName();
+            if ("hub_spawn".equalsIgnoreCase(wn) || "auth_lobby".equalsIgnoreCase(wn)) return;
+        }
         send(ACTION_BAR, player, text);
     }
 
