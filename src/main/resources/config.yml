@@ -5,6 +5,70 @@ standalone-lobby: false
 debug: false
 unload-idle-arenas: true
 server-ip-display: "play.emy.lat"
+
+# ============================================================
+# MUNDOS PRINCIPALES (Aislamiento estricto por dominio)
+# ============================================================
+worlds:
+  hub: "hub_spawn"
+  bedwars-lobby: "world"
+  arena-prefix: "rx_"
+  auth: "auth_lobby"
+
+# ============================================================
+# INTERRUPTORES DE FUNCIONES (editables en vivo desde /bed admin)
+# ============================================================
+features:
+  party-item-in-hub: false       # Por defecto NO sale el pastel en hub_spawn
+  party-item-in-lobby: true      # Solo sale en world (slot 2)
+  cosmetics-enabled: true        # Interruptor global de cosmeticos
+  island-balloons-enabled: true  # Globos de isla con cuerda en partidas rx_*
+  top-3d-enabled: true           # Salon de Leyendas (cabeza #1 3D + Top 5)
+  announcements-enabled: true    # Anuncios rotativos por mundo
+
+# ============================================================
+# COSMETICOS INDIVIDUALES (true / false)
+# ============================================================
+cosmetics:
+  victory-effects: true
+  kill-effects: true
+  bed-break-effects: true
+  projectile-trails: true
+  final-kill-sounds: true
+  npc-skins: true
+  island-balloons: true
+
+# ============================================================
+# SALON DE LEYENDAS (TOP 3D)
+# ============================================================
+top:
+  rotation-seconds: 35
+
+# ============================================================
+# ANUNCIOS AUTOMATICOS POR CONTEXTO
+# ============================================================
+announcements:
+  interval-seconds: 270
+  hub:
+    - "Un proyecto hecho con ganas para jugar tranquilos, sin pay-to-win y con todos en igualdad."
+    - "Con o sin rango, aquí vales lo mismo. Gracias por darte una vuelta por el server."
+    - "¿Te apetece algo más chill? El Survival 1.21.11 te espera en emy.lat (Bedrock: 25096)."
+    - "Usa la brújula para explorar. Si entras con cuenta original, /premium activa el autologin."
+    - "Nada de ventajas pagadas ni cofres raros: aquí todos juegan en igualdad de condiciones."
+    - "¿Vienes desde 1.8.9 o 1.21.4? Todo el server está afinado para que juegues cómodo."
+    - "¿Encontraste un bug o tienes una idea? Cuéntanoslo, este proyecto crece con la comunidad."
+    - "Hoy es buen día para una partida tranquila. Si ves a alguien nuevo, dale la bienvenida."
+  bedwars:
+    - "Tienes 3 modos en la brújula: CLASSIC (puro), BLITZ (rápido) y FRACTURE (caótico)."
+    - "Al entrar a una sala, recuerda usar la votación del prelobby para elegir el mapa y el ritmo."
+    - "¿Partida rápida o estratégica? Arma tu party y prueba BLITZ si tienes poco tiempo."
+    - "Este espacio se construye junto a la comunidad. Juega limpio, disfruta y pásalo bien."
+    - "En BedWars no gana el que más dinero tiene, sino el que mejor protege su cama."
+    - "Tip rápido: defender con cabeza ahorra más partidas que rushear sin mirar atrás."
+    - "¿Quieres algo impredecible? FRACTURE cambia las reglas en plena partida."
+    - "Usa la esmeralda o la brújula para revisar las 10 salas disponibles y unirte al instante."
+    - "¿Proteges tu cama? Haz Shift + clic derecho para poner bloques, o usa el modo adaptativo."
+
 chat:
   show-head-121: false
 # Comando opcional (ej. "lobby" o "spawn") o vacio para restaurar snapshot previo al ejecutar /bed leave.

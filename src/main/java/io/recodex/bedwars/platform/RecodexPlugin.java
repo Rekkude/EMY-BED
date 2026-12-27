@@ -922,8 +922,8 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         getServer().getScheduler().runTaskTimer(this,this::update,20L,20L);
         getServer().getScheduler().runTaskTimer(this,this::tickIpShine,3L,3L);
         getServer().getScheduler().runTaskTimer(this,()->{
-            if(legendTop!=null)legendTop.tickBobAndParticles();
-            tickIslandBalloons();
+            if(legendTop!=null&&getConfig().getBoolean("features.top-3d-enabled",true))legendTop.tickBobAndParticles();
+            if(getConfig().getBoolean("features.island-balloons-enabled",true))tickIslandBalloons();
         },2L,2L);
         if(arenas.values().stream().anyMatch(a->a.innerRegenTest))modernRegenInput=registerRegenInput();
         registerSwapHandPing();
@@ -936,7 +936,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             ensureLobbyPlatform(mainLobby.getWorld(),mainLobby,false);
             getLogger().info("[EMY-BED] Lobby spawn: "+mainLobby.getWorld().getName()+" ("+mainLobby.getX()+", "+mainLobby.getY()+", "+mainLobby.getZ()+") platform=21x21 @ Y="+(mainLobby.getBlockY()-1));
         }
-        if(legendTop!=null)legendTop.respawnBalloons();
+        if(legendTop!=null&&getConfig().getBoolean("features.top-3d-enabled",true))legendTop.respawnBalloons();
         getLogger().info("EMY-BED "+getDescription().getVersion()+"; "+arenas.size()+" arenas. API base 1.8.8; compatibilidad runtime no certificada.");
         if(!getServer().getAllowFlight()&&io.recodex.bedwars.platform.shop.ClassicMechanics.TNT_JUMP_DEFAULT.maxVertical>=1.0){
             getLogger().info("[EMY-BED] Aviso: allow-flight=false en server.properties; si TNT Jump alto causa kicks por vuelo, ajusta allow-flight o /bed jump tnt maxv.");
@@ -3036,6 +3036,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private void spawnIslandBalloons(Arena a){
         clearIslandBalloons(a);
         if(a==null||a.world==null||a.spawn==null||cosmeticsManager==null)return;
+        if(!getConfig().getBoolean("features.island-balloons-enabled",true)||!getConfig().getBoolean("cosmetics.island-balloons",true))return;
         List<IslandBalloon> list=new ArrayList<>();
         for(int t=0;t<a.spawn.length;t++){
             Location sp=a.spawn[t];
@@ -4215,36 +4216,27 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             try{updateArena(a);}catch(Exception e){getLogger().severe("Arena "+a.id+" detenida: "+e);a.published=false;abort(a);}
         }
         if(ticks%10==0)hubMusicStep=(hubMusicStep+1)%32;
-        if(ticks>0&&ticks%35==0&&legendTop!=null)legendTop.rotateNext();
-        if(ticks>0&&ticks%270==0){
-            String[] hubAnns={
+        int rotSec=Math.max(5,getConfig().getInt("top.rotation-seconds",35));
+        if(ticks>0&&ticks%rotSec==0&&legendTop!=null&&getConfig().getBoolean("features.top-3d-enabled",true))legendTop.rotateNext();
+        int annSec=Math.max(30,getConfig().getInt("announcements.interval-seconds",270));
+        if(ticks>0&&ticks%annSec==0&&getConfig().getBoolean("features.announcements-enabled",true)){
+            List<String> hubAnns=getConfig().getStringList("announcements.hub");
+            List<String> bwAnns=getConfig().getStringList("announcements.bedwars");
+            if(hubAnns==null||hubAnns.isEmpty())hubAnns=Arrays.asList(
                 "Un proyecto hecho con ganas para jugar tranquilos, sin pay-to-win y con todos en igualdad.",
                 "Con o sin rango, aqu\u00ed vales lo mismo. Gracias por darte una vuelta por el server.",
                 "\u00bfTe apetece algo m\u00e1s chill? El Survival 1.21.11 te espera en emy.lat (Bedrock: 25096).",
-                "Usa la br\u00fajula para explorar. Si entras con cuenta original, /premium activa el autologin.",
-                "Nada de ventajas pagadas ni cofres raros: aqu\u00ed todos juegan en igualdad de condiciones.",
-                "\u00bfVienes desde 1.8.9 o 1.21.4? Todo el server est\u00e1 afinado para que juegues c\u00f3modo.",
-                "\u00bfEncontraste un bug o tienes una idea? Cu\u00e9ntanoslo, este proyecto crece con la comunidad.",
-                "Hoy es buen d\u00eda para una partida tranquila. Si ves a alguien nuevo, dale la bienvenida."
-            };
-            String[] bwAnns={
+                "Usa la br\u00fajula para explorar. Si entras con cuenta original, /premium activa el autologin.");
+            if(bwAnns==null||bwAnns.isEmpty())bwAnns=Arrays.asList(
                 "Tienes 3 modos en la br\u00fajula: CLASSIC (puro), BLITZ (r\u00e1pido) y FRACTURE (ca\u00f3tico).",
-                "Al entrar a una sala, recuerda usar la votaci\u00f3n del prelobby para elegir el mapa y el ritmo.",
-                "\u00bfPartida r\u00e1pida o estrat\u00e9gica? Arma tu party y prueba BLITZ si tienes poco tiempo.",
-                "Este espacio se construye junto a la comunidad. Juega limpio, disfruta y p\u00e1salo bien.",
-                "En BedWars no gana el que m\u00e1s dinero tiene, sino el que mejor protege su cama.",
-                "Tip r\u00e1pido: defender con cabeza ahorra m\u00e1s partidas que rushear sin mirar atr\u00e1s.",
-                "\u00bfQuieres algo impredecible? FRACTURE cambia las reglas en plena partida.",
-                "Usa la esmeralda o la br\u00fajula para revisar las 10 salas disponibles y unirte al instante.",
-                "\u00bfProteges tu cama? Haz Shift + clic derecho para poner bloques, o usa el modo adaptativo."
-            };
-            int hIdx=(int)((ticks/270)%hubAnns.length);
-            int bIdx=(int)((ticks/270)%bwAnns.length);
+                "Al entrar a una sala, recuerda usar la votaci\u00f3n del prelobby para elegir el mapa y el ritmo.");
+            int hIdx=(int)((ticks/annSec)%hubAnns.size());
+            int bIdx=(int)((ticks/annSec)%bwAnns.size());
             for(Player pl:Bukkit.getOnlinePlayers()){
                 if(arena(pl)!=null||pl.getWorld()==null)continue;
                 String wname=pl.getWorld().getName();
-                if("hub_spawn".equalsIgnoreCase(wname))msg(pl,"\u00a7f"+hubAnns[hIdx]);
-                else if("world".equalsIgnoreCase(wname))msg(pl,"\u00a7f"+bwAnns[bIdx]);
+                if(isHubWorldName(wname))msg(pl,"\u00a7f"+hubAnns.get(hIdx));
+                else if(isBedWarsLobbyName(wname))msg(pl,"\u00a7f"+bwAnns.get(bIdx));
             }
         }
         for(Player p:Bukkit.getOnlinePlayers()){
@@ -4467,6 +4459,14 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private static String shortFullDate(){
         return new java.text.SimpleDateFormat("dd/MM/yyyy",Locale.ROOT).format(new Date());
     }
+    private String hubWorldName(){return getConfig().getString("worlds.hub","hub_spawn");}
+    private String bedWarsLobbyWorldName(){return getConfig().getString("worlds.bedwars-lobby","world");}
+    private String authWorldName(){return getConfig().getString("worlds.auth","auth_lobby");}
+    private String arenaWorldPrefix(){return getConfig().getString("worlds.arena-prefix","rx_");}
+    private boolean isHubWorldName(String n){return n!=null&&hubWorldName().equalsIgnoreCase(n);}
+    private boolean isBedWarsLobbyName(String n){return n!=null&&bedWarsLobbyWorldName().equalsIgnoreCase(n);}
+    private boolean isAuthWorldName(String n){return n!=null&&authWorldName().equalsIgnoreCase(n);}
+    private boolean isArenaWorldName(String n){return n!=null&&n.toLowerCase(Locale.ROOT).startsWith(arenaWorldPrefix().toLowerCase(Locale.ROOT));}
     private static boolean isProtectedLobbyWorld(World w){
         if(w==null)return false;
         String n=w.getName();
@@ -4550,7 +4550,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         p.getInventory().setItem(0,compass);
         p.getInventory().setItem(1,head);
         p.getInventory().setItem(2,hopper);
-        p.getInventory().setItem(6,PartyManager.createHotbarItem());
+        if(getConfig().getBoolean("features.party-item-in-hub",false))p.getInventory().setItem(6,PartyManager.createHotbarItem());
         p.getInventory().setItem(8,star);
     }
     private String clientBrandBadge(Player p){
@@ -4707,9 +4707,63 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         inv.setItem(15,sv);
         p.openInventory(inv);
     }
+    private static final String ADMIN_MAIN_TITLE="\u00a76EMY \u00a78\u00b7 \u00a7fAdmin";
+    private static final String ADMIN_FEAT_TITLE="\u00a76EMY Admin \u00a78\u00b7 \u00a7fFunciones";
+    private static final String ADMIN_COS_TITLE="\u00a76EMY Admin \u00a78\u00b7 \u00a7fCosm\u00e9ticos";
+    private static final String ADMIN_LOC_TITLE="\u00a76EMY Admin \u00a78\u00b7 \u00a7fUbicaciones";
+    private void openAdminMainPanel(Player p){
+        Inventory inv=Bukkit.createInventory(null,27,ADMIN_MAIN_TITLE);
+        ItemStack pane=item(Studio.material("GRAY_STAINED_GLASS_PANE","STAINED_GLASS_PANE")," ");
+        for(int i=0;i<27;i++)inv.setItem(i,pane);
+        inv.setItem(10,item(Material.COMPASS,"\u00a7eMapas","\u00a77Abrir gestor de arenas (54 slots)"));
+        inv.setItem(12,item(Material.LEVER,"\u00a7bFunciones","\u00a77Toggles ON/OFF en config.yml"));
+        inv.setItem(13,item(Studio.material("BLAZE_POWDER","FIREWORK"),"\u00a7dCosm\u00e9ticos","\u00a77Activar/desactivar por categor\u00eda"));
+        inv.setItem(14,item(Material.ENDER_PEARL,"\u00a7aUbicaciones","\u00a77Fijar Top 3D y Lobby BedWars"));
+        inv.setItem(16,item(Material.NETHER_STAR,"\u00a76Recargar todo","\u00a77Recarga config.yml, anuncios y Top 3D"));
+        p.openInventory(inv);
+    }
+    private void openAdminFeaturesPanel(Player p){
+        Inventory inv=Bukkit.createInventory(null,27,ADMIN_FEAT_TITLE);
+        ItemStack pane=item(Studio.material("GRAY_STAINED_GLASS_PANE","STAINED_GLASS_PANE")," ");
+        for(int i=0;i<27;i++)inv.setItem(i,pane);
+        String[] keys={"features.party-item-in-hub","features.party-item-in-lobby","features.cosmetics-enabled","features.island-balloons-enabled","features.top-3d-enabled","features.announcements-enabled"};
+        String[] labels={"Party en Hub","Party en Lobby BedWars","Cosm\u00e9ticos","Globos de Isla","Top 3D","Anuncios autom\u00e1ticos"};
+        int[] slots={10,11,12,14,15,16};
+        for(int i=0;i<keys.length;i++){
+            boolean on=getConfig().getBoolean(keys[i],i!=0);
+            inv.setItem(slots[i],item(on?Studio.material("LIME_DYE","EMERALD"):Studio.material("GRAY_DYE","REDSTONE"),
+                (on?"\u00a7a":"\u00a7c")+labels[i],on?"\u00a7aON \u2713":"\u00a7cOFF \u2717","\u00a77Clic para alternar"));
+        }
+        inv.setItem(22,item(Material.ARROW,"\u00a7eVolver"));
+        p.openInventory(inv);
+    }
+    private void openAdminCosmeticsPanel(Player p){
+        Inventory inv=Bukkit.createInventory(null,27,ADMIN_COS_TITLE);
+        ItemStack pane=item(Studio.material("GRAY_STAINED_GLASS_PANE","STAINED_GLASS_PANE")," ");
+        for(int i=0;i<27;i++)inv.setItem(i,pane);
+        String[] keys={"cosmetics.victory-effects","cosmetics.kill-effects","cosmetics.bed-break-effects","cosmetics.projectile-trails","cosmetics.final-kill-sounds","cosmetics.npc-skins","cosmetics.island-balloons"};
+        String[] labels={"Victoria","Kill","Romper Cama","Flechas","Sonido Final","NPC Tienda/Mejoras","Globos de Isla"};
+        int[] slots={10,11,12,13,14,15,16};
+        for(int i=0;i<keys.length;i++){
+            boolean on=getConfig().getBoolean(keys[i],true);
+            inv.setItem(slots[i],item(on?Studio.material("LIME_DYE","EMERALD"):Studio.material("GRAY_DYE","REDSTONE"),
+                (on?"\u00a7a":"\u00a7c")+labels[i],on?"\u00a7aON \u2713":"\u00a7cOFF \u2717","\u00a77Clic para alternar"));
+        }
+        inv.setItem(22,item(Material.ARROW,"\u00a7eVolver"));
+        p.openInventory(inv);
+    }
+    private void openAdminLocationsPanel(Player p){
+        Inventory inv=Bukkit.createInventory(null,27,ADMIN_LOC_TITLE);
+        ItemStack pane=item(Studio.material("GRAY_STAINED_GLASS_PANE","STAINED_GLASS_PANE")," ");
+        for(int i=0;i<27;i++)inv.setItem(i,pane);
+        inv.setItem(11,item(Material.GOLD_BLOCK,"\u00a7eFijar Top 3D (/bed settop)","\u00a77Coloca el arco donde est\u00e1s parado"));
+        inv.setItem(15,item(Studio.material("RED_BED","BED"),"\u00a7eFijar Lobby BedWars (/bed setlobby)","\u00a77Guarda el spawn del lobby aqu\u00ed"));
+        inv.setItem(22,item(Material.ARROW,"\u00a7eVolver"));
+        p.openInventory(inv);
+    }
     private void handleAdminCommand(CommandSender s,String[] args)throws IOException{
         if(args.length<2){
-            if(s instanceof Player)openAdminGui((Player)s,0,"ALL");
+            if(s instanceof Player)openAdminMainPanel((Player)s);
             else msg(s,"Uso: /bed admin <list|info|toggle|enable|disable|drain|rename|mode|category|clone|import|delete|reload|gui>");
             return;
         }
@@ -5044,6 +5098,61 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                     return;
                 }
             }
+            return;
+        }
+        if(title.equals(ADMIN_MAIN_TITLE)){
+            e.setCancelled(true);
+            int slot=e.getRawSlot();
+            if(slot==10)openAdminGui(p,0,"ALL");
+            else if(slot==12)openAdminFeaturesPanel(p);
+            else if(slot==13)openAdminCosmeticsPanel(p);
+            else if(slot==14)openAdminLocationsPanel(p);
+            else if(slot==16){
+                CommandSurface.ReloadResult rr=reloadAllConfigsAtomic();
+                if(legendTop!=null){if(getConfig().getBoolean("features.top-3d-enabled",true))legendTop.respawnBalloons();else legendTop.cleanupWorldEntities();}
+                msg(p,rr.format());
+                p.closeInventory();
+            }
+            return;
+        }
+        if(title.equals(ADMIN_FEAT_TITLE)){
+            e.setCancelled(true);
+            if(e.getRawSlot()==22){openAdminMainPanel(p);return;}
+            String[] keys={"features.party-item-in-hub","features.party-item-in-lobby","features.cosmetics-enabled","features.island-balloons-enabled","features.top-3d-enabled","features.announcements-enabled"};
+            int[] slots={10,11,12,14,15,16};
+            for(int i=0;i<keys.length;i++){
+                if(e.getRawSlot()==slots[i]){
+                    boolean cur=getConfig().getBoolean(keys[i],i!=0);
+                    getConfig().set(keys[i],!cur);saveConfig();
+                    if("features.top-3d-enabled".equals(keys[i])&&legendTop!=null){
+                        if(!cur)legendTop.respawnBalloons();else legendTop.cleanupWorldEntities();
+                    }
+                    openAdminFeaturesPanel(p);
+                    return;
+                }
+            }
+            return;
+        }
+        if(title.equals(ADMIN_COS_TITLE)){
+            e.setCancelled(true);
+            if(e.getRawSlot()==22){openAdminMainPanel(p);return;}
+            String[] keys={"cosmetics.victory-effects","cosmetics.kill-effects","cosmetics.bed-break-effects","cosmetics.projectile-trails","cosmetics.final-kill-sounds","cosmetics.npc-skins","cosmetics.island-balloons"};
+            int[] slots={10,11,12,13,14,15,16};
+            for(int i=0;i<keys.length;i++){
+                if(e.getRawSlot()==slots[i]){
+                    boolean cur=getConfig().getBoolean(keys[i],true);
+                    getConfig().set(keys[i],!cur);saveConfig();
+                    openAdminCosmeticsPanel(p);
+                    return;
+                }
+            }
+            return;
+        }
+        if(title.equals(ADMIN_LOC_TITLE)){
+            e.setCancelled(true);
+            if(e.getRawSlot()==22){openAdminMainPanel(p);return;}
+            if(e.getRawSlot()==11){p.closeInventory();p.performCommand("bed settop");}
+            else if(e.getRawSlot()==15){p.closeInventory();p.performCommand("bed setlobby");}
             return;
         }
         if(title.equals(LegendBalloonsTop.GUI_TITLE)){
@@ -5559,7 +5668,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                         Player pl=Bukkit.getPlayer(mm.id);
                         String nm=pl!=null?pl.getName():null;
                         if(legendTop!=null&&wt>=0&&mm.team==wt)legendTop.recordStat(mm.id,nm,LegendBalloonsTop.Metric.WINS,1);
-                        if(cosmeticsManager!=null&&wt>=0&&mm.team==wt&&pl!=null)cosmeticsManager.playVictoryEffect(mm.id,pl.getLocation());
+                        if(cosmeticsManager!=null&&wt>=0&&mm.team==wt&&pl!=null&&getConfig().getBoolean("features.cosmetics-enabled",true)&&getConfig().getBoolean("cosmetics.victory-effects",true))cosmeticsManager.playVictoryEffect(mm.id,pl.getLocation());
                     }
                 }
                 for(Match.Member m:a.match.members()){Player pl=Bukkit.getPlayer(m.id);if(pl!=null){
@@ -6554,9 +6663,9 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 legendTop.recordStat(resolvedKiller,kn,LegendBalloonsTop.Metric.KILLS,1);
                 if(result==Match.Defeat.ELIMINATED)legendTop.recordStat(resolvedKiller,kn,LegendBalloonsTop.Metric.FINAL_KILLS,1);
             }
-            if(cosmeticsManager!=null){
-                cosmeticsManager.playKillEffect(resolvedKiller,p.getLocation());
-                if(result==Match.Defeat.ELIMINATED&&kp!=null)cosmeticsManager.playFinalKillSound(resolvedKiller,kp);
+            if(cosmeticsManager!=null&&getConfig().getBoolean("features.cosmetics-enabled",true)){
+                if(getConfig().getBoolean("cosmetics.kill-effects",true))cosmeticsManager.playKillEffect(resolvedKiller,p.getLocation());
+                if(result==Match.Defeat.ELIMINATED&&kp!=null&&getConfig().getBoolean("cosmetics.final-kill-sounds",true))cosmeticsManager.playFinalKillSound(resolvedKiller,kp);
             }
         }
         if(a.mode==Match.Mode.BLITZ&&(result==Match.Defeat.RESPAWN||result==Match.Defeat.ELIMINATED)){
@@ -7390,7 +7499,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                     signal(a,"blitz-event",90,ChatColor.RED+""+ChatColor.BOLD+"\u2715 CAMA DESTRUIDA \u2022 "+tNameB,1.0,4000L);
                 }
             }
-            boolean bedMode=a.usesBeds()||a.mode==Match.Mode.CLASSIC;String tName=ExperienceService.teamName(t);if(a.match.destroy(p.getUniqueId(),t)){statsRepo.recordBedBreak(p.getUniqueId());if(!a.match.test()&&legendTop!=null)legendTop.recordStat(p.getUniqueId(),p.getName(),LegendBalloonsTop.Metric.BEDS,1);if(cosmeticsManager!=null&&a.anchor[t]!=null)cosmeticsManager.playBedBreakEffect(p.getUniqueId(),a.anchor[t]);removeBedHolo(a,t);if(a.usesBeds()&&a.beds[t]!=null)a.beds[t].remove();if(bedMode&&a.mode==Match.Mode.CLASSIC)spawnBedMemorial(a,t,p.getName());awardsTracker.recordBed(p.getUniqueId());for(Match.Member m:a.match.members()){Player pl=Bukkit.getPlayer(m.id);if(pl!=null){playCue(pl,io.recodex.bedwars.platform.audio.SoundCue.BED_DESTROYED);if(bedMode&&m.team==t){MatchFeedback.title(pl,ChatColor.RED+"\u00a1Cama destruida!",ChatColor.GRAY+"Ya no reaparecer\u00e1s");pl.sendMessage(epicMessages.bedDestroyedOwn());if(a.mode==Match.Mode.BLITZ&&getConfig().getBoolean("modes.blitz.last-breath.enabled",true)&&blitzState.lastBreath.triggerOnce(a.id,t,System.currentTimeMillis(),getConfig().getLong("modes.blitz.last-breath.last-breath-seconds",6L)*1000L)){int lbTicks=(int)(getConfig().getLong("modes.blitz.last-breath.last-breath-seconds",6L)*20L);PotionEffectType spd=effectType("SPEED","SPEED");if(spd!=null)pl.addPotionEffect(new PotionEffect(spd,lbTicks,0));PotionEffectType abs=effectType("ABSORPTION","ABSORPTION");if(abs!=null)pl.addPotionEffect(new PotionEffect(abs,lbTicks,0));MatchFeedback.action(pl,io.recodex.bedwars.platform.blitz.BlitzMechanics.LastBreathPolicy.ACTION_BAR);}}}}if(bedMode)signal(a,"event",80,"\u00a7c\u00a7l\u2715 CAMA DESTRUIDA \u00a78| \u00a7f"+tName,1.0,4000L);broadcastRaw(a,bedMode?epicMessages.bedDestroyed(teamColorCode(t)+tName,p.getName()):"Nexo de "+tName+" destruido por "+p.getName());notifyHud(a,-1,"bed",io.recodex.bedwars.platform.hud.NotificationQueue.Priority.ALERT,(bedMode?"Cama ":"Nexo ")+tName+" destruida",4000);}else if(a.mode==Match.Mode.BLITZ){long nw=System.currentTimeMillis();if(nw>=blitzNexusWarnUntil.getOrDefault(p.getUniqueId(),0L)){blitzNexusWarnUntil.put(p.getUniqueId(),nw+2000L);actionBarRouter.pushAlert(p.getUniqueId(),BlitzMessages.BED_PROTECTED,ActionBarRouter.P2_ALERT,nw,1600L);}}else msg(p,bedMode?"No puedes romper tu propia cama o ya cay\u00f3":"Nexo propio, inactivo o ya destruido");return;}
+            boolean bedMode=a.usesBeds()||a.mode==Match.Mode.CLASSIC;String tName=ExperienceService.teamName(t);if(a.match.destroy(p.getUniqueId(),t)){statsRepo.recordBedBreak(p.getUniqueId());if(!a.match.test()&&legendTop!=null)legendTop.recordStat(p.getUniqueId(),p.getName(),LegendBalloonsTop.Metric.BEDS,1);if(cosmeticsManager!=null&&a.anchor[t]!=null&&getConfig().getBoolean("features.cosmetics-enabled",true)&&getConfig().getBoolean("cosmetics.bed-break-effects",true))cosmeticsManager.playBedBreakEffect(p.getUniqueId(),a.anchor[t]);removeBedHolo(a,t);if(a.usesBeds()&&a.beds[t]!=null)a.beds[t].remove();if(bedMode&&a.mode==Match.Mode.CLASSIC)spawnBedMemorial(a,t,p.getName());awardsTracker.recordBed(p.getUniqueId());for(Match.Member m:a.match.members()){Player pl=Bukkit.getPlayer(m.id);if(pl!=null){playCue(pl,io.recodex.bedwars.platform.audio.SoundCue.BED_DESTROYED);if(bedMode&&m.team==t){MatchFeedback.title(pl,ChatColor.RED+"\u00a1Cama destruida!",ChatColor.GRAY+"Ya no reaparecer\u00e1s");pl.sendMessage(epicMessages.bedDestroyedOwn());if(a.mode==Match.Mode.BLITZ&&getConfig().getBoolean("modes.blitz.last-breath.enabled",true)&&blitzState.lastBreath.triggerOnce(a.id,t,System.currentTimeMillis(),getConfig().getLong("modes.blitz.last-breath.last-breath-seconds",6L)*1000L)){int lbTicks=(int)(getConfig().getLong("modes.blitz.last-breath.last-breath-seconds",6L)*20L);PotionEffectType spd=effectType("SPEED","SPEED");if(spd!=null)pl.addPotionEffect(new PotionEffect(spd,lbTicks,0));PotionEffectType abs=effectType("ABSORPTION","ABSORPTION");if(abs!=null)pl.addPotionEffect(new PotionEffect(abs,lbTicks,0));MatchFeedback.action(pl,io.recodex.bedwars.platform.blitz.BlitzMechanics.LastBreathPolicy.ACTION_BAR);}}}}if(bedMode)signal(a,"event",80,"\u00a7c\u00a7l\u2715 CAMA DESTRUIDA \u00a78| \u00a7f"+tName,1.0,4000L);broadcastRaw(a,bedMode?epicMessages.bedDestroyed(teamColorCode(t)+tName,p.getName()):"Nexo de "+tName+" destruido por "+p.getName());notifyHud(a,-1,"bed",io.recodex.bedwars.platform.hud.NotificationQueue.Priority.ALERT,(bedMode?"Cama ":"Nexo ")+tName+" destruida",4000);}else if(a.mode==Match.Mode.BLITZ){long nw=System.currentTimeMillis();if(nw>=blitzNexusWarnUntil.getOrDefault(p.getUniqueId(),0L)){blitzNexusWarnUntil.put(p.getUniqueId(),nw+2000L);actionBarRouter.pushAlert(p.getUniqueId(),BlitzMessages.BED_PROTECTED,ActionBarRouter.P2_ALERT,nw,1600L);}}else msg(p,bedMode?"No puedes romper tu propia cama o ya cay\u00f3":"Nexo propio, inactivo o ya destruido");return;}
         if(a.mode==Match.Mode.CLASSIC&&trapWebCells.contains(new Arena.Cell(e.getBlock()))){
             e.getBlock().setType(Material.AIR,false);
             trapWebCells.remove(new Arena.Cell(e.getBlock()));
@@ -8386,11 +8495,11 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         }
     }
     private static boolean isLobbyItem(ItemStack i){return i!=null&&i.hasItemMeta()&&i.getItemMeta().hasDisplayName()&&i.getItemMeta().getDisplayName().startsWith(ChatColor.AQUA+"EMY | ");}
-    private static void giveLobbyHotbar(Player p){
+    private void giveLobbyHotbar(Player p){
         if(p==null)return;
         PlayerInventory inv=p.getInventory();
         inv.setItem(0,item(Material.COMPASS,"EMY | Jugar","Clic derecho: elegir modalidad"));
-        inv.setItem(2,PartyManager.createHotbarItem());
+        if(getConfig().getBoolean("features.party-item-in-lobby",true))inv.setItem(2,PartyManager.createHotbarItem());
         inv.setItem(4,item(Material.EMERALD,"EMY | Arenas","Clic derecho: ver arenas"));
         inv.setItem(8,item(Material.REDSTONE,"EMY | Preferencias","Clic derecho: HUD y sonido"));
     }
