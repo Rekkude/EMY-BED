@@ -3091,14 +3091,38 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             for(int t=0;t<a.spawn.length;t++){
                 Location sp=a.spawn[t];
                 if(sp==null)continue;
-                String chosen="NONE";
+                // Smart rarity-first team selection (tie -> random among tied members)
+                int bestRarity=-1;
+                List<Match.Member> tiedOwners=new ArrayList<>();
+                List<String> tiedOpts=new ArrayList<>();
                 for(Match.Member m:a.match.members()){
                     if(m.team!=t)continue;
                     String opt=cosmeticsManager.get(m.id,CosmeticsManager.Category.BALLOON);
-                    if(opt!=null&&!"NONE".equalsIgnoreCase(opt)){chosen=opt;break;}
+                    if(opt==null||"NONE".equalsIgnoreCase(opt))continue;
+                    int rank=CosmeticsManager.rarityRank(EconomyManager.priceOf(CosmeticsManager.Category.BALLOON,opt,getConfig()));
+                    if(rank>bestRarity){
+                        bestRarity=rank;
+                        tiedOwners.clear();tiedOpts.clear();
+                        tiedOwners.add(m);tiedOpts.add(opt);
+                    }else if(rank==bestRarity){
+                        tiedOwners.add(m);tiedOpts.add(opt);
+                    }
                 }
-                ItemStack headItem=CosmeticsManager.resolveBalloonItem(chosen,t);
+                if(tiedOwners.isEmpty())continue;
+                int pick=tiedOwners.size()==1?0:new java.util.Random().nextInt(tiedOwners.size());
+                Match.Member ownerMember=tiedOwners.get(pick);
+                String chosen=tiedOpts.get(pick);
+                Player ownerPl=Bukkit.getPlayer(ownerMember.id);
+                String ownerName=ownerPl!=null?ownerPl.getName():Bukkit.getOfflinePlayer(ownerMember.id).getName();
+                if(ownerName==null||ownerName.isEmpty())ownerName="Equipo";
+                ItemStack headItem=CosmeticsManager.resolveBalloonItem(chosen,t,ownerName);
                 if(headItem==null)continue;
+                String balloonNotice="\u00a78\u00bb \u00a77Globo de tu isla: \u00a7e"+CosmeticsManager.optionLabel(chosen)+" \u00a78(de \u00a7f"+ownerName+"\u00a78)";
+                for(Match.Member m:a.match.members()){
+                    if(m.team!=t)continue;
+                    Player tpl=Bukkit.getPlayer(m.id);
+                    if(tpl!=null&&tpl.isOnline())tpl.sendMessage(balloonNotice);
+                }
                 // Anchor 3.8 blocks laterally/diagonally behind bed, away from center (a.relay) and shop NPCs
                 Location bedRef=(a.anchor!=null&&t<a.anchor.length&&a.anchor[t]!=null)?a.anchor[t]:sp;
                 org.bukkit.block.Block fence=null;
@@ -3160,10 +3184,19 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                     Material fMat=Studio.material("OAK_FENCE","FENCE");
                     try{fence.setType(fMat,false);}catch(Throwable ignored){}
                 }
-                // ArmorStand helmet sits ~1.7 blocks above stand feet, so stand at +4.3 places balloon center at fence + 6.0
-                Location standLoc=new Location(a.world,fence.getX()+0.5,fence.getY()+4.3,fence.getZ()+0.5);
-                // Leash anchor mob sits at fence + 5.10 so the rope exits cleanly from the balloon base
-                Location mobLoc=new Location(a.world,fence.getX()+0.5,fence.getY()+5.10,fence.getZ()+0.5);
+                // Base height lowered ~1.7 blocks: stand at +2.6 (visual center ~+4.3), mob at +3.40 (same 0.80 diff)
+                double standOff=2.6;
+                for(int cy=1;cy<=6;cy++){
+                    org.bukkit.block.Block ceil=a.world.getBlockAt(fence.getX(),fence.getY()+cy,fence.getZ());
+                    if(ceil.getType().isSolid()&&!ceil.isLiquid()){
+                        // Keep balloon head top (~standOff + 1.95) at least 1.0 block below ceiling
+                        standOff=Math.max(0.8,Math.min(standOff,cy-2.95));
+                        break;
+                    }
+                }
+                double mobOff=standOff+0.80;
+                Location standLoc=new Location(a.world,fence.getX()+0.5,fence.getY()+standOff,fence.getZ()+0.5);
+                Location mobLoc=new Location(a.world,fence.getX()+0.5,fence.getY()+mobOff,fence.getZ()+0.5);
                 ArmorStand st=a.world.spawn(standLoc,ArmorStand.class);
                 st.setVisible(false);st.setGravity(false);st.setBasePlate(false);st.setArms(false);
                 try{st.setSmall(false);}catch(Throwable ignored){}

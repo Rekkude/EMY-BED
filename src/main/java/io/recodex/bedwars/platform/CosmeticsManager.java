@@ -51,7 +51,7 @@ public final class CosmeticsManager {
         FINAL_SOUND("Sonido Final", Material.NOTE_BLOCK,
             new String[]{"DEFAULT", "THUNDER", "ANVIL", "LEVEL_UP", "SOFT_WITHER", "BELL", "END_PORTAL", "SOFT_DRAGON", "BEACON", "GLASS_SHATTER"}),
         BALLOON("Globos de Isla", Studio.material("LEAD", "LEASH"),
-            new String[]{"NONE", "CLASSIC", "GOLD", "EMERALD", "DIAMOND", "CRIMSON", "OBSIDIAN", "BLAZE", "ICE", "POKEBALL", "PLANET", "DRAGON", "STEAMPUNK"}),
+            new String[]{"NONE", "CLASSIC", "GOLD", "EMERALD", "DIAMOND", "CRIMSON", "OBSIDIAN", "BLAZE", "ICE", "POKEBALL", "PLANET", "DRAGON", "STEAMPUNK", "PLAYER_HEAD"}),
         SHOP_NPC("Apariencia NPC", Material.EMERALD,
             new String[]{"VILLAGER", "BLACKSMITH", "LIBRARIAN", "WITCH", "WITHER_SKELETON"}),
         KILL_MESSAGE("Mensajes Kill/Cama", Material.PAPER,
@@ -156,7 +156,8 @@ public final class CosmeticsManager {
         if (count == 10) return new int[]{11, 12, 13, 14, 15, 20, 21, 22, 23, 24};
         if (count == 11) return new int[]{10, 11, 12, 13, 14, 15, 16, 20, 21, 23, 24};
         if (count == 12) return new int[]{10, 11, 12, 13, 14, 15, 16, 20, 21, 22, 23, 24};
-        return new int[]{10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 23, 24, 25};
+        if (count == 13) return new int[]{10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 23, 24, 25};
+        return new int[]{10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25};
     }
 
     private static ItemStack iconForOption(Category cat, String opt) {
@@ -261,11 +262,18 @@ public final class CosmeticsManager {
         return old != null ? new ItemStack(old, 1, (short) legacyData) : new ItemStack(Material.PAPER, 1);
     }
 
+    public static int rarityRank(long price) {
+        if (price <= 500L) return 0; // Común
+        if (price <= 1050L) return 1; // Raro
+        if (price <= 1800L) return 2; // Épico
+        return 3; // Legendario
+    }
+
     private static String rarityOf(long price) {
-        if (price <= 0L) return "\u00a77Com\u00fan";
-        if (price <= 500L) return "\u00a77Com\u00fan";
-        if (price <= 1050L) return "\u00a7bRaro";
-        if (price <= 1800L) return "\u00a75\u00c9pico";
+        int r = rarityRank(price);
+        if (r == 0) return "\u00a77Com\u00fan";
+        if (r == 1) return "\u00a7bRaro";
+        if (r == 2) return "\u00a75\u00c9pico";
         return "\u00a76Legendario";
     }
 
@@ -307,7 +315,7 @@ public final class CosmeticsManager {
             case BED: return "Erupci\u00f3n Solar \u00b7 Estrellas";
             case ARROW: return "Arco\u00edris \u00b7 Magma \u00b7 Esmeralda";
             case FINAL_SOUND: return "Faro \u00b7 Cristal \u00b7 Drag\u00f3n";
-            case BALLOON: return "Pok\u00e9bola \u00b7 Planeta \u00b7 Steampunk";
+            case BALLOON: return "Pok\u00e9bola \u00b7 Drag\u00f3n \u00b7 Tu Cabeza";
             case SHOP_NPC: return "Herrero \u00b7 Bruja \u00b7 Wither";
             case KILL_MESSAGE: return "Cyber \u00b7 M\u00edtico \u00b7 Pirata";
             case LOBBY_AURA: return "Esmeraldas \u00b7 Destello Astral";
@@ -383,6 +391,7 @@ public final class CosmeticsManager {
             case "PLANET": return "Planeta Tierra";
             case "DRAGON": return "Drag\u00f3n del End";
             case "STEAMPUNK": return "Steampunk";
+            case "PLAYER_HEAD": return "Tu Cabeza";
             case "MEDIEVAL": return "Medieval";
             case "CHAOTIC": return "Ca\u00f3tico";
             case "PIRATE": return "Pirata";
@@ -403,10 +412,16 @@ public final class CosmeticsManager {
 
     /** Returns a custom textured PlayerHead ItemStack (or vibrant block fallback) for the chosen balloon. */
     public static ItemStack resolveBalloonItem(String opt, int teamIdx) {
+        return resolveBalloonItem(opt, teamIdx, null);
+    }
+
+    /** Overload that supports PLAYER_HEAD using the owning player's real skin. */
+    public static ItemStack resolveBalloonItem(String opt, int teamIdx, String ownerName) {
         if (opt == null) return null;
         String k = normalizeOption(Category.BALLOON, opt);
         if ("NONE".equals(k)) return null;
         switch (k) {
+            case "PLAYER_HEAD": return makeSkull(ownerName);
             case "GOLD": return texturedHead(TEX_GOLD_CROWN, Material.GOLD_BLOCK);
             case "EMERALD": return new ItemStack(Material.EMERALD_BLOCK, 1);
             case "DIAMOND": return new ItemStack(Material.DIAMOND_BLOCK, 1);
@@ -551,7 +566,8 @@ public final class CosmeticsManager {
             boolean equipped = opt.equalsIgnoreCase(current);
             long price = EconomyManager.priceOf(cat, opt, mainCfg);
             boolean owned = econ == null || isUnlocked(p.getUniqueId(), cat, opt) || price == 0L;
-            ItemStack item = iconForOption(cat, opt);
+            ItemStack item = (cat == Category.BALLOON && "PLAYER_HEAD".equalsIgnoreCase(opt))
+                ? makeSkull(p.getName()) : iconForOption(cat, opt);
             ItemMeta meta = item.getItemMeta();
             if (meta != null) {
                 meta.setDisplayName((equipped ? "\u00a7a" : (owned ? "\u00a7f" : "\u00a77")) + optionLabel(opt) + (equipped ? " \u2713" : ""));

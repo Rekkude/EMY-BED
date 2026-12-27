@@ -95,6 +95,7 @@ public final class EconomyManager {
                 if ("STAR_SHOWER".equals(k)) return 1600L;
                 return 1000L;
             case BALLOON:
+                if ("PLAYER_HEAD".equals(k)) return 4000L;
                 if ("GOLD".equals(k)) return 800L;
                 if ("EMERALD".equals(k)) return 1000L;
                 if ("DIAMOND".equals(k)) return 1200L;
