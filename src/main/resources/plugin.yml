@@ -27,10 +27,16 @@ commands:
     description: Cambiar modo de juego
     usage: /gm <0|1|2|3|s|c|a|sp> [jugador]
     aliases: [gamemode]
-  p:
+  party:
+    description: Gestionar tu fiesta de hasta 5 jugadores
+    usage: /party [invite|accept|leave|kick|list|warp]
+    aliases: [p]
+  pc:
+    description: Chat privado de fiesta
+    usage: /pc <mensaje>
+  ping:
     description: Enviar un ping rapido al equipo (v, d, a, h)
-    usage: /p [v|d|a|h]
-    aliases: [ping]
+    usage: /ping [v|d|a|h]
   cam:
     description: Camaras rapidas EMY Lens / Team Cam
     usage: /cam <mid|team|next|exit|list|set>
