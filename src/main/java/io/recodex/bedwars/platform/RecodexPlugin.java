@@ -4244,6 +4244,14 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             }
         }catch(Throwable ignored){}
     }
+    private static void clearIpShineFromBoard(Scoreboard sb){
+        if(sb==null)return;
+        try{
+            sb.resetScores("\u00a79");
+            org.bukkit.scoreboard.Team t=sb.getTeam("emy_ip_shine");
+            if(t!=null)t.unregister();
+        }catch(Throwable ignored){}
+    }
     private void removeFromRankTeams(Player p){
         if(p==null)return;
         try{
@@ -4254,6 +4262,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 org.bukkit.scoreboard.Team t=sb.getTeam(tn);
                 if(t!=null)t.removeEntry(p.getName());
             }
+            clearIpShineFromBoard(sb);
         }catch(Throwable ignored){}
     }
     private int playerProtocolVersion(Player p){
@@ -9150,6 +9159,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             if(!title.equals(obj.getDisplayName()))obj.setDisplayName(title);
         }
         void updateBlitz(Player p,Arena a,Match.Member m,io.recodex.bedwars.platform.hud.HudDirector director,boolean animEnabled,int bankPool,String drainTag,int[] charges,int streak,boolean nightGold){
+            clearIpShineFromBoard(board);
             Match g=a.match;
             Blitz2Rules.Phase b2p=Blitz2Rules.phaseAt(g.seconds());
             List<String> desired=ExperienceService.blitz2Sidebar(g,m,a.spawn.length,bankPool,drainTag,charges,streak,!modernTeams);
@@ -9158,6 +9168,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             flushNotifications(p);
         }
         void update(Player p,Arena a,Match.Member m,io.recodex.bedwars.platform.hud.HudDirector director,boolean animEnabled){
+            clearIpShineFromBoard(board);
             Match g=a.match;
             String generators=a.economy==null?null:a.economy.summary(m.team);
             int maxPlayers=a.capacity*a.spawn.length;
