@@ -22,7 +22,8 @@ public final class CosmeticsManager {
         BED("Romper Cama", Studio.material("RED_BED", "BED"), new String[]{"NONE", "SOFT_LIGHTNING", "FIREWORKS", "FLAMES"}),
         ARROW("Estela de Flechas", Material.ARROW, new String[]{"NONE", "CRIT", "FLAME", "HEART", "NOTE"}),
         FINAL_SOUND("Sonido Final", Material.NOTE_BLOCK, new String[]{"DEFAULT", "THUNDER", "ANVIL", "LEVEL_UP", "SOFT_WITHER"}),
-        SHOP_NPC("NPC Tienda", Material.EMERALD, new String[]{"VILLAGER", "WITCH", "BLAZE", "IRON_GOLEM", "SKELETON"});
+        SHOP_NPC("NPC Tienda", Material.EMERALD, new String[]{"VILLAGER", "WITCH", "BLAZE", "IRON_GOLEM", "SKELETON"}),
+        BALLOON("Globos de Isla", Studio.material("LEAD", "LEASH"), new String[]{"NONE", "CLASSIC", "GOLD", "EMERALD", "DIAMOND", "CRIMSON", "OBSIDIAN"});
 
         public final String label;
         public final Material icon;
@@ -85,6 +86,12 @@ public final class CosmeticsManager {
             case "BLAZE": return "Blaze";
             case "IRON_GOLEM": return "G\u00f3lem de hierro";
             case "SKELETON": return "Esqueleto";
+            case "CLASSIC": return "Cl\u00e1sico (equipo)";
+            case "GOLD": return "Oro";
+            case "EMERALD": return "Esmeralda";
+            case "DIAMOND": return "Diamante";
+            case "CRIMSON": return "Carmes\u00ed";
+            case "OBSIDIAN": return "Obsidiana";
             default: return key;
         }
     }
@@ -93,7 +100,7 @@ public final class CosmeticsManager {
         Inventory inv = Bukkit.createInventory(null, 27, GUI_MAIN_TITLE);
         ItemStack pane = makeGlass();
         for (int i = 0; i < 27; i++) inv.setItem(i, pane);
-        int[] slots = {10, 11, 12, 14, 15, 16};
+        int[] slots = {10, 11, 12, 13, 14, 15, 16};
         Category[] cats = Category.values();
         for (int i = 0; i < cats.length && i < slots.length; i++) {
             Category c = cats[i];
@@ -121,6 +128,24 @@ public final class CosmeticsManager {
         }
         inv.setItem(22, makeItem(Material.ARROW, "\u00a7eVolver", "\u00a77Regresar a categor\u00edas"));
         p.openInventory(inv);
+    }
+
+    public static Material resolveBalloonMaterial(String opt, int teamIdx) {
+        if (opt == null) return null;
+        switch (opt.toUpperCase(Locale.ROOT)) {
+            case "NONE": return null;
+            case "GOLD": return Material.GOLD_BLOCK;
+            case "EMERALD": return Material.EMERALD_BLOCK;
+            case "DIAMOND": return Material.DIAMOND_BLOCK;
+            case "CRIMSON": return Material.REDSTONE_BLOCK;
+            case "OBSIDIAN": return Material.OBSIDIAN;
+            case "CLASSIC":
+            default: {
+                String col = BedMaterialAdapter.normalizeColor(BedMaterialAdapter.defaultColorForTeam(teamIdx));
+                Material wm = Material.matchMaterial(col + "_WOOL");
+                return wm != null ? wm : Studio.material("WHITE_WOOL", "WOOL");
+            }
+        }
     }
 
     public static Category categoryByLabel(String label) {

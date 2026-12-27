@@ -921,7 +921,10 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         legendTop=new LegendBalloonsTop(this);
         getServer().getScheduler().runTaskTimer(this,this::update,20L,20L);
         getServer().getScheduler().runTaskTimer(this,this::tickIpShine,3L,3L);
-        getServer().getScheduler().runTaskTimer(this,()->{if(legendTop!=null)legendTop.tickBobAndParticles();},4L,4L);
+        getServer().getScheduler().runTaskTimer(this,()->{
+            if(legendTop!=null)legendTop.tickBobAndParticles();
+            tickIslandBalloons();
+        },2L,2L);
         if(arenas.values().stream().anyMatch(a->a.innerRegenTest))modernRegenInput=registerRegenInput();
         registerSwapHandPing();
         if(arenas.values().stream().anyMatch(a->a.lastBreathTest||a.innerRegenTest))
@@ -3017,7 +3020,109 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             if(npcId!=null)arenaNpcHoloToNpc.put(s.getUniqueId(),npcId);
         }catch(Throwable ignored){}
     }
+    private static final class IslandBalloon {
+        final ArmorStand stand;
+        final LivingEntity leashMob;
+        final LeashHitch hitch;
+        final Location baseLoc;
+        final org.bukkit.block.Block fenceBlock;
+        final Material origFenceType;
+        IslandBalloon(ArmorStand stand,LivingEntity leashMob,LeashHitch hitch,Location baseLoc,org.bukkit.block.Block fenceBlock,Material origFenceType){
+            this.stand=stand;this.leashMob=leashMob;this.hitch=hitch;this.baseLoc=baseLoc;this.fenceBlock=fenceBlock;this.origFenceType=origFenceType;
+        }
+    }
+    private final Map<String,List<IslandBalloon>> arenaBalloons=new HashMap<>();
+    private long islandBalloonTick=0L;
+    private void spawnIslandBalloons(Arena a){
+        clearIslandBalloons(a);
+        if(a==null||a.world==null||a.spawn==null||cosmeticsManager==null)return;
+        List<IslandBalloon> list=new ArrayList<>();
+        for(int t=0;t<a.spawn.length;t++){
+            Location sp=a.spawn[t];
+            if(sp==null)continue;
+            String chosen="NONE";
+            for(Match.Member m:a.match.members()){
+                if(m.team!=t)continue;
+                String opt=cosmeticsManager.get(m.id,CosmeticsManager.Category.BALLOON);
+                if(opt!=null&&!"NONE".equalsIgnoreCase(opt)){chosen=opt;break;}
+            }
+            Material mat=CosmeticsManager.resolveBalloonMaterial(chosen,t);
+            if(mat==null)continue;
+            // Offset behind/beside spawn so bed and generator stay clear
+            double rad=Math.toRadians(sp.getYaw());
+            double bx=sp.getX()+Math.sin(rad)*3.5+Math.cos(rad)*2.5;
+            double bz=sp.getZ()-Math.cos(rad)*3.5+Math.sin(rad)*2.5;
+            org.bukkit.block.Block fence=a.world.getBlockAt((int)Math.floor(bx),sp.getBlockY(),(int)Math.floor(bz));
+            Material origType=fence.getType();
+            if(origType==Material.AIR){
+                Material fMat=Studio.material("OAK_FENCE","FENCE");
+                try{fence.setType(fMat,false);}catch(Throwable ignored){}
+            }
+            Location topLoc=new Location(a.world,fence.getX()+0.5,fence.getY()+6.5,fence.getZ()+0.5);
+            ArmorStand st=a.world.spawn(topLoc,ArmorStand.class);
+            st.setVisible(false);st.setGravity(false);st.setBasePlate(false);st.setArms(false);
+            try{st.setMarker(true);}catch(Throwable ignored){}
+            try{st.getClass().getMethod("setInvulnerable",boolean.class).invoke(st,true);}catch(Throwable ignored){}
+            try{st.setHelmet(new ItemStack(mat,1));}catch(Throwable ignored){}
+
+            LeashHitch hitch=null;
+            LivingEntity leashMob=null;
+            try{
+                hitch=a.world.spawn(fence.getLocation(),LeashHitch.class);
+                EntityType mobType=null;
+                try{mobType=EntityType.valueOf("CHICKEN");}catch(Throwable ignored){}
+                if(mobType!=null){
+                    Entity ent=a.world.spawnEntity(topLoc.clone().add(0,1.2,0),mobType);
+                    if(ent instanceof LivingEntity){
+                        leashMob=(LivingEntity)ent;
+                        try{leashMob.getClass().getMethod("setAI",boolean.class).invoke(leashMob,false);}catch(Throwable ignored){}
+                        try{leashMob.getClass().getMethod("setSilent",boolean.class).invoke(leashMob,true);}catch(Throwable ignored){}
+                        try{leashMob.getClass().getMethod("setInvulnerable",boolean.class).invoke(leashMob,true);}catch(Throwable ignored){}
+                        try{leashMob.getClass().getMethod("setGravity",boolean.class).invoke(leashMob,false);}catch(Throwable ignored){}
+                        try{leashMob.getClass().getMethod("setCollidable",boolean.class).invoke(leashMob,false);}catch(Throwable ignored){}
+                        try{
+                            org.bukkit.potion.PotionEffectType inv=effectType("INVISIBILITY","INVISIBILITY");
+                            if(inv!=null)leashMob.addPotionEffect(new org.bukkit.potion.PotionEffect(inv,Integer.MAX_VALUE,0,false,false),true);
+                        }catch(Throwable ignored){}
+                        leashMob.setLeashHolder(hitch);
+                    }
+                }
+            }catch(Throwable ignored){}
+            list.add(new IslandBalloon(st,leashMob,hitch,topLoc,fence,origType));
+        }
+        if(!list.isEmpty())arenaBalloons.put(a.id,list);
+    }
+    private void tickIslandBalloons(){
+        if(arenaBalloons.isEmpty())return;
+        islandBalloonTick+=2L;
+        double tick=islandBalloonTick;
+        for(Map.Entry<String,List<IslandBalloon>> en:arenaBalloons.entrySet()){
+            Arena a=arenas.get(en.getKey());
+            if(a==null||a.match.state()!=Match.State.LIVE||a.world==null||a.world.getPlayers().isEmpty())continue;
+            int idx=0;
+            for(IslandBalloon b:en.getValue()){
+                double dy=Math.sin(tick*0.08+idx*0.7)*0.18;
+                Location target=b.baseLoc.clone().add(0,dy,0);
+                target.setYaw((float)((tick*1.5)%360.0));
+                try{if(b.stand!=null&&b.stand.isValid())b.stand.teleport(target);}catch(Throwable ignored){}
+                try{if(b.leashMob!=null&&b.leashMob.isValid())b.leashMob.teleport(target.clone().add(0,1.2,0));}catch(Throwable ignored){}
+                idx++;
+            }
+        }
+    }
+    private void clearIslandBalloons(Arena a){
+        if(a==null)return;
+        List<IslandBalloon> list=arenaBalloons.remove(a.id);
+        if(list==null)return;
+        for(IslandBalloon b:list){
+            try{if(b.leashMob!=null&&b.leashMob.isValid()){b.leashMob.setLeashHolder(null);b.leashMob.remove();}}catch(Throwable ignored){}
+            try{if(b.hitch!=null&&b.hitch.isValid())b.hitch.remove();}catch(Throwable ignored){}
+            try{if(b.stand!=null&&b.stand.isValid())b.stand.remove();}catch(Throwable ignored){}
+            try{if(b.fenceBlock!=null&&b.origFenceType==Material.AIR)b.fenceBlock.setType(Material.AIR,false);}catch(Throwable ignored){}
+        }
+    }
     private void clearIslandNpcs(Arena a){
+        clearIslandBalloons(a);
         if(a==null||a.world==null||(arenaNpcs.isEmpty()&&arenaNpcHolos.isEmpty()))return;
         for(org.bukkit.entity.Entity e:new ArrayList<>(a.world.getEntities())){
             UUID uid=e.getUniqueId();
@@ -3124,6 +3229,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             getLogger().info("[EMY-BED] Camas activas en "+a.id+": "+placedBeds+" colocadas, "+omittedBeds+" omitidas (equipos vacios)");
         }
         spawnIslandNpcs(a);
+        spawnIslandBalloons(a);
         initClassicWaystones(a);
         spawnBedHolos(a);
         clearPrelobby(a);
@@ -4916,7 +5022,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(title.equals(CosmeticsManager.GUI_MAIN_TITLE)){
             e.setCancelled(true);
             if(cosmeticsManager==null)return;
-            int[] slots={10,11,12,14,15,16};
+            int[] slots={10,11,12,13,14,15,16};
             CosmeticsManager.Category[] cats=CosmeticsManager.Category.values();
             for(int i=0;i<cats.length&&i<slots.length;i++){
                 if(e.getRawSlot()==slots[i]){cosmeticsManager.openCategoryGui(p,cats[i]);return;}

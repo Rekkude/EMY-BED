@@ -12,11 +12,13 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.inventory.meta.SkullMeta;
 import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.util.EulerAngle;
 
 /**
  * EMY · Salón de Leyendas:
  * - Period stats (DIARIO, MENSUAL, GLOBAL) in stats_periods.yml with automatic cutoff
- * - 5 floating balloon ArmorStands (#1-#5) in world with gentle sine bobbing
+ * - 1 floating #1 head animated in 3D (vertical bob + pitch/yaw/roll EulerAngle + 2-particle aura)
+ * - Clean 8-line Top 5 hologram (0.28 block vertical spacing) positioned below the #1 head (+1.10 gap)
  * - Automatic 35s rotation across metrics & periods
  * - 54-slot GUI ("EMY · Top 10") with metric/period filters & personal rank summary
  * - Safe cleanup on enable/disable to never duplicate ArmorStands
@@ -24,6 +26,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 public final class LegendBalloonsTop {
     public static final String GUI_TITLE = "\u00a76EMY \u00a78\u00b7 \u00a7fTop 10";
     public static final String ENTITY_TAG = "EMY_LEGEND_TOP";
+    private static final double LINE_STEP = 0.28;
 
     public enum Metric {
         WINS("wins", "Victorias", Material.GOLD_INGOT),
@@ -65,12 +68,14 @@ public final class LegendBalloonsTop {
     private final File file;
     private final YamlConfiguration cfg;
     private final List<Entity> spawned = new ArrayList<>();
-    private final List<Location> baseLocations = new ArrayList<>();
-    private final List<ArmorStand> headStands = new ArrayList<>();
+    private final List<ArmorStand> holoLines = new ArrayList<>();
+    private ArmorStand headStand;
+    private Location headBaseLoc;
+    private double headVisualOffsetY = 1.65;
     private final Map<UUID, Metric> viewerMetric = new HashMap<>();
     private final Map<UUID, Period> viewerPeriod = new HashMap<>();
     private int rotationIndex = 0;
-    private double bobPhase = 0.0;
+    private long animTick = 0L;
     private Location center;
 
     public LegendBalloonsTop(JavaPlugin plugin) {
@@ -121,7 +126,7 @@ public final class LegendBalloonsTop {
         World w = Bukkit.getWorld(wn);
         if (w == null) { center = null; return; }
         double x = plugin.getConfig().getDouble("legend-top.x", 0.5);
-        double y = plugin.getConfig().getDouble("legend-top.y", 67.5);
+        double y = plugin.getConfig().getDouble("legend-top.y", 65.0);
         double z = plugin.getConfig().getDouble("legend-top.z", -11.5);
         float yaw = (float) plugin.getConfig().getDouble("legend-top.yaw", 0.0);
         center = new Location(w, x, y, z, yaw, 0f);
@@ -163,19 +168,38 @@ public final class LegendBalloonsTop {
             try { if (e != null && e.isValid()) e.remove(); } catch (Throwable ignored) {}
         }
         spawned.clear();
-        headStands.clear();
-        baseLocations.clear();
+        holoLines.clear();
+        headStand = null;
+        headBaseLoc = null;
         World w = center != null ? center.getWorld() : Bukkit.getWorld("world");
         if (w != null) {
             for (Entity e : w.getEntities()) {
                 if (e instanceof ArmorStand) {
                     String cn = e.getCustomName();
-                    if (cn != null && (cn.startsWith(ENTITY_TAG) || cn.contains("\u00a78\u2502 \u00a77clic: men\u00fa"))) {
+                    if (cn != null && (cn.startsWith(ENTITY_TAG)
+                        || cn.contains("SAL\u00d3N DE LEYENDAS")
+                        || cn.contains("Clic der.: Top 10")
+                        || cn.contains("\u00a78\u2502 \u00a77clic: men\u00fa"))) {
                         try { e.remove(); } catch (Throwable ignored) {}
                     }
                 }
             }
         }
+    }
+
+    private String[] buildLines(Metric metric, Period period, List<Entry> list) {
+        String[] colors = {"\u00a76", "\u00a7b", "\u00a76", "\u00a77", "\u00a77"};
+        String[] lines = new String[8];
+        lines[0] = "\u00a76\u00a7lEMY \u00a78\u00b7 \u00a7fSAL\u00d3N DE LEYENDAS";
+        lines[1] = "\u00a77" + metric.label + " \u00a78\u2502 \u00a7e" + period.label;
+        for (int i = 0; i < 5; i++) {
+            Entry en = i < list.size() ? list.get(i) : null;
+            String nick = en != null ? en.name : "---";
+            long val = en != null ? en.value : 0L;
+            lines[2 + i] = colors[i] + "#" + (i + 1) + " \u00a7f" + nick + " \u00a78\u2014 \u00a7e" + val;
+        }
+        lines[7] = "\u00a78Clic der.: Top 10 & filtros  \u2502  Shift+Clic: periodo";
+        return lines;
     }
 
     public void respawnBalloons() {
@@ -185,70 +209,92 @@ public final class LegendBalloonsTop {
         Metric metric = currentMetric();
         Period period = currentPeriod();
         List<Entry> list = top(metric, period, 5);
-        // Arc offsets (relative to facing direction): #1 center-high, #2/#3 flanking, #4/#5 outer
-        double[][] offsets = {
-            {0.0, 1.4, 0.0},
-            {-2.4, 0.7, 0.8},
-            {2.4, 0.7, 0.8},
-            {-4.6, 0.0, 2.0},
-            {4.6, 0.0, 2.0}
-        };
-        double rad = Math.toRadians(center.getYaw());
-        double cos = Math.cos(rad), sin = Math.sin(rad);
-        for (int i = 0; i < 5; i++) {
-            double ox = offsets[i][0], oy = offsets[i][1], oz = offsets[i][2];
-            double rx = ox * cos - oz * sin;
-            double rz = ox * sin + oz * cos;
-            Location loc = center.clone().add(rx, oy, rz);
-            Entry entry = i < list.size() ? list.get(i) : null;
-            String nick = entry != null ? entry.name : "---";
-            boolean online = entry != null && Bukkit.getPlayer(entry.id) != null;
-            String dot = entry == null ? "\u00a78\u25cb" : (online ? "\u00a7a\u25cf" : "\u00a78\u25cb");
-            long val = entry != null ? entry.value : 0L;
+        String[] lines = buildLines(metric, period, list);
 
-            ArmorStand head = spawnStand(loc, false);
-            head.setCustomName(ENTITY_TAG + "_" + (i + 1));
-            head.setCustomNameVisible(false);
-            ItemStack skull = makeSkull(entry != null ? entry.name : "MHF_Question");
-            try { head.setHelmet(skull); } catch (Throwable ignored) {}
-            spawned.add(head);
-            headStands.add(head);
-            baseLocations.add(loc.clone());
-
-            String line1 = "\u00a76#" + (i + 1) + " \u00a7f" + nick + " " + dot;
-            String line2 = "\u00a7e" + val + " " + metric.label;
-            String line3 = "\u00a77" + period.label + " \u00a78\u2502 \u00a77clic: men\u00fa";
-            spawned.add(spawnHoloLine(loc.clone().add(0, 0.72, 0), line1));
-            spawned.add(spawnHoloLine(loc.clone().add(0, 0.45, 0), line2));
-            spawned.add(spawnHoloLine(loc.clone().add(0, 0.18, 0), line3));
+        // Bottom line at center.y + 0.45, step up 0.28 per line (8 lines -> top line at +2.41)
+        double topLineY = center.getY() + 0.45 + (lines.length - 1) * LINE_STEP;
+        for (int i = 0; i < lines.length; i++) {
+            Location lineLoc = new Location(center.getWorld(), center.getX(), topLineY - i * LINE_STEP, center.getZ(), center.getYaw(), 0f);
+            ArmorStand hs = spawnHoloLine(lineLoc, lines[i]);
+            spawned.add(hs);
+            holoLines.add(hs);
         }
+
+        // #1 floating 3D head positioned +1.10 blocks above the first hologram line (never overlaps text)
+        double visualHeadY = topLineY + 1.10;
+        // Normal-size ArmorStand helmet center sits ~1.65 blocks above feet
+        headBaseLoc = new Location(center.getWorld(), center.getX(), visualHeadY - headVisualOffsetY, center.getZ(), center.getYaw(), 0f);
+        headStand = spawnStand(headBaseLoc, false, false);
+        headStand.setCustomName(ENTITY_TAG + "_HEAD");
+        headStand.setCustomNameVisible(false);
+        String topName = !list.isEmpty() ? list.get(0).name : "MHF_Question";
+        try { headStand.setHelmet(makeSkull(topName)); } catch (Throwable ignored) {}
+        spawned.add(headStand);
+
+        // Invisible clickable hitbox stand over hologram area for easy right-click
+        Location clickLoc = new Location(center.getWorld(), center.getX(), center.getY() + 0.4, center.getZ(), center.getYaw(), 0f);
+        ArmorStand clickBox = spawnStand(clickLoc, false, false);
+        clickBox.setCustomName(ENTITY_TAG + "_CLICK");
+        clickBox.setCustomNameVisible(false);
+        spawned.add(clickBox);
+    }
+
+    private void updateContentInPlace() {
+        if (headStand == null || !headStand.isValid() || holoLines.size() != 8) {
+            respawnBalloons();
+            return;
+        }
+        Metric metric = currentMetric();
+        Period period = currentPeriod();
+        List<Entry> list = top(metric, period, 5);
+        String[] lines = buildLines(metric, period, list);
+        for (int i = 0; i < lines.length; i++) {
+            ArmorStand hs = holoLines.get(i);
+            if (hs != null && hs.isValid()) hs.setCustomName(lines[i]);
+        }
+        String topName = !list.isEmpty() ? list.get(0).name : "MHF_Question";
+        try { headStand.setHelmet(makeSkull(topName)); } catch (Throwable ignored) {}
     }
 
     public boolean isTopEntity(Entity e) {
         if (e == null) return false;
         if (spawned.contains(e)) return true;
         String cn = e.getCustomName();
-        return cn != null && cn.startsWith(ENTITY_TAG);
+        return cn != null && (cn.startsWith(ENTITY_TAG)
+            || cn.contains("SAL\u00d3N DE LEYENDAS")
+            || cn.contains("Clic der.: Top 10"));
     }
 
+    /** Called every 2 ticks (~0.1s). Paused automatically when world has no players. */
     public void tickBobAndParticles() {
         if (center == null || center.getWorld() == null) return;
         if (center.getWorld().getPlayers().isEmpty()) return;
-        bobPhase += 0.18;
-        for (int i = 0; i < headStands.size() && i < baseLocations.size(); i++) {
-            ArmorStand st = headStands.get(i);
-            if (st == null || !st.isValid()) continue;
-            double dy = Math.sin(bobPhase + i * 0.9) * 0.12;
-            Location target = baseLocations.get(i).clone().add(0, dy, 0);
-            try { st.teleport(target); } catch (Throwable ignored) {}
-            if (i == 0) spawnSimpleParticle(target.clone().add(0, 1.9, 0), "END_ROD", "END_ROD", 1, 0.25);
-            spawnSimpleParticle(baseLocations.get(i).clone().add(0, -0.6, 0), "CRIT", "CRIT", 1, 0.02);
+        if (headStand == null || !headStand.isValid() || headBaseLoc == null) return;
+        animTick += 2L;
+        double tick = animTick;
+        double dy = Math.sin(tick * 0.08) * 0.14;
+        Location target = headBaseLoc.clone().add(0, dy, 0);
+        try { headStand.teleport(target); } catch (Throwable ignored) {}
+        double pitch = Math.sin(tick * 0.05) * 0.18;
+        double yaw = (tick * 0.045) % (Math.PI * 2);
+        double roll = Math.cos(tick * 0.06) * 0.14;
+        try { headStand.setHeadPose(new EulerAngle(pitch, yaw, roll)); } catch (Throwable ignored) {}
+
+        // Minimal 2-particle rotating aura every 4 ticks (0 FPS impact on 1.8.9)
+        if (animTick % 4L == 0L) {
+            double ang = tick * 0.12;
+            double r = 0.65;
+            double vy = target.getY() + headVisualOffsetY;
+            Location p1 = new Location(target.getWorld(), target.getX() + Math.cos(ang) * r, vy, target.getZ() + Math.sin(ang) * r);
+            Location p2 = new Location(target.getWorld(), target.getX() + Math.cos(ang + Math.PI) * r, vy, target.getZ() + Math.sin(ang + Math.PI) * r);
+            spawnSimpleParticle(p1, "FIREWORKS_SPARK", "END_ROD", 1, 0.01);
+            spawnSimpleParticle(p2, "FIREWORKS_SPARK", "END_ROD", 1, 0.01);
         }
     }
 
     public void rotateNext() {
         rotationIndex = (rotationIndex + 1) % (Metric.values().length * Period.values().length);
-        respawnBalloons();
+        updateContentInPlace();
     }
 
     public Metric currentMetric() {
@@ -279,7 +325,6 @@ public final class LegendBalloonsTop {
         ItemStack pane = makeGlass();
         for (int i = 0; i < 54; i++) inv.setItem(i, pane);
 
-        // Metric buttons (row 0)
         Metric[] ms = Metric.values();
         int[] mSlots = {1, 3, 5, 7};
         for (int i = 0; i < ms.length; i++) {
@@ -289,7 +334,6 @@ public final class LegendBalloonsTop {
                 sel ? "\u00a7aSeleccionado \u2713" : "\u00a77Clic para filtrar"));
         }
 
-        // Top 10 entries (rows 1-2 centered)
         List<Entry> all = top(m, per, 200);
         int[] tSlots = {19, 20, 21, 22, 23, 28, 29, 30, 31, 32};
         for (int i = 0; i < 10; i++) {
@@ -309,7 +353,6 @@ public final class LegendBalloonsTop {
             }
         }
 
-        // Period buttons (row 5)
         String resetInfo = resetCountdown(per);
         Period[] ps = Period.values();
         int[] pSlots = {45, 46, 47};
@@ -321,7 +364,6 @@ public final class LegendBalloonsTop {
                 "\u00a78" + resetCountdown(ps[i])));
         }
 
-        // Personal summary (slot 51)
         int myRank = -1;
         long myVal = 0L;
         for (int i = 0; i < all.size(); i++) {
@@ -342,7 +384,6 @@ public final class LegendBalloonsTop {
         inv.setItem(51, makeItem(makeSkull(p.getName()).getType(), "\u00a7eTu resumen",
             summary, "\u00a78" + resetInfo));
 
-        // Quick perspective toggle button (slot 53)
         inv.setItem(53, makeItem(Material.ENDER_PEARL, "\u00a7bCambiar periodo r\u00e1pido",
             "\u00a77Alterna Diario / Mensual / Global"));
         p.openInventory(inv);
@@ -374,20 +415,20 @@ public final class LegendBalloonsTop {
         return "Reinicio en " + (h >= 24 ? (h / 24) + "d " + (h % 24) + "h" : h + "h " + min + "m");
     }
 
-    private static ArmorStand spawnStand(Location loc, boolean marker) {
+    private static ArmorStand spawnStand(Location loc, boolean marker, boolean small) {
         ArmorStand st = loc.getWorld().spawn(loc, ArmorStand.class);
         st.setVisible(false);
         st.setGravity(false);
         st.setBasePlate(false);
         st.setArms(false);
-        try { st.setSmall(true); } catch (Throwable ignored) {}
+        try { st.setSmall(small); } catch (Throwable ignored) {}
         try { st.setMarker(marker); } catch (Throwable ignored) {}
         try { st.getClass().getMethod("setInvulnerable", boolean.class).invoke(st, true); } catch (Throwable ignored) {}
         return st;
     }
 
     private static ArmorStand spawnHoloLine(Location loc, String text) {
-        ArmorStand st = spawnStand(loc, true);
+        ArmorStand st = spawnStand(loc, true, true);
         st.setCustomName(text);
         st.setCustomNameVisible(true);
         return st;
@@ -418,7 +459,7 @@ public final class LegendBalloonsTop {
             if (particle != null) {
                 loc.getWorld().getClass()
                     .getMethod("spawnParticle", partClass, Location.class, int.class, double.class, double.class, double.class, double.class)
-                    .invoke(loc.getWorld(), particle, loc, count, spread, spread, spread, 0.01);
+                    .invoke(loc.getWorld(), particle, loc, count, spread, spread, spread, 0.0);
             }
         } catch (Throwable ignored) {}
     }
