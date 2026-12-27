@@ -992,8 +992,46 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private Arena arena(Player p){return players.get(p.getUniqueId());}
     private boolean editor(Player p,Arena a){return p!=null&&a!=null&&!a.published&&!a.resetting&&a.match.members().isEmpty()&&permissions.has(p,PermissionService.SETUP)&&(studioSessions==null||!studioSessions.isLockedByOther(p.getUniqueId(),a.id));}
     private final Map<UUID,Long> lastJoinNoticeMs=new HashMap<>();
+    private final Set<UUID> buildModePlayers=new HashSet<>();
     private final Map<UUID,Long> lastRecoverNoticeMs=new HashMap<>();
     @Override public boolean onCommand(CommandSender s,Command c,String label,String[] args){
+        if(c.getName().equalsIgnoreCase("fly")){
+            if(!(s instanceof Player)){msg(s,"Solo jugadores");return true;}
+            Player fp=(Player)s;
+            if(!fp.hasPermission("emy.fly")&&!fp.hasPermission("emy.admin")&&!permissions.has(fp,PermissionService.ADMIN)&&!fp.isOp()){
+                msg(fp,"\u00a7cSin permiso para usar /fly.");return true;
+            }
+            if(arena(fp)!=null||!isFlyAllowedWorld(fp.getWorld())){
+                disableFlightInProtectedArea(fp);
+                msg(fp,"\u00a7c/fly solo est\u00e1 disponible en hub_spawn y el Lobby de BedWars.");return true;
+            }
+            boolean next=!fp.getAllowFlight();
+            fp.setAllowFlight(next);
+            if(!next)fp.setFlying(false);
+            msg(fp,next?"\u00a7a\u2713 Vuelo activado.":"\u00a77Vuelo desactivado.");
+            return true;
+        }
+        if(c.getName().equalsIgnoreCase("gm")||c.getName().equalsIgnoreCase("gamemode")){
+            if(!s.hasPermission("emy.gamemode")&&!s.hasPermission("emy.admin")&&!permissions.has(s,PermissionService.ADMIN)&&!s.isOp()){
+                msg(s,"\u00a7cSin permiso para usar /gm.");return true;
+            }
+            if(args.length<1){msg(s,"Uso: /gm <0|1|2|3|s|c|a|sp> [jugador]");return true;}
+            GameMode gm=parseGameMode(args[0]);
+            if(gm==null){msg(s,"\u00a7cModo inv\u00e1lido. Usa: 0|1|2|3|s|c|a|sp");return true;}
+            Player target;
+            if(args.length>=2){
+                target=Bukkit.getPlayer(args[1]);
+                if(target==null||!target.isOnline()){msg(s,"\u00a7cJugador no encontrado: "+args[1]);return true;}
+            }else if(s instanceof Player){
+                target=(Player)s;
+            }else{
+                msg(s,"Uso desde consola: /gm <modo> <jugador>");return true;
+            }
+            target.setGameMode(gm);
+            msg(target,"\u00a7a\u2713 Modo de juego: \u00a7e"+gm.name());
+            if(!target.equals(s))msg(s,"\u00a7a\u2713 Modo de juego de \u00a7f"+target.getName()+"\u00a7a \u2192 \u00a7e"+gm.name());
+            return true;
+        }
         if(c.getName().equalsIgnoreCase("survival")){
             if(!(s instanceof Player)){s.sendMessage("Solo jugadores");return true;}
             Player sp=(Player)s;
@@ -1016,7 +1054,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             if(hw!=null){
                 Location hloc=new Location(hw,0.5,65.0,9.5,180.0f,0.0f);
                 teleport(hp,hloc);
-                hp.setGameMode(GameMode.ADVENTURE);
+                if(!canBypassLobbyProtection(hp))hp.setGameMode(GameMode.ADVENTURE);
                 hp.setFallDistance(0f);hp.setFireTicks(0);
                 applyHubScoreboard(hp);
                 giveHubHotbar(hp);
@@ -1095,6 +1133,25 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         String sub=args[0].toLowerCase(Locale.ROOT);
         try{
             if(sub.equals("menu")){if(!(s instanceof Player))throw new IllegalArgumentException("Solo jugadores");openMenu((Player)s,Menu.Kind.MAIN);return true;}
+            if(sub.equals("buildmode")){
+                if(!(s instanceof Player))throw new IllegalArgumentException("Solo jugadores");
+                Player bp=(Player)s;
+                if(!permissions.has(bp,PermissionService.ADMIN)&&!bp.hasPermission("emy.admin")&&!bp.isOp())throw new IllegalArgumentException("Sin permiso");
+                boolean enabled;
+                if(buildModePlayers.contains(bp.getUniqueId())){
+                    buildModePlayers.remove(bp.getUniqueId());
+                    enabled=false;
+                    if(isProtectedLobbyWorld(bp.getWorld())&&arena(bp)==null){
+                        bp.setGameMode(GameMode.ADVENTURE);
+                        if("auth_lobby".equalsIgnoreCase(bp.getWorld().getName()))disableFlightInProtectedArea(bp);
+                    }
+                }else{
+                    buildModePlayers.add(bp.getUniqueId());
+                    enabled=true;
+                }
+                msg(bp,enabled?"\u00a7a\u2713 BuildMode ACTIVADO \u00a77(puedes editar bloques en lobbies).":"\u00a7eBuildMode DESACTIVADO \u00a77(protecci\u00f3n restaurada).");
+                return true;
+            }
             if(sub.equals("admin")){
                 if(!permissions.has(s,PermissionService.ADMIN)&&!s.hasPermission("emy.admin")&&!s.isOp())throw new IllegalArgumentException("Sin permiso");
                 handleAdminCommand(s,args);
@@ -2022,6 +2079,8 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(!players.containsKey(p.getUniqueId())&&!worlds.containsKey(p.getWorld())&&sessions.pending(p)&&!studioProRegistry.isEditing(p.getUniqueId())){
             sessions.discard(p);
         }
+        disableFlightInProtectedArea(p);
+        removeFromRankTeams(p);
         if(players.containsKey(p.getUniqueId())||worlds.containsKey(p.getWorld())||sessions.pending(p))throw new IllegalArgumentException("Sal del studio/partida o recupera tu sesion");
         if(a.resetting||!a.published||drainingArenas.contains(a.id.toLowerCase(Locale.ROOT))||!a.match.join(p.getUniqueId()))throw new IllegalArgumentException("Arena cerrada, en mantenimiento, llena o en partida");
         try{sessions.capture(p);}catch(IOException e){a.match.leave(p.getUniqueId());throw e;}
@@ -2747,7 +2806,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             p.setVelocity(new org.bukkit.util.Vector(0,0,0));
             teleport(p,sp);
         }
-        p.setGameMode(GameMode.ADVENTURE);
+        if(!canBypassLobbyProtection(p))p.setGameMode(GameMode.ADVENTURE);
         p.setFallDistance(0f);
         p.setFireTicks(0);
         p.setFoodLevel(20);
@@ -3982,10 +4041,36 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             try{updateArena(a);}catch(Exception e){getLogger().severe("Arena "+a.id+" detenida: "+e);a.published=false;abort(a);}
         }
         if(ticks%10==0)hubMusicStep=(hubMusicStep+1)%32;
+        if(ticks>0&&ticks%300==0){
+            String[] anns={
+                "Usa la br\u00fajula para entrar a BedWars (CLASSIC, BLITZ o FRACTURE).",
+                "Survival 1.21.11 disponible en emy.lat (Bedrock: 25096).",
+                "\u00bfCuenta original? Usa /premium para autologin y UUID oficial."
+            };
+            String ann=anns[(int)((ticks/300)%anns.length)];
+            for(Player pl:Bukkit.getOnlinePlayers()){
+                if(arena(pl)!=null||pl.getWorld()==null)continue;
+                String wname=pl.getWorld().getName();
+                if("hub_spawn".equalsIgnoreCase(wname)||"world".equalsIgnoreCase(wname)){
+                    msg(pl,"\u00a7f"+ann);
+                }
+            }
+        }
         for(Player p:Bukkit.getOnlinePlayers()){
             rescueFromVoid(p);
             if(arena(p)==null){
                 String wn=p.getWorld()!=null?p.getWorld().getName():"";
+                if(ticks%2==0&&("hub_spawn".equalsIgnoreCase(wn)||"world".equalsIgnoreCase(wn))){
+                    boolean bm=buildModePlayers.contains(p.getUniqueId());
+                    boolean fl=p.getAllowFlight();
+                    if(bm||fl){
+                        StringBuilder sb=new StringBuilder();
+                        if(bm)sb.append("\u00a77buildmode \u00a7aactivo");
+                        if(bm&&fl)sb.append(" \u00a78\u2502 ");
+                        if(fl)sb.append("\u00a77vuelo \u00a7aactivo");
+                        try{MatchFeedback.action(p,sb.toString());}catch(Throwable ignored){}
+                    }
+                }
                 if(isAuthOrHubWorld(wn)){
                     if(activeLobbyPlayers.contains(p.getUniqueId()))exitBedWarsLobby(p);
                     if("hub_spawn".equalsIgnoreCase(wn)){
@@ -4028,6 +4113,160 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             }
         }
     }
+    private boolean canBypassLobbyProtection(Player p){
+        return p!=null&&buildModePlayers.contains(p.getUniqueId())&&(p.hasPermission("emy.admin")||permissions.has(p,PermissionService.ADMIN)||p.isOp());
+    }
+    private static boolean isFlyAllowedWorld(World w){
+        if(w==null)return false;
+        String n=w.getName();
+        return "hub_spawn".equalsIgnoreCase(n)||"world".equalsIgnoreCase(n);
+    }
+    private void disableFlightInProtectedArea(Player p){
+        if(p==null)return;
+        try{
+            if(p.getGameMode()!=GameMode.CREATIVE&&p.getGameMode()!=GameMode.SPECTATOR){
+                p.setFlying(false);
+                p.setAllowFlight(false);
+            }
+        }catch(Throwable ignored){}
+    }
+    private static GameMode parseGameMode(String raw){
+        if(raw==null)return null;
+        String k=raw.trim().toLowerCase(Locale.ROOT);
+        if(k.equals("0")||k.equals("s")||k.equals("survival"))return GameMode.SURVIVAL;
+        if(k.equals("1")||k.equals("c")||k.equals("creative"))return GameMode.CREATIVE;
+        if(k.equals("2")||k.equals("a")||k.equals("adventure"))return GameMode.ADVENTURE;
+        if(k.equals("3")||k.equals("sp")||k.equals("spectator"))return GameMode.SPECTATOR;
+        return null;
+    }
+    private String luckPermsPrefix(Player p){
+        if(p==null)return "";
+        try{
+            Class<?> provCls=Class.forName("net.luckperms.api.LuckPermsProvider");
+            Object api=provCls.getMethod("get").invoke(null);
+            Object userMgr=api.getClass().getMethod("getUserManager").invoke(api);
+            Object user=userMgr.getClass().getMethod("getUser",UUID.class).invoke(userMgr,p.getUniqueId());
+            if(user==null)return "";
+            Object cached=user.getClass().getMethod("getCachedData").invoke(user);
+            Object meta=cached.getClass().getMethod("getMetaData").invoke(cached);
+            Object pref=meta.getClass().getMethod("getPrefix").invoke(meta);
+            if(pref instanceof String&&!((String)pref).isEmpty()){
+                return ChatColor.translateAlternateColorCodes('&',(String)pref);
+            }
+        }catch(Throwable ignored){}
+        return "";
+    }
+    private String luckPermsGroup(Player p){
+        if(p==null)return "default";
+        try{
+            Class<?> provCls=Class.forName("net.luckperms.api.LuckPermsProvider");
+            Object api=provCls.getMethod("get").invoke(null);
+            Object userMgr=api.getClass().getMethod("getUserManager").invoke(api);
+            Object user=userMgr.getClass().getMethod("getUser",UUID.class).invoke(userMgr,p.getUniqueId());
+            if(user==null)return "default";
+            Object pg=user.getClass().getMethod("getPrimaryGroup").invoke(user);
+            if(pg instanceof String&&!((String)pg).trim().isEmpty())return ((String)pg).trim().toLowerCase(Locale.ROOT);
+        }catch(Throwable ignored){}
+        return "default";
+    }
+    private String roleDisplayName(Player p){
+        String g=luckPermsGroup(p);
+        if(g.equals("owner"))return "\u00a7cOwner";
+        if(g.equals("admin"))return "\u00a76Admin";
+        if(g.equals("mod"))return "\u00a73Mod";
+        if(g.equals("vip"))return "\u00a7eVIP";
+        return "\u00a77Jugador";
+    }
+    private String tabSortTeamName(Player p){
+        String g=luckPermsGroup(p);
+        if(g.equals("owner"))return "a_owner";
+        if(g.equals("admin"))return "b_admin";
+        if(g.equals("mod"))return "c_mod";
+        if(g.equals("vip"))return "d_vip";
+        return "e_default";
+    }
+    private static String safeTeamPrefix(String raw){
+        if(raw==null||raw.isEmpty())return "";
+        if(raw.length()<=16)return raw;
+        String cut=raw.substring(0,16);
+        if(cut.endsWith("\u00a7"))cut=cut.substring(0,15);
+        return cut;
+    }
+    private static String nametagPrefixForTeam(String tn){
+        if("a_owner".equals(tn))return safeTeamPrefix("\u00a78[\u00a7cOw\u00a78] \u00a77");
+        if("b_admin".equals(tn))return safeTeamPrefix("\u00a78[\u00a76Adm\u00a78] \u00a77");
+        if("c_mod".equals(tn))return safeTeamPrefix("\u00a78[\u00a73Mod\u00a78] \u00a77");
+        if("d_vip".equals(tn))return safeTeamPrefix("\u00a78[\u00a7eVip\u00a78] \u00a77");
+        return "";
+    }
+    private void applyTabSortTeams(Scoreboard sb){
+        if(sb==null)return;
+        try{
+            String[] names={"a_owner","b_admin","c_mod","d_vip","e_default"};
+            for(String tn:names){
+                org.bukkit.scoreboard.Team t=sb.getTeam(tn);
+                if(t==null)t=sb.registerNewTeam(tn);
+                t.setPrefix(nametagPrefixForTeam(tn));
+            }
+            for(Player o:Bukkit.getOnlinePlayers()){
+                if(o.getWorld()==null||arena(o)!=null){
+                    org.bukkit.scoreboard.Team cur=sb.getEntryTeam(o.getName());
+                    if(cur!=null&&Arrays.asList(names).contains(cur.getName()))cur.removeEntry(o.getName());
+                    continue;
+                }
+                String sc=visibilityScope(o);
+                if(!"HUB".equals(sc)&&!"LOBBY".equals(sc)){
+                    org.bukkit.scoreboard.Team cur=sb.getEntryTeam(o.getName());
+                    if(cur!=null&&Arrays.asList(names).contains(cur.getName()))cur.removeEntry(o.getName());
+                    continue;
+                }
+                String targetTeam=tabSortTeamName(o);
+                org.bukkit.scoreboard.Team cur=sb.getEntryTeam(o.getName());
+                if(cur!=null&&cur.getName().equals(targetTeam))continue;
+                if(cur!=null)cur.removeEntry(o.getName());
+                org.bukkit.scoreboard.Team t=sb.getTeam(targetTeam);
+                if(t!=null)t.addEntry(o.getName());
+            }
+        }catch(Throwable ignored){}
+    }
+    private void removeFromRankTeams(Player p){
+        if(p==null)return;
+        try{
+            Scoreboard sb=p.getScoreboard();
+            if(sb==null)return;
+            String[] names={"a_owner","b_admin","c_mod","d_vip","e_default"};
+            for(String tn:names){
+                org.bukkit.scoreboard.Team t=sb.getTeam(tn);
+                if(t!=null)t.removeEntry(p.getName());
+            }
+        }catch(Throwable ignored){}
+    }
+    private int playerProtocolVersion(Player p){
+        if(p==null)return -1;
+        try{
+            Object r=p.getClass().getMethod("getProtocolVersion").invoke(p);
+            if(r instanceof Integer)return (Integer)r;
+        }catch(Throwable ignored){}
+        try{
+            Class<?> viaCls=Class.forName("com.viaversion.viaversion.api.Via");
+            Object api=viaCls.getMethod("getAPI").invoke(null);
+            Object r=api.getClass().getMethod("getPlayerVersion",UUID.class).invoke(api,p.getUniqueId());
+            if(r instanceof Integer)return (Integer)r;
+        }catch(Throwable ignored){}
+        return -1;
+    }
+    private void playMentionPing(Player p){
+        if(p==null||!p.isOnline())return;
+        try{
+            Sound s=null;
+            try{s=Sound.valueOf("BLOCK_NOTE_BLOCK_PLING");}catch(Throwable ignored){}
+            if(s==null)try{s=Sound.valueOf("NOTE_PLING");}catch(Throwable ignored){}
+            if(s!=null)p.playSound(p.getLocation(),s,0.4f,1.6f);
+        }catch(Throwable ignored){}
+    }
+    private static String shortFullDate(){
+        return new java.text.SimpleDateFormat("dd/MM/yyyy",Locale.ROOT).format(new Date());
+    }
     private static boolean isProtectedLobbyWorld(World w){
         if(w==null)return false;
         String n=w.getName();
@@ -4039,13 +4278,13 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     @EventHandler(priority=EventPriority.HIGH,ignoreCancelled=true) public void onLobbyBlockBreak(BlockBreakEvent e){
         Player p=e.getPlayer();
         if(arena(p)!=null||!isProtectedLobbyWorld(p.getWorld()))return;
-        if(p.getGameMode()==GameMode.CREATIVE&&permissions.has(p,PermissionService.ADMIN))return;
+        if(canBypassLobbyProtection(p))return;
         e.setCancelled(true);
     }
     @EventHandler(priority=EventPriority.HIGH,ignoreCancelled=true) public void onLobbyBlockPlace(BlockPlaceEvent e){
         Player p=e.getPlayer();
         if(arena(p)!=null||!isProtectedLobbyWorld(p.getWorld()))return;
-        if(p.getGameMode()==GameMode.CREATIVE&&permissions.has(p,PermissionService.ADMIN))return;
+        if(canBypassLobbyProtection(p))return;
         e.setCancelled(true);
     }
     @EventHandler(priority=EventPriority.HIGH,ignoreCancelled=true) public void onLobbyDamage(EntityDamageEvent e){
@@ -4061,7 +4300,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     @EventHandler(priority=EventPriority.HIGH,ignoreCancelled=true) public void onLobbyEnvInteract(org.bukkit.event.player.PlayerInteractEvent e){
         Player p=e.getPlayer();
         if(arena(p)!=null||!isProtectedLobbyWorld(p.getWorld()))return;
-        if(p.getGameMode()==GameMode.CREATIVE&&permissions.has(p,PermissionService.ADMIN))return;
+        if(canBypassLobbyProtection(p))return;
         if(e.getAction()==org.bukkit.event.block.Action.PHYSICAL){e.setCancelled(true);return;}
         if(e.getAction()==org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK&&e.getClickedBlock()!=null){
             String t=e.getClickedBlock().getType().name();
@@ -4129,29 +4368,16 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private void updateDomainTablist(Player p){
         if(p==null||!p.isOnline())return;
         String wn=p.getWorld()!=null?p.getWorld().getName():"";
-        String sep="\u00a78\u00a7m                    ";
-        int ping=playerPingMs(p);
         if("auth_lobby".equalsIgnoreCase(wn)){
             setTabHeaderFooter(p,"\u00a7b\u00a7lEMY \u00a78\u25b8 \u00a7fAutenticaci\u00f3n","\u00a77"+serverIpDisplay());
             try{p.setPlayerListName(p.getName());}catch(Throwable ignored){}
+            removeFromRankTeams(p);
             return;
         }
-        if("hub_spawn".equalsIgnoreCase(wn)){
-            int hc=0;
-            for(Player o:Bukkit.getOnlinePlayers())if(o.getWorld()!=null&&"hub_spawn".equalsIgnoreCase(o.getWorld().getName()))hc++;
-            String hdr="\u00a76\u00a7lEMY NETWORK\n"+sep+"\n\u00a7f\u00a1Felices Fiestas! \u00a7c\u2744";
-            String ftr="\u00a77Ping: \u00a7a"+ping+"ms \u00a78\u2502 \u00a77En el Hub: \u00a7f"+hc+"\n\u00a77Modalidades: \u00a7eBedWars\n\u00a7e"+serverIpDisplay()+"\n"+sep;
-            setTabHeaderFooter(p,hdr,ftr);
-            try{p.setPlayerListName(p.getName()+" "+clientBrandBadge(p));}catch(Throwable ignored){}
-            return;
-        }
-        if(arena(p)==null){
-            int bc=0;
-            for(Player o:Bukkit.getOnlinePlayers())if(o.getWorld()!=null&&!isAuthOrHubWorld(o.getWorld().getName()))bc++;
-            String hdr="\u00a7e\u00a7lEMY BEDWARS\n"+sep+"\n\u00a771.8 \u2013 1.21.4";
-            String ftr="\u00a77Ping: \u00a7a"+ping+"ms \u00a78\u2502 \u00a77En BedWars: \u00a7f"+bc+"\n\u00a7e"+serverIpDisplay();
-            setTabHeaderFooter(p,hdr,ftr);
-            try{p.setPlayerListName(p.getName()+" "+clientBrandBadge(p));}catch(Throwable ignored){}
+        if("hub_spawn".equalsIgnoreCase(wn)||arena(p)==null){
+            setTabHeaderFooter(p,"","");
+            try{p.setPlayerListName(luckPermsPrefix(p)+p.getName()+" "+clientBrandBadge(p));}catch(Throwable ignored){}
+            try{applyTabSortTeams(p.getScoreboard());}catch(Throwable ignored){}
         }
     }
     private void spawnHubSnow(Player p){
@@ -4578,18 +4804,22 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             Scoreboard sb=mgr.getNewScoreboard();
             Objective obj=sb.registerNewObjective("emy_hub","dummy");
             obj.setDisplaySlot(DisplaySlot.SIDEBAR);
-            obj.setDisplayName(ChatColor.AQUA+""+ChatColor.BOLD+"EMY");
+            obj.setDisplayName("\u00a76\u00a7lEMY \u00a78\u00b7 \u00a7fHUB");
             String[] lines={
-                ChatColor.GRAY+" ",
-                ChatColor.WHITE+"Jugador: "+ChatColor.YELLOW+p.getName(),
-                ChatColor.WHITE+"En l\u00ednea: "+ChatColor.GREEN+Bukkit.getOnlinePlayers().size(),
-                ChatColor.DARK_GRAY+"  ",
-                ChatColor.YELLOW+serverIpDisplay()
+                "\u00a77"+shortFullDate(),
+                "\u00a71",
+                "\u00a7fJugador: \u00a7e"+p.getName(),
+                "\u00a7fRol: "+roleDisplayName(p),
+                "\u00a7fPing: \u00a7a"+playerPingMs(p)+"ms",
+                "\u00a7fEn l\u00ednea: \u00a7f"+Bukkit.getOnlinePlayers().size(),
+                "\u00a72",
+                "\u00a7e"+serverIpDisplay()
             };
             int score=lines.length;
             for(String line:lines){
                 obj.getScore(line).setScore(score--);
             }
+            applyTabSortTeams(sb);
             p.setScoreboard(sb);
         }catch(Throwable ignored){}
     }
@@ -4634,7 +4864,12 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             BossBarService.BarState lobbyBar=bossBarService.resolveLobbyIfDirty(p.getUniqueId(),nowMs,fraction,lv);
             if(lobbyBar!=null)BossBarAdapter.apply(p,lobbyBar);
         }
-        hud.updateLobby(p,director,ExperienceService.lobbySidebar(online,classic,blitz,fracture,ticks,results==null?0L:results.entryOf(p.getUniqueId()).wins,results==null?0L:results.entryOf(p.getUniqueId()).kills),"",fraction,scoreboardTitleAnim());
+        List<String> lbLines=new ArrayList<>(ExperienceService.lobbySidebar(online,classic,blitz,fracture,ticks,results==null?0L:results.entryOf(p.getUniqueId()).wins,results==null?0L:results.entryOf(p.getUniqueId()).kills));
+        lbLines.add(0,"\u00a77"+shortFullDate());
+        int roleIdx=Math.min(2,lbLines.size());
+        lbLines.add(roleIdx,"\u00a77rol      "+roleDisplayName(p));
+        hud.updateLobby(p,director,lbLines,"",fraction,scoreboardTitleAnim());
+        applyTabSortTeams(hud.board);
     }
     private void updateArena(Arena a)throws IOException{
         List<UUID> expiredReconnects=new ArrayList<>();
@@ -6316,7 +6551,26 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 return !io.recodex.bedwars.platform.shop.ClassicMechanics.ArenaVisibilityService.canReceiveChat(senderScope,rs);
             });
             if("HUB".equals(senderScope)||"LOBBY".equals(senderScope)){
-                e.setFormat("\u00a77%1$s "+clientBrandBadge(p)+" \u00a78\u25b8 \u00a7f%2$s");
+                String msgBody=e.getMessage();
+                List<UUID> mentioned=new ArrayList<>();
+                for(Player r:e.getRecipients()){
+                    String rs=visibilityScope(r);
+                    if(!io.recodex.bedwars.platform.shop.ClassicMechanics.ArenaVisibilityService.canReceiveChat(senderScope,rs))continue;
+                    String token="@"+r.getName();
+                    if(msgBody.toLowerCase(Locale.ROOT).contains(token.toLowerCase(Locale.ROOT))){
+                        msgBody=msgBody.replaceAll("(?i)"+java.util.regex.Pattern.quote(token),"\u00a7e@"+r.getName()+"\u00a7f");
+                        mentioned.add(r.getUniqueId());
+                    }
+                }
+                e.setMessage(msgBody);
+                if(!mentioned.isEmpty()){
+                    getServer().getScheduler().runTask(this,()->{
+                        for(UUID mid:mentioned){Player mp=Bukkit.getPlayer(mid);if(mp!=null)playMentionPing(mp);}
+                    });
+                }
+                boolean showHead121=getConfig().getBoolean("chat.show-head-121",false)&&playerProtocolVersion(p)>=767;
+                String headTag=showHead121?"":"";
+                e.setFormat(headTag+luckPermsPrefix(p)+"\u00a77%1$s "+clientBrandBadge(p)+" \u00a78\u25b8 \u00a7f%2$s");
             }
             return;
         }
@@ -7436,16 +7690,20 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(isAuthOrHubWorld(wn)){
             if(a!=null)leave(p);
             exitBedWarsLobby(p);
-            if(!permissions.has(p,PermissionService.ADMIN))p.setGameMode(GameMode.ADVENTURE);
+            if(!canBypassLobbyProtection(p))p.setGameMode(GameMode.ADVENTURE);
             if("hub_spawn".equalsIgnoreCase(wn)){
                 applyHubScoreboard(p);
                 giveHubHotbar(p);
             }else{
+                disableFlightInProtectedArea(p);
                 try{p.setScoreboard(Bukkit.getScoreboardManager().getMainScoreboard());}catch(Throwable ignored){}
             }
             updateDomainTablist(p);
             syncVisibilityFor(p);
             return;
+        }
+        if(a==null&&"world".equalsIgnoreCase(wn)&&!canBypassLobbyProtection(p)){
+            p.setGameMode(GameMode.ADVENTURE);
         }
         if(ZentexIsolation.shouldExitSessionOnWorldChange(a!=null,isBedWarsWorld(p.getWorld()))){
             leave(p);
@@ -7459,6 +7717,10 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     }
     @EventHandler public void quit(PlayerQuitEvent e){
         Player p=e.getPlayer();UUID id=p.getUniqueId();Arena a=arena(p);
+        String qwn=p.getWorld()!=null?p.getWorld().getName():"";
+        if("auth_lobby".equalsIgnoreCase(qwn))e.setQuitMessage(null);
+        else if("hub_spawn".equalsIgnoreCase(qwn))e.setQuitMessage("\u00a78[\u00a7c-\u00a78] \u00a77"+p.getName());
+        buildModePlayers.remove(id);
         playerVisual.remove(id);playerSound.remove(id);menuActions.remove(id);actionLimiter.clearPlayer(id);
         CarrierFeedback.clear(p);
         bossBarService.removePlayer(id);BossBarAdapter.remove(id);
@@ -7504,15 +7766,21 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     @EventHandler public void join(PlayerJoinEvent e){
         Player p=e.getPlayer();UUID id=p.getUniqueId();Arena a=arena(p);
         String wn=p.getWorld()!=null?p.getWorld().getName():"";
+        if("auth_lobby".equalsIgnoreCase(wn))e.setJoinMessage(null);
+        else if("hub_spawn".equalsIgnoreCase(wn))e.setJoinMessage("\u00a78[\u00a7a+\u00a78] \u00a77"+p.getName());
         if(isAuthOrHubWorld(wn)){
             exitBedWarsLobby(p);
-            if(!permissions.has(p,PermissionService.ADMIN))p.setGameMode(GameMode.ADVENTURE);
+            if(!canBypassLobbyProtection(p))p.setGameMode(GameMode.ADVENTURE);
             if("hub_spawn".equalsIgnoreCase(wn)){
                 applyHubScoreboard(p);
             }else{
+                disableFlightInProtectedArea(p);
                 try{p.setScoreboard(Bukkit.getScoreboardManager().getMainScoreboard());}catch(Throwable ignored){}
             }
             return;
+        }
+        if(a==null&&"world".equalsIgnoreCase(wn)&&!canBypassLobbyProtection(p)){
+            p.setGameMode(GameMode.ADVENTURE);
         }
         if(!ZentexIsolation.shouldHandleLobbyJoin(isStandaloneLobby(),a!=null))return;
         bossBarService.removePlayer(id);BossBarAdapter.remove(id);CarrierFeedback.clear(p);

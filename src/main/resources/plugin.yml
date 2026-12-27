@@ -3,7 +3,7 @@ main: io.recodex.bedwars.platform.RecodexPlugin
 version: 0.3.0-preview-dev
 description: EMY-BED v0.3 - CLASSIC, Tactico EMY, BLITZ 2.0 y FRACTURE (dual 1.8.8 / 1.21.4)
 author: RECODEX
-softdepend: [floodgate]
+softdepend: [floodgate, LuckPerms]
 commands:
   rx:
     description: EMY-BED v0.3 - CLASSIC, Tactico EMY, BLITZ 2.0 y FRACTURE (dual 1.8.8 / 1.21.4)
@@ -20,6 +20,13 @@ commands:
   survival:
     description: Conectar al servidor Survival (emy.lat)
     usage: /survival
+  fly:
+    description: Alternar vuelo en Hub y Lobby de BedWars
+    usage: /fly
+  gm:
+    description: Cambiar modo de juego
+    usage: /gm <0|1|2|3|s|c|a|sp> [jugador]
+    aliases: [gamemode]
   p:
     description: Enviar un ping rapido al equipo (v, d, a, h)
     usage: /p [v|d|a|h]
@@ -54,3 +61,15 @@ permissions:
   recodex.bedwars.reload:
     default: op
     description: Recargar configuracion
+  emy.fly:
+    default: op
+    description: Permitir /fly en Hub y Lobby de BedWars
+  emy.gamemode:
+    default: op
+    description: Permitir /gm para cambiar modo de juego
+  emy.admin:
+    default: op
+    description: Permiso administrativo de EMY (admin y buildmode)
+  emy.mod:
+    default: op
+    description: Permiso de moderacion de EMY
