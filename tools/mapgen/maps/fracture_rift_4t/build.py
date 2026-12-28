@@ -631,7 +631,7 @@ def generate_arena_yml() -> str:
             "    - 0.0",
             "    diamonds:",
             f"    - {dmx + 0.5}",
-            f"    - {FLOOR_Y + 1}.0",
+            f"    - {FLOOR_Y + 3}.0",
             f"    - {dmz + 0.5}",
             "    - 0.0",
             "    - 0.0",
