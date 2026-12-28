@@ -25,5 +25,208 @@
     4.3,
     0.0
   ],
-  "lobby_npc_mode": "FRACTURE"
+  "lobby_npc_mode": "FRACTURE",
+  "cameras": {
+    "style": "fracture_rift_corner_l",
+    "duration_seconds": 12.0,
+    "curve": "CATMULL_ROM",
+    "easing": "linear_slow",
+    "end_sound": "BLOCK_BEACON_AMBIENT",
+    "intro_shots": [
+      {
+        "id": "hero",
+        "title": "Grieta del Fragmento",
+        "t": [
+          0.0,
+          3.5
+        ],
+        "from": [
+          54.0,
+          108.0,
+          54.0
+        ],
+        "to": [
+          48.0,
+          104.0,
+          48.0
+        ],
+        "look_at": [
+          0.0,
+          72.0,
+          0.0
+        ],
+        "easing": "ease_in_out"
+      },
+      {
+        "id": "skylight_drop",
+        "title": "Descenso al Núcleo",
+        "t": [
+          3.5,
+          6.0
+        ],
+        "from": [
+          0.0,
+          99.0,
+          0.0
+        ],
+        "to": [
+          0.0,
+          94.0,
+          0.0
+        ],
+        "look_at": [
+          0.0,
+          64.0,
+          0.0
+        ],
+        "easing": "linear"
+      },
+      {
+        "id": "l_bridge_sweep",
+        "title": "Puentes en L Fracturados",
+        "t": [
+          6.0,
+          9.0
+        ],
+        "from": [
+          -14.0,
+          73.0,
+          -44.0
+        ],
+        "to": [
+          -19.0,
+          71.0,
+          -41.0
+        ],
+        "look_at": [
+          -18.0,
+          65.0,
+          -35.0
+        ],
+        "easing": "ease_out"
+      },
+      {
+        "id": "base_corner",
+        "title": "Isla Esquina",
+        "t": [
+          9.0,
+          12.0
+        ],
+        "from": [
+          -20.0,
+          71.0,
+          -22.0
+        ],
+        "to": [
+          -24.0,
+          70.0,
+          -25.0
+        ],
+        "look_at": [
+          -32.0,
+          66.0,
+          -35.0
+        ],
+        "easing": "ease_in_out"
+      }
+    ]
+  },
+  "intro_cameras": [
+    {
+      "id": "hero",
+      "title": "Grieta del Fragmento",
+      "t": [
+        0.0,
+        3.5
+      ],
+      "from": [
+        54.0,
+        108.0,
+        54.0
+      ],
+      "to": [
+        48.0,
+        104.0,
+        48.0
+      ],
+      "look_at": [
+        0.0,
+        72.0,
+        0.0
+      ],
+      "easing": "ease_in_out"
+    },
+    {
+      "id": "skylight_drop",
+      "title": "Descenso al Núcleo",
+      "t": [
+        3.5,
+        6.0
+      ],
+      "from": [
+        0.0,
+        99.0,
+        0.0
+      ],
+      "to": [
+        0.0,
+        94.0,
+        0.0
+      ],
+      "look_at": [
+        0.0,
+        64.0,
+        0.0
+      ],
+      "easing": "linear"
+    },
+    {
+      "id": "l_bridge_sweep",
+      "title": "Puentes en L Fracturados",
+      "t": [
+        6.0,
+        9.0
+      ],
+      "from": [
+        -14.0,
+        73.0,
+        -44.0
+      ],
+      "to": [
+        -19.0,
+        71.0,
+        -41.0
+      ],
+      "look_at": [
+        -18.0,
+        65.0,
+        -35.0
+      ],
+      "easing": "ease_out"
+    },
+    {
+      "id": "base_corner",
+      "title": "Isla Esquina",
+      "t": [
+        9.0,
+        12.0
+      ],
+      "from": [
+        -20.0,
+        71.0,
+        -22.0
+      ],
+      "to": [
+        -24.0,
+        70.0,
+        -25.0
+      ],
+      "look_at": [
+        -32.0,
+        66.0,
+        -35.0
+      ],
+      "easing": "ease_in_out"
+    }
+  ]
 }

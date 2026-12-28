@@ -515,7 +515,56 @@ def validate_scene(scene: VoxelScene) -> None:
     print("VALIDACION_OK simetria_4_cuadrantes=exacta fisuras=3_anchas monolito_y86=ok nodos_diag=4 checkpoints=4 L_rota=4 flancos=4 islas_esquina=4 camas_y67=4")
 
 
+def generate_cameras_meta() -> dict:
+    return {
+        "style": "fracture_rift_corner_l",
+        "duration_seconds": 12.0,
+        "curve": "CATMULL_ROM",
+        "easing": "linear_slow",
+        "end_sound": "BLOCK_BEACON_AMBIENT",
+        "intro_shots": [
+            {
+                "id": "hero",
+                "title": "Grieta del Fragmento",
+                "t": [0.0, 3.5],
+                "from": [54.0, 108.0, 54.0],
+                "to": [48.0, 104.0, 48.0],
+                "look_at": [0.0, 72.0, 0.0],
+                "easing": "ease_in_out",
+            },
+            {
+                "id": "skylight_drop",
+                "title": "Descenso al Núcleo",
+                "t": [3.5, 6.0],
+                "from": [0.0, 99.0, 0.0],
+                "to": [0.0, 94.0, 0.0],
+                "look_at": [0.0, 64.0, 0.0],
+                "easing": "linear",
+            },
+            {
+                "id": "l_bridge_sweep",
+                "title": "Puentes en L Fracturados",
+                "t": [6.0, 9.0],
+                "from": [-14.0, 73.0, -44.0],
+                "to": [-19.0, 71.0, -41.0],
+                "look_at": [-18.0, 65.0, -35.0],
+                "easing": "ease_out",
+            },
+            {
+                "id": "base_corner",
+                "title": "Isla Esquina",
+                "t": [9.0, 12.0],
+                "from": [-20.0, 71.0, -22.0],
+                "to": [-24.0, 70.0, -25.0],
+                "look_at": [-32.0, 66.0, -35.0],
+                "easing": "ease_in_out",
+            },
+        ],
+    }
+
+
 def generate_arena_yml() -> str:
+    cams = generate_cameras_meta()["intro_shots"]
     lines = [
         "schema: 1",
         "teams: 4",
@@ -534,6 +583,19 @@ def generate_arena_yml() -> str:
         "  spawn: [0.5, 96.0, 0.5]",
         "  blueprint: prelobby.txt",
         "  blueprint-1-8-8: prelobby_1_8_8.txt",
+        "cameras:",
+        "  duration-seconds: 12.0",
+        "  intro-shots:",
+    ]
+    for sh in cams:
+        lines += [
+            f"    - id: {sh['id']}",
+            f"      from: [{sh['from'][0]}, {sh['from'][1]}, {sh['from'][2]}]",
+            f"      to: [{sh['to'][0]}, {sh['to'][1]}, {sh['to'][2]}]",
+            f"      look-at: [{sh['look_at'][0]}, {sh['look_at'][1]}, {sh['look_at'][2]}]",
+            f"      t: [{sh['t'][0]}, {sh['t'][1]}]",
+        ]
+    lines += [
         "relay:",
         "- 0.5",
         f"- {FLOOR_Y + 1}.0",
@@ -619,6 +681,7 @@ def main() -> None:
     export_studio_txt(downgrade_scene_1_8_8(pre_scene), out_dir / "prelobby_1_8_8.txt", header_comment="fracture_rift_4t prelobby Y=95 (1.8.8)")
 
     (min_x, min_y, min_z), (max_x, max_y, max_z) = scene.bounds()
+    cams = generate_cameras_meta()
     meta = {
         "arena_id": ARENA_ID,
         "display_name": DISPLAY_NAME,
@@ -632,6 +695,8 @@ def main() -> None:
         "schem_exported": schem_ok,
         "spawn_balloon_offset": SPAWN_BALLOON_OFFSET,
         "lobby_npc_mode": "FRACTURE",
+        "cameras": cams,
+        "intro_cameras": cams["intro_shots"],
     }
     (out_dir / "metadata.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8")
 

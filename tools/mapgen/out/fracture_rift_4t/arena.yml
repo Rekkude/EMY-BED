@@ -15,6 +15,29 @@ prelobby:
   spawn: [0.5, 96.0, 0.5]
   blueprint: prelobby.txt
   blueprint-1-8-8: prelobby_1_8_8.txt
+cameras:
+  duration-seconds: 12.0
+  intro-shots:
+    - id: hero
+      from: [54.0, 108.0, 54.0]
+      to: [48.0, 104.0, 48.0]
+      look-at: [0.0, 72.0, 0.0]
+      t: [0.0, 3.5]
+    - id: skylight_drop
+      from: [0.0, 99.0, 0.0]
+      to: [0.0, 94.0, 0.0]
+      look-at: [0.0, 64.0, 0.0]
+      t: [3.5, 6.0]
+    - id: l_bridge_sweep
+      from: [-14.0, 73.0, -44.0]
+      to: [-19.0, 71.0, -41.0]
+      look-at: [-18.0, 65.0, -35.0]
+      t: [6.0, 9.0]
+    - id: base_corner
+      from: [-20.0, 71.0, -22.0]
+      to: [-24.0, 70.0, -25.0]
+      look-at: [-32.0, 66.0, -35.0]
+      t: [9.0, 12.0]
 relay:
 - 0.5
 - 65.0

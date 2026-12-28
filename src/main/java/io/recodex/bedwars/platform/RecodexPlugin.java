@@ -93,6 +93,9 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private final Set<UUID> hubSnowOff=new HashSet<>();
     private final Set<String> drainingArenas=new HashSet<>();
     private final AdminArenaManager adminArenaManager=new AdminArenaManager();
+    private final FractureEvents fractureEvents=new FractureEvents();
+    private final Map<String,List<Item>> fractureShardItems=new HashMap<>();
+    private final Random fractureRng=new Random();
     private final Map<UUID,Integer> adminGuiPage=new HashMap<>();
     private final Map<UUID,String> adminGuiFilter=new HashMap<>();
     private final Map<UUID,List<String>> adminGuiSlots=new HashMap<>();
@@ -966,7 +969,8 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         getServer().getScheduler().cancelTasks(this);
         if(studioSessions!=null)for(Player p:Bukkit.getOnlinePlayers())studioSessions.release(p.getUniqueId());
         for(UUID id:new ArrayList<>(players.keySet())){Player p=Bukkit.getPlayer(id);if(p!=null)leave(p);}
-        for(Arena a:arenas.values())try{incursions.finish(a);clearProjectiles(a);clearArenaTnts(a);clearArenaUtilities(a);clearIslandNpcs(a);CarrierFeedback.clear(a);a.clearEconomy();Journal.recover(a);if(a.published&&a.restoreBeds())a.world.save();if(a.mode==Match.Mode.FRACTURE&&a.geometry!=null)a.geometry.restore(a);if(a.mode==Match.Mode.FRACTURE)a.world.save();}catch(Exception e){getLogger().severe("Journal retenido "+a.id+": "+e.getMessage());}
+        for(Arena a:arenas.values())try{clearFractureEventState(a);incursions.finish(a);clearProjectiles(a);clearArenaTnts(a);clearArenaUtilities(a);clearIslandNpcs(a);CarrierFeedback.clear(a);a.clearEconomy();Journal.recover(a);if(a.published&&a.restoreBeds())a.world.save();if(a.mode==Match.Mode.FRACTURE&&a.geometry!=null)a.geometry.restore(a);if(a.mode==Match.Mode.FRACTURE)a.world.save();}catch(Exception e){getLogger().severe("Journal retenido "+a.id+": "+e.getMessage());}
+        fractureEvents.clearAll();fractureShardItems.clear();
         recalls.clear();bounties.clearAll();siegePulse.clearAll();trapWebTracker.clearAll();deathDropGuard.clearAll();teamPingService.clearAll();clutchPulse.clearAll();underdogBalance.clearAll();cameraService.clearAll();actionBarRouter.clearAll();tacticalEmyRules.clearAll();blitzState.clearAll();blitz2Rules.clearAll();blitzBank.clearAll();cameraReturnLoc.clear();for(org.bukkit.scheduler.BukkitTask it:activeIntroTasks.values())it.cancel();activeIntroTasks.clear();for(UUID uid:new ArrayList<>(savedIntroBoards.keySet()))restoreIntroBoard(Bukkit.getPlayer(uid));savedIntroBoards.clear();introActivePlayers.clear();golemCooldowns.clearAll();silverfishCooldowns.clearAll();slimePadCooldowns.clearAll();clearArenaTrapWebs(null);for(ArmorStand bh:bedHolos.values())if(bh!=null&&bh.isValid())bh.remove();bedHolos.clear();bridgeAnchors.clear();teamBridgeAnchors.clear();slimePadOwners.clear();for(ArmorStand h:slimePadHolos.values())if(h!=null&&h.isValid())h.remove();slimePadHolos.clear();
         if(tntTask!=null){tntTask.cancel();tntTask=null;}
         if(trapWebTask!=null){trapWebTask.cancel();trapWebTask=null;}
@@ -6682,7 +6686,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         }
     }
     private void abort(Arena a){
-        cancelVictoryEffects(a.id);introAlreadyPlayed.remove(a.id);lastBlitzPhase.remove(a.id);clearPrelobby(a);bossBarService.clearArena(a.id);
+        cancelVictoryEffects(a.id);introAlreadyPlayed.remove(a.id);lastBlitzPhase.remove(a.id);clearPrelobby(a);clearFractureEventState(a);bossBarService.clearArena(a.id);
         for(Match.Member bm:a.match.members()){bossBarService.removePlayer(bm.id);BossBarAdapter.remove(bm.id);}
         deltaRollback.clearArena(a.id);rejoinService.clearArena(a.id);
         for(int t=0;t<a.spawn.length;t++){String k=tKey(a,t);teamProtLevel.remove(k);teamSharpness.remove(k);teamHasteLevel.remove(k);teamForgeLevel.remove(k);teamHealPool.remove(k);teamTraps.remove(k);teamShopTheme.remove(k);teamUpgradeTheme.remove(k);teamBridgeAnchors.remove(k);siegePulse.clearTeam(k);teamSlimePads.remove(k);List<Entity> al=teamAllies.remove(k);if(al!=null)for(Entity en:al)if(en!=null&&en.isValid()){allyTeam.remove(en.getUniqueId());en.remove();}}
@@ -7726,6 +7730,9 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(e.getCause()==EntityDamageEvent.DamageCause.FALL&&fallImmuneUntil.getOrDefault(p.getUniqueId(),0L)>System.currentTimeMillis()){
             e.setCancelled(true);return;
         }
+        if(e.getCause()==EntityDamageEvent.DamageCause.FALL&&a.mode==Match.Mode.FRACTURE&&fractureEvents.isVoidPulseProtected(p.getUniqueId())){
+            e.setDamage(e.getDamage()*FractureEvents.FALL_DAMAGE_FACTOR_1_8);
+        }
         boolean voidFall=e.getCause()==EntityDamageEvent.DamageCause.VOID;
         if(e.getFinalDamage()>=0.5&&recalls.containsKey(p.getUniqueId())){
             recalls.remove(p.getUniqueId());
@@ -8093,6 +8100,24 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     @EventHandler(ignoreCancelled=true) public void pickup(PlayerPickupItemEvent e){
         if(introActivePlayers.contains(e.getPlayer().getUniqueId())){e.setCancelled(true);return;}
         Arena a=worlds.get(e.getPlayer().getWorld());if(a==null)return;
+        if(e.getItem().hasMetadata("emy_fracture_shard")){
+            e.setCancelled(true);
+            if(a.mode!=Match.Mode.FRACTURE||!live(e.getPlayer(),a))return;
+            e.getItem().remove();
+            FractureEvents.ShardReward rw=FractureEvents.rollShardReward(fractureRng);
+            if(rw==FractureEvents.ShardReward.EMERALD_1){
+                if(a.physical())e.getPlayer().getInventory().addItem(new ItemStack(Material.EMERALD,1));
+                else a.match.rewardIncursion(e.getPlayer().getUniqueId(),8);
+            }else{
+                if(a.physical())e.getPlayer().getInventory().addItem(new ItemStack(Material.GOLD_INGOT,2));
+                else a.match.rewardIncursion(e.getPlayer().getUniqueId(),4);
+            }
+            Sound shSnd=resolveSound("BLOCK_AMETHYST_BLOCK_CHIME","ORB_PICKUP");
+            if(shSnd!=null)try{e.getPlayer().playSound(e.getPlayer().getLocation(),shSnd,0.8f,1.4f);}catch(Throwable ignored){}
+            actionBarRouter.pushAlert(e.getPlayer().getUniqueId(),rw.actionBar,ActionBarRouter.P2_ALERT,System.currentTimeMillis(),2200L);
+            MatchFeedback.action(e.getPlayer(),rw.actionBar);
+            return;
+        }
         boolean isVisual=e.getItem().hasMetadata("emy_visual")||e.getItem().getPickupDelay()>=1000;
         if(!Blitz2Rules.allowPickupInMode(a.mode,a.economy!=null,isVisual)){if(arena(e.getPlayer())!=null)e.setCancelled(true);return;}
         if(!io.recodex.bedwars.platform.shop.ClassicMechanics.ClassicPickupPolicy.canPickup(arena(e.getPlayer())==a,live(e.getPlayer(),a),true)){e.setCancelled(true);return;}
@@ -8813,7 +8838,171 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         syncGeometry(a);
         if(carriers.length()>0)signal(a,"fracture-carry",60,"Nucleo en traslado · "+carriers+" · "+remaining+"s",remaining/35.0,2500);
         else experience.arbiterFor(a.id).clear("fracture-carry");
+        tickFractureEvents(a,now);
         renderBossBar(a);
+    }
+    private void tickFractureEvents(Arena a,int now){
+        if(a==null||a.world==null||a.mode!=Match.Mode.FRACTURE)return;
+        FractureEvents.TickAction act=fractureEvents.advance(a.id,now);
+        if(act.warnEvent!=null){
+            String wMsg="\u00a75\u26a0 "+act.warnEvent.displayName+" \u00a77en \u00a7f10s";
+            bossBarService.pushArenaAlert(a.id,wMsg,1.0,BossBarService.Color.PURPLE,BossBarService.Style.SOLID,BossBarService.Priority.EVENT,System.currentTimeMillis(),9000L);
+            for(Match.Member mm:a.match.members()){
+                Player pl=Bukkit.getPlayer(mm.id);
+                if(pl!=null)MatchFeedback.title(pl,act.warnEvent.title,"\u00a7eInicia en 10 s");
+            }
+        }
+        if(act.startEvent!=null){
+            String sMsg=act.startEvent.title+" \u00a78\u2022 \u00a7f"+act.startEvent.durationSeconds+"s";
+            bossBarService.pushArenaAlert(a.id,sMsg,1.0,BossBarService.Color.PURPLE,BossBarService.Style.SEGMENTED_10,BossBarService.Priority.EVENT,System.currentTimeMillis(),act.startEvent.durationSeconds*1000L);
+            for(Match.Member mm:a.match.members()){
+                Player pl=Bukkit.getPlayer(mm.id);
+                if(pl!=null)MatchFeedback.title(pl,act.startEvent.title,act.startEvent.subtitle);
+            }
+            if(act.startEvent==FractureEvents.EventType.RIFT_COLLAPSE){
+                collectFractureCollapseCandidates(a);
+            }else if(act.startEvent==FractureEvents.EventType.SHARD_RAIN){
+                spawnFractureShards(a);
+            }else if(act.startEvent==FractureEvents.EventType.VOID_PULSE){
+                applyVoidPulse(a);
+            }
+        }
+        if(act.activeEvent==FractureEvents.EventType.RIFT_COLLAPSE&&act.collapseWaveIndex>=0){
+            removeFractureCollapseWave(a,act.collapseWaveIndex);
+        }else if(act.activeEvent==FractureEvents.EventType.SHARD_RAIN){
+            CosmeticsManager.spawnParticle(new Location(a.world,0.5,86.5,0.5),"PORTAL","END_ROD",12,0.8);
+            if(act.dropShards)spawnFractureShards(a);
+        }else if(act.activeEvent==FractureEvents.EventType.VOID_PULSE){
+            applyVoidPulse(a);
+        }
+        if(act.endEvent!=null){
+            if(act.endEvent==FractureEvents.EventType.RIFT_COLLAPSE){
+                restoreFractureCollapseBlocks(a);
+            }else if(act.endEvent==FractureEvents.EventType.SHARD_RAIN){
+                clearFractureShards(a);
+            }else if(act.endEvent==FractureEvents.EventType.VOID_PULSE){
+                clearVoidPulse(a);
+            }
+            bossBarService.pushArenaAlert(a.id,"\u00a77Evento finalizado: \u00a7d"+act.endEvent.displayName,1.0,BossBarService.Color.PURPLE,BossBarService.Style.SOLID,BossBarService.Priority.EVENT,System.currentTimeMillis(),2500L);
+        }
+    }
+    private void collectFractureCollapseCandidates(Arena a){
+        if(a==null||a.world==null)return;
+        List<double[]> protectedCenters=new ArrayList<>();
+        if(a.anchor!=null)for(Location loc:a.anchor)if(loc!=null)protectedCenters.add(new double[]{loc.getX(),loc.getZ()});
+        if(a.spawn!=null)for(Location loc:a.spawn)if(loc!=null)protectedCenters.add(new double[]{loc.getX(),loc.getZ()});
+        if(a.generator!=null)for(Location loc:a.generator)if(loc!=null)protectedCenters.add(new double[]{loc.getX(),loc.getZ()});
+        for(int x=-46;x<=46;x++){
+            for(int z=-46;z<=46;z++){
+                if(!FractureEvents.isCollapsibleCell(x,64,z,protectedCenters,11.0,true))continue;
+                int cx=x>>4,cz=z>>4;
+                if(!a.world.isChunkLoaded(cx,cz))continue;
+                for(int y=58;y<=70;y++){
+                    Block b=a.world.getBlockAt(x,y,z);
+                    Material m=b.getType();
+                    if(m==Material.AIR||!FractureEvents.isCollapsibleCell(x,y,z,protectedCenters,11.0,true))continue;
+                    String bdStr=null;
+                    try{
+                        Object bd=b.getClass().getMethod("getBlockData").invoke(b);
+                        if(bd!=null)bdStr=(String)bd.getClass().getMethod("getAsString").invoke(bd);
+                    }catch(Throwable ignored){}
+                    byte legacy=0;
+                    try{legacy=b.getData();}catch(Throwable ignored){}
+                    fractureEvents.saveBlock(a.id,new FractureEvents.BlockSnapshot(x,y,z,m.name(),bdStr,legacy,FractureEvents.waveForCoord(x,z)));
+                }
+            }
+        }
+    }
+    private void removeFractureCollapseWave(Arena a,int waveIdx){
+        if(a==null||a.world==null)return;
+        Sound cr=resolveSound("BLOCK_BASALT_BREAK","DIG_STONE");
+        for(FractureEvents.BlockSnapshot snap:fractureEvents.savedBlocks(a.id)){
+            if(snap.wave!=waveIdx)continue;
+            Block b=a.world.getBlockAt(snap.x,snap.y,snap.z);
+            if(b.getType()!=Material.AIR){
+                Location l=new Location(a.world,snap.x+0.5,snap.y+0.5,snap.z+0.5);
+                CosmeticsManager.spawnParticle(l,"SMOKE_LARGE","PORTAL",3,0.25);
+                b.setType(Material.AIR,false);
+                if(cr!=null&&(snap.x+snap.z)%7==0)try{a.world.playSound(l,cr,0.35f,0.75f);}catch(Throwable ignored){}
+            }
+        }
+    }
+    @SuppressWarnings("deprecation")
+    private void restoreFractureCollapseBlocks(Arena a){
+        if(a==null||a.world==null)return;
+        List<FractureEvents.BlockSnapshot> snaps=fractureEvents.popRestoreAll(a.id);
+        for(FractureEvents.BlockSnapshot snap:snaps){
+            Block b=a.world.getBlockAt(snap.x,snap.y,snap.z);
+            boolean restored=false;
+            if(snap.blockData!=null&&!snap.blockData.isEmpty()){
+                try{
+                    Class<?> bdCls=Class.forName("org.bukkit.block.data.BlockData");
+                    Object bd=Bukkit.class.getMethod("createBlockData",String.class).invoke(null,snap.blockData);
+                    b.getClass().getMethod("setBlockData",bdCls,boolean.class).invoke(b,bd,false);
+                    restored=true;
+                }catch(Throwable ignored){}
+            }
+            if(!restored){
+                Material m=Material.matchMaterial(snap.materialName);
+                if(m!=null){
+                    b.setType(m,false);
+                    try{b.getClass().getMethod("setData",byte.class,boolean.class).invoke(b,snap.legacyData,false);}catch(Throwable ignored){}
+                }
+            }
+        }
+    }
+    private void spawnFractureShards(Arena a){
+        if(a==null||a.world==null)return;
+        List<Item> list=fractureShardItems.computeIfAbsent(a.id,k->new ArrayList<>());
+        list.removeIf(it->it==null||!it.isValid());
+        Material shardMat=Studio.material("AMETHYST_SHARD","PRISMARINE_CRYSTALS");
+        for(int[] pt:FractureEvents.shardSpawnPoints()){
+            Location loc=new Location(a.world,pt[0]+0.5,pt[1]+0.4,pt[2]+0.5);
+            CosmeticsManager.spawnParticle(loc,"SPELL_WITCH","END_ROD",6,0.4);
+            if(list.size()>=16)continue;
+            Item it=a.world.dropItem(loc,item(shardMat,"\u00a7dFragmento de Grieta","Recoge para recompensa"));
+            it.setVelocity(new org.bukkit.util.Vector(0,0.12,0));
+            it.setMetadata("emy_fracture_shard",new org.bukkit.metadata.FixedMetadataValue(this,a.id));
+            list.add(it);
+        }
+    }
+    private void clearFractureShards(Arena a){
+        if(a==null)return;
+        List<Item> list=fractureShardItems.remove(a.id);
+        if(list!=null)for(Item it:list)if(it!=null&&it.isValid())it.remove();
+    }
+    private void applyVoidPulse(Arena a){
+        if(a==null||a.world==null||a.relay==null)return;
+        for(Match.Member mm:a.match.members()){
+            Player pl=Bukkit.getPlayer(mm.id);
+            if(pl==null||!mm.alive())continue;
+            double dx=pl.getLocation().getX()-a.relay.getX();
+            double dz=pl.getLocation().getZ()-a.relay.getZ();
+            boolean inside=FractureEvents.isInsideVoidPulse(dx,dz);
+            fractureEvents.setVoidPulseProtected(mm.id,inside);
+            if(inside){
+                effect(pl,"JUMP_BOOST","JUMP",60,1);
+                effect(pl,"SLOW_FALLING","SLOW_FALLING",60,0);
+            }
+        }
+    }
+    private void clearVoidPulse(Arena a){
+        if(a==null)return;
+        for(Match.Member mm:a.match.members()){
+            fractureEvents.setVoidPulseProtected(mm.id,false);
+            Player pl=Bukkit.getPlayer(mm.id);
+            if(pl!=null){
+                PotionEffectType sf=effectType("SLOW_FALLING","SLOW_FALLING");
+                if(sf!=null)try{pl.removePotionEffect(sf);}catch(Throwable ignored){}
+            }
+        }
+    }
+    private void clearFractureEventState(Arena a){
+        if(a==null)return;
+        restoreFractureCollapseBlocks(a);
+        clearFractureShards(a);
+        clearVoidPulse(a);
+        fractureEvents.clearArena(a.id);
     }
     private static PotionEffectType effectType(String modern,String legacy){
         PotionEffectType type=PotionEffectType.getByName(modern);
