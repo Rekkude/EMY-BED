@@ -265,6 +265,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private final Map<String,List<StudioBlueprint.BlockEntry>> prelobbyCache=new HashMap<>();
     private final Map<String,CustomIntroConfig> customIntroCache=new HashMap<>();
     private final BossBarService bossBarService=new BossBarService();
+    private HallOfLegendsManager hallOfLegends;
     private final ZentexIsolation.ActionRateLimiter actionLimiter=new ZentexIsolation.ActionRateLimiter(ZentexIsolation.DEFAULT_RATE_LIMIT_MS);
     private boolean isStandaloneLobby(){return getConfig().getBoolean("standalone-lobby",false);}
     private boolean isDebug(){return getConfig().getBoolean("debug",false);}
@@ -973,7 +974,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         for(String vid:new ArrayList<>(victoryTasks.keySet()))cancelVictoryEffects(vid);
         victoryFireworkIds.clear();introAlreadyPlayed.clear();
         partyService.clearAll();rejoinService.clearAll();deltaRollback.clearAll();
-        bossBarService.clearAll();BossBarAdapter.clearAll();prelobbyCache.clear();customIntroCache.clear();trackerTargets.clear();fragileBridges.clearAll();if(fragileTask!=null){fragileTask.cancel();fragileTask=null;}for(Arena ar:arenas.values())restoreVisualAtmosphere(ar);activeMatchPace.clear();activeMatchFragile.clear();activeMatchAtmosphere.clear();actionLimiter.clearAll();
+        bossBarService.clearAll();BossBarAdapter.clearAll();prelobbyCache.clear();customIntroCache.clear();trackerTargets.clear();fragileBridges.clearAll();if(fragileTask!=null){fragileTask.cancel();fragileTask=null;}for(Arena ar:arenas.values())restoreVisualAtmosphere(ar);activeMatchPace.clear();activeMatchFragile.clear();activeMatchAtmosphere.clear();actionLimiter.clearAll();if(hallOfLegends!=null)hallOfLegends.shutdown();
     }
     private final Set<String> blitzBedsEnsured=new HashSet<>();
     private void ensureBlitzBedsInWorld(Arena a){
@@ -1350,6 +1351,29 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 Player bp=(Player)s;Arena ba=arena(bp);
                 if(ba==null||ba.mode!=Match.Mode.BLITZ)throw new IllegalArgumentException("La Banca solo est\u00e1 disponible en modo BLITZ");
                 openBlitzBankMenu(bp,ba);return true;
+            }
+            if(sub.equals("hall")){
+                if(!permissions.has(s,PermissionService.ADMIN))throw new IllegalArgumentException("Sin permiso");
+                if(hallOfLegends==null){hallOfLegends=new HallOfLegendsManager(this);hallOfLegends.loadConfig();}
+                if(args.length>=3&&args[1].equalsIgnoreCase("style")){
+                    HallOfLegendsRules.Style st=HallOfLegendsRules.Style.parseSafe(args[2]);
+                    hallOfLegends.setStyle(st);
+                    msg(s,"\u00a7a\u2713 Hall de Leyendas estilo: \u00a7f"+st.id);
+                    return true;
+                }
+                msg(s,"Uso: /bed hall style <emy|medieval|obsidian|minimal>");
+                return true;
+            }
+            if(sub.equals("settop")){
+                if(!permissions.has(s,PermissionService.ADMIN))throw new IllegalArgumentException("Sin permiso");
+                if(!(s instanceof Player))throw new IllegalArgumentException("Solo jugadores");
+                if(args.length<2)throw new IllegalArgumentException("Uso: /bed settop <1|2|3>");
+                int rank=Integer.parseInt(args[1]);
+                if(rank<1||rank>3)throw new IllegalArgumentException("Rango invalido (1, 2 o 3)");
+                if(hallOfLegends==null){hallOfLegends=new HallOfLegendsManager(this);hallOfLegends.loadConfig();}
+                hallOfLegends.setPedestal(rank,((Player)s).getLocation());
+                msg(s,"\u00a7a\u2713 Pedestal #"+rank+" del Hall de Leyendas fijado.");
+                return true;
             }
             if(sub.equals("setlobby")){
                 if(!permissions.has(s,PermissionService.ADMIN))throw new IllegalArgumentException("Sin permiso");
@@ -8363,6 +8387,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         }
     }
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=false) public void entityInteract(PlayerInteractEntityEvent e){
+        if(hallOfLegends!=null&&hallOfLegends.handleEntityClick(e.getRightClicked(),e.getPlayer())){e.setCancelled(true);return;}
         UUID npcId=resolveArenaNpcId(e.getRightClicked().getUniqueId());
         if(npcId!=null){
             boolean wasCancelled=e.isCancelled();

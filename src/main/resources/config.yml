@@ -281,3 +281,21 @@ protection:
     enabled: true
     radius: 1
     height: 3
+
+hall-of-legends:
+  enabled: true
+  style: "emy"
+  giant-head:
+    enabled: true
+    scale: 2.0
+    height-offset: 4.0
+    crown: true
+    rotate-speed: 2.5
+  pedestals:
+    paste-structure: true
+    show-armor: true
+    particles: true
+    render-distance: 48
+  hologram-format:
+    - "&6&l#%rank% &f%player%"
+    - "&7Victorias: &e%wins% &8| &7Camas: &b%beds%"
