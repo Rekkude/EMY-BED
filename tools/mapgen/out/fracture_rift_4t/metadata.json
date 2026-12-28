@@ -4,21 +4,21 @@
   "mode": "FRACTURE",
   "fracture_variant": "bed-anchors",
   "teams": 4,
-  "block_count": 16383,
+  "block_count": 19139,
   "bounds": {
     "min": [
       -68,
-      51,
+      48,
       -68
     ],
     "max": [
       68,
-      82,
+      86,
       68
     ]
   },
-  "sha256_1_21": "f521922d4c6e9151ffa24e52bbb45ead89e7c85d8662b3d4bf32f8ffc360feaf",
-  "sha256_1_8_8": "2d10139bf6d4f19c7b8eb4c88ef131f374e21e715c148fb6737c6abfaa0ddc16",
+  "sha256_1_21": "982760c2cf7f29a925130c2d27b005f9e2b5eadd7058374f27661ce1f2a138aa",
+  "sha256_1_8_8": "6a366023e697cf62daa3a43c6074f5b118f10fc48716e998d71b3ecb21dae94c",
   "schem_exported": true,
   "spawn_balloon_offset": [
     -3.8,

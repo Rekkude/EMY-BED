@@ -30,7 +30,7 @@ VOID_Y = 38
 CORE_R = 20
 ISLAND_DIST = 58
 ISLAND_R = 10
-MONOLITH_TOP_Y = 82
+MONOLITH_TOP_Y = 86
 SPAWN_BALLOON_OFFSET = [-3.8, 4.3, 0.0]
 
 # u = direction center -> island; d = island -> center; p = perpendicular (-uz, ux)
@@ -97,11 +97,11 @@ def build_core(scene: VoxelScene) -> None:
             # Surface Y=64: deepslate bricks / cobbled deepslate body
             surf = "deepslate_bricks" if (ax + az) % 3 != 1 else "cobbled_deepslate"
 
-            # Lower hull: irregular stalactites (deepslate bricks / cobbled deepslate / blackstone)
-            depth = 1 + int(round((CORE_R + 0.35 - d) * 0.32)) + (shash(ax, az, 1) % 3) + (2 if d < 9.0 else 0)
-            if shash(ax, az, 2) % 9 == 0:
-                depth += 3
-            depth = max(1, min(13, depth))
+            # Lower hull: deeper stepped volcanic hull with pronounced stalactites (deepslate bricks / cobbled deepslate / blackstone)
+            depth = 2 + int(round((CORE_R + 0.35 - d) * 0.42)) + (shash(ax, az, 1) % 3) + (3 if d < 9.0 else 0)
+            if shash(ax, az, 2) % 7 == 0:
+                depth += 4
+            depth = max(2, min(16, depth))
             for dy in range(1, depth + 1):
                 if dy == 1:
                     mat = "cobbled_deepslate" if shash(ax, az, 3) % 2 else "deepslate_bricks"
@@ -125,13 +125,20 @@ def build_core(scene: VoxelScene) -> None:
     for vx, vz, mat in veins:
         set4(scene, vx, FLOOR_Y, vz, mat)
 
-    # Fissures in cross: PURPLE_STAINED_GLASS channels over SEA_LANTERN / OBSIDIAN (no lethal holes)
-    for r in range(6, CORE_R + 1):
-        off = int(round(1.35 * math.sin(r * 0.72) * math.cos(r * 0.37)))
-        lantern = (r % 5) in (0, 1)
-        for lat in range(off - 1, off + 2):
+    # Straight 3-block-wide cross fissures (N, S, E, W) over OBSIDIAN / CRYING_OBSIDIAN + symmetric SEA_LANTERN glow
+    for r in range(2, CORE_R + 1):
+        is_lantern = r in (6, 10, 14, 18)
+        for lat in (-1, 0, 1):
             set4(scene, r, FLOOR_Y, lat, "purple_stained_glass")
-            set4(scene, r, FLOOR_Y - 1, lat, "sea_lantern" if lantern else "obsidian")
+            if abs(lat) == 1:
+                set4(scene, r, FLOOR_Y - 1, lat, "sea_lantern" if is_lantern else "crying_obsidian")
+            else:
+                set4(scene, r, FLOOR_Y - 1, lat, "sea_lantern" if (r % 4 == 0) else "obsidian")
+    # Center cross intersection under relay (keeps (0,65,0) free)
+    for x in range(-1, 2):
+        for z in range(-1, 2):
+            scene.set(x, FLOOR_Y, z, "purple_stained_glass")
+            scene.set(x, FLOOR_Y - 1, z, "sea_lantern" if (x == 0 and z == 0) else "obsidian")
 
     # 4 diagonal generator nodes: stepped QUARTZ_BLOCK + AMETHYST_BLOCK / AMETHYST_CLUSTER
     nx, nz = 12, 12
@@ -156,8 +163,8 @@ def build_core(scene: VoxelScene) -> None:
                 set4(scene, ax, FLOOR_Y + 1, az, "quartz_block")
     set4(scene, nx, FLOOR_Y + 2, nz, "amethyst_cluster", {"facing": "up"})
 
-    # Floating monolith Y=68..82 (center (0,65,0) and (0,66,0) stay clear as relay)
-    widths = [1, 2, 3, 3, 4, 4, 3, 3, 3, 2, 2, 1, 1, 0]  # Y=68..81 (k=0..13); Y=82 holds the vertical END_ROD tip
+    # Taller, sleeker floating monolith Y=68..86 (center (0,65,0) and (0,66,0) stay clear as relay)
+    widths = [1, 1, 2, 2, 3, 3, 3, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 0]  # Y=68..85 (k=0..17); Y=86 holds END_ROD tip
     for k, w in enumerate(widths):
         y = 68 + k
         for x in range(-w, w + 1):
@@ -165,24 +172,23 @@ def build_core(scene: VoxelScene) -> None:
                 s = abs(x) + abs(z)
                 if s > w:
                     continue
-                if w >= 2 and s == w and k % 2 == 1:
-                    mat = "crying_obsidian"
-                elif w >= 3 and s == w - 1 and k in (4, 5, 9):
+                if s == 0:
                     mat = "amethyst_block"
-                elif s == 0 and k in (2, 6, 10):
-                    mat = "crying_obsidian"
+                elif w >= 2 and abs(x) == abs(z):
+                    mat = "crying_obsidian" if k % 2 == 0 else "obsidian"
+                elif w >= 2 and s == w:
+                    mat = "obsidian" if k % 3 != 1 else "crying_obsidian"
                 else:
-                    mat = "obsidian"
+                    mat = "amethyst_block" if k % 2 == 0 else "crying_obsidian"
                 scene.set(x, y, z, mat)
-    # Vertical END_RODs: top spire, hanging bottom needle and two rings of sconces
+    # Vertical END_RODs: sharp spire tip, hanging needle and glowing side sconces
     scene.set(0, MONOLITH_TOP_Y, 0, "end_rod", {"facing": "up"})
     scene.set(0, 67, 0, "end_rod", {"facing": "down"})
-    for ry, w in ((71, 3), (77, 2)):
+    for ry, w in ((71, 2), (76, 2), (81, 1)):
         set4(scene, w + 1, ry, 0, "end_rod", {"facing": "east"})
-    # Amethyst clusters growing out of the monolith faces
-    for cy, w in ((70, 3), (73, 4), (79, 1)):
+    # Amethyst clusters jutting cleanly from monolith faces
+    for cy, w in ((70, 2), (73, 3), (78, 2), (83, 1)):
         set4(scene, w + 1, cy, 0, "amethyst_cluster", {"facing": "east"})
-    set4(scene, 2, 80, 1, "amethyst_cluster", {"facing": "east"})
 
 
 # ----------------------------------------------------------------------------------------------------------------
@@ -223,10 +229,12 @@ def build_bridge(scene: VoxelScene, team: dict) -> None:
             for yy in range(FLOOR_Y - 1, y):
                 put(r, lat, yy, "deepslate_bricks" if (r + abs(lat)) % 2 == 0 else "cobbled_deepslate")
 
-    # --- Checkpoint + small arch at r=34: 5x5 platform (r=32..36, lat=-2..2), deck at Y=66 ---
+    # --- Checkpoint + taller thicker arch at r=34: chamfered 7x7 / 5x5 core platform, deck at Y=66 ---
     CP_R = 34
-    for lr in range(-2, 3):
-        for lat in range(-2, 3):
+    for lr in range(-3, 4):
+        for lat in range(-3, 4):
+            if abs(lr) + abs(lat) > 4:
+                continue
             r = CP_R + lr
             if (abs(lr) == 2 and abs(lat) == 2) or (abs(lr) == 1 and abs(lat) == 1) or (lr == 0 and lat == 0):
                 mat = "amethyst_block"
@@ -234,21 +242,30 @@ def build_bridge(scene: VoxelScene, team: dict) -> None:
                 mat = "deepslate_bricks"
             put(r, lat, FLOOR_Y + 2, mat)
             put(r, lat, FLOOR_Y + 1, "cobbled_deepslate" if (abs(lr) + abs(lat)) % 2 else "deepslate_bricks")
-    for lr in range(-1, 2):
-        for lat in range(-1, 2):
-            put(CP_R + lr, lat, FLOOR_Y, "blackstone" if abs(lr) == 1 and abs(lat) == 1 else "deepslate_bricks")
+    for lr in range(-2, 3):
+        for lat in range(-2, 3):
+            if abs(lr) + abs(lat) <= 2:
+                put(CP_R + lr, lat, FLOOR_Y, "amethyst_block" if (lr == 0 and lat == 0) else "deepslate_bricks")
     for lr, lat in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)):
         put(CP_R + lr, lat, FLOOR_Y - 1, "blackstone")
     put(CP_R, 0, FLOOR_Y - 2, "blackstone")
     put(CP_R, 0, FLOOR_Y - 3, "amethyst_cluster", {"facing": "down"})
 
-    # Small arch: obsidian posts with amethyst heart, lintel at Y=70
+    # Taller, thicker arch: obsidian pillars + amethyst heart & peaked lintel at Y=71..72
     for lat in (-2, 2):
         put(CP_R, lat, FLOOR_Y + 3, "obsidian")
-        put(CP_R, lat, FLOOR_Y + 4, "amethyst_block")
-        put(CP_R, lat, FLOOR_Y + 5, "obsidian")
+        put(CP_R, lat, FLOOR_Y + 4, "obsidian")
+        put(CP_R, lat, FLOOR_Y + 5, "amethyst_block")
+        put(CP_R, lat, FLOOR_Y + 6, "obsidian")
+        put(CP_R, lat, FLOOR_Y + 7, "obsidian")
     for lat in range(-2, 3):
-        put(CP_R, lat, FLOOR_Y + 6, "amethyst_block" if lat in (-2, 0, 2) else "obsidian")
+        put(CP_R, lat, FLOOR_Y + 7, "amethyst_block" if lat in (-1, 0, 1) else "obsidian")
+    for lat in range(-1, 2):
+        put(CP_R, lat, FLOOR_Y + 8, "amethyst_block" if lat == 0 else "obsidian")
+    # Decorative side buttresses on arch pillars
+    for lat in (-3, 3):
+        put(CP_R, lat, FLOOR_Y + 3, "deepslate_bricks")
+        put(CP_R, lat, FLOOR_Y + 4, "amethyst_cluster", {"facing": "up"})
 
     # --- Broken parkour: floating 2x2 / 1x2 pads of DEEPSLATE_TILE_SLAB / DEEPSLATE_BRICKS,
     #     1-block gaps, descending Y=66 -> 65 -> 65 -> 64 ---
@@ -330,33 +347,37 @@ def build_island(scene: VoxelScene, team: dict) -> None:
                     mat = "amethyst_block"
             S(lx, FLOOR_Y, lz, mat)
 
-    # Stepped bed pedestal (DEEPSLATE_BRICKS) at Y=65: diamond 5x5 (cuts corners, keeps spawn at lz=+-3 clear)
+    # 2-level stepped bed pedestal (DEEPSLATE_BRICKS + DEEPSLATE_TILE_SLAB skirt)
     for lx in range(-2, 3):
         for lz in range(-2, 3):
             if abs(lx) + abs(lz) <= 2:
                 S(lx, FLOOR_Y + 1, lz, "deepslate_bricks")
+            elif abs(lx) + abs(lz) == 3:
+                S(lx, FLOOR_Y + 1, lz, "deepslate_tile_slab", {"type": "bottom"})
     # Bed at Y=66: foot at island center (anchor), head toward the core
     S(0, FLOOR_Y + 2, 0, team["bed"], {"part": "foot", "facing": team["facing"]})
     S(dx, FLOOR_Y + 2, dz, team["bed"], {"part": "head", "facing": team["facing"]})
 
     off = team_offsets(team)
-    # Forge: free marker cell above GOLD_BLOCK/IRON_BLOCK + CAMPFIRE / IRON_BARS / DEEPSLATE_BRICKS decoration
+    # Compact vertical forge: STONE_BRICKS / DEEPSLATE_BRICKS with CAMPFIRE / IRON_BARS & GOLD_BLOCK cap above (spawn cell clear)
     flx, flz = off["forge"]
     for ox in range(-1, 2):
         for oz in range(-1, 2):
             if ox == 0 and oz == 0:
                 mat = "gold_block"
             elif ox == 0 or oz == 0:
-                mat = "iron_block"
+                mat = "stone_bricks"
             else:
                 mat = "deepslate_bricks"
             S(flx + ox, FLOOR_Y, flz + oz, mat)
     S(flx - dx, FLOOR_Y + 1, flz - dz, "campfire")
-    S(flx + dx, FLOOR_Y + 1, flz + dz, "gold_block")
+    S(flx + dx, FLOOR_Y + 1, flz + dz, "deepslate_bricks")
+    S(flx + dx, FLOOR_Y + 2, flz + dz, "stone_bricks")
+    S(flx + dx, FLOOR_Y + 3, flz + dz, "gold_block")
     S(flx + px, FLOOR_Y + 1, flz + pz, "iron_bars")
     S(flx - px, FLOOR_Y + 1, flz - pz, "iron_bars")
 
-    # Wooden merchant stall opposite the forge: DARK_OAK_PLANKS / OAK_FENCE + barrels
+    # Merchant stall opposite the forge: DARK_OAK_FENCE posts + sloped DARK_OAK_SLAB/SPRUCE_SLAB roof + barrels/chest counter
     mlx, mlz = off["merchant"]
     for ox in range(-1, 2):
         for oz in range(-1, 2):
@@ -364,10 +385,11 @@ def build_island(scene: VoxelScene, team: dict) -> None:
     for ox in (-1, 1):
         for oz in (-1, 1):
             for y in range(FLOOR_Y + 1, FLOOR_Y + 4):
-                S(mlx + ox, y, mlz + oz, "oak_fence")
+                S(mlx + ox, y, mlz + oz, "dark_oak_fence")
     for ox in range(-1, 2):
         for oz in range(-1, 2):
-            S(mlx + ox, FLOOR_Y + 4, mlz + oz, "dark_oak_planks")
+            slab_mat = "dark_oak_slab" if (ox + oz) % 2 == 0 else "spruce_slab"
+            S(mlx + ox, FLOOR_Y + 4, mlz + oz, slab_mat, {"type": "bottom"})
     S(mlx - dx, FLOOR_Y + 1, mlz - dz, "barrel")
     S(mlx - dx, FLOOR_Y + 2, mlz - dz, "barrel")
 
@@ -428,7 +450,7 @@ def validate_scene(scene: VoxelScene) -> None:
     if not (is_air(0, FLOOR_Y + 1, 0) and is_air(0, FLOOR_Y + 2, 0) and solid(0, FLOOR_Y, 0)):
         raise AssertionError("Relevo central invalido en (0,65,0)")
     if at(0, MONOLITH_TOP_Y, 0).material != "end_rod":
-        raise AssertionError("Cima del monolito debe ser END_ROD en Y=82")
+        raise AssertionError("Cima del monolito debe ser END_ROD en Y=86")
     if at(0, 67, 0) is None or at(0, 67, 0).material != "end_rod" or at(0, 68, 0) is None:
         raise AssertionError("Monolito flotante mal definido (debe empezar en Y=68 con aguja inferior en Y=67)")
     if solid(0, FLOOR_Y + 1, 20) or not solid(0, FLOOR_Y, 20):
@@ -473,7 +495,7 @@ def validate_scene(scene: VoxelScene) -> None:
                 if not solid(x, 66, z):
                     raise AssertionError(f"Checkpoint incompleto {t['name']} ({lr},{lat})")
         x, z = P(34, 2)
-        if at(x, 70, z) is None or at(x, 67, z).material != "obsidian":
+        if at(x, 71, z) is None or at(x, 67, z).material != "obsidian":
             raise AssertionError(f"Arco invalido en {t['name']}")
         x, z = P(34, 0)
         if at(x, 66, z) is None or at(x, 67, z) is not None or at(x, 62, z).material != "blackstone" or at(x, 61, z).material != "amethyst_cluster":
@@ -488,13 +510,13 @@ def validate_scene(scene: VoxelScene) -> None:
                 x, z = P(r, lat)
                 if solid(x, y - 1, z):
                     raise AssertionError(f"Parkour debe flotar {t['name']} r={r}")
-        for r in (37, 40, 42, 45, 47):
+        for r in (40, 42, 45, 47):
             for lat in (-2, -1, 0, 1, 2):
                 x, z = P(r, lat)
                 for y in range(63, 72):
                     if solid(x, y, z):
                         raise AssertionError(f"Hueco de 1 bloque obstruido {t['name']} r={r} lat={lat} y={y}")
-        if any(at(P(r, 0)[0], y, P(r, 0)[1]) is not None for r, y in ((37, 66), (40, 65), (42, 65), (45, 65), (47, 64))):
+        if any(at(P(r, 0)[0], y, P(r, 0)[1]) is not None for r, y in ((40, 65), (42, 65), (45, 65), (47, 64))):
             raise AssertionError(f"Huecos de parkour invalidos en {t['name']}")
 
     # --- Islands / team markers ---
