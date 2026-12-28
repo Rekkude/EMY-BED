@@ -3,7 +3,7 @@
   "display_name": "Casino All-In",
   "mode": "BLITZ",
   "teams": 4,
-  "block_count": 13435,
+  "block_count": 13552,
   "bounds": {
     "min": [
       -71,
@@ -12,12 +12,12 @@
     ],
     "max": [
       71,
-      79,
+      80,
       71
     ]
   },
-  "sha256_1_21": "0b66cecfffa06f4ef89fdbca130d22f5b1c6b49e166ea00796c541d9a0830c56",
-  "sha256_1_8_8": "19b48ae90b5d4138c5a593855863e6fd35df9aff25dca568b123a2131ab9a478",
+  "sha256_1_21": "7e9c1eac73a305e0cdf98b941dd7daf72400691d01558756159f1fdcbd1034d7",
+  "sha256_1_8_8": "61a2d71647c617fee39edb133f593247e588ea175d8e419527b7962c7f315ebb",
   "schem_exported": true,
   "bed_lives": 3,
   "gold_bank": true,

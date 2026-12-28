@@ -5,6 +5,7 @@ radius: 80
 floor: 38
 mode: BLITZ
 published: true
+display-name: Casino All-In
 min-players: 4
 max-players: 8
 bed-lives: 3
