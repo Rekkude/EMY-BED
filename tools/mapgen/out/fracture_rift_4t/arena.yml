@@ -10,6 +10,11 @@ min-players: 4
 max-players: 8
 spawn-balloon-offset: -3.8, 4.3, 0
 lobby-npc-mode: FRACTURE
+prelobby:
+  y: 95
+  spawn: [0.5, 96.0, 0.5]
+  blueprint: prelobby.txt
+  blueprint-1-8-8: prelobby_1_8_8.txt
 relay:
 - 0.5
 - 65.0
@@ -19,81 +24,81 @@ relay:
 team:
   '0':
     spawn:
-    - 0.5
+    - -34.5
     - 65.0
-    - 55.5
+    - 27.5
     - 180.0
     - 0.0
     anchor:
-    - 0.0
-    - 66.0
-    - 58.0
+    - -35.0
+    - 67.0
+    - 32.0
     - 0.0
     - 0.0
     generator:
-    - -2.5
+    - -39.5
     - 65.0
-    - 53.5
+    - 29.5
     - 0.0
     - 0.0
     bed: RED_BED:NORTH
   '1':
     spawn:
-    - 0.5
+    - -26.5
     - 65.0
-    - -54.5
-    - 0.0
-    - 0.0
-    anchor:
-    - 0.0
-    - 66.0
-    - -58.0
-    - 0.0
-    - 0.0
-    generator:
-    - 3.5
-    - 65.0
-    - -52.5
-    - 0.0
-    - 0.0
-    bed: BLUE_BED:SOUTH
-  '2':
-    spawn:
-    - -54.5
-    - 65.0
-    - 0.5
+    - -34.5
     - 270.0
     - 0.0
     anchor:
-    - -58.0
-    - 66.0
-    - 0.0
+    - -32.0
+    - 67.0
+    - -35.0
     - 0.0
     - 0.0
     generator:
-    - -52.5
+    - -28.5
     - 65.0
-    - -2.5
+    - -39.5
     - 0.0
     - 0.0
-    bed: GREEN_BED:EAST
+    bed: BLUE_BED:EAST
+  '2':
+    spawn:
+    - 35.5
+    - 65.0
+    - -26.5
+    - 0.0
+    - 0.0
+    anchor:
+    - 35.0
+    - 67.0
+    - -32.0
+    - 0.0
+    - 0.0
+    generator:
+    - 40.5
+    - 65.0
+    - -28.5
+    - 0.0
+    - 0.0
+    bed: GREEN_BED:SOUTH
   '3':
     spawn:
-    - 55.5
+    - 27.5
     - 65.0
-    - 0.5
+    - 35.5
     - 90.0
     - 0.0
     anchor:
-    - 58.0
-    - 66.0
-    - 0.0
+    - 32.0
+    - 67.0
+    - 35.0
     - 0.0
     - 0.0
     generator:
-    - 53.5
+    - 29.5
     - 65.0
-    - 3.5
+    - 40.5
     - 0.0
     - 0.0
     bed: YELLOW_BED:WEST
