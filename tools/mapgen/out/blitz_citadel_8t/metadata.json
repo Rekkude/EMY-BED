@@ -1,0 +1,143 @@
+{
+  "schema_version": 1,
+  "arena_id": "blitz_citadel_8t",
+  "display_name": "Ciudadela",
+  "mc_version": "1.21.4",
+  "mode": "BLITZ",
+  "teams": 8,
+  "void_y": 38,
+  "prelobby_y": 95,
+  "block_count": 23074,
+  "chunk_count": 60,
+  "bed_count": 8,
+  "forge_count": 8,
+  "npc_count": 16,
+  "outpost_count": 4,
+  "la_banca_pos": [
+    0.5,
+    65.0,
+    0.5
+  ],
+  "min_y": 54,
+  "max_y": 77,
+  "bounds": {
+    "min": [
+      -70,
+      54,
+      -70
+    ],
+    "max": [
+      70,
+      77,
+      70
+    ]
+  },
+  "symmetry_center_dist": 66.098411,
+  "symmetry_outpost_dist": 34.481879,
+  "sha256_construccion": "197d8b2650d3524a7470a8e518e9c91e863c7d501ef90982083a7b0cd94b15c6",
+  "sha256_1_8_8": "024da10c32ba506d5c43edcf2ef2830e1e443dcc0c8a5ff40542b298d47f835e",
+  "cameras": {
+    "style": "golden_citadel",
+    "duration_seconds": 10.0,
+    "curve": "CATMULL_ROM",
+    "intro_shots": [
+      {
+        "id": "hero",
+        "title": "La Ciudadela Dorada",
+        "t": [
+          0.0,
+          2.8
+        ],
+        "from": [
+          44.0,
+          90.0,
+          44.0
+        ],
+        "to": [
+          36.0,
+          84.0,
+          36.0
+        ],
+        "look_at": [
+          0.0,
+          66.0,
+          0.0
+        ],
+        "easing": "ease_in_out"
+      },
+      {
+        "id": "bank_pavilion",
+        "title": "Pabell\u00f3n de La Banca",
+        "t": [
+          2.8,
+          5.4
+        ],
+        "from": [
+          0.0,
+          84.0,
+          18.0
+        ],
+        "to": [
+          0.0,
+          74.0,
+          14.0
+        ],
+        "look_at": [
+          0.0,
+          65.0,
+          0.0
+        ],
+        "easing": "ease_in_out"
+      },
+      {
+        "id": "citadel_ramparts",
+        "title": "Murallas de Oro",
+        "t": [
+          5.4,
+          7.8
+        ],
+        "from": [
+          -26.0,
+          76.0,
+          22.0
+        ],
+        "to": [
+          -18.0,
+          74.0,
+          24.0
+        ],
+        "look_at": [
+          0.0,
+          68.0,
+          0.0
+        ],
+        "easing": "ease_in_out"
+      },
+      {
+        "id": "island_showcase",
+        "title": "Tu Fortaleza",
+        "t": [
+          7.8,
+          10.0
+        ],
+        "from": [
+          52.0,
+          74.0,
+          52.0
+        ],
+        "to": [
+          56.0,
+          72.0,
+          38.0
+        ],
+        "look_at": [
+          63.0,
+          65.0,
+          20.0
+        ],
+        "easing": "ease_out"
+      }
+    ]
+  },
+  "saved_at": "2026-12-28T22:40:18.994136Z"
+}

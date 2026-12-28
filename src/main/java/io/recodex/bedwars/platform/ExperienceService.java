@@ -109,6 +109,7 @@ public final class ExperienceService {
         if (arenaId == null || arenaId.trim().isEmpty()) return "Arena";
         String low = arenaId.toLowerCase(Locale.ROOT);
         if (low.contains("casino")) return "Casino";
+        if (low.contains("citadel") || low.contains("ciudadela")) return "Ciudadela";
         if (low.contains("rift")) return "Grieta";
         if (low.contains("seasons") || low.contains("estaciones")) return "Estaciones";
         return prettyArenaName(arenaId);
@@ -503,22 +504,27 @@ public final class ExperienceService {
             boolean compact188,
             String arenaId) {
         List<String> lines = new ArrayList<>();
+        int shown = Math.min(8, teams);
+        boolean compactTeams = shown > 4;
         lines.add("\u00a77" + shortDate() + " \u00a78\u00b7 \u00a77" + shortMapLabel(arenaId));
-        lines.add("\u00a70");
+        if (!compactTeams) lines.add("\u00a70");
         int elapsed = Math.max(0, match.seconds());
         Blitz2Rules.Phase ph = Blitz2Rules.phaseAt(elapsed);
         int left = BlitzMessages.secondsToNextPhase(elapsed);
         String phLabel = BlitzMessages.phaseColor(ph) + BlitzMessages.phaseShort(ph)
                 + (left > 0 ? (" " + (ph == Blitz2Rules.Phase.CALMA ? "\u00a7b" : "\u00a7f") + formatTime(left)) : "");
         lines.add(phLabel);
-        lines.add("\u00a71");
+        if (!compactTeams) lines.add("\u00a71");
         int bal = viewer.credits();
         boolean inDebt = bal == 0 || (drainTag != null && (drainTag.contains("QUIEBRA") || drainTag.contains("\u2193\u2193")));
         String oroVal = inDebt ? ("\u00a7c" + bal) : (bal < Blitz2Rules.LOW_GOLD_WARNING ? ("\u00a7c" + bal) : ("\u00a76" + bal));
-        lines.add("\u00a7fOro: " + oroVal + " " + (drainTag == null ? "\u00a77(Neutral)" : drainTag));
-        lines.add("\u00a7fPozo: \u00a76" + bankPool + (inDebt ? " \u00a7c\u26a0" : ""));
-        lines.add("\u00a72");
-        int shown = Math.min(8, teams);
+        if (compactTeams) {
+            lines.add("\u00a7fOro: " + oroVal + " \u00a78\u00b7 \u00a7fPozo: \u00a76" + bankPool + (inDebt ? " \u00a7c\u26a0" : ""));
+        } else {
+            lines.add("\u00a7fOro: " + oroVal + " " + (drainTag == null ? "\u00a77(Neutral)" : drainTag));
+            lines.add("\u00a7fPozo: \u00a76" + bankPool + (inDebt ? " \u00a7c\u26a0" : ""));
+        }
+        if (!compactTeams) lines.add("\u00a72");
         for (int i = 0; i < shown; i++) {
             boolean hasMember = false;
             int alive = 0;
@@ -543,7 +549,7 @@ public final class ExperienceService {
         }
         lines.add("\u00a73");
         lines.add("\u00a7fBajas: \u00a7a" + viewer.kills() + " \u00a78\u00b7 \u00a7fFin: \u00a7b" + viewer.finals());
-        lines.add("\u00a74");
+        if (!compactTeams) lines.add("\u00a74");
         lines.add("\u00a7e" + serverIp);
         return lines;
     }

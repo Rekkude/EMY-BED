@@ -112,6 +112,17 @@ EQUIV_1_21_TO_1_8: dict[str, str] = {
     "lime_stained_glass": "stained_glass",
     "light_weighted_pressure_plate": "gold_plate",
     "gold_block": "gold_block",
+    "chiseled_sandstone": "sandstone",
+    "sandstone_stairs": "sandstone_stairs",
+    "sandstone_slab": "step",
+    "sandstone_wall": "cobble_wall",
+    "red_terracotta": "stained_clay",
+    "yellow_terracotta": "stained_clay",
+    "orange_stained_glass": "stained_glass",
+    "yellow_stained_glass": "stained_glass",
+    "anvil": "anvil",
+    "netherrack": "netherrack",
+    "fire": "glowstone",
 }
 
 
