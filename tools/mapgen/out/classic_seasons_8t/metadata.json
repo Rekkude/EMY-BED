@@ -38,69 +38,102 @@
     "curve": "CATMULL_ROM",
     "intro_shots": [
       {
-        "id": "anillo_estaciones",
+        "id": "hero",
         "title": "Las 4 Estaciones",
         "t": [
           0.0,
-          4.0
+          2.8
         ],
         "from": [
-          54.0,
+          42.0,
           92.0,
-          54.0
+          42.0
         ],
         "to": [
-          28.0,
-          78.0,
-          28.0
+          36.0,
+          86.0,
+          36.0
         ],
         "look_at": [
           0.0,
-          66.0,
+          64.0,
           0.0
         ],
         "easing": "ease_in_out"
       },
       {
-        "id": "domo_central",
+        "id": "dome_skylight",
         "title": "El Domo Central",
         "t": [
-          4.0,
-          7.5
+          2.8,
+          5.4
         ],
         "from": [
-          -32.0,
-          74.0,
-          14.0
+          0.0,
+          88.0,
+          18.0
         ],
         "to": [
-          -14.0,
-          70.0,
+          0.0,
+          76.0,
           14.0
         ],
         "look_at": [
           0.0,
-          66.0,
+          65.0,
           0.0
         ],
         "easing": "ease_in_out"
       },
       {
-        "id": "tu_isla",
+        "id": "seasons_ring",
+        "title": "Anillo de Esmeraldas",
+        "t": [
+          5.4,
+          7.8
+        ],
+        "from": [
+          -28.0,
+          74.0,
+          24.0
+        ],
+        "to": [
+          -18.0,
+          72.0,
+          26.0
+        ],
+        "look_at": [
+          0.0,
+          65.0,
+          0.0
+        ],
+        "easing": "ease_in_out"
+      },
+      {
+        "id": "island_showcase",
         "title": "Tu Estaci\u00f3n",
         "t": [
-          7.5,
+          7.8,
           10.0
         ],
-        "relative_to_base": [
-          0.0,
-          8.0,
-          10.0
+        "from": [
+          52.0,
+          74.0,
+          52.0
         ],
-        "look_at": "bed_bandera_mid",
+        "to": [
+          56.0,
+          72.0,
+          38.0
+        ],
+        "look_at": [
+          63.0,
+          65.0,
+          20.0
+        ],
         "easing": "ease_out"
       }
     ]
   },
-  "saved_at": "2026-12-28T20:27:09.634677Z"
+  "saved_at": "2026-12-28T20:38:17.177817Z"
 }

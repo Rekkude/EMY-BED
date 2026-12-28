@@ -495,19 +495,19 @@ def build_central_dome() -> VoxelScene:
 
 
 def build_prelobby() -> VoxelScene:
-    """Floating circular 13x13 prelobby at (0,95,0) with 4 seasonal corners & view of the dome."""
+    """Floating circular 15x15 'El Mirador de las 4 Estaciones' at (0,95,0) with glass center & 4 seasonal quadrants."""
     s = VoxelScene("prelobby_seasons")
-    for x in range(-6, 7):
-        for z in range(-6, 7):
+    for x in range(-7, 8):
+        for z in range(-7, 8):
             r = math.hypot(x, z)
-            if r > 6.4:
+            if r > 7.4:
                 continue
-            if r <= 3.6:
+            if r <= 3.8:
                 s.set(x, PRELOBBY_Y, z, "glass")
-            elif r <= 5.2:
+            elif r <= 5.0:
                 s.set(x, PRELOBBY_Y, z, "stone_bricks")
             else:
-                # 4 seasonal quadrants on the outer ring!
+                # 4 miniature seasonal quadrants on the outer ring!
                 if x < 0 and z < 0:
                     m = "snow_block" if (x + z) % 2 == 0 else "packed_ice"
                 elif x >= 0 and z < 0:
@@ -517,11 +517,18 @@ def build_prelobby() -> VoxelScene:
                 else:
                     m = "grass_block" if (x + z) % 2 == 0 else "mossy_cobblestone"
                 s.set(x, PRELOBBY_Y, z, m)
-            if 5.2 < r <= 6.4 and (abs(x) >= 5 or abs(z) >= 5):
+            # Clean low perimeter glass railing so players have an open panoramic view
+            if 6.3 < r <= 7.4:
                 s.set(x, PRELOBBY_Y + 1, z, "glass")
-                s.set(x, PRELOBBY_Y + 2, z, "glass")
-    # 4 corner beacons/lanterns marking each season
-    for cx, cz, mat in ((-4, -4, "packed_ice"), (4, -4, "pink_wool"), (-4, 4, "orange_terracotta"), (4, 4, "mossy_cobblestone")):
-        s.set(cx, PRELOBBY_Y + 1, cz, mat)
-        s.set(cx, PRELOBBY_Y + 2, cz, "lantern")
+                s.set(x, PRELOBBY_Y + 2, z, "oak_fence" if (x + z) % 3 == 0 else "glass")
+    # 4 miniature seasonal corner accents + lanterns
+    for cx, cz, base_m, cap_m in (
+        (-5, -5, "packed_ice", "spruce_leaves"),
+        ( 5, -5, "pink_terracotta", "cherry_leaves"),
+        (-5,  5, "orange_terracotta", "orange_wool"),
+        ( 5,  5, "mossy_cobblestone", "oak_leaves"),
+    ):
+        s.set(cx, PRELOBBY_Y + 1, cz, base_m)
+        s.set(cx, PRELOBBY_Y + 2, cz, cap_m)
+        s.set(cx, PRELOBBY_Y + 3, cz, "lantern")
     return s

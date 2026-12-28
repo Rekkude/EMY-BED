@@ -88,6 +88,24 @@ public final class ClassicSeasonsArenaTest {
         check(enders == 8, "8 ender chests (got " + enders + ")");
         check(dias == 4, "4 diamond blocks (got " + dias + ")");
 
+        // 4. NPC CLASSIC routing + priority for classic_seasons_8t
+        check("classic_seasons_8t".equals(ArenaRouting.featuredArenaForMode(Match.Mode.CLASSIC)), "featured CLASSIC is classic_seasons_8t");
+        check(ArenaRouting.arenaPriorityRank(Match.Mode.CLASSIC, "classic_seasons_8t") == 0, "priority rank 0");
+        List<ArenaRouting.Candidate> cands = Arrays.asList(
+            new ArenaRouting.Candidate("demo_classic", Match.Mode.CLASSIC, 1, 0, 4, true),
+            new ArenaRouting.Candidate("hex_citadel_6", Match.Mode.CLASSIC, 1, 0, 6, true),
+            new ArenaRouting.Candidate("classic_seasons_8t", Match.Mode.CLASSIC, 1, 0, 8, true)
+        );
+        check("classic_seasons_8t".equals(ArenaRouting.pickBestArenaId(Match.Mode.CLASSIC, 1, cands)), "quick-join picks classic_seasons_8t first");
+
+        // 5. All 4 official cameras + 15x15 prelobby name present
+        check(meta.contains("\"id\": \"hero\"") && meta.contains("\"id\": \"dome_skylight\"")
+                && meta.contains("\"id\": \"seasons_ring\"") && meta.contains("\"id\": \"island_showcase\""), "4 official cameras in metadata.json");
+        check(yml.contains("hero:") && yml.contains("dome_skylight:")
+                && yml.contains("seasons_ring:") && yml.contains("island_showcase:"), "4 official cameras in arena.yml");
+        check(yml.contains("El Mirador de las 4 Estaciones"), "themed prelobby name in arena.yml");
+        check(VoidGuard.shouldRescueWaiting(85.9, 96.0, 38.0), "prelobby void rescue triggers below Y=86");
+
         System.out.println("PASS ClassicSeasonsArenaTest " + assertions + " assertions (blocks=" + blocks + ", minY=" + minY + ")");
     }
 }

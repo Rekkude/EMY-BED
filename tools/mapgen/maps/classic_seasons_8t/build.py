@@ -101,6 +101,7 @@ def build_arena_yml(scene: VoxelScene) -> str:
         lines.append(f"- [{ex + 0.5}, {ey + 1.0}, {ez + 0.5}]")
     lines += [
         "prelobby:",
+        "  name: El Mirador de las 4 Estaciones",
         "  spawn: [0.5, 96.0, 0.5]",
         "  base-y: 95",
         "  rescue-y: 86",
@@ -109,6 +110,10 @@ def build_arena_yml(scene: VoxelScene) -> str:
         "  duration-seconds: 10.0",
         "  curve: CATMULL_ROM",
         "  end-sound: ENTITY_EXPERIENCE_ORB_PICKUP",
+        "  hero: {from: [42.0, 92.0, 42.0], look-at: [0.0, 64.0, 0.0]}",
+        "  dome_skylight: {from: [0.0, 88.0, 18.0], look-at: [0.0, 65.0, 0.0]}",
+        "  seasons_ring: {from: [-28.0, 74.0, 24.0], look-at: [0.0, 65.0, 0.0]}",
+        "  island_showcase: {from: [52.0, 74.0, 52.0], look-at: [63.0, 65.0, 20.0]}",
     ]
     return "\n".join(lines) + "\n"
 
@@ -223,9 +228,10 @@ def main() -> None:
             "duration_seconds": 10.0,
             "curve": "CATMULL_ROM",
             "intro_shots": [
-                {"id": "anillo_estaciones", "title": "Las 4 Estaciones", "t": [0.0, 4.0], "from": [54.0, 92.0, 54.0], "to": [28.0, 78.0, 28.0], "look_at": [0.0, 66.0, 0.0], "easing": "ease_in_out"},
-                {"id": "domo_central", "title": "El Domo Central", "t": [4.0, 7.5], "from": [-32.0, 74.0, 14.0], "to": [-14.0, 70.0, 14.0], "look_at": [0.0, 66.0, 0.0], "easing": "ease_in_out"},
-                {"id": "tu_isla", "title": "Tu Estaci\u00f3n", "t": [7.5, 10.0], "relative_to_base": [0.0, 8.0, 10.0], "look_at": "bed_bandera_mid", "easing": "ease_out"},
+                {"id": "hero", "title": "Las 4 Estaciones", "t": [0.0, 2.8], "from": [42.0, 92.0, 42.0], "to": [36.0, 86.0, 36.0], "look_at": [0.0, 64.0, 0.0], "easing": "ease_in_out"},
+                {"id": "dome_skylight", "title": "El Domo Central", "t": [2.8, 5.4], "from": [0.0, 88.0, 18.0], "to": [0.0, 76.0, 14.0], "look_at": [0.0, 65.0, 0.0], "easing": "ease_in_out"},
+                {"id": "seasons_ring", "title": "Anillo de Esmeraldas", "t": [5.4, 7.8], "from": [-28.0, 74.0, 24.0], "to": [-18.0, 72.0, 26.0], "look_at": [0.0, 65.0, 0.0], "easing": "ease_in_out"},
+                {"id": "island_showcase", "title": "Tu Estaci\u00f3n", "t": [7.8, 10.0], "from": [52.0, 74.0, 52.0], "to": [56.0, 72.0, 38.0], "look_at": [63.0, 65.0, 20.0], "easing": "ease_out"},
             ],
         },
         "saved_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),

@@ -373,6 +373,7 @@ public final class LobbyModeNpcManager {
                 im.setDisplayName((isLive ? "\u00a7c" : (isWait ? "\u00a7e" : "\u00a7a")) + dn);
                 im.setLore(Arrays.asList(
                     "\u00a77Estado: " + status,
+                    "\u00a77Formato: \u00a7f" + a.spawn.length + " Equipos",
                     "\u00a77Modo: \u00a7f" + mode.name() + " \u00a78\u2502 \u00a7f" + catLabel,
                     "\u00a77Jugadores: \u00a7f" + cur + "/" + max,
                     isLive ? "\u00a78Partida en curso" : "\u00a7aClic: entrar"

@@ -9,6 +9,7 @@ import java.util.*;
  * ahead of demo_* arenas. Zero Bukkit dependencies for deterministic unit testing.
  */
 public final class ArenaRouting {
+    public static final String FEATURED_CLASSIC = "classic_seasons_8t";
     public static final String FEATURED_BLITZ = "blitz_casino_4t";
     public static final String FEATURED_FRACTURE = "fracture_rift_4t";
 
@@ -31,6 +32,7 @@ public final class ArenaRouting {
     }
 
     public static String featuredArenaForMode(Match.Mode mode) {
+        if (mode == Match.Mode.CLASSIC) return FEATURED_CLASSIC;
         if (mode == Match.Mode.BLITZ) return FEATURED_BLITZ;
         if (mode == Match.Mode.FRACTURE) return FEATURED_FRACTURE;
         return null;
