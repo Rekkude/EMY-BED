@@ -101,10 +101,11 @@ def build_arena_yml(scene: VoxelScene) -> str:
         lines.append(f"- [{ex + 0.5}, {ey + 1.0}, {ez + 0.5}]")
     lines += [
         "prelobby:",
-        "  name: El Mirador de las 4 Estaciones",
-        "  spawn: [0.5, 96.0, 0.5]",
+        "  name: Observatorio de las 4 Estaciones",
+        "  spawn: [0.5, 96.0, 4.5]",
         "  base-y: 95",
-        "  rescue-y: 86",
+        "  rescue-y: 94",
+        "  rescue-radius: 10",
         "cameras:",
         "  style: panoramic_seasons",
         "  duration-seconds: 10.0",

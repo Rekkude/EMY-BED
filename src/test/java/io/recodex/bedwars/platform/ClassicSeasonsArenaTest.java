@@ -103,8 +103,32 @@ public final class ClassicSeasonsArenaTest {
                 && meta.contains("\"id\": \"seasons_ring\"") && meta.contains("\"id\": \"island_showcase\""), "4 official cameras in metadata.json");
         check(yml.contains("hero:") && yml.contains("dome_skylight:")
                 && yml.contains("seasons_ring:") && yml.contains("island_showcase:"), "4 official cameras in arena.yml");
-        check(yml.contains("El Mirador de las 4 Estaciones"), "themed prelobby name in arena.yml");
+        check(yml.contains("Observatorio de las 4 Estaciones"), "observatory prelobby name in arena.yml");
+        check(yml.contains("spawn: [0.5, 96.0, 4.5]"), "observatory spawn at 0.5, 96.0, 4.5");
         check(VoidGuard.shouldRescueWaiting(85.9, 96.0, 38.0), "prelobby void rescue triggers below Y=86");
+
+        // 6. Verify closed Observatory Prelobby geometry (Y=94..103, safe spawn, mini-parkour, skylight)
+        Set<String> obsCells = new HashSet<>();
+        boolean hasPlate = false, hasGold = false, hasSkylight = false;
+        int obsMinY = Integer.MAX_VALUE, obsMaxY = Integer.MIN_VALUE;
+        for (String line : Files.readAllLines(prePath, StandardCharsets.UTF_8)) {
+            if (line.isEmpty() || line.startsWith("#")) continue;
+            String[] p = line.split(" ");
+            if (p.length < 4) continue;
+            int px = Integer.parseInt(p[0]), py = Integer.parseInt(p[1]), pz = Integer.parseInt(p[2]);
+            String pm = p[3];
+            obsCells.add(px + ":" + py + ":" + pz);
+            if (py < obsMinY) obsMinY = py;
+            if (py > obsMaxY) obsMaxY = py;
+            if (pm.equals("LIGHT_WEIGHTED_PRESSURE_PLATE")) hasPlate = true;
+            if (pm.equals("GOLD_BLOCK")) hasGold = true;
+            if (px == 0 && py == 95 && pz == 0 && pm.equals("GLASS")) hasSkylight = true;
+        }
+        check(obsCells.size() >= 800, "observatory has rich structure (>=800 blocks, got " + obsCells.size() + ")");
+        check(obsMinY == 94 && obsMaxY == 103, "observatory spans Y=94..103 (got " + obsMinY + ".." + obsMaxY + ")");
+        check(hasSkylight, "central glass skylight at (0,95,0)");
+        check(hasPlate && hasGold, "interior mini-parkour finish plate & gold block");
+        check(obsCells.contains("0:95:4") && !obsCells.contains("0:96:4") && !obsCells.contains("0:97:4"), "safe interior spawn at (0,96,4)");
 
         System.out.println("PASS ClassicSeasonsArenaTest " + assertions + " assertions (blocks=" + blocks + ", minY=" + minY + ")");
     }

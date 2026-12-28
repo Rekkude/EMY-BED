@@ -228,10 +228,11 @@ emeralds:
 - [-13.5, 65.0, -13.5]
 - [14.5, 65.0, -13.5]
 prelobby:
-  name: El Mirador de las 4 Estaciones
-  spawn: [0.5, 96.0, 0.5]
+  name: Observatorio de las 4 Estaciones
+  spawn: [0.5, 96.0, 4.5]
   base-y: 95
-  rescue-y: 86
+  rescue-y: 94
+  rescue-radius: 10
 cameras:
   style: panoramic_seasons
   duration-seconds: 10.0

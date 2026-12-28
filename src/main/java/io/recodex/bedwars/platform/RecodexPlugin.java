@@ -108,6 +108,8 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private final Set<String> grandFinalAnnounced=new HashSet<>();
     private final Map<String,String> tieBreakReason=new HashMap<>();
     private final EndgameAndTieBreak.OutsideZoneTracker outsideZoneTracker=new EndgameAndTieBreak.OutsideZoneTracker();
+    private final Map<String,List<ArmorStand>> prelobbyHolos=new HashMap<>();
+    private final Map<UUID,Long> parkourCooldownMs=new HashMap<>();
     private final Map<String,List<Item>> fractureShardItems=new HashMap<>();
     private final Random fractureRng=new Random();
     private final Map<UUID,Integer> adminGuiPage=new HashMap<>();
@@ -999,6 +1001,8 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         for(String bid:new ArrayList<>(blitzChestHolos.keySet()))clearBlitzChestHolos(bid);
         blitzChests.clearAll();
         suddenDeathAnnounced.clear();grandFinalAnnounced.clear();tieBreakReason.clear();outsideZoneTracker.clearAll();
+        for(String pid:new ArrayList<>(prelobbyHolos.keySet()))clearPrelobbyHolo(pid);
+        parkourCooldownMs.clear();
         voidGuard.clearAll();
         if(cosmeticsManager!=null)cosmeticsManager.save();
         if(partyManager!=null)partyManager.clearAll();
@@ -2311,14 +2315,42 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             placed.add(new Arena.Cell(a.world.getBlockAt(be.x,be.y,be.z)));
         }
         if(!placed.isEmpty())activePrelobbyCells.put(a.id,placed);
+        spawnPrelobbyHolo(a);
         getLogger().info("[Prelobby] "+a.id+": "+placed.size()+" bloques colocados desde "+f.getName());
         return placed.size();
+    }
+    private void clearPrelobbyHolo(String arenaId){
+        List<ArmorStand> list=prelobbyHolos.remove(arenaId);
+        if(list!=null)for(ArmorStand as:list)if(as!=null&&as.isValid())as.remove();
+    }
+    private void spawnPrelobbyHolo(Arena a){
+        clearPrelobbyHolo(a.id);
+        if(a==null||a.world==null||!hasThematicPrelobby(a))return;
+        if(a.world.getBlockAt(0,95,0).getType()==Material.AIR)return;
+        String title="\u00a7a\u2726 "+ExperienceService.shortMapLabel(a.id).toUpperCase(Locale.ROOT)+" \u00a78\u00b7 \u00a7f"+a.mode.name();
+        String sub="\u00a77Esperando jugadores...";
+        String[] lines={title,sub};
+        List<ArmorStand> list=new ArrayList<>(2);
+        for(int i=0;i<lines.length;i++){
+            Location l=new Location(a.world,0.5,98.1-(i*0.30),0.5);
+            spawningPluginEntity=true;
+            try{
+                ArmorStand as=(ArmorStand)a.world.spawnEntity(l,EntityType.ARMOR_STAND);
+                as.setVisible(false);as.setGravity(false);as.setBasePlate(false);as.setSmall(true);
+                as.setCustomName(lines[i]);as.setCustomNameVisible(true);
+                try{as.setMarker(true);}catch(Throwable ignored){}
+                try{as.getClass().getMethod("setInvulnerable",boolean.class).invoke(as,true);}catch(Throwable ignored){}
+                list.add(as);
+            }catch(Throwable ignored){}finally{spawningPluginEntity=false;}
+        }
+        if(!list.isEmpty())prelobbyHolos.put(a.id,list);
     }
     private boolean hasThematicPrelobby(Arena a){
         return a!=null&&prelobbyBlueprintFile(a)!=null;
     }
     private int clearPrelobby(Arena a){
         if(a==null||a.world==null)return 0;
+        clearPrelobbyHolo(a.id);
         int cleared=0;
         List<Arena.Cell> cells=activePrelobbyCells.remove(a.id);
         if(cells!=null){
@@ -2327,28 +2359,16 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 if(b.getType()!=Material.AIR){b.setType(Material.AIR,false);cleared++;}
             }
         }
-        // Safety sweep for FRACTURE Y=95 thematic prelobby (monolith ends at Y=86)
-        if(a.mode==Match.Mode.FRACTURE){
-            int fMaxY=Math.min(a.world.getMaxHeight()-1,102);
-            for(int x=-7;x<=7;x++){
-                for(int z=-7;z<=7;z++){
+        // Safety sweep for any thematic Y=95 prelobby (FRACTURE, BLITZ, or CLASSIC Observatory)
+        if(hasThematicPrelobby(a)){
+            int tMaxY=Math.min(a.world.getMaxHeight()-1,112);
+            int tMinY=a.mode==Match.Mode.BLITZ?84:93;
+            int rad=11;
+            for(int x=-rad;x<=rad;x++){
+                for(int z=-rad;z<=rad;z++){
                     int cx=x>>4,cz=z>>4;
                     if(!a.world.isChunkLoaded(cx,cz))a.world.loadChunk(cx,cz);
-                    for(int y=94;y<=fMaxY;y++){
-                        Block b=a.world.getBlockAt(x,y,z);
-                        if(b.getType()!=Material.AIR){b.setType(Material.AIR,false);cleared++;}
-                    }
-                }
-            }
-        }
-        // Safety sweep for BLITZ Y=95 thematic prelobby (radius 10, hull Y=85..100; the arena dome tops at Y=80)
-        if(a.mode==Match.Mode.BLITZ&&hasThematicPrelobby(a)){
-            int bMaxY=Math.min(a.world.getMaxHeight()-1,112);
-            for(int x=-11;x<=11;x++){
-                for(int z=-11;z<=11;z++){
-                    int cx=x>>4,cz=z>>4;
-                    if(!a.world.isChunkLoaded(cx,cz))a.world.loadChunk(cx,cz);
-                    for(int y=84;y<=bMaxY;y++){
+                    for(int y=tMinY;y<=tMaxY;y++){
                         Block b=a.world.getBlockAt(x,y,z);
                         if(b.getType()!=Material.AIR){b.setType(Material.AIR,false);cleared++;}
                     }
@@ -2413,9 +2433,15 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(a==null||a.world==null||a.relay==null)return a==null?null:a.relay;
         int cx0=0>>4,cz0=0>>4;
         if(!a.world.isChunkLoaded(cx0,cz0))a.world.loadChunk(cx0,cz0);
-        boolean y95Prelobby=a.mode==Match.Mode.FRACTURE||(a.mode==Match.Mode.BLITZ&&hasThematicPrelobby(a));
-        if(y95Prelobby&&a.world.getBlockAt(0,95,0).getType().isSolid()&&!a.world.getBlockAt(0,96,0).getType().isSolid()&&!a.world.getBlockAt(0,97,0).getType().isSolid()){
-            return new Location(a.world,0.5,96.0,0.5,a.relay.getYaw(),a.relay.getPitch());
+        boolean y95Prelobby=hasThematicPrelobby(a);
+        if(y95Prelobby&&a.world.getBlockAt(0,95,0).getType().isSolid()){
+            // If central pedestal occupies (0,96,0) (e.g. Observatory), spawn safely at (0.5,96.0,4.5) facing center!
+            if(a.world.getBlockAt(0,96,0).getType().isSolid()&&!a.world.getBlockAt(0,96,4).getType().isSolid()&&!a.world.getBlockAt(0,97,4).getType().isSolid()){
+                return new Location(a.world,0.5,96.0,4.5,180.0f,0.0f);
+            }
+            if(!a.world.getBlockAt(0,96,0).getType().isSolid()&&!a.world.getBlockAt(0,97,0).getType().isSolid()){
+                return new Location(a.world,0.5,96.0,0.5,a.relay.getYaw(),a.relay.getPitch());
+            }
         }
         if(a.world.getBlockAt(0,125,0).getType().isSolid()&&!a.world.getBlockAt(0,126,0).getType().isSolid()&&!a.world.getBlockAt(0,127,0).getType().isSolid()){
             return new Location(a.world,0.5,126.0,0.5,a.relay.getYaw(),a.relay.getPitch());
@@ -8531,7 +8557,21 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 e.setCancelled(true);return;
             }
         }
-        if(e.getAction()==Action.PHYSICAL){e.setCancelled(true);return;}
+        if(e.getAction()==Action.PHYSICAL){
+            if((a.match.state()==Match.State.WAITING||a.match.state()==Match.State.COUNTDOWN)&&hasThematicPrelobby(a)&&e.getClickedBlock()!=null){
+                String pn=e.getClickedBlock().getType().name();
+                if(pn.equals("LIGHT_WEIGHTED_PRESSURE_PLATE")||pn.equals("GOLD_PLATE")){
+                    long nw=System.currentTimeMillis();
+                    if(nw>=parkourCooldownMs.getOrDefault(p.getUniqueId(),0L)){
+                        parkourCooldownMs.put(p.getUniqueId(),nw+4000L);
+                        Sound snd=resolveSound("ENTITY_PLAYER_LEVELUP","LEVEL_UP");
+                        if(snd!=null)p.playSound(p.getLocation(),snd,0.9f,1.3f);
+                        actionBarRouter.pushAlert(p.getUniqueId(),"\u00a7a\u2726 \u00a1Completaste el Mini-Parkour del Observatorio!",ActionBarRouter.P2_ALERT,nw,2600L);
+                    }
+                }
+            }
+            e.setCancelled(true);return;
+        }
         if(e.isCancelled()&&e.getAction()!=Action.RIGHT_CLICK_AIR)return;
         if(live(p,a)&&a.match.fracture()!=null){
             if((e.getAction()==Action.RIGHT_CLICK_AIR||e.getAction()==Action.RIGHT_CLICK_BLOCK)&&isDraftToken(p.getItemInHand())){
@@ -8903,7 +8943,19 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             }
         }
         if(downed(e.getPlayer(),a)){
-            if(!a.inside(e.getTo())){e.setCancelled(true);defeat(e.getPlayer(),a,null);}
+            // Logical containment barrier for closed Y=95 thematic prelobbies (radius > 10 or Y < 94)
+        if((a.match.state()==Match.State.WAITING||a.match.state()==Match.State.COUNTDOWN)&&hasThematicPrelobby(a)){
+            Location to=e.getTo();
+            if(to!=null&&a.world!=null&&a.world.getBlockAt(0,95,0).getType().isSolid()){
+                if(Math.hypot(to.getX()-0.5,to.getZ()-0.5)>10.0||to.getY()<94.0){
+                    e.setCancelled(true);
+                    e.getPlayer().setFallDistance(0f);
+                    teleport(e.getPlayer(),findPrelobbyPlatform(a));
+                    return;
+                }
+            }
+        }
+        if(!a.inside(e.getTo())){e.setCancelled(true);defeat(e.getPlayer(),a,null);}
             else if(e.getFrom().getX()!=e.getTo().getX()||e.getFrom().getZ()!=e.getTo().getZ()){
                 Location restricted=e.getTo().clone();
                 restricted.setX(e.getFrom().getX());
@@ -8930,6 +8982,18 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                     Sound sl=resolveSound("ENTITY_SLIME_JUMP","SLIME_WALK");
                     if(sl!=null)pl.playSound(pl.getLocation(),sl,1.0f,1.2f);
                     MatchFeedback.action(pl,ChatColor.GREEN+"\u25b2 \u00a1Impulso!");
+                }
+            }
+        }
+        // Logical containment barrier for closed Y=95 thematic prelobbies (radius > 10 or Y < 94)
+        if((a.match.state()==Match.State.WAITING||a.match.state()==Match.State.COUNTDOWN)&&hasThematicPrelobby(a)){
+            Location to=e.getTo();
+            if(to!=null&&a.world!=null&&a.world.getBlockAt(0,95,0).getType().isSolid()){
+                if(Math.hypot(to.getX()-0.5,to.getZ()-0.5)>10.0||to.getY()<94.0){
+                    e.setCancelled(true);
+                    e.getPlayer().setFallDistance(0f);
+                    teleport(e.getPlayer(),findPrelobbyPlatform(a));
+                    return;
                 }
             }
         }

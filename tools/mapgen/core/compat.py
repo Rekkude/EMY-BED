@@ -105,6 +105,13 @@ EQUIV_1_21_TO_1_8: dict[str, str] = {
     "oak_slab": "wood_step",
     "spruce_slab": "wood_step",
     "dark_oak_slab": "wood_step",
+    "polished_andesite": "stone",
+    "light_blue_stained_glass": "stained_glass",
+    "pink_stained_glass": "stained_glass",
+    "orange_stained_glass": "stained_glass",
+    "lime_stained_glass": "stained_glass",
+    "light_weighted_pressure_plate": "gold_plate",
+    "gold_block": "gold_block",
 }
 
 
