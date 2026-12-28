@@ -25,7 +25,7 @@ import org.bukkit.util.EulerAngle;
 public final class LegendBalloonsTop {
     public static final String GUI_TITLE = "\u00a76EMY \u00a78\u00b7 \u00a7fTop 10";
     public static final String ENTITY_TAG = "EMY_LEGEND_TOP";
-    private static final double LINE_STEP = 0.28;
+    private static final double LINE_STEP = 0.34;
 
     public enum Metric {
         WINS("wins", "Victorias", Material.GOLD_INGOT),
@@ -180,8 +180,19 @@ public final class LegendBalloonsTop {
                     if (cn != null && (cn.startsWith(ENTITY_TAG)
                         || cn.contains("SAL\u00d3N DE LEYENDAS")
                         || cn.contains("Shift+Clic: periodo")
+                        || cn.contains("Clic: Top 10")
+                        || cn.contains("Asesinatos")
+                        || cn.contains("DIARIO")
+                        || cn.contains("MENSUAL")
+                        || cn.contains("Periodo:")
                         || cn.contains("\u00a78\u2502 \u00a77clic: men\u00fa"))) {
                         try { e.remove(); } catch (Throwable ignored) {}
+                    } else if (center != null && e.getLocation().getWorld().equals(w)
+                            && e.getLocation().distanceSquared(center) <= 25.0
+                            && cn != null && !cn.isEmpty() && !((ArmorStand) e).isVisible()) {
+                        if (cn.contains("Victorias") || cn.contains("Camas") || cn.contains("Finales") || cn.contains("GLOBAL") || cn.contains("#1 ") || cn.contains("#2 ") || cn.contains("#3 ")) {
+                            try { e.remove(); } catch (Throwable ignored) {}
+                        }
                     }
                 }
             }
@@ -190,16 +201,17 @@ public final class LegendBalloonsTop {
 
     private String[] buildLines(Metric metric, Period period, List<Entry> list) {
         String[] colors = {"\u00a76", "\u00a7b", "\u00a76", "\u00a77", "\u00a77"};
-        String[] lines = new String[8];
+        String[] lines = new String[9];
         lines[0] = "\u00a76\u00a7lEMY \u00a78\u00b7 \u00a7fSAL\u00d3N DE LEYENDAS";
-        lines[1] = "\u00a77" + metric.label + " \u00a78\u2502 \u00a7e" + period.label;
+        lines[1] = "\u00a7bCategor\u00eda: \u00a7f" + metric.label;
+        lines[2] = "\u00a77Periodo: \u00a7e" + period.label;
         for (int i = 0; i < 5; i++) {
             Entry en = i < list.size() ? list.get(i) : null;
             String nick = en != null ? en.name : "---";
             long val = en != null ? en.value : 0L;
-            lines[2 + i] = colors[i] + "#" + (i + 1) + " \u00a7f" + nick + " \u00a78\u2014 \u00a7e" + val;
+            lines[3 + i] = colors[i] + "#" + (i + 1) + " \u00a7f" + nick + " \u00a78\u2014 \u00a7e" + val;
         }
-        lines[7] = "\u00a78Clic: Top 10  \u2502  Shift+Clic: periodo";
+        lines[8] = "\u00a78Clic: Top 10  \u2502  Shift+Clic: periodo";
         return lines;
     }
 
@@ -243,7 +255,7 @@ public final class LegendBalloonsTop {
     }
 
     private void updateContentInPlace() {
-        if (headStand == null || !headStand.isValid() || holoLines.size() != 8) {
+        if (headStand == null || !headStand.isValid() || holoLines.size() != 9) {
             respawnBalloons();
             return;
         }
@@ -287,14 +299,12 @@ public final class LegendBalloonsTop {
         double roll = Math.cos(tick * 0.06) * 0.14;
         try { headStand.setHeadPose(new EulerAngle(pitch, yaw, roll)); } catch (Throwable ignored) {}
 
-        if (animTick % 4L == 0L) {
+        if (animTick % 8L == 0L) {
             double ang = tick * 0.12;
-            double r = 0.65;
+            double r = 0.48;
             double vy = target.getY() + headVisualOffsetY;
             Location p1 = new Location(target.getWorld(), target.getX() + Math.cos(ang) * r, vy, target.getZ() + Math.sin(ang) * r);
-            Location p2 = new Location(target.getWorld(), target.getX() + Math.cos(ang + Math.PI) * r, vy, target.getZ() + Math.sin(ang + Math.PI) * r);
-            spawnSimpleParticle(p1, "FIREWORKS_SPARK", "END_ROD", 1, 0.01);
-            spawnSimpleParticle(p2, "FIREWORKS_SPARK", "END_ROD", 1, 0.01);
+            spawnSimpleParticle(p1, "FIREWORKS_SPARK", "END_ROD", 1, 0.005);
         }
     }
 

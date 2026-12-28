@@ -2271,6 +2271,20 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 if(b.getType()!=Material.AIR){b.setType(Material.AIR,false);cleared++;}
             }
         }
+        // Safety sweep for FRACTURE Y=95 thematic prelobby (monolith ends at Y=86)
+        if(a.mode==Match.Mode.FRACTURE){
+            int fMaxY=Math.min(a.world.getMaxHeight()-1,102);
+            for(int x=-7;x<=7;x++){
+                for(int z=-7;z<=7;z++){
+                    int cx=x>>4,cz=z>>4;
+                    if(!a.world.isChunkLoaded(cx,cz))a.world.loadChunk(cx,cz);
+                    for(int y=94;y<=fMaxY;y++){
+                        Block b=a.world.getBlockAt(x,y,z);
+                        if(b.getType()!=Material.AIR){b.setType(Material.AIR,false);cleared++;}
+                    }
+                }
+            }
+        }
         // Safety sweep across x,z in [-6,6], Y in [125,152] (removes barriers, chains, bars, lanterns, vines, glass, end_rods)
         int maxY=Math.min(a.world.getMaxHeight()-1,152);
         for(int x=-6;x<=6;x++){
@@ -2304,6 +2318,9 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(a==null||a.world==null||a.relay==null)return a==null?null:a.relay;
         int cx0=0>>4,cz0=0>>4;
         if(!a.world.isChunkLoaded(cx0,cz0))a.world.loadChunk(cx0,cz0);
+        if(a.mode==Match.Mode.FRACTURE&&a.world.getBlockAt(0,95,0).getType().isSolid()&&!a.world.getBlockAt(0,96,0).getType().isSolid()&&!a.world.getBlockAt(0,97,0).getType().isSolid()){
+            return new Location(a.world,0.5,96.0,0.5,a.relay.getYaw(),a.relay.getPitch());
+        }
         if(a.world.getBlockAt(0,125,0).getType().isSolid()&&!a.world.getBlockAt(0,126,0).getType().isSolid()&&!a.world.getBlockAt(0,127,0).getType().isSolid()){
             return new Location(a.world,0.5,126.0,0.5,a.relay.getYaw(),a.relay.getPitch());
         }

@@ -377,7 +377,7 @@ def build_island(scene: VoxelScene, team: dict) -> None:
     S(flx + px, FLOOR_Y + 1, flz + pz, "iron_bars")
     S(flx - px, FLOOR_Y + 1, flz - pz, "iron_bars")
 
-    # Merchant stall opposite the forge: DARK_OAK_FENCE posts + sloped DARK_OAK_SLAB/SPRUCE_SLAB roof + barrels/chest counter
+    # Merchant stall opposite the forge: DARK_OAK_FENCE posts + pitched DARK_OAK_SLAB/SPRUCE_SLAB roof + barrels & chest counter
     mlx, mlz = off["merchant"]
     for ox in range(-1, 2):
         for oz in range(-1, 2):
@@ -388,10 +388,12 @@ def build_island(scene: VoxelScene, team: dict) -> None:
                 S(mlx + ox, y, mlz + oz, "dark_oak_fence")
     for ox in range(-1, 2):
         for oz in range(-1, 2):
+            front = (ox * dx + oz * dz) > 0
             slab_mat = "dark_oak_slab" if (ox + oz) % 2 == 0 else "spruce_slab"
-            S(mlx + ox, FLOOR_Y + 4, mlz + oz, slab_mat, {"type": "bottom"})
+            S(mlx + ox, FLOOR_Y + 4, mlz + oz, slab_mat, {"type": "bottom" if front else "top"})
     S(mlx - dx, FLOOR_Y + 1, mlz - dz, "barrel")
     S(mlx - dx, FLOOR_Y + 2, mlz - dz, "barrel")
+    S(mlx - dx + px, FLOOR_Y + 1, mlz - dz + pz, "chest")
 
     # Balloon anchor post: OAK_FENCE, fully clear, offset -3.8 lateral (real Leash at runtime)
     plx, plz = off["post"]
@@ -684,6 +686,33 @@ def export_schematic_json(scene: VoxelScene, path: Path) -> None:
     path.write_text(json.dumps(payload, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
 
 
+def build_prelobby_scene() -> VoxelScene:
+    """Floating octagonal thematic FRACTURE prelobby at Y=95 (above the Y=86 monolith tip)."""
+    pre = VoxelScene(f"{ARENA_ID}_prelobby")
+    py = 95
+    for x in range(-5, 6):
+        for z in range(-5, 6):
+            if abs(x) + abs(z) > 7:
+                continue
+            if abs(x) <= 2 and abs(z) <= 2:
+                mat = "purple_stained_glass" if (x + z) % 2 == 0 else "tinted_glass"
+            elif abs(x) == 5 or abs(z) == 5 or abs(x) + abs(z) == 7:
+                mat = "amethyst_block" if (x == 0 or z == 0 or abs(x) == abs(z)) else "deepslate_bricks"
+            else:
+                mat = "deepslate_bricks"
+            pre.set(x, py, z, mat)
+            # Minimalist low railing on perimeter
+            if abs(x) == 5 or abs(z) == 5 or abs(x) + abs(z) == 7:
+                if (abs(x) == 5 and abs(z) == 2) or (abs(z) == 5 and abs(x) == 2):
+                    pre.set(x, py + 1, z, "amethyst_block")
+                    pre.set(x, py + 2, z, "end_rod", {"facing": "up"})
+                else:
+                    pre.set(x, py + 1, z, "deepslate_brick_wall")
+    # Ensure center standing spot (0,96,0) is clear with solid glass under feet
+    pre.set(0, py, 0, "purple_stained_glass")
+    return pre
+
+
 def main() -> None:
     scene = build_scene()
     validate_scene(scene)
@@ -702,6 +731,11 @@ def main() -> None:
     legacy_scene = downgrade_scene_1_8_8(scene)
     sha_188 = export_studio_txt(legacy_scene, out_dir / "construccion_1_8_8.txt", header_comment="fracture_rift_4t 1.8.8")
     schem_ok = export_sponge_schem(scene, out_dir / f"{ARENA_ID}.schem")
+
+    # Export thematic Y=95 prelobby (1.21.4 & 1.8.8 safe fallback)
+    pre_scene = build_prelobby_scene()
+    export_studio_txt(pre_scene, out_dir / "prelobby.txt", header_comment="fracture_rift_4t prelobby Y=95 (1.21.4)")
+    export_studio_txt(downgrade_scene_1_8_8(pre_scene), out_dir / "prelobby_1_8_8.txt", header_comment="fracture_rift_4t prelobby Y=95 (1.8.8)")
 
     (min_x, min_y, min_z), (max_x, max_y, max_z) = scene.bounds()
     meta = {

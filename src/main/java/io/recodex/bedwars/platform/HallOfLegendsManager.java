@@ -255,11 +255,11 @@ final class HallOfLegendsManager {
             if (crownStand instanceof ArmorStand && crownStand.isValid()) {
                 ((ArmorStand) crownStand).setHeadPose(new EulerAngle(0.0, -rad * 1.4, 0.0));
             }
-            if (particles && tickCounter % 4 == 0) {
+            if (particles && tickCounter % 8 == 0) {
                 double ang = rad;
-                for (int i = 0; i < 4; i++) {
-                    double a = ang + (i * Math.PI / 2.0);
-                    Location pl = top1.clone().add(Math.cos(a) * 1.25, 0.35, Math.sin(a) * 1.25);
+                for (int i = 0; i < 2; i++) {
+                    double a = ang + (i * Math.PI);
+                    Location pl = top1.clone().add(Math.cos(a) * 0.85, 0.35, Math.sin(a) * 0.85);
                     try { top1.getWorld().playEffect(pl, Effect.MOBSPAWNER_FLAMES, 0); } catch (Throwable ignored) {}
                 }
             }

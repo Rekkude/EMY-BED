@@ -651,6 +651,7 @@ public final class ExperienceService {
         if (lower.equals("classic")) return "Cl\u00e1sico";
         if (lower.equals("blitz")) return "Blitz";
         if (lower.equals("fracture")) return "Fractura";
+        if (lower.startsWith("fracture rift") || lower.equals("rift")) return "Grieta";
         StringBuilder out = new StringBuilder(clean.length());
         boolean cap = true;
         for (int i = 0; i < clean.length(); i++) {

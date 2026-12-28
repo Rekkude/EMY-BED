@@ -18117,7 +18117,7 @@
 -56 65 0 DEEPSLATE_BRICKS
 -56 65 1 DEEPSLATE_TILE_SLAB minecraft:deepslate_tile_slab[type=bottom]
 -54 65 -3 CAMPFIRE
--54 65 2 DARK_OAK_FENCE
+-54 65 2 CHEST
 -54 65 3 BARREL
 -54 65 4 DARK_OAK_FENCE
 -53 65 -4 IRON_BARS
@@ -18223,7 +18223,7 @@
 -2 65 -59 DEEPSLATE_TILE_SLAB minecraft:deepslate_tile_slab[type=bottom]
 -2 65 -58 DEEPSLATE_BRICKS
 -2 65 -57 DEEPSLATE_TILE_SLAB minecraft:deepslate_tile_slab[type=bottom]
--2 65 -54 DARK_OAK_FENCE
+-2 65 -54 CHEST
 -2 65 -52 DARK_OAK_FENCE
 -2 65 -36 DEEPSLATE_BRICKS
 -2 65 -35 COBBLED_DEEPSLATE
@@ -18380,7 +18380,7 @@
 2 65 35 COBBLED_DEEPSLATE
 2 65 36 DEEPSLATE_BRICKS
 2 65 52 DARK_OAK_FENCE
-2 65 54 DARK_OAK_FENCE
+2 65 54 CHEST
 2 65 57 DEEPSLATE_TILE_SLAB minecraft:deepslate_tile_slab[type=bottom]
 2 65 58 DEEPSLATE_BRICKS
 2 65 59 DEEPSLATE_TILE_SLAB minecraft:deepslate_tile_slab[type=bottom]
@@ -18486,7 +18486,7 @@
 53 65 4 IRON_BARS
 54 65 -4 DARK_OAK_FENCE
 54 65 -3 BARREL
-54 65 -2 DARK_OAK_FENCE
+54 65 -2 CHEST
 54 65 3 CAMPFIRE
 56 65 -1 DEEPSLATE_TILE_SLAB minecraft:deepslate_tile_slab[type=bottom]
 56 65 0 DEEPSLATE_BRICKS
@@ -18804,12 +18804,12 @@
 54 67 -2 DARK_OAK_FENCE
 58 67 -4 OAK_FENCE
 -58 68 4 OAK_FENCE
--54 68 2 DARK_OAK_SLAB minecraft:dark_oak_slab[type=bottom]
--54 68 3 SPRUCE_SLAB minecraft:spruce_slab[type=bottom]
--54 68 4 DARK_OAK_SLAB minecraft:dark_oak_slab[type=bottom]
--53 68 2 SPRUCE_SLAB minecraft:spruce_slab[type=bottom]
--53 68 3 DARK_OAK_SLAB minecraft:dark_oak_slab[type=bottom]
--53 68 4 SPRUCE_SLAB minecraft:spruce_slab[type=bottom]
+-54 68 2 DARK_OAK_SLAB minecraft:dark_oak_slab[type=top]
+-54 68 3 SPRUCE_SLAB minecraft:spruce_slab[type=top]
+-54 68 4 DARK_OAK_SLAB minecraft:dark_oak_slab[type=top]
+-53 68 2 SPRUCE_SLAB minecraft:spruce_slab[type=top]
+-53 68 3 DARK_OAK_SLAB minecraft:dark_oak_slab[type=top]
+-53 68 4 SPRUCE_SLAB minecraft:spruce_slab[type=top]
 -52 68 2 DARK_OAK_SLAB minecraft:dark_oak_slab[type=bottom]
 -52 68 3 SPRUCE_SLAB minecraft:spruce_slab[type=bottom]
 -52 68 4 DARK_OAK_SLAB minecraft:dark_oak_slab[type=bottom]
@@ -18818,16 +18818,16 @@
 -34 68 2 OBSIDIAN
 -34 68 3 AMETHYST_CLUSTER minecraft:amethyst_cluster[facing=up]
 -4 68 -58 OAK_FENCE
--4 68 -54 DARK_OAK_SLAB minecraft:dark_oak_slab[type=bottom]
--4 68 -53 SPRUCE_SLAB minecraft:spruce_slab[type=bottom]
+-4 68 -54 DARK_OAK_SLAB minecraft:dark_oak_slab[type=top]
+-4 68 -53 SPRUCE_SLAB minecraft:spruce_slab[type=top]
 -4 68 -52 DARK_OAK_SLAB minecraft:dark_oak_slab[type=bottom]
--3 68 -54 SPRUCE_SLAB minecraft:spruce_slab[type=bottom]
--3 68 -53 DARK_OAK_SLAB minecraft:dark_oak_slab[type=bottom]
+-3 68 -54 SPRUCE_SLAB minecraft:spruce_slab[type=top]
+-3 68 -53 DARK_OAK_SLAB minecraft:dark_oak_slab[type=top]
 -3 68 -52 SPRUCE_SLAB minecraft:spruce_slab[type=bottom]
 -3 68 -34 AMETHYST_CLUSTER minecraft:amethyst_cluster[facing=up]
 -3 68 34 AMETHYST_CLUSTER minecraft:amethyst_cluster[facing=up]
--2 68 -54 DARK_OAK_SLAB minecraft:dark_oak_slab[type=bottom]
--2 68 -53 SPRUCE_SLAB minecraft:spruce_slab[type=bottom]
+-2 68 -54 DARK_OAK_SLAB minecraft:dark_oak_slab[type=top]
+-2 68 -53 SPRUCE_SLAB minecraft:spruce_slab[type=top]
 -2 68 -52 DARK_OAK_SLAB minecraft:dark_oak_slab[type=bottom]
 -2 68 -34 OBSIDIAN
 -2 68 34 OBSIDIAN
@@ -18839,16 +18839,16 @@
 2 68 -34 OBSIDIAN
 2 68 34 OBSIDIAN
 2 68 52 DARK_OAK_SLAB minecraft:dark_oak_slab[type=bottom]
-2 68 53 SPRUCE_SLAB minecraft:spruce_slab[type=bottom]
-2 68 54 DARK_OAK_SLAB minecraft:dark_oak_slab[type=bottom]
+2 68 53 SPRUCE_SLAB minecraft:spruce_slab[type=top]
+2 68 54 DARK_OAK_SLAB minecraft:dark_oak_slab[type=top]
 3 68 -34 AMETHYST_CLUSTER minecraft:amethyst_cluster[facing=up]
 3 68 34 AMETHYST_CLUSTER minecraft:amethyst_cluster[facing=up]
 3 68 52 SPRUCE_SLAB minecraft:spruce_slab[type=bottom]
-3 68 53 DARK_OAK_SLAB minecraft:dark_oak_slab[type=bottom]
-3 68 54 SPRUCE_SLAB minecraft:spruce_slab[type=bottom]
+3 68 53 DARK_OAK_SLAB minecraft:dark_oak_slab[type=top]
+3 68 54 SPRUCE_SLAB minecraft:spruce_slab[type=top]
 4 68 52 DARK_OAK_SLAB minecraft:dark_oak_slab[type=bottom]
-4 68 53 SPRUCE_SLAB minecraft:spruce_slab[type=bottom]
-4 68 54 DARK_OAK_SLAB minecraft:dark_oak_slab[type=bottom]
+4 68 53 SPRUCE_SLAB minecraft:spruce_slab[type=top]
+4 68 54 DARK_OAK_SLAB minecraft:dark_oak_slab[type=top]
 4 68 58 OAK_FENCE
 34 68 -3 AMETHYST_CLUSTER minecraft:amethyst_cluster[facing=up]
 34 68 -2 OBSIDIAN
@@ -18857,12 +18857,12 @@
 52 68 -4 DARK_OAK_SLAB minecraft:dark_oak_slab[type=bottom]
 52 68 -3 SPRUCE_SLAB minecraft:spruce_slab[type=bottom]
 52 68 -2 DARK_OAK_SLAB minecraft:dark_oak_slab[type=bottom]
-53 68 -4 SPRUCE_SLAB minecraft:spruce_slab[type=bottom]
-53 68 -3 DARK_OAK_SLAB minecraft:dark_oak_slab[type=bottom]
-53 68 -2 SPRUCE_SLAB minecraft:spruce_slab[type=bottom]
-54 68 -4 DARK_OAK_SLAB minecraft:dark_oak_slab[type=bottom]
-54 68 -3 SPRUCE_SLAB minecraft:spruce_slab[type=bottom]
-54 68 -2 DARK_OAK_SLAB minecraft:dark_oak_slab[type=bottom]
+53 68 -4 SPRUCE_SLAB minecraft:spruce_slab[type=top]
+53 68 -3 DARK_OAK_SLAB minecraft:dark_oak_slab[type=top]
+53 68 -2 SPRUCE_SLAB minecraft:spruce_slab[type=top]
+54 68 -4 DARK_OAK_SLAB minecraft:dark_oak_slab[type=top]
+54 68 -3 SPRUCE_SLAB minecraft:spruce_slab[type=top]
+54 68 -2 DARK_OAK_SLAB minecraft:dark_oak_slab[type=top]
 58 68 -4 OAK_FENCE
 -34 69 -2 AMETHYST_BLOCK
 -34 69 2 AMETHYST_BLOCK
