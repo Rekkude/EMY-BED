@@ -46,7 +46,7 @@
         "title": "La Ciudadela Dorada",
         "t": [
           0.0,
-          2.8
+          2.2
         ],
         "from": [
           44.0,
@@ -69,8 +69,8 @@
         "id": "bank_pavilion",
         "title": "Pabell\u00f3n de La Banca",
         "t": [
-          2.8,
-          5.4
+          2.2,
+          4.4
         ],
         "from": [
           0.0,
@@ -93,8 +93,8 @@
         "id": "citadel_ramparts",
         "title": "Murallas de Oro",
         "t": [
-          5.4,
-          7.8
+          4.4,
+          6.4
         ],
         "from": [
           -26.0,
@@ -117,8 +117,8 @@
         "id": "island_showcase",
         "title": "Tu Fortaleza",
         "t": [
-          7.8,
-          10.0
+          6.4,
+          8.2
         ],
         "from": [
           52.0,
@@ -136,8 +136,32 @@
           20.0
         ],
         "easing": "ease_out"
+      },
+      {
+        "id": "prelobby_vault",
+        "title": "La B\u00f3veda del Cielo",
+        "t": [
+          8.2,
+          10.0
+        ],
+        "from": [
+          16.0,
+          102.0,
+          16.0
+        ],
+        "to": [
+          14.0,
+          101.0,
+          14.0
+        ],
+        "look_at": [
+          0.0,
+          97.0,
+          0.0
+        ],
+        "easing": "ease_out"
       }
     ]
   },
-  "saved_at": "2026-12-28T22:40:18.994136Z"
+  "saved_at": "2026-12-28T22:52:07.973621Z"
 }

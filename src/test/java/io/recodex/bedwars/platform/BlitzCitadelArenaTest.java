@@ -64,13 +64,15 @@ public final class BlitzCitadelArenaTest {
         check(meta.contains("\"symmetry_center_dist\": 66.098411"), "exact center distance");
         check(meta.contains("\"symmetry_outpost_dist\": 34.481879"), "exact outpost distance");
         check(meta.contains("\"id\": \"hero\"") && meta.contains("\"id\": \"bank_pavilion\"")
-                && meta.contains("\"id\": \"citadel_ramparts\"") && meta.contains("\"id\": \"island_showcase\""), "4 cameras in metadata");
+                && meta.contains("\"id\": \"citadel_ramparts\"") && meta.contains("\"id\": \"island_showcase\"")
+                && meta.contains("\"id\": \"prelobby_vault\""), "5 cameras in metadata");
 
         String yml = new String(Files.readAllBytes(ymlPath), StandardCharsets.UTF_8);
         check(yml.contains("mode: BLITZ") && yml.contains("display-name: Ciudadela"), "arena.yml BLITZ Ciudadela");
-        check(yml.contains("Observatorio Dorado") && yml.contains("spawn: [0.5, 96.0, 4.5]"), "Observatorio Dorado spawn");
+        check(yml.contains("B\u00f3veda del Cielo") && yml.contains("spawn: [0.5, 96.0, 5.5]"), "La Boveda del Cielo spawn");
         check(yml.contains("hero:") && yml.contains("bank_pavilion:")
-                && yml.contains("citadel_ramparts:") && yml.contains("island_showcase:"), "4 cameras in arena.yml");
+                && yml.contains("citadel_ramparts:") && yml.contains("island_showcase:")
+                && yml.contains("prelobby_vault:"), "5 cameras in arena.yml");
 
         // 4. Scan construccion.txt: 0 blocks below Y=46, 0 outside r=90, exact chests/enders
         int minY = Integer.MAX_VALUE, blocks = 0, chests = 0, enders = 0;
@@ -89,9 +91,9 @@ public final class BlitzCitadelArenaTest {
         check(blocks > 20000 && minY >= 54, "rich citadel >20k blocks, minY>=54 (got " + blocks + ", " + minY + ")");
         check(chests == 8 && enders == 8, "8 chests + 8 ender_chests");
 
-        // 5. Verify closed Observatorio Dorado (Y=94..103, safe spawn, skylight, mini-parkour)
+        // 5. Verify closed La Bóveda del Cielo (Y=87..107, safe spawn (0,96,5), skylight, parkour & launchpads)
         Set<String> obs = new HashSet<>();
-        boolean hasPlate = false, hasSkylight = false;
+        boolean hasPlate = false, hasStart = false, hasLaunch = false, hasSkylight = false;
         int obsMinY = Integer.MAX_VALUE, obsMaxY = Integer.MIN_VALUE;
         for (String line : Files.readAllLines(prePath, StandardCharsets.UTF_8)) {
             if (line.isEmpty() || line.startsWith("#")) continue;
@@ -102,10 +104,12 @@ public final class BlitzCitadelArenaTest {
             if (py < obsMinY) obsMinY = py;
             if (py > obsMaxY) obsMaxY = py;
             if (p[3].equals("LIGHT_WEIGHTED_PRESSURE_PLATE")) hasPlate = true;
+            if (p[3].equals("STONE_PRESSURE_PLATE")) hasStart = true;
+            if (p[3].equals("HEAVY_WEIGHTED_PRESSURE_PLATE")) hasLaunch = true;
             if (px == 0 && py == 95 && pz == 0 && p[3].equals("GLASS")) hasSkylight = true;
         }
-        check(obs.size() >= 800 && obsMinY == 94 && obsMaxY == 103, "Observatorio Dorado Y=94..103");
-        check(hasSkylight && hasPlate && obs.contains("0:95:4") && !obs.contains("0:96:4"), "skylight, parkour & safe spawn");
+        check(obs.size() >= 1000 && obsMinY >= 87 && obsMaxY >= 104, "La Boveda del Cielo hull Y>=87..104+ (got " + obsMinY + ".." + obsMaxY + ", blocks=" + obs.size() + ")");
+        check(hasSkylight && hasStart && hasPlate && hasLaunch && obs.contains("0:95:5") && !obs.contains("0:96:5"), "skylight, parkour, launchpads & safe spawn (0,96,5)");
 
         System.out.println("PASS BlitzCitadelArenaTest " + assertions + " assertions (blocks=" + blocks + ", minY=" + minY + ")");
     }

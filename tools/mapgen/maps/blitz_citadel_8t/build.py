@@ -97,11 +97,11 @@ def build_arena_yml(scene: VoxelScene) -> str:
         "bank:",
         "  pos: [0.5, 65.0, 0.5]",
         "prelobby:",
-        "  name: Observatorio Dorado",
-        "  spawn: [0.5, 96.0, 4.5]",
+        "  name: La B\u00f3veda del Cielo",
+        "  spawn: [0.5, 96.0, 5.5]",
         "  base-y: 95",
         "  rescue-y: 94",
-        "  rescue-radius: 10",
+        "  rescue-radius: 11",
         "cameras:",
         "  style: golden_citadel",
         "  duration-seconds: 10.0",
@@ -111,6 +111,7 @@ def build_arena_yml(scene: VoxelScene) -> str:
         "  bank_pavilion: {from: [0.0, 84.0, 18.0], look-at: [0.0, 65.0, 0.0]}",
         "  citadel_ramparts: {from: [-26.0, 76.0, 22.0], look-at: [0.0, 68.0, 0.0]}",
         "  island_showcase: {from: [52.0, 74.0, 52.0], look-at: [63.0, 65.0, 20.0]}",
+        "  prelobby_vault: {from: [16.0, 102.0, 16.0], look-at: [0.0, 97.0, 0.0]}",
     ]
     return "\n".join(lines) + "\n"
 
@@ -213,10 +214,11 @@ def main() -> None:
             "duration_seconds": 10.0,
             "curve": "CATMULL_ROM",
             "intro_shots": [
-                {"id": "hero", "title": "La Ciudadela Dorada", "t": [0.0, 2.8], "from": [44.0, 90.0, 44.0], "to": [36.0, 84.0, 36.0], "look_at": [0.0, 66.0, 0.0], "easing": "ease_in_out"},
-                {"id": "bank_pavilion", "title": "Pabell\u00f3n de La Banca", "t": [2.8, 5.4], "from": [0.0, 84.0, 18.0], "to": [0.0, 74.0, 14.0], "look_at": [0.0, 65.0, 0.0], "easing": "ease_in_out"},
-                {"id": "citadel_ramparts", "title": "Murallas de Oro", "t": [5.4, 7.8], "from": [-26.0, 76.0, 22.0], "to": [-18.0, 74.0, 24.0], "look_at": [0.0, 68.0, 0.0], "easing": "ease_in_out"},
-                {"id": "island_showcase", "title": "Tu Fortaleza", "t": [7.8, 10.0], "from": [52.0, 74.0, 52.0], "to": [56.0, 72.0, 38.0], "look_at": [63.0, 65.0, 20.0], "easing": "ease_out"},
+                {"id": "hero", "title": "La Ciudadela Dorada", "t": [0.0, 2.2], "from": [44.0, 90.0, 44.0], "to": [36.0, 84.0, 36.0], "look_at": [0.0, 66.0, 0.0], "easing": "ease_in_out"},
+                {"id": "bank_pavilion", "title": "Pabell\u00f3n de La Banca", "t": [2.2, 4.4], "from": [0.0, 84.0, 18.0], "to": [0.0, 74.0, 14.0], "look_at": [0.0, 65.0, 0.0], "easing": "ease_in_out"},
+                {"id": "citadel_ramparts", "title": "Murallas de Oro", "t": [4.4, 6.4], "from": [-26.0, 76.0, 22.0], "to": [-18.0, 74.0, 24.0], "look_at": [0.0, 68.0, 0.0], "easing": "ease_in_out"},
+                {"id": "island_showcase", "title": "Tu Fortaleza", "t": [6.4, 8.2], "from": [52.0, 74.0, 52.0], "to": [56.0, 72.0, 38.0], "look_at": [63.0, 65.0, 20.0], "easing": "ease_out"},
+                {"id": "prelobby_vault", "title": "La B\u00f3veda del Cielo", "t": [8.2, 10.0], "from": [16.0, 102.0, 16.0], "to": [14.0, 101.0, 14.0], "look_at": [0.0, 97.0, 0.0], "easing": "ease_out"},
             ],
         },
         "saved_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),

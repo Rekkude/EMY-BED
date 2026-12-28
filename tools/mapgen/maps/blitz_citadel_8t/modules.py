@@ -346,12 +346,9 @@ def build_golden_pavilion() -> VoxelScene:
     return s
 
 
+from maps.blitz_citadel_8t.vault_prelobby import build_sky_vault_prelobby
+
+
 def build_prelobby() -> VoxelScene:
-    """Closed 360° octagonal 'Observatorio Dorado' at (0,95,0) reusing core builder."""
-    return build_observatory_prelobby(
-        name="observatorio_dorado",
-        base_y=PRELOBBY_Y,
-        radius=9,
-        height=8,
-        themes=GOLDEN_OBSERVATORY_THEMES,
-    )
+    """1:1 closed panoramic octagonal 'La Bóveda del Cielo' at (0,95,0) with parkour & launchpads."""
+    return build_sky_vault_prelobby()

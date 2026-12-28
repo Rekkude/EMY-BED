@@ -225,11 +225,11 @@ display-name: Ciudadela
 bank:
   pos: [0.5, 65.0, 0.5]
 prelobby:
-  name: Observatorio Dorado
-  spawn: [0.5, 96.0, 4.5]
+  name: La Bóveda del Cielo
+  spawn: [0.5, 96.0, 5.5]
   base-y: 95
   rescue-y: 94
-  rescue-radius: 10
+  rescue-radius: 11
 cameras:
   style: golden_citadel
   duration-seconds: 10.0
@@ -239,3 +239,4 @@ cameras:
   bank_pavilion: {from: [0.0, 84.0, 18.0], look-at: [0.0, 65.0, 0.0]}
   citadel_ramparts: {from: [-26.0, 76.0, 22.0], look-at: [0.0, 68.0, 0.0]}
   island_showcase: {from: [52.0, 74.0, 52.0], look-at: [63.0, 65.0, 20.0]}
+  prelobby_vault: {from: [16.0, 102.0, 16.0], look-at: [0.0, 97.0, 0.0]}

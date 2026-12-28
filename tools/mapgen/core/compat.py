@@ -123,6 +123,8 @@ EQUIV_1_21_TO_1_8: dict[str, str] = {
     "anvil": "anvil",
     "netherrack": "netherrack",
     "fire": "glowstone",
+    "stone_pressure_plate": "stone_plate",
+    "heavy_weighted_pressure_plate": "iron_plate",
 }
 
 

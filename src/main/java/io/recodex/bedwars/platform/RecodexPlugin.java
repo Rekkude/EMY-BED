@@ -111,6 +111,10 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private final Map<String,List<ArmorStand>> prelobbyHolos=new HashMap<>();
     private final Map<UUID,Long> parkourCooldownMs=new HashMap<>();
     private final NemesisAndEpicFeed nemesisFeed=new NemesisAndEpicFeed();
+    private static VictoryAnimationRegistry victoryAnims=new VictoryAnimationRegistry();
+    private final VaultActivitiesRules vaultRules=new VaultActivitiesRules();
+    private final Map<String,List<Item>> vaultGoldItems=new HashMap<>();
+    private final Map<String,List<Entity>> victoryTempEntities=new HashMap<>();
     private final Map<String,List<Item>> fractureShardItems=new HashMap<>();
     private final Random fractureRng=new Random();
     private final Map<UUID,Integer> adminGuiPage=new HashMap<>();
@@ -952,6 +956,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         cosmeticsManager=new CosmeticsManager(getDataFolder());
         try{passiveRiftCards=PassiveRiftCards.load(new File(getDataFolder(),"rift_cards.properties").toPath());}catch(Throwable ignored){passiveRiftCards=new PassiveRiftCards();}
         try{blitzChests=BlitzChests.load(new File(getDataFolder(),"blitz_chests.properties").toPath());}catch(Throwable ignored){blitzChests=new BlitzChests();}
+        try{victoryAnims=VictoryAnimationRegistry.load(new File(getDataFolder(),"victory_animations.properties").toPath());}catch(Throwable ignored){victoryAnims=new VictoryAnimationRegistry();}
         economyManager=new EconomyManager(getDataFolder());
         lobbyModeNpcManager=new LobbyModeNpcManager(this);
         legendTop=new LegendBalloonsTop(this);
@@ -999,6 +1004,9 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(legendTop!=null)legendTop.cleanupWorldEntities();
         try{if(passiveRiftCards!=null)passiveRiftCards.save(new File(getDataFolder(),"rift_cards.properties").toPath());}catch(Throwable ignored){}
         try{if(blitzChests!=null)blitzChests.save(new File(getDataFolder(),"blitz_chests.properties").toPath());}catch(Throwable ignored){}
+        try{if(victoryAnims!=null)victoryAnims.save(new File(getDataFolder(),"victory_animations.properties").toPath());}catch(Throwable ignored){}
+        for(String vid:new ArrayList<>(vaultGoldItems.keySet()))clearVaultGold(vid);
+        vaultRules.clearAll();
         for(String bid:new ArrayList<>(blitzChestHolos.keySet()))clearBlitzChestHolos(bid);
         blitzChests.clearAll();
         suddenDeathAnnounced.clear();grandFinalAnnounced.clear();tieBreakReason.clear();outsideZoneTracker.clearAll();
@@ -1218,6 +1226,11 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(args.length>=1&&(args[0].equalsIgnoreCase("cajas")||args[0].equalsIgnoreCase("chests"))){
             if(!(s instanceof Player)){msg(s,"Solo jugadores");return true;}
             openBlitzChestsGui((Player)s);
+            return true;
+        }
+        if(args.length>=1&&(args[0].equalsIgnoreCase("victories")||args[0].equalsIgnoreCase("victorias"))){
+            if(!(s instanceof Player)){msg(s,"Solo jugadores");return true;}
+            openVictoryAnimationsGui((Player)s);
             return true;
         }
         if(args.length>=1&&args[0].equalsIgnoreCase("top")){
@@ -2350,9 +2363,15 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private boolean hasThematicPrelobby(Arena a){
         return a!=null&&prelobbyBlueprintFile(a)!=null;
     }
+    private void clearVaultGold(String arenaId){
+        List<Item> list=vaultGoldItems.remove(arenaId);
+        if(list!=null)for(Item it:list)if(it!=null&&it.isValid())it.remove();
+    }
     private int clearPrelobby(Arena a){
         if(a==null||a.world==null)return 0;
         clearPrelobbyHolo(a.id);
+        clearVaultGold(a.id);
+        for(Match.Member vm:a.match.members())vaultRules.clearPlayer(vm.id);
         int cleared=0;
         List<Arena.Cell> cells=activePrelobbyCells.remove(a.id);
         if(cells!=null){
@@ -2437,6 +2456,10 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(!a.world.isChunkLoaded(cx0,cz0))a.world.loadChunk(cx0,cz0);
         boolean y95Prelobby=hasThematicPrelobby(a);
         if(y95Prelobby&&a.world.getBlockAt(0,95,0).getType().isSolid()){
+            // La Bóveda del Cielo (blitz_citadel_8t): safe spawn at (0.5,96.0,5.5) facing skylight & mini-bazar
+            if("blitz_citadel_8t".equalsIgnoreCase(a.id)&&!a.world.getBlockAt(0,96,5).getType().isSolid()&&!a.world.getBlockAt(0,97,5).getType().isSolid()){
+                return new Location(a.world,0.5,96.0,5.5,180.0f,0.0f);
+            }
             // If central pedestal occupies (0,96,0) (e.g. Observatory), spawn safely at (0.5,96.0,4.5) facing center!
             if(a.world.getBlockAt(0,96,0).getType().isSolid()&&!a.world.getBlockAt(0,96,4).getType().isSolid()&&!a.world.getBlockAt(0,97,4).getType().isSolid()){
                 return new Location(a.world,0.5,96.0,4.5,180.0f,0.0f);
@@ -2994,6 +3017,62 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private void cancelVictoryEffects(String arenaId){
         List<org.bukkit.scheduler.BukkitTask> list=victoryTasks.remove(arenaId);
         if(list!=null)for(org.bukkit.scheduler.BukkitTask t:list)if(t!=null)t.cancel();
+        List<Entity> ents=victoryTempEntities.remove(arenaId);
+        if(ents!=null)for(Entity en:ents)if(en!=null&&en.isValid())en.remove();
+    }
+    private void playVictoryAnimation(Arena a,Player pl,int team){
+        if(a==null||a.world==null||pl==null||!pl.isOnline())return;
+        VictoryAnimationRegistry.VictoryAnimationType anim=victoryAnims.active(pl.getUniqueId());
+        if(anim==VictoryAnimationRegistry.VictoryAnimationType.CLASSIC_FIREWORKS)return;
+        List<org.bukkit.scheduler.BukkitTask> tasks=victoryTasks.computeIfAbsent(a.id,k->new ArrayList<>());
+        List<Entity> ents=victoryTempEntities.computeIfAbsent(a.id,k->new ArrayList<>());
+        final int[] step={0};
+        final org.bukkit.scheduler.BukkitTask[] ref=new org.bukkit.scheduler.BukkitTask[1];
+        if(anim==VictoryAnimationRegistry.VictoryAnimationType.LIGHTNING_STORM){
+            ref[0]=getServer().getScheduler().runTaskTimer(this,()->{
+                if(!pl.isOnline()||a.match.state()!=Match.State.FINISHED||step[0]++>=8){if(ref[0]!=null)ref[0].cancel();return;}
+                double ang=step[0]*(Math.PI/4.0);
+                Location strike=pl.getLocation().clone().add(Math.cos(ang)*3.5,0,Math.sin(ang)*3.5);
+                try{a.world.strikeLightningEffect(strike);}catch(Throwable ignored){}
+            },5L,15L);
+            tasks.add(ref[0]);
+        }else if(anim==VictoryAnimationRegistry.VictoryAnimationType.GOLD_FOUNTAIN){
+            ref[0]=getServer().getScheduler().runTaskTimer(this,()->{
+                if(!pl.isOnline()||a.match.state()!=Match.State.FINISHED||step[0]++>=14){if(ref[0]!=null)ref[0].cancel();return;}
+                Material[] mats={Material.GOLD_INGOT,Material.DIAMOND,Material.EMERALD};
+                Material m=mats[step[0]%mats.length];
+                Item it=a.world.dropItem(pl.getLocation().clone().add(0,1.4,0),new ItemStack(m,1));
+                it.setPickupDelay(32767);
+                it.setVelocity(new org.bukkit.util.Vector((Math.random()-0.5)*0.35,0.55,(Math.random()-0.5)*0.35));
+                ents.add(it);
+                getServer().getScheduler().runTaskLater(this,()->{if(it.isValid())it.remove();},30L);
+                Sound chime=resolveSound("ENTITY_EXPERIENCE_ORB_PICKUP","ORB_PICKUP");
+                if(chime!=null)pl.playSound(pl.getLocation(),chime,0.45f,1.5f);
+            },2L,8L);
+            tasks.add(ref[0]);
+        }else if(anim==VictoryAnimationRegistry.VictoryAnimationType.VOID_VORTEX){
+            fallImmuneUntil.put(pl.getUniqueId(),System.currentTimeMillis()+8000L);
+            pl.setVelocity(new org.bukkit.util.Vector(0,0.45,0));
+            ref[0]=getServer().getScheduler().runTaskTimer(this,()->{
+                if(!pl.isOnline()||a.match.state()!=Match.State.FINISHED||step[0]++>=36){if(ref[0]!=null)ref[0].cancel();return;}
+                double ang=step[0]*0.45,yy=0.2+(step[0]%16)*0.18;
+                Location l1=pl.getLocation().clone().add(Math.cos(ang)*1.3,yy,Math.sin(ang)*1.3);
+                Location l2=pl.getLocation().clone().add(-Math.cos(ang)*1.3,yy,-Math.sin(ang)*1.3);
+                CosmeticsManager.spawnParticle(l1,"PORTAL","PORTAL",2,0.05);
+                CosmeticsManager.spawnParticle(l2,"FIREWORKS_SPARK","END_ROD",2,0.05);
+            },1L,3L);
+            tasks.add(ref[0]);
+        }else if(anim==VictoryAnimationRegistry.VictoryAnimationType.TEAM_CONFETTI){
+            ref[0]=getServer().getScheduler().runTaskTimer(this,()->{
+                if(!pl.isOnline()||a.match.state()!=Match.State.FINISHED||step[0]++>=14){if(ref[0]!=null)ref[0].cancel();return;}
+                Item it=a.world.dropItem(pl.getLocation().clone().add((Math.random()-0.5)*2.5,2.6,(Math.random()-0.5)*2.5),teamBlock(false,team,1));
+                it.setPickupDelay(32767);
+                it.setVelocity(new org.bukkit.util.Vector((Math.random()-0.5)*0.25,0.2,(Math.random()-0.5)*0.25));
+                ents.add(it);
+                getServer().getScheduler().runTaskLater(this,()->{if(it.isValid())it.remove();},30L);
+            },2L,8L);
+            tasks.add(ref[0]);
+        }
     }
     private Color teamFireworkColor(int team){
         switch(Math.floorMod(team,6)){
@@ -4643,6 +4722,35 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(Bukkit.getOnlinePlayers().isEmpty())return;
         for(Arena a:new ArrayList<>(arenas.values())){
             try{updateArena(a);}catch(Exception e){getLogger().severe("Arena "+a.id+" detenida: "+e);a.published=false;abort(a);}
+            // Fiebre del Oro cosmetic waiting mini-game (only in blitz_citadel_8t WAITING/COUNTDOWN with players)
+            if("blitz_citadel_8t".equalsIgnoreCase(a.id)&&a.world!=null
+                    &&(a.match.state()==Match.State.WAITING||a.match.state()==Match.State.COUNTDOWN)
+                    &&!a.match.members().isEmpty()){
+                List<Item> gList=vaultGoldItems.computeIfAbsent(a.id,k->new ArrayList<>());
+                gList.removeIf(it->it==null||!it.isValid());
+                if(ticks%4==0&&gList.size()<5){
+                    double ang=Math.random()*Math.PI*2.0,rad=1.5+Math.random()*5.0;
+                    Location gl=new Location(a.world,Math.cos(ang)*rad+0.5,96.4,Math.sin(ang)*rad+0.5);
+                    Item gi=a.world.dropItem(gl,new ItemStack(Material.GOLD_INGOT,1));
+                    gi.setPickupDelay(32767);gi.setVelocity(new org.bukkit.util.Vector(0,0.05,0));
+                    gList.add(gi);
+                }
+                Iterator<Item> git=gList.iterator();
+                while(git.hasNext()){
+                    Item gi=git.next();
+                    for(Match.Member mm:a.match.members()){
+                        Player pl=Bukkit.getPlayer(mm.id);
+                        if(pl!=null&&pl.isOnline()&&pl.getWorld()==a.world&&pl.getLocation().distanceSquared(gi.getLocation())<=3.0){
+                            gi.remove();git.remove();
+                            int sc=vaultRules.collectWaitGold(mm.id);
+                            actionBarRouter.pushAlert(mm.id,VaultActivitiesRules.formatWaitGoldActionBar(sc),ActionBarRouter.P3_INFO,System.currentTimeMillis(),2200L);
+                            Sound orb=resolveSound("ENTITY_EXPERIENCE_ORB_PICKUP","ORB_PICKUP");
+                            if(orb!=null)pl.playSound(pl.getLocation(),orb,0.75f,1.35f);
+                            break;
+                        }
+                    }
+                }
+            }
         }
         if(ticks%10==0)hubMusicStep=(hubMusicStep+1)%32;
         if(ticks%5==0&&lobbyModeNpcManager!=null)lobbyModeNpcManager.refreshCounts(arenas.values());
@@ -5540,6 +5648,37 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             }
             return;
         }
+        if(title.equals(VictoryAnimationRegistry.GUI_TITLE)){
+            e.setCancelled(true);
+            VictoryAnimationRegistry.VictoryAnimationType[] all=VictoryAnimationRegistry.VictoryAnimationType.values();
+            int[] sl={10,11,13,15,16};
+            for(int vi=0;vi<all.length&&vi<sl.length;vi++){
+                if(e.getRawSlot()==sl[vi]){
+                    VictoryAnimationRegistry.VictoryAnimationType vt=all[vi];
+                    if(victoryAnims.isUnlocked(p.getUniqueId(),vt)){
+                        victoryAnims.equip(p.getUniqueId(),vt);
+                        try{victoryAnims.save(new File(getDataFolder(),"victory_animations.properties").toPath());}catch(Throwable ignored){}
+                        msg(p,"\u00a7a\u2714 Animaci\u00f3n equipada: \u00a76"+vt.displayName);
+                    }else if(economyManager!=null&&economyManager.balance(p.getUniqueId())>=vt.price){
+                        economyManager.take(p.getUniqueId(),vt.price);
+                        victoryAnims.buy(p.getUniqueId(),vt,vt.price);
+                        try{victoryAnims.save(new File(getDataFolder(),"victory_animations.properties").toPath());}catch(Throwable ignored){}
+                        Sound okS=resolveSound("ENTITY_PLAYER_LEVELUP","LEVEL_UP");
+                        if(okS!=null)p.playSound(p.getLocation(),okS,0.9f,1.3f);
+                        msg(p,"\u00a7a\u2713 Compraste y equipaste \u00a76"+vt.displayName+" \u00a77(-"+vt.price+" Monedas)");
+                    }else{
+                        long need=vt.price-(economyManager==null?0L:economyManager.balance(p.getUniqueId()));
+                        Sound errS=resolveSound("BLOCK_NOTE_BLOCK_BASS","NOTE_BASS");
+                        if(errS!=null)p.playSound(p.getLocation(),errS,0.8f,0.6f);
+                        msg(p,"\u00a7cNecesitas "+need+" Monedas m\u00e1s.");
+                    }
+                    openVictoryAnimationsGui(p);
+                    return;
+                }
+            }
+            if(e.getRawSlot()==22)p.closeInventory();
+            return;
+        }
         if(title.equals(BLITZ_CHESTS_TITLE)){
             e.setCancelled(true);
             BlitzChests.BlitzChestType[] all=BlitzChests.BlitzChestType.values();
@@ -6398,7 +6537,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                             if(pl!=null)msg(pl,"\u00a76+"+reward+" monedas \u00a77("+(wt>=0&&mm.team==wt?"Victoria":"Participaci\u00f3n")+")");
                         }
                         if(legendTop!=null&&wt>=0&&mm.team==wt)legendTop.recordStat(mm.id,nm,LegendBalloonsTop.Metric.WINS,1);
-                        if(cosmeticsManager!=null&&wt>=0&&mm.team==wt&&pl!=null&&getConfig().getBoolean("features.cosmetics-enabled",true)&&getConfig().getBoolean("cosmetics.victory-effects",true))cosmeticsManager.playVictoryEffect(mm.id,pl.getLocation());
+                        if(cosmeticsManager!=null&&wt>=0&&mm.team==wt&&pl!=null&&getConfig().getBoolean("features.cosmetics-enabled",true)&&getConfig().getBoolean("cosmetics.victory-effects",true)){cosmeticsManager.playVictoryEffect(mm.id,pl.getLocation());playVictoryAnimation(a,pl,wt);}
                     }
                 }
                 for(Match.Member m:a.match.members()){Player pl=Bukkit.getPlayer(m.id);if(pl!=null){
@@ -7493,9 +7632,14 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 Player kp=Bukkit.getPlayer(resolvedKiller);
                 Match.Member km=a.match.member(resolvedKiller);
                 String killerDisp=(km!=null?teamColorCode(km.team):ChatColor.WHITE)+(kp!=null?kp.getName():"?");
-                deathMsg=(killer==null)
-                        ?epicMessages.voidPush(victimDisp,killerDisp,finalKill)
-                        :epicMessages.pvpKill(victimDisp,killerDisp,finalKill);
+                String customStyle=(cosmeticsManager!=null&&kp!=null)?cosmeticsManager.get(resolvedKiller,CosmeticsManager.Category.KILL_MESSAGE):"CLASSIC";
+                if(customStyle!=null&&!"CLASSIC".equalsIgnoreCase(customStyle)&&killer!=null){
+                    deathMsg=CosmeticsManager.formatKillMessage(customStyle,p.getName(),kp!=null?kp.getName():"?");
+                }else{
+                    deathMsg=(killer==null)
+                            ?epicMessages.voidPush(victimDisp,killerDisp,finalKill)
+                            :epicMessages.pvpKill(victimDisp,killerDisp,finalKill);
+                }
             }else{
                 deathMsg=epicMessages.voidSolo(victimDisp,finalKill);
             }
@@ -7888,6 +8032,18 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         }
         if(e.getEntity() instanceof Egg&&a.mode==Match.Mode.CLASSIC){
             startBridgeEgg(shooter,a,(Egg)e.getEntity());
+        }
+        if(e.getEntity() instanceof Arrow&&cosmeticsManager!=null&&getConfig().getBoolean("features.cosmetics-enabled",true)){
+            String aOpt=cosmeticsManager.get(shooter.getUniqueId(),CosmeticsManager.Category.ARROW);
+            if(aOpt!=null&&!"NONE".equalsIgnoreCase(aOpt)){
+                final Arrow arr=(Arrow)e.getEntity();
+                final UUID sid=shooter.getUniqueId();
+                final org.bukkit.scheduler.BukkitTask[] trRef=new org.bukkit.scheduler.BukkitTask[1];
+                trRef[0]=getServer().getScheduler().runTaskTimer(this,()->{
+                    if(!arr.isValid()||arr.isOnGround()||arr.getTicksLived()>45||!a.published){if(trRef[0]!=null)trRef[0].cancel();return;}
+                    cosmeticsManager.playArrowTrail(sid,arr.getLocation());
+                },1L,2L);
+            }
         }
         cancelRegen(shooter,a);a.projectiles.put(e.getEntity(),ticks+20);
     }
@@ -8596,12 +8752,29 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 String pn=e.getClickedBlock().getType().name();
                 if(pn.equals("LIGHT_WEIGHTED_PRESSURE_PLATE")||pn.equals("GOLD_PLATE")){
                     long nw=System.currentTimeMillis();
-                    if(nw>=parkourCooldownMs.getOrDefault(p.getUniqueId(),0L)){
+                    if("blitz_citadel_8t".equalsIgnoreCase(a.id)){
+                        String msgP=vaultRules.finishParkour(p.getUniqueId(),p.getName(),nw);
+                        if(msgP!=null){
+                            broadcastRaw(a,msgP);
+                            Sound snd=resolveSound("ENTITY_PLAYER_LEVELUP","LEVEL_UP");
+                            if(snd!=null)p.playSound(p.getLocation(),snd,0.9f,1.3f);
+                            CosmeticsManager.spawnParticle(p.getLocation().add(0,1.0,0),"FIREWORKS_SPARK","END_ROD",10,0.4);
+                        }
+                    }else if(nw>=parkourCooldownMs.getOrDefault(p.getUniqueId(),0L)){
                         parkourCooldownMs.put(p.getUniqueId(),nw+4000L);
                         Sound snd=resolveSound("ENTITY_PLAYER_LEVELUP","LEVEL_UP");
                         if(snd!=null)p.playSound(p.getLocation(),snd,0.9f,1.3f);
                         actionBarRouter.pushAlert(p.getUniqueId(),"\u00a7a\u2726 \u00a1Completaste el Mini-Parkour del Observatorio!",ActionBarRouter.P2_ALERT,nw,2600L);
                     }
+                }else if(pn.equals("STONE_PRESSURE_PLATE")||pn.equals("STONE_PLATE")){
+                    vaultRules.startParkour(p.getUniqueId(),System.currentTimeMillis());
+                    actionBarRouter.pushAlert(p.getUniqueId(),"\u00a7e\u2726 Parkour iniciado \u00b7 \u00a77Sube al Balc\u00f3n Dorado",ActionBarRouter.P3_INFO,System.currentTimeMillis(),1800L);
+                }else if(pn.equals("HEAVY_WEIGHTED_PRESSURE_PLATE")||pn.equals("IRON_PLATE")){
+                    fallImmuneUntil.put(p.getUniqueId(),System.currentTimeMillis()+3000L);
+                    p.setVelocity(new org.bukkit.util.Vector(0,0.95,0));
+                    Sound sl=resolveSound("ENTITY_FIREWORK_ROCKET_LAUNCH","FIREWORK_LAUNCH");
+                    if(sl!=null)p.playSound(p.getLocation(),sl,0.75f,1.25f);
+                    actionBarRouter.pushAlert(p.getUniqueId(),"\u00a76\u25b2 Impulsor de Espejismo",ActionBarRouter.P3_INFO,System.currentTimeMillis(),1400L);
                 }
             }
             e.setCancelled(true);return;
@@ -8981,7 +9154,8 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if((a.match.state()==Match.State.WAITING||a.match.state()==Match.State.COUNTDOWN)&&hasThematicPrelobby(a)){
             Location to=e.getTo();
             if(to!=null&&a.world!=null&&a.world.getBlockAt(0,95,0).getType().isSolid()){
-                if(Math.hypot(to.getX()-0.5,to.getZ()-0.5)>10.0||to.getY()<94.0){
+                boolean out="blitz_citadel_8t".equalsIgnoreCase(a.id)?VaultActivitiesRules.shouldRescueFromVault(to.getX(),to.getY(),to.getZ()):(Math.hypot(to.getX()-0.5,to.getZ()-0.5)>10.0||to.getY()<94.0);
+                if(out){
                     e.setCancelled(true);
                     e.getPlayer().setFallDistance(0f);
                     teleport(e.getPlayer(),findPrelobbyPlatform(a));
@@ -9023,7 +9197,8 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if((a.match.state()==Match.State.WAITING||a.match.state()==Match.State.COUNTDOWN)&&hasThematicPrelobby(a)){
             Location to=e.getTo();
             if(to!=null&&a.world!=null&&a.world.getBlockAt(0,95,0).getType().isSolid()){
-                if(Math.hypot(to.getX()-0.5,to.getZ()-0.5)>10.0||to.getY()<94.0){
+                boolean out="blitz_citadel_8t".equalsIgnoreCase(a.id)?VaultActivitiesRules.shouldRescueFromVault(to.getX(),to.getY(),to.getZ()):(Math.hypot(to.getX()-0.5,to.getZ()-0.5)>10.0||to.getY()<94.0);
+                if(out){
                     e.setCancelled(true);
                     e.getPlayer().setFallDistance(0f);
                     teleport(e.getPlayer(),findPrelobbyPlatform(a));
@@ -9701,6 +9876,21 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         }
     }
     private static boolean isLobbyItem(ItemStack i){return i!=null&&i.hasItemMeta()&&i.getItemMeta().hasDisplayName()&&i.getItemMeta().getDisplayName().startsWith(ChatColor.AQUA+"EMY | ");}
+    private void openVictoryAnimationsGui(Player p){
+        Inventory inv=Bukkit.createInventory(null,27,VictoryAnimationRegistry.GUI_TITLE);
+        ItemStack bg=glassPane(false);
+        for(int i=0;i<27;i++)inv.setItem(i,bg);
+        VictoryAnimationRegistry.VictoryAnimationType[] all=VictoryAnimationRegistry.VictoryAnimationType.values();
+        int[] sl={10,11,13,15,16};
+        Material[] mats={Studio.material("FIREWORK_ROCKET","FIREWORK"),Material.NETHER_STAR,Material.GOLD_INGOT,Material.ENDER_PEARL,Studio.material("ORANGE_WOOL","WOOL")};
+        long bal=economyManager==null?0L:economyManager.balance(p.getUniqueId());
+        for(int i=0;i<all.length&&i<sl.length;i++){
+            VictoryAnimationRegistry.VictoryAnimationType vt=all[i];
+            inv.setItem(sl[i],item(mats[i],"\u00a76\u2726 "+vt.displayName,"\u00a77"+vt.description,victoryAnims.statusLine(p.getUniqueId(),vt),"\u00a77Saldo: \u00a7e"+bal+" Monedas"));
+        }
+        inv.setItem(22,item(Material.BARRIER,ChatColor.RED+"Cerrar"));
+        p.openInventory(inv);
+    }
     private void openBlitzChestsGui(Player p){
         Inventory inv=Bukkit.createInventory(null,27,BLITZ_CHESTS_TITLE);
         ItemStack bg=glassPane(false);
