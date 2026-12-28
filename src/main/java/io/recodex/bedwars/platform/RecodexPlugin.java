@@ -913,7 +913,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(fs!=null)for(File f:fs){
             String id=f.getName().substring(0,f.getName().length()-4);
             if(arenas.size()>=maxArenas)break;
-            try{World w=Studio.openOrAdopt(id);try{w.setAutoSave(false);w.setKeepSpawnInMemory(false);}catch(Throwable ignored){}Arena a=Arena.load(id,w,f);register(a);Journal.recover(a);if(a.published&&a.restoreBeds())a.world.save();if(a.mode==Match.Mode.FRACTURE){if(a.geometry==null)throw new IOException("Falta geometria");a.geometry.restore(a);}if(a.mode==Match.Mode.FRACTURE)a.world.save();if(a.published){try{File tpl=new File(getDataFolder(),"world_templates/"+id);if(ArenaWorldResetter.ensureTemplate(w.getWorldFolder().toPath(),tpl.toPath()))getLogger().info("[ArenaReset] Plantilla limpia creada para "+id);}catch(Throwable ex){getLogger().warning("[ArenaReset] No se pudo crear plantilla "+id+": "+ex.getMessage());}}if(a.published&&a.validate()!=null){a.published=false;getLogger().warning(id+": "+a.validate());}}
+            try{World w=Studio.openOrAdopt(id);try{w.setAutoSave(false);w.setKeepSpawnInMemory(false);}catch(Throwable ignored){}Arena a=Arena.load(id,w,f);register(a);Journal.recover(a);if(a.published&&a.restoreBeds())a.world.save();if(a.mode==Match.Mode.FRACTURE){if(a.geometry!=null)a.geometry.restore(a);else{boolean bedsReady=a.fractureBeds();for(ClassicBed cb:a.beds)if(cb==null)bedsReady=false;if(!bedsReady)throw new IOException("Falta geometria");}}if(a.mode==Match.Mode.FRACTURE&&a.geometry!=null)a.world.save();if(a.published){try{File tpl=new File(getDataFolder(),"world_templates/"+id);if(ArenaWorldResetter.ensureTemplate(w.getWorldFolder().toPath(),tpl.toPath()))getLogger().info("[ArenaReset] Plantilla limpia creada para "+id);}catch(Throwable ex){getLogger().warning("[ArenaReset] No se pudo crear plantilla "+id+": "+ex.getMessage());}}if(a.published&&a.validate()!=null){a.published=false;getLogger().warning(id+": "+a.validate());}}
             catch(Exception ex){getLogger().severe("Arena "+id+" no disponible: "+ex.getMessage());Arena a=arenas.get(id);if(a!=null)a.published=false;}
         }
         getServer().getPluginManager().registerEvents(this,this);getCommand("rx").setTabCompleter(this);
@@ -2147,7 +2147,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             case "options":{
                 if(a.published||args.length!=7)throw new IllegalArgumentException("/rx studio options <id> <EVOLUTION|CLASSIC|BLITZ> <1-4> <16-256> <suelo>");
                 Match.Mode mode=Match.Mode.valueOf(args[3].toUpperCase(Locale.ROOT));int cap=Integer.parseInt(args[4]),r=Integer.parseInt(args[5]),floor=Integer.parseInt(args[6]);
-                if(mode==Match.Mode.FRACTURE&&a.geometry==null)throw new IllegalArgumentException("Crea mapa FRACTURE con /rx studio fracture <id>");
+                if(mode==Match.Mode.FRACTURE&&a.geometry==null){boolean bedsReady=true;for(ClassicBed cb:a.beds)if(cb==null)bedsReady=false;if(!bedsReady)throw new IllegalArgumentException("Crea mapa FRACTURE con /rx studio fracture <id> o marca una cama por equipo");}
                 if(cap<1||cap>4||r<16||r>256||floor<-64||floor>=a.world.getMaxHeight()-5)throw new IllegalArgumentException("Opciones invalidas");
                 a.capacity=cap;a.mode=mode;a.radius=r;a.floor=floor;a.resetMatch();a.save();msg(s,"Opciones guardadas");
                 if(mode==Match.Mode.CLASSIC&&!a.physicalEconomy)msg(s,"Aviso: arena CLASSIC con nexo BEACON heredado (sin camas reales ni economia fisica). Para la experiencia completa usa /rx studio classic "+a.id+" <2-8>.");
@@ -4456,7 +4456,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             if(en!=null&&en.getWorld().equals(a.world)&&loc.distanceSquared(en.getLocation())<=100.0)return true;
         }
         Match.Member m=a.match.member(p.getUniqueId());
-        return a.match.fracture()!=null&&a.geometry!=null&&loc.distanceSquared(spawnAt(a,m))<=100.0;
+        return a.match.fracture()!=null&&loc.distanceSquared(spawnAt(a,m))<=100.0;
     }
     private void update(){
         ticks++;
@@ -6119,7 +6119,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 enforceSpectatorTeamCam(p,a,m);
             }
             if(live(p,a)){
-                if(a.geometry==null&&a.match.team(m.team).path()==Match.Path.SURGE)p.addPotionEffect(new PotionEffect(PotionEffectType.SPEED,50,0),true);
+                if(a.match.fracture()==null&&a.match.team(m.team).path()==Match.Path.SURGE)p.addPotionEffect(new PotionEffect(PotionEffectType.SPEED,50,0),true);
                 if(a.match.fracture()!=null)cardEffects(p,a,m);
             }
         }
@@ -7138,7 +7138,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                             actionBarRouter.pushAlert(p.getUniqueId(),BlitzMessages.RESPAWN_ACTION,ActionBarRouter.P2_ALERT,nowR,1800L);
                         }
                     }else{
-                        MatchFeedback.titleDuration(p,ChatColor.RED+"Has ca\u00eddo",ChatColor.GRAY+"Nexo activo \u00b7 Reapareciendo",3,22,8);
+                        MatchFeedback.titleDuration(p,ChatColor.RED+"Has ca\u00eddo",ChatColor.GRAY+(a.mode==Match.Mode.FRACTURE?"Cama activa \u00b7 Reapareciendo":"Nexo activo \u00b7 Reapareciendo"),3,22,8);
                         long nowR=System.currentTimeMillis();
                         Long prevR=lastBlitzRespawnMsgMs.get(p.getUniqueId());
                         if(prevR==null||nowR-prevR>=1500L){

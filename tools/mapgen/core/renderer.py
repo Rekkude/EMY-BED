@@ -109,6 +109,18 @@ BLOCK_COLORS: Dict[str, Tuple[int, int, int]] = {
     "barrel": (124, 92, 52),
     "campfire": (188, 112, 44),
     "nether_brick_fence": (52, 26, 30),
+    # FRACTURE - Grieta del Fragmento palette
+    "cobbled_deepslate": (72, 72, 78),
+    "blackstone": (40, 34, 42),
+    "obsidian": (24, 18, 38),
+    "crying_obsidian": (42, 16, 92),
+    "amethyst_block": (134, 92, 196),
+    "amethyst_cluster": (172, 126, 228),
+    "purple_stained_glass": (138, 66, 196),
+    "deepslate_tile_slab": (66, 66, 72),
+    "purple_wool": (124, 42, 176),
+    "purple_concrete": (104, 32, 150),
+    "purple_bed": (124, 42, 176),
 }
 
 BG_FOG = (212, 202, 152)  # Level 0 warm yellow fog backdrop

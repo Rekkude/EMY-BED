@@ -48,6 +48,7 @@ public final class Match {
     private final Fracture fracture;
     private final long seed;
     private final boolean lastBreath;
+    private boolean bedAnchors;
     private State state = State.WAITING;
     private Flux flux = Flux.CALM;
     private int seconds, countdown, winner = -1;
@@ -60,7 +61,7 @@ public final class Match {
     }
     public Match(int teams, int capacity, Mode mode, long seed, boolean lastBreath) {
         this.lastBreath=lastBreath&&mode==Mode.BLITZ;
-        if(teams<2 || teams>8 || capacity<1 || capacity>4 || mode==Mode.FRACTURE&&teams!=2) throw new IllegalArgumentException("2-8 equipos, 1-4 jugadores");
+        if(teams<2 || teams>8 || capacity<1 || capacity>4) throw new IllegalArgumentException("2-8 equipos, 1-4 jugadores");
         this.teams=new Team[teams];
         for(int i=0;i<teams;i++) this.teams[i]=new Team();
         this.capacity=capacity; this.mode=Objects.requireNonNull(mode); this.seed=seed; this.rng=new Random(seed);
@@ -90,6 +91,9 @@ public final class Match {
         }
     }
     public Fracture fracture(){return fracture;}
+    /** FRACTURE variant whose anchors are physical team beds instead of portable cores. */
+    public void useBedAnchors(){if(fracture!=null)bedAnchors=true;}
+    public boolean bedAnchors(){return bedAnchors;}
     public State state(){return state;}
     public long seed(){return seed;}
     public Mode mode(){return mode;}
@@ -136,6 +140,7 @@ public final class Match {
         test = true;
         for(Member p:members.values()){if(!teams[p.team].anchor&&fracture!=null)fracture.activate(p.team);p.credits=12;roster.put(p.id,p);}
         // Empty teams keep an interactive nexus/bed so admins can exercise every marker.
+        if(bedAnchors&&fracture!=null)for(int i=0;i<teams.length;i++)fracture.activate(i);
         for(Team t:teams) t.anchor=true;
         state=State.LIVE; seconds=0; return true;
     }
@@ -155,10 +160,12 @@ public final class Match {
         if(state==State.LIVE) { p.forfeited=true;eliminate(p);interruptRescue(id);if(!hasAlive(p.team)){teams[p.team].anchor=false;if(fracture!=null)fracture.core(p.team).destroy();} }
     }
     public boolean destroy(UUID attacker,int target){
-        if(fracture!=null)return false;
+        if(fracture!=null&&!bedAnchors)return false;
         Member p=members.get(attacker);
         if(state!=State.LIVE || p==null || !p.active() || target<0 || target>=teams.length || p.team==target || !teams[target].anchor)return false;
-        teams[target].anchor=false; p.bedsBroken++; addCredits(p,8); return true;
+        teams[target].anchor=false; p.bedsBroken++; addCredits(p,8);
+        if(fracture!=null)fracture.core(target).destroy();
+        return true;
     }
     public boolean carryCore(UUID id,int at){return fracture!=null&&state==State.LIVE&&fracture.carry(members.get(id),at,seconds);}
     public boolean requestAnchor(UUID id,int at){return fracture!=null&&state==State.LIVE&&fracture.requestAnchor(members.get(id),at,seconds);}
@@ -276,6 +283,7 @@ public final class Match {
         if(state!=State.LIVE)return;
         seconds++;
         if(fracture!=null)fracture.tick(seconds,members.values());
+        if(bedAnchors&&!test)for(int i=0;i<teams.length;i++)if(!fracture.core(i).alive())teams[i].anchor=false;
         if(mode!=Mode.CLASSIC && mode!=Mode.FRACTURE && seconds%60==0){
             Flux[] all={Flux.FOUNDRY,Flux.RELAY,Flux.ASCENSION};
             Flux next=all[rng.nextInt(all.length)];

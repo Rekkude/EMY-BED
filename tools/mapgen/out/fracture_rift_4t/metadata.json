@@ -1,0 +1,29 @@
+{
+  "arena_id": "fracture_rift_4t",
+  "display_name": "Grieta del Fragmento",
+  "mode": "FRACTURE",
+  "fracture_variant": "bed-anchors",
+  "teams": 4,
+  "block_count": 16383,
+  "bounds": {
+    "min": [
+      -68,
+      51,
+      -68
+    ],
+    "max": [
+      68,
+      82,
+      68
+    ]
+  },
+  "sha256_1_21": "f521922d4c6e9151ffa24e52bbb45ead89e7c85d8662b3d4bf32f8ffc360feaf",
+  "sha256_1_8_8": "2d10139bf6d4f19c7b8eb4c88ef131f374e21e715c148fb6737c6abfaa0ddc16",
+  "schem_exported": true,
+  "spawn_balloon_offset": [
+    -3.8,
+    4.3,
+    0.0
+  ],
+  "lobby_npc_mode": "FRACTURE"
+}

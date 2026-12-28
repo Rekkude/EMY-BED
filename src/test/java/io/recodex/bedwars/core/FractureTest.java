@@ -50,6 +50,16 @@ public final class FractureTest {
         EnumSet<PowerDraft.Card> all=EnumSet.noneOf(PowerDraft.Card.class);
         for(int i=0;i<200;i++){PowerDraft a=new PowerDraft(i),b=new PowerDraft(i);a.issue(id(1),1,5);b.issue(id(1),1,5);PowerDraft.Offer x=a.offer(id(1),5);ok(x.choices.equals(b.offer(id(1),5).choices),"deterministic");all.addAll(x.choices);a.choose(id(1),1,0,5);a.issue(id(1),1,6);ok(a.offer(id(1),6)==null,"repeat round blocked");}
         ok(all.size()==12,"all cards reachable");
-        System.out.println("PASS FRACTURE "+total+" assertions; 12 card pool; deterministic drafts; three phases; core atomic owner and fallback cases");
+        // Bed-anchored 4-team FRACTURE variant: physical beds replace portable cores as respawn anchors.
+        Match beds=new Match(4,2,Match.Mode.FRACTURE,321);beds.useBedAnchors();for(int i=1;i<=8;i++)ok(beds.join(id(100+i)),"bed join");
+        ok(beds.bedAnchors()&&beds.start(),"bed start");
+        for(int t=0;t<4;t++)ok(beds.fracture().core(t).state()==LivingCore.State.STABLE&&beds.team(t).anchor(),"bed core activated");
+        ok(beds.defeat(id(101),id(102))&&beds.member(id(101)).alive(),"bed respawn while alive");
+        ok(!beds.destroy(id(104),3),"own bed protected");
+        ok(beds.destroy(id(102),0),"enemy bed destroyed");
+        ok(!beds.team(0).anchor()&&beds.fracture().core(0).state()==LivingCore.State.DESTROYED&&beds.hitCore(id(102),0,0)==LivingCore.Hit.INVALID,"bed maps to core anchor");
+        ok(!beds.defeat(id(101),id(102))&&!beds.member(id(101)).alive(),"no respawn after bed break");
+        to(beds,420);ok(!beds.team(1).anchor()&&beds.fracture().core(1).state()==LivingCore.State.DESTROYED,"collapse disables bed respawn");
+        System.out.println("PASS FRACTURE "+total+" assertions; 12 card pool; deterministic drafts; three phases; core atomic owner and fallback cases; 4-team bed anchors");
     }
 }

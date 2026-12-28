@@ -533,14 +533,19 @@ public final class ExperienceService {
     }
 
     private static void fractureBody(List<String> lines, Match match, Match.Member viewer) {
-        lines.add("\u00a7b\u25c6 \u00a77Objetivo: \u00a7fN\u00facleo vivo");
+        boolean bedAnchors = match.bedAnchors();
+        lines.add("\u00a7b\u25c6 \u00a77Objetivo: \u00a7f" + (bedAnchors ? "Cama viva" : "N\u00facleo vivo"));
         lines.add(row("Tiempo", formatTime(match.seconds())));
         io.recodex.bedwars.core.Fracture fracture = match.fracture();
         if (fracture != null) {
             io.recodex.bedwars.core.LivingCore core = fracture.core(viewer.team);
             lines.add(row("Fase", fracturePhaseName(fracture.phase())));
-            lines.add(row("Nucleo", core.integrity() + "/" + core.maxIntegrity() + " " + core.state()));
-            lines.add(row("Socket", String.valueOf(core.socket() + 1)));
+            if (bedAnchors) {
+                lines.add(row("Cama", match.team(viewer.team).anchor() ? "Activa" : "Destruida"));
+            } else {
+                lines.add(row("Nucleo", core.integrity() + "/" + core.maxIntegrity() + " " + core.state()));
+                lines.add(row("Socket", String.valueOf(core.socket() + 1)));
+            }
             lines.add(row("Nivel", String.valueOf(fracture.level(viewer.team))));
             String card = activeFractureCard(match, viewer.id);
             if (card != null) lines.add(row("Poder", card));

@@ -28,7 +28,9 @@ final class Arena {
     final Set<UUID> downedPlayers=new HashSet<>();
     final Map<UUID,Location> rescueOrigins=new HashMap<>();
     boolean lastBreath(){return lastBreathTest&&mode==Match.Mode.BLITZ;}
-    boolean usesBeds(){return mode==Match.Mode.CLASSIC||mode==Match.Mode.BLITZ||lastBreath();}
+    /** FRACTURE bed-anchored variant: no portable-core geometry, physical team beds are the anchors. */
+    boolean fractureBeds(){return mode==Match.Mode.FRACTURE&&geometry==null;}
+    boolean usesBeds(){return mode==Match.Mode.CLASSIC||mode==Match.Mode.BLITZ||lastBreath()||fractureBeds();}
     ClassicEconomy economy;
     final ClassicBorderView classicBorderView=new ClassicBorderView();
     Location relay;
@@ -63,7 +65,7 @@ final class Arena {
     }
     boolean physical(){return mode==Match.Mode.CLASSIC&&physicalEconomy;}
     void clearEconomy(){if(economy!=null)economy.clear();economy=null;}
-    void resetMatch(){clearEconomy();classicBorderView.reset();downedPlayers.clear();rescueOrigins.clear();regenSessions.clear();match=new Match(spawn.length,capacity,mode,new Random().nextLong(),lastBreath());incursion=mode==Match.Mode.BLITZ&&incursionRules!=null?incursionRules.create():null;finishAt=-1;resetting=false;shield.clear();reconnectUntil.clear();reconnectUsed.clear();combatUntil.clear();shopActions.clear();shopLastPurchase.clear();lastDefenseAttack.clear();temporary.clear();phaseCooldown.clear();}
+    void resetMatch(){clearEconomy();classicBorderView.reset();downedPlayers.clear();rescueOrigins.clear();regenSessions.clear();match=new Match(spawn.length,capacity,mode,new Random().nextLong(),lastBreath());if(fractureBeds())match.useBedAnchors();incursion=mode==Match.Mode.BLITZ&&incursionRules!=null?incursionRules.create():null;finishAt=-1;resetting=false;shield.clear();reconnectUntil.clear();reconnectUsed.clear();combatUntil.clear();shopActions.clear();shopLastPurchase.clear();lastDefenseAttack.clear();temporary.clear();phaseCooldown.clear();}
     String validate(){
         if(relay==null)return "Falta relevo central";
         if(!valid(relay))return "Relevo fuera de limites o sin suelo";
@@ -73,6 +75,7 @@ final class Arena {
             if(physical()&&(beds[i]==null||!valid(diamonds[i])))return "Economia CLASSIC: falta cama o marcador de diamantes seguro para equipo "+(i+1);
             if(!valid(spawn[i])||!valid(generator[i]))return "Punto inseguro del equipo "+(i+1);
             if(lastBreath()&&beds[i]==null)return "Last Breath requiere cama física: "+(i+1);
+            if(fractureBeds()&&beds[i]==null)return "FRACTURE con camas requiere cama física en el equipo "+(i+1);
             ClassicBed bed=usesBeds()?beds[i]:null;
             if(bed!=null){
                 if(!bed.validSite(this)||!bed.matches()||!cores.add(new Cell(bed.foot))||!cores.add(new Cell(bed.head)))return "Cama invalida o duplicada: "+(i+1);
@@ -80,7 +83,7 @@ final class Arena {
             if(spawn[i].distanceSquared(anchor[i])>196||spawn[i].distanceSquared(relay)<64)return "Distancias invalidas: "+(i+1);
             for(int j=0;j<i;j++)if(spawn[i].distanceSquared(spawn[j])<100)return "Bases demasiado juntas";
         }
-        return mode==Match.Mode.FRACTURE?(geometry==null?"Falta geometria FRACTURE":geometry.validate(this,false)):null;
+        return mode==Match.Mode.FRACTURE&&geometry!=null?geometry.validate(this,false):null;
     }
     boolean inside(Location l){return l!=null&&world.equals(l.getWorld())&&Math.abs(l.getX()-relayX())<=radius&&Math.abs(l.getZ()-relayZ())<=radius&&l.getY()>floor&&l.getY()<world.getMaxHeight()-2;}
     boolean insideClassicBorder(Location location){
