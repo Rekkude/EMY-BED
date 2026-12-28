@@ -57,7 +57,9 @@ public final class Match {
     private boolean test;
     private static final int RESCUE_TICKS=60;
     private static final int DOWNED_TICKS=300;
-    public static final int FRACTURE_DOWNED_TICKS=400; // 20 s for FRACTURE "El Último Aliento"
+    public static final int FRACTURE_DOWNED_TICKS=500;       // 25 s bleed-out in FRACTURE
+    public static final int FRACTURE_RESCUE_TICKS=200;       // 10 s normal revive in FRACTURE
+    public static final int FRACTURE_MEDIC_RESCUE_TICKS=120; // 6 s revive with Médico de Grieta
     public static final double LAST_BREATH_REVIVE_HEALTH=2.0; // 1 corazón (2.0 HP)
     public static final int LAST_BREATH_REVIVE_FOOD=2;        // 1 muslito (foodLevel = 2)
     public static final int LAST_BREATH_SLOW_SECONDS=60;      // Lentitud I por 60 s
@@ -224,13 +226,24 @@ public final class Match {
         }
     }
     public boolean beginRescue(UUID helper,UUID target,long tick){
+        return beginRescue(helper,target,tick,mode==Mode.FRACTURE?FRACTURE_RESCUE_TICKS:RESCUE_TICKS);
+    }
+    public boolean beginRescue(UUID helper,UUID target,long tick,int rescueDurationTicks){
         Member h=members.get(helper),p=members.get(target);
+        int dur=Math.max(20,rescueDurationTicks);
         if(state!=State.LIVE||h==null||p==null||!h.active()||h.team!=p.team
-                ||!p.downed()||p.rescuer!=null||tick+RESCUE_TICKS>p.downUntil)return false;
+                ||!p.downed()||p.rescuer!=null)return false;
+        // For BLITZ keep strict non-pausing deadline check; FRACTURE pauses bleed-out during revive.
+        if(mode!=Mode.FRACTURE&&tick+dur>p.downUntil)return false;
         if(rescuing(helper))return false;
         p.rescuer=helper;
-        p.rescueAt=tick+RESCUE_TICKS;
+        p.rescueAt=tick+dur;
         return true;
+    }
+    /** Pauses the bleed-out timer by 1 tick while a teammate is actively reviving. */
+    public void pauseDownedTick(UUID target){
+        Member p=members.get(target);
+        if(p!=null&&p.downed()&&p.rescuer!=null)p.downUntil++;
     }
     public void interruptRescue(UUID id){
         for(Member p:members.values())if(id.equals(p.rescuer)||id.equals(p.id))p.rescuer=null;
@@ -255,7 +268,7 @@ public final class Match {
     public int downedDurationTicks(){return mode==Mode.FRACTURE?FRACTURE_DOWNED_TICKS:DOWNED_TICKS;}
     public boolean completeRescue(UUID target,long tick){
         Member p=members.get(target);
-        if(state!=State.LIVE||p==null||!p.downed()||tick>p.downUntil||tick<p.rescueAt)return false;
+        if(state!=State.LIVE||p==null||!p.downed()||(mode!=Mode.FRACTURE&&tick>p.downUntil)||tick<p.rescueAt)return false;
         Member h=members.get(p.rescuer);
         if(h==null||!h.active())return false;
         p.downUntil=0;
@@ -265,9 +278,13 @@ public final class Match {
     public void expireDowned(long tick){
         if(state!=State.LIVE)return;
         boolean changed=false;
-        for(Member p:members.values())if(p.downed()&&tick>=p.downUntil){
-            eliminate(p);
-            changed=true;
+        for(Member p:members.values()){
+            if(!p.downed())continue;
+            if(mode==Mode.FRACTURE&&p.rescuer!=null)continue; // paused during active revive
+            if(tick>=p.downUntil){
+                eliminate(p);
+                changed=true;
+            }
         }
         if(changed)evaluate();
     }

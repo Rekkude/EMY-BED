@@ -24,14 +24,14 @@ public final class UxAndLobbyAnnouncerTest {
         Match cm = new Match(2, 1, Match.Mode.CLASSIC, 1L);
         cm.join(p1); cm.join(p2); cm.start();
         List<String> cLines = ExperienceService.sidebar(cm, cm.member(p1), 2, "backrooms_4t", null, null, 2, false);
-        check(cLines.stream().anyMatch(l -> l.contains("CL\u00c1SICO")), "CLASSIC mode tag");
+        check(cLines.get(0).contains("\u00b7 \u00a77Backrooms 4t"), "CLASSIC line 1 has date · map");
         check(cLines.stream().anyMatch(l -> l.contains("Bajas:") && l.contains("Fin:")), "CLASSIC uses Fin:");
 
         Match bm = new Match(4, 2, Match.Mode.BLITZ, 2L);
         bm.join(p1); bm.join(p2); bm.start();
         List<String> bLines = ExperienceService.blitz2Sidebar(bm, bm.member(p1), 4, 80, neutral, new int[]{3, 2, 1, 0}, 0, false, "blitz_casino_4t");
-        check(bLines.stream().anyMatch(l -> l.contains("BLITZ") && !l.contains("EMY \u00b7 BLITZ")), "BLITZ header without repeating EMY");
-        check(bLines.stream().anyMatch(l -> l.contains("Mapa:") && l.contains("Casino")), "BLITZ shows Mapa: Casino");
+        check(bLines.get(0).contains("\u00b7 \u00a77Casino"), "BLITZ line 1 has date · Casino");
+        check(bLines.stream().noneMatch(l -> l.contains("Mapa:")), "BLITZ has no separate Mapa: line");
         check(bLines.stream().anyMatch(l -> l.contains("(Neutral")), "BLITZ shows (Neutral");
         check(bLines.stream().anyMatch(l -> l.contains("Caza en:")), "BLITZ shows Caza en:");
         check(bLines.stream().anyMatch(l -> l.contains("Bajas:") && l.contains("Fin:")), "BLITZ uses Fin:");
@@ -39,9 +39,9 @@ public final class UxAndLobbyAnnouncerTest {
         Match fm = new Match(4, 2, Match.Mode.FRACTURE, 3L, true);
         fm.useBedAnchors();
         fm.join(p1); fm.join(p2); fm.start();
-        List<String> fLines = ExperienceService.sidebar(fm, fm.member(p1), 4, "fracture_rift_4t", null, null, 8, false, "\u00a77Evento: \u00a7e01:10");
-        check(fLines.stream().anyMatch(l -> l.contains("FRACTURE")), "FRACTURE mode tag");
-        check(fLines.stream().anyMatch(l -> l.contains("Mapa:") && l.contains("Grieta")), "FRACTURE shows Mapa: Grieta");
+        List<String> fLines = ExperienceService.sidebar(fm, fm.member(p1), 4, "fracture_rift_4t", null, null, 8, false, "\u00a7fEvento: \u00a7d01:10");
+        check(fLines.get(0).contains("\u00b7 \u00a77Grieta"), "FRACTURE line 1 has date · Grieta");
+        check(fLines.stream().noneMatch(l -> l.contains("Mapa:")), "FRACTURE has no separate Mapa: line");
         check(fLines.stream().anyMatch(l -> l.contains("Bajas:") && l.contains("Fin:")), "FRACTURE uses Fin:");
 
         // 3. FRACTURE Fishing Rod (5 Gold) & El Último Aliento constants

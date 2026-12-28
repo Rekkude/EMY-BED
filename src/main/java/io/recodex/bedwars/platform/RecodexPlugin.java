@@ -97,6 +97,9 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private org.bukkit.scheduler.BukkitTask lobbyAnnouncerTask;
     private static final FractureEvents fractureEvents=new FractureEvents();
     private final FractureCards fractureCards=new FractureCards();
+    private static final VoidGuard voidGuard=new VoidGuard();
+    private static PassiveRiftCards passiveRiftCards=new PassiveRiftCards();
+    private static final String RIFT_DECK_TITLE="\u00a7d\u2726 \u00a7lMazo de Cartas";
     private final Map<String,List<Item>> fractureShardItems=new HashMap<>();
     private final Random fractureRng=new Random();
     private final Map<UUID,Integer> adminGuiPage=new HashMap<>();
@@ -933,6 +936,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         getServer().getPluginManager().registerEvents(this,this);getCommand("rx").setTabCompleter(this);
         partyManager=new PartyManager(this);
         cosmeticsManager=new CosmeticsManager(getDataFolder());
+        try{passiveRiftCards=PassiveRiftCards.load(new File(getDataFolder(),"rift_cards.properties").toPath());}catch(Throwable ignored){passiveRiftCards=new PassiveRiftCards();}
         economyManager=new EconomyManager(getDataFolder());
         lobbyModeNpcManager=new LobbyModeNpcManager(this);
         legendTop=new LegendBalloonsTop(this);
@@ -978,6 +982,8 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(lobbyModeNpcManager!=null)lobbyModeNpcManager.cleanup();
         if(economyManager!=null)economyManager.save();
         if(legendTop!=null)legendTop.cleanupWorldEntities();
+        try{if(passiveRiftCards!=null)passiveRiftCards.save(new File(getDataFolder(),"rift_cards.properties").toPath());}catch(Throwable ignored){}
+        voidGuard.clearAll();
         if(cosmeticsManager!=null)cosmeticsManager.save();
         if(partyManager!=null)partyManager.clearAll();
         for(Player p:Bukkit.getOnlinePlayers()){stopTour(p,true);restoreAttackSpeed(p);}
@@ -2242,7 +2248,8 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(a.resetting||!a.published||drainingArenas.contains(a.id.toLowerCase(Locale.ROOT))||!a.match.join(p.getUniqueId()))throw new IllegalArgumentException("Arena cerrada, en mantenimiento, llena o en partida");
         try{sessions.capture(p);}catch(IOException e){a.match.leave(p.getUniqueId());throw e;}
         players.put(p.getUniqueId(),a);
-        try{Sessions.clear(p);ensurePrelobbyBuilt(a);Location joinLoc=findPrelobbyPlatform(a);if(!teleport(p,joinLoc))throw new IOException("Teleport fallido");Hud hud=huds.get(p.getUniqueId());if(hud==null){hud=new Hud(p);huds.put(p.getUniqueId(),hud);}clearIpShineFromBoard(hud.board);CarrierFeedback.clear(p);giveWaitingHotbar(p);Match.Member jm=a.match.member(p.getUniqueId());int initTeam=jm.team;syncTeamWool(p,initTeam);hud.update(p,a,jm,experience.directorFor(p.getUniqueId(),40),scoreboardTitleAnim());getServer().getScheduler().runTaskLater(this,()->{if(p.isOnline()&&arena(p)==a){Match.Member m2=a.match.member(p.getUniqueId());Hud h2=huds.get(p.getUniqueId());if(m2!=null&&h2!=null){clearIpShineFromBoard(h2.board);h2.update(p,a,m2,experience.directorFor(p.getUniqueId(),40),scoreboardTitleAnim());}}},1L);lastJoinNoticeMs.put(p.getUniqueId(),System.currentTimeMillis());syncVisibilityFor(p);}
+        try{Sessions.clear(p);ensurePrelobbyBuilt(a);Location joinLoc=findPrelobbyPlatform(a);if(!teleport(p,joinLoc))throw new IOException("Teleport fallido");Hud hud=huds.get(p.getUniqueId());if(hud==null){hud=new Hud(p);huds.put(p.getUniqueId(),hud);}clearIpShineFromBoard(hud.board);CarrierFeedback.clear(p);giveWaitingHotbar(p);Match.Member jm=a.match.member(p.getUniqueId());int initTeam=jm.team;syncTeamWool(p,initTeam);
+        if(a.mode==Match.Mode.FRACTURE)p.getInventory().setItem(2,item(Material.BOOK,"\u00a7d\u2726 Mazo de Cartas","\u00a77Clic derecho: elegir carta pasiva"));hud.update(p,a,jm,experience.directorFor(p.getUniqueId(),40),scoreboardTitleAnim());getServer().getScheduler().runTaskLater(this,()->{if(p.isOnline()&&arena(p)==a){Match.Member m2=a.match.member(p.getUniqueId());Hud h2=huds.get(p.getUniqueId());if(m2!=null&&h2!=null){clearIpShineFromBoard(h2.board);h2.update(p,a,m2,experience.directorFor(p.getUniqueId(),40),scoreboardTitleAnim());}}},1L);lastJoinNoticeMs.put(p.getUniqueId(),System.currentTimeMillis());syncVisibilityFor(p);}
         catch(Exception e){leave(p);throw new IOException("Entrada cancelada: "+e.getMessage(),e);}
     }
     private boolean teleport(Player p,Location loc){internal.add(p.getUniqueId());try{return p.teleport(loc);}finally{internal.remove(p.getUniqueId());}}
@@ -3621,7 +3628,8 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 p.sendMessage(BlitzMessages.VAULT_START_CHAT);
             }else{
                 p.sendMessage(LobbyAnnouncer.SEPARATOR);
-                p.sendMessage(" \u00a7d\u2726 FRACTURE \u00a77\u00b7 \u00a7f"+ExperienceService.prettyArenaName(a.id));
+                p.sendMessage(" \u00a7d\u2726 FRACTURE \u00a77\u00b7 \u00a7f"+ExperienceService.shortMapLabel(a.id));
+                p.sendMessage(" \u00a7d\u2726 \u00a7fCarta activa: \u00a7d"+passiveRiftCards.activeCard(p.getUniqueId()).displayName);
                 p.sendMessage(" \u00a77Protege tu cama y usa tu \u00a7d\u00daltimo Aliento\u00a77.");
                 p.sendMessage(LobbyAnnouncer.SEPARATOR);
             }
@@ -3812,7 +3820,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             p.getInventory().addItem(new ItemStack(Material.STONE_SWORD),new ItemStack(bridge(),a.match.card(m.id,PowerDraft.Card.TINKER)?48:32));
             p.getInventory().setChestplate(new ItemStack(Material.LEATHER_CHESTPLATE));
         }
-        if(a.match.fracture()!=null)p.getInventory().setItem(8,draftToken());
+        // Passive Rift Cards are equipped in Prelobby only (no Nether Star during PLAYING).
         teleport(p,spawnAt(a,m));a.shield.put(m.id,ticks+3);
         if(a.match.state()==Match.State.LIVE){
             if(tacticalEmyRules.purchasedCount(m.id,TacticalEmyRules.TacticalItem.TRACKER_COMPASS)>0){
@@ -5467,6 +5475,31 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             }
             return;
         }
+        if(title.equals(RIFT_DECK_TITLE)){
+            e.setCancelled(true);
+            PassiveRiftCards.Card[] all=PassiveRiftCards.Card.values();
+            int[] sl={10,11,13,15,16};
+            for(int ci=0;ci<all.length&&ci<sl.length;ci++){
+                if(e.getRawSlot()==sl[ci]){
+                    PassiveRiftCards.Card c=all[ci];
+                    if(passiveRiftCards.isUnlocked(p.getUniqueId(),c)){
+                        passiveRiftCards.equip(p.getUniqueId(),c);
+                        msg(p,"\u00a7d\u2713 Carta equipada: \u00a7f"+c.displayName);
+                    }else if(economyManager!=null&&economyManager.balance(p.getUniqueId())>=c.price){
+                        economyManager.take(p.getUniqueId(),c.price);
+                        passiveRiftCards.buy(p.getUniqueId(),c,c.price);
+                        try{passiveRiftCards.save(new File(getDataFolder(),"rift_cards.properties").toPath());}catch(Throwable ignored){}
+                        msg(p,"\u00a7a\u2713 Compraste y equipaste \u00a7d"+c.displayName+" \u00a77(-"+c.price+" monedas)");
+                    }else{
+                        msg(p,"\u00a7c\u2717 Necesitas "+c.price+" monedas para "+c.displayName);
+                    }
+                    openRiftDeckGui(p);
+                    return;
+                }
+            }
+            if(e.getRawSlot()==22)p.closeInventory();
+            return;
+        }
         if(title.equals(CosmeticsManager.GUI_MAIN_TITLE)){
             e.setCancelled(true);
             if(cosmeticsManager==null)return;
@@ -5999,7 +6032,10 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                             p.setGameMode(GameMode.SURVIVAL);
                             p.setCanPickupItems(true);
                             kit(p,a,m);
-                            if(a.mode==Match.Mode.FRACTURE)effect(p,"SPEED","SPEED",40,0);
+                            if(a.mode==Match.Mode.FRACTURE){
+                                effect(p,"SPEED","SPEED",passiveRiftCards.respawnSpeedTicks(m.id),0);
+                                if(passiveRiftCards.activeCard(m.id)==PassiveRiftCards.Card.SUPPLY_FAST)p.getInventory().addItem(teamBlock(false,m.team,PassiveRiftCards.RESPAWN_EXTRA_WOOL));
+                            }
                             getServer().getScheduler().runTaskLater(this,()->{if(p.isOnline()&&arena(p)==a&&live(p,a))p.setCanPickupItems(true);},1L);
                             MatchFeedback.action(p,ChatColor.GREEN+"\u00a1De vuelta en tu base!");
                         }else{
@@ -7349,7 +7385,8 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                     for(Match.Member mm:a.match.members()){
                         if(mm.team!=member.team||mm.id.equals(id)||!mm.active())continue;
                         Player cand=Bukkit.getPlayer(mm.id);
-                        if(cand!=null&&cand.isSneaking()&&canRescue(cand,target,a)&&a.match.beginRescue(cand.getUniqueId(),id,abilityTick)){
+                        int rTicks=a.mode==Match.Mode.FRACTURE?passiveRiftCards.reviveTicksFor(cand.getUniqueId()):60;
+                        if(cand!=null&&cand.isSneaking()&&canRescue(cand,target,a)&&a.match.beginRescue(cand.getUniqueId(),id,abilityTick,rTicks)){
                             a.rescueOrigins.put(id,cand.getLocation().clone());
                             helperId=cand.getUniqueId();
                             break;
@@ -7365,9 +7402,11 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 a.rescueOrigins.remove(id);
                 continue;
             }
+            if(a.mode==Match.Mode.FRACTURE)a.match.pauseDownedTick(id);
             if(abilityTick%5==0){
                 long rAt=a.match.rescueAt(id);
-                double pct=Math.max(0.0,Math.min(1.0,1.0-(rAt-abilityTick)/60.0));
+                double totalR=a.mode==Match.Mode.FRACTURE?passiveRiftCards.reviveTicksFor(helperId):60.0;
+                double pct=Math.max(0.0,Math.min(1.0,1.0-(rAt-abilityTick)/totalR));
                 int filled=(int)Math.round(pct*5.0);
                 StringBuilder bar=new StringBuilder("\u00a7a");
                 for(int bi=0;bi<5;bi++)bar.append(bi<filled?"\u2588":"\u00a78\u2591");
@@ -7812,8 +7851,10 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(e.getCause()==EntityDamageEvent.DamageCause.FALL&&fallImmuneUntil.getOrDefault(p.getUniqueId(),0L)>System.currentTimeMillis()){
             e.setCancelled(true);return;
         }
-        if(e.getCause()==EntityDamageEvent.DamageCause.FALL&&a.mode==Match.Mode.FRACTURE&&fractureEvents.isVoidPulseProtected(p.getUniqueId())){
-            e.setDamage(e.getDamage()*FractureEvents.FALL_DAMAGE_FACTOR_1_8);
+        if(e.getCause()==EntityDamageEvent.DamageCause.FALL&&a.mode==Match.Mode.FRACTURE){
+            double mult=passiveRiftCards.fallDamageMultiplier(p.getUniqueId());
+            if(fractureEvents.isVoidPulseProtected(p.getUniqueId()))mult=Math.min(mult,FractureEvents.FALL_DAMAGE_FACTOR_1_8);
+            if(mult<1.0)e.setDamage(e.getDamage()*mult);
         }
         boolean voidFall=e.getCause()==EntityDamageEvent.DamageCause.VOID;
         if(e.getFinalDamage()>=0.5&&recalls.containsKey(p.getUniqueId())){
@@ -8262,6 +8303,9 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         Arena a=worlds.get(p.getWorld());
         if((e.getAction()==Action.RIGHT_CLICK_AIR||e.getAction()==Action.RIGHT_CLICK_BLOCK)){
             ItemStack hand=p.getItemInHand();
+            if(hand!=null&&hand.getType()==Material.BOOK&&hand.hasItemMeta()&&hand.getItemMeta().hasDisplayName()&&hand.getItemMeta().getDisplayName().contains("Mazo de Cartas")){
+                e.setCancelled(true);openRiftDeckGui(p);return;
+            }
             if(isLobbyItem(hand)){
                 String name=hand.getItemMeta().getDisplayName();
                 if(a!=null&&(a.match.state()==Match.State.WAITING||a.match.state()==Match.State.COUNTDOWN)){
@@ -8579,7 +8623,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(!(e.getRightClicked() instanceof Player))return;
         Player target=(Player)e.getRightClicked();
         if(a.lastBreath()&&canRescue(helper,target,a)
-                &&a.match.beginRescue(helper.getUniqueId(),target.getUniqueId(),abilityTick)){
+                &&a.match.beginRescue(helper.getUniqueId(),target.getUniqueId(),abilityTick,a.mode==Match.Mode.FRACTURE?passiveRiftCards.reviveTicksFor(helper.getUniqueId()):60)){
             cancelRegen(helper,a);
             a.rescueOrigins.put(target.getUniqueId(),helper.getLocation());
             msg(helper,"Rescatando. Mantente quieto y evita da�o durante 3 s.");
@@ -8705,10 +8749,11 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 return;
             }
             if(respawningUntil.containsKey(p.getUniqueId())){e.setCancelled(true);if(a.relay!=null)teleport(p,a.relay.clone().add(0,4,0));return;}
-            if((a.match.state()==Match.State.WAITING||a.match.state()==Match.State.COUNTDOWN)&&a.relay!=null&&e.getTo().getY()<a.relay.getY()-10){
-                e.setCancelled(true);p.setFallDistance(0f);teleport(p,a.relay);return;
+            if((a.match.state()==Match.State.WAITING||a.match.state()==Match.State.COUNTDOWN)&&a.relay!=null&&VoidGuard.shouldRescueWaiting(e.getTo().getY(),a.relay.getY(),a.floor)){
+                e.setCancelled(true);p.setFallDistance(0f);teleport(p,findPrelobbyPlatform(a));return;
             }
             if(live(p,a)){
+                if(!voidGuard.tryTriggerVoidDeath(p.getUniqueId(),ticks))return;
                 p.setFallDistance(0f);
                 getServer().getScheduler().runTask(this,()->{if(arena(p)==a&&live(p,a)&&!respawningUntil.containsKey(p.getUniqueId())&&!a.inside(p.getLocation()))defeat(p,a,null,false);});
             }else{
@@ -8936,16 +8981,17 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(a==null||a.world==null||a.mode!=Match.Mode.FRACTURE)return;
         FractureEvents.TickAction act=fractureEvents.advance(a.id,now);
         if(act.warnEvent!=null){
-            String wMsg="\u00a75\u26a0 "+act.warnEvent.displayName+" \u00a77en \u00a7f10s";
-            bossBarService.pushArenaAlert(a.id,wMsg,1.0,BossBarService.Color.PURPLE,BossBarService.Style.SOLID,BossBarService.Priority.EVENT,System.currentTimeMillis(),9000L);
+            String wMsg=FractureEvents.warnBossBarText(act.warnEvent,FractureEvents.WARN_BEFORE_SEC);
+            bossBarService.pushArenaAlert(a.id,wMsg,1.0,BossBarService.Color.YELLOW,BossBarService.Style.SOLID,BossBarService.Priority.EVENT,System.currentTimeMillis(),9500L);
+            broadcastRaw(a,wMsg);
             for(Match.Member mm:a.match.members()){
                 Player pl=Bukkit.getPlayer(mm.id);
                 if(pl!=null)MatchFeedback.title(pl,act.warnEvent.title,"\u00a7eInicia en 10 s");
             }
         }
         if(act.startEvent!=null){
-            String sMsg=act.startEvent.title+" \u00a78\u2022 \u00a7f"+act.startEvent.durationSeconds+"s";
-            bossBarService.pushArenaAlert(a.id,sMsg,1.0,BossBarService.Color.PURPLE,BossBarService.Style.SEGMENTED_10,BossBarService.Priority.EVENT,System.currentTimeMillis(),act.startEvent.durationSeconds*1000L);
+            String sMsg=FractureEvents.bossBarText(act.startEvent,act.startEvent.durationSeconds);
+            bossBarService.pushArenaAlert(a.id,sMsg,1.0,FractureEvents.bossBarColor(act.startEvent),BossBarService.Style.SEGMENTED_10,BossBarService.Priority.EVENT,System.currentTimeMillis(),act.startEvent.durationSeconds*1000L);
             for(Match.Member mm:a.match.members()){
                 Player pl=Bukkit.getPlayer(mm.id);
                 if(pl!=null)MatchFeedback.title(pl,act.startEvent.title,act.startEvent.subtitle);
@@ -8957,6 +9003,10 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             }else if(act.startEvent==FractureEvents.EventType.VOID_PULSE){
                 applyVoidPulse(a);
             }
+        }
+        if(act.activeEvent!=null&&act.startEvent==null){
+            double prog=Math.max(0.0,Math.min(1.0,(double)act.remainingSeconds/Math.max(1,act.activeEvent.durationSeconds)));
+            bossBarService.pushArenaAlert(a.id,FractureEvents.bossBarText(act.activeEvent,act.remainingSeconds),prog,FractureEvents.bossBarColor(act.activeEvent),BossBarService.Style.SEGMENTED_10,BossBarService.Priority.EVENT,System.currentTimeMillis(),1800L);
         }
         if(act.activeEvent==FractureEvents.EventType.RIFT_COLLAPSE&&act.collapseWaveIndex>=0){
             removeFractureCollapseWave(a,act.collapseWaveIndex);
@@ -8974,7 +9024,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             }else if(act.endEvent==FractureEvents.EventType.VOID_PULSE){
                 clearVoidPulse(a);
             }
-            bossBarService.pushArenaAlert(a.id,"\u00a77Evento finalizado: \u00a7d"+act.endEvent.displayName,1.0,BossBarService.Color.PURPLE,BossBarService.Style.SOLID,BossBarService.Priority.EVENT,System.currentTimeMillis(),2500L);
+            bossBarService.clearArena(a.id);
         }
     }
     private void collectFractureCollapseCandidates(Arena a){
@@ -9359,6 +9409,24 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         }
     }
     private static boolean isLobbyItem(ItemStack i){return i!=null&&i.hasItemMeta()&&i.getItemMeta().hasDisplayName()&&i.getItemMeta().getDisplayName().startsWith(ChatColor.AQUA+"EMY | ");}
+    private void openRiftDeckGui(Player p){
+        Inventory inv=Bukkit.createInventory(null,27,RIFT_DECK_TITLE);
+        ItemStack bg=glassPane(false);
+        for(int i=0;i<27;i++)inv.setItem(i,bg);
+        PassiveRiftCards.Card active=passiveRiftCards.activeCard(p.getUniqueId());
+        PassiveRiftCards.Card[] all=PassiveRiftCards.Card.values();
+        int[] sl={10,11,13,15,16};
+        long bal=economyManager==null?0L:economyManager.balance(p.getUniqueId());
+        for(int i=0;i<all.length&&i<sl.length;i++){
+            PassiveRiftCards.Card c=all[i];
+            boolean owned=passiveRiftCards.isUnlocked(p.getUniqueId(),c);
+            boolean eq=c==active;
+            String status=eq?"\u00a7aEquipada \u2713":(owned?"\u00a7bClic para equipar":"\u00a76Precio: \u00a7e"+c.price+" monedas");
+            inv.setItem(sl[i],item(eq?Material.ENCHANTED_BOOK:Material.BOOK,(eq?"\u00a7a":"\u00a7d")+c.displayName,"\u00a77"+c.description,status,"\u00a77Saldo: \u00a7e"+bal));
+        }
+        inv.setItem(22,item(Material.BARRIER,ChatColor.RED+"Cerrar"));
+        p.openInventory(inv);
+    }
     private void giveLobbyHotbar(Player p){
         if(p==null)return;
         PlayerInventory inv=p.getInventory();
@@ -10471,7 +10539,8 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             Blitz2Rules.Phase b2p=Blitz2Rules.phaseAt(g.seconds());
             List<String> desired=ExperienceService.blitz2Sidebar(g,m,a.spawn.length,bankPool,drainTag,charges,streak,!modernTeams,a.id);
             render(p,director,desired);
-            updateBlitzTitle(animEnabled,b2p,m.credits()==0,nightGold);
+            String mTitle=ExperienceService.modeTitle(Match.Mode.BLITZ);
+            if(!mTitle.equals(obj.getDisplayName()))obj.setDisplayName(mTitle);
             flushNotifications(p);
         }
         void update(Player p,Arena a,Match.Member m,io.recodex.bedwars.platform.hud.HudDirector director,boolean animEnabled){
@@ -10482,7 +10551,8 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             String frEvent=a.mode==Match.Mode.FRACTURE&&g.state()==Match.State.LIVE?fractureEvents.hudEventLine(a.id,g.seconds()):null;
             List<String> desired=ExperienceService.sidebar(g,m,a.spawn.length,a.id,generators,a.incursion==null?null:a.incursion.phase(),maxPlayers,!modernTeams,frEvent);
             render(p,director,desired);
-            updateTitle(animEnabled);
+            String modeHdr=(g.state()==Match.State.LIVE||g.state()==Match.State.COUNTDOWN)?ExperienceService.modeTitle(a.mode):ExperienceService.lobbyTitle(animEnabled?System.currentTimeMillis()/600L:0L);
+            if(!modeHdr.equals(obj.getDisplayName()))obj.setDisplayName(modeHdr);
             flushNotifications(p);
         }
         void updateLobby(Player p,io.recodex.bedwars.platform.hud.HudDirector director,List<String> desired,String barLabel,double barFraction,boolean animEnabled){

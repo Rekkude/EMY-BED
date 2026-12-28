@@ -37,11 +37,12 @@ final class Studio {
             try(java.util.stream.Stream<Path> files=Files.walk(dir)){if(files.anyMatch(Files::isSymbolicLink))throw new IOException("El mundo contiene enlaces simbolicos");}
         }
         WorldCreator wc=new WorldCreator(name);
+        wc.generator(new VoidChunkGenerator()).generateStructures(false);
         if(create){
             wc.type(WorldType.FLAT).generateStructures(false);
             String ver=Bukkit.getBukkitVersion();
             if(ver.startsWith("1.20.")||ver.startsWith("1.21.")||ver.startsWith("26.")){
-                try{WorldCreator.class.getMethod("generatorSettings",String.class).invoke(wc,"{\"layers\":[{\"block\":\"minecraft:bedrock\",\"height\":1}],\"biome\":\"minecraft:the_void\",\"features\":false,\"lakes\":false}");}
+                try{WorldCreator.class.getMethod("generatorSettings",String.class).invoke(wc,"{\"layers\":[],\"biome\":\"minecraft:the_void\",\"features\":false,\"lakes\":false}");}
                 catch(ReflectiveOperationException ignored){}
             }
         }

@@ -94,6 +94,25 @@ public final class ExperienceService {
         if (ip != null && !ip.trim().isEmpty()) serverIp = ip.trim();
     }
 
+    /** Bold per-mode scoreboard titles (<= 28 chars incl. color codes, 1.8.8 & 1.21.4 safe). */
+    public static String modeTitle(Match.Mode mode) {
+        if (mode == null) return "\u00a7b\u00a7lBEDWARS";
+        switch (mode) {
+            case FRACTURE: return "\u00a7b\u00a7lBEDWARS \u00a78- \u00a7d\u00a7lFRACTURE";
+            case BLITZ:    return "\u00a7b\u00a7lBEDWARS \u00a78- \u00a76\u00a7lBLITZ";
+            case CLASSIC:  return "\u00a7b\u00a7lBEDWARS \u00a78- \u00a7a\u00a7lCLASSIC";
+            default:       return "\u00a7b\u00a7lBEDWARS";
+        }
+    }
+
+    public static String shortMapLabel(String arenaId) {
+        if (arenaId == null || arenaId.trim().isEmpty()) return "Arena";
+        String low = arenaId.toLowerCase(Locale.ROOT);
+        if (low.contains("casino")) return "Casino";
+        if (low.contains("rift")) return "Grieta";
+        return prettyArenaName(arenaId);
+    }
+
     public static List<String> sidebar(Match match, Match.Member viewer, int teams, String arenaId) {
         return sidebar(match, viewer, teams, arenaId, null);
     }
@@ -197,29 +216,14 @@ public final class ExperienceService {
             lines.add("\u00a73");
         } else {
             String date = shortDate();
-            String modeTag;
-            switch (match.mode()) {
-                case CLASSIC: modeTag = "\u00a77" + date + " \u00a77\u00b7 \u00a76CL\u00c1SICO"; break;
-                case BLITZ: modeTag = "\u00a77" + date + " \u00a77\u00b7 \u00a76BLITZ"; break;
-                case FRACTURE: modeTag = "\u00a77" + date + " \u00a77\u00b7 \u00a7dFRACTURE"; break;
-                default: modeTag = "\u00a77" + date + " \u00a77\u00b7 \u00a7f" + prettyMode(match.mode()); break;
-            }
-            lines.add(modeTag);
-            if (match.mode() == Match.Mode.FRACTURE && match.bedAnchors()) {
-                String mapLabel = prettyArenaName(arenaId);
-                if (arenaId != null && arenaId.toLowerCase(Locale.ROOT).contains("rift")) mapLabel = "Grieta";
-                lines.add("\u00a7fMapa: \u00a7a" + mapLabel);
-            }
-            if (match.mode() != Match.Mode.CLASSIC && match.mode() != Match.Mode.BLITZ && match.mode() != Match.Mode.FRACTURE) lines.add("\u00a77" + formatTime(match.seconds()) + (match.test() ? " \u00a78[T]" : ""));
+            lines.add("\u00a77" + date + " \u00a78\u00b7 \u00a77" + shortMapLabel(arenaId));
             switch (match.mode()) {
                 case CLASSIC: classicBody(lines, match, viewer, teams, compact188); break;
                 case BLITZ: blitzBody(lines, match, viewer, incursionPhase); break;
                 case FRACTURE: fractureBody(lines, match, viewer, teams, compact188, fractureEventLine); break;
                 default: evolutionBody(lines, match, viewer); break;
             }
-            if (match.mode() != Match.Mode.CLASSIC || Math.min(8, teams) <= 4) {
-                lines.add("\u00a74");
-            }
+            if (match.mode() != Match.Mode.CLASSIC || Math.min(8, teams) <= 4) lines.add("\u00a74");
         }
         lines.add(footer);
         return lines;
@@ -402,7 +406,7 @@ public final class ExperienceService {
             lines.add(teamBadge(i) + status + selfTag);
         }
         lines.add("\u00a73");
-        lines.add("\u00a7fBajas: \u00a7a" + viewer.kills() + " \u00a77\u00b7 \u00a7fFin: \u00a7b" + viewer.finals());
+        lines.add("\u00a7fBajas: \u00a7a" + viewer.kills() + " \u00a78\u00b7 \u00a7fFin: \u00a7b" + viewer.finals());
     }
 
     /** Color-code-safe 1.8.8 splitter ensuring prefix <= 16 and suffix <= 16. */
@@ -498,10 +502,8 @@ public final class ExperienceService {
             boolean compact188,
             String arenaId) {
         List<String> lines = new ArrayList<>();
-        String shortMap = (arenaId != null && !arenaId.trim().isEmpty()) ? prettyArenaName(arenaId) : null;
-        if (arenaId != null && arenaId.toLowerCase(Locale.ROOT).contains("casino")) shortMap = "Casino";
-        lines.add("\u00a77" + shortDate() + " \u00a77\u00b7 \u00a76BLITZ");
-        if (shortMap != null) lines.add("\u00a7fMapa: \u00a7a" + shortMap);
+        lines.add("\u00a77" + shortDate() + " \u00a78\u00b7 \u00a77" + shortMapLabel(arenaId));
+        lines.add("\u00a70");
         int elapsed = Math.max(0, match.seconds());
         Blitz2Rules.Phase ph = Blitz2Rules.phaseAt(elapsed);
         int left = BlitzMessages.secondsToNextPhase(elapsed);
@@ -537,7 +539,8 @@ public final class ExperienceService {
             lines.add(teamBadge(i) + status + selfTag);
         }
         lines.add("\u00a73");
-        lines.add("\u00a7fBajas: \u00a7a" + viewer.kills() + " \u00a77\u00b7 \u00a7fFin: \u00a7b" + viewer.finals());
+        lines.add("\u00a7fBajas: \u00a7a" + viewer.kills() + " \u00a78\u00b7 \u00a7fFin: \u00a7b" + viewer.finals());
+        lines.add("\u00a74");
         lines.add("\u00a7e" + serverIp);
         return lines;
     }
@@ -597,7 +600,7 @@ public final class ExperienceService {
                 lines.add(teamBadge(i) + status + selfTag);
             }
             lines.add("\u00a73");
-            lines.add("\u00a7fBajas: \u00a7a" + viewer.kills() + " \u00a77\u00b7 \u00a7fFin: \u00a7b" + viewer.finals());
+            lines.add("\u00a7fBajas: \u00a7a" + viewer.kills() + " \u00a78\u00b7 \u00a7fFin: \u00a7b" + viewer.finals());
             return;
         }
         lines.add("\u00a7b\u25c6 \u00a77Objetivo: \u00a7fN\u00facleo vivo");

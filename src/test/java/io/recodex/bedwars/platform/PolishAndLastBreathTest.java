@@ -18,7 +18,7 @@ public final class PolishAndLastBreathTest {
         bm.join(b1); bm.join(b2); bm.join(b3);
         bm.start();
         List<String> linesOk = ExperienceService.blitz2Sidebar(bm, bm.member(b1), 4, 90, "-1/4s", new int[]{3, 2, 1, 0}, 1, false, "blitz_casino_4t");
-        check(linesOk.stream().anyMatch(l -> l.contains("BLITZ")) && linesOk.stream().anyMatch(l -> l.contains("Casino")), "BLITZ header shows Casino");
+        check(linesOk.get(0).contains("Casino"), "BLITZ line 1 shows Casino");
         check(linesOk.stream().anyMatch(l -> l.contains("3/3")), "shows 3/3 bed charge");
         check(linesOk.stream().anyMatch(l -> l.contains("2/3")), "shows 2/3 bed charge");
         check(linesOk.stream().anyMatch(l -> l.contains("1/3")), "shows 1/3 bed charge");
@@ -48,7 +48,7 @@ public final class PolishAndLastBreathTest {
         fm.join(t0a); fm.join(t1a); fm.join(t0b); fm.join(t1b);
         fm.start();
         check(fm.lastBreathEnabled(), "FRACTURE accepts lastBreath flag");
-        check(fm.downedDurationTicks() == Match.FRACTURE_DOWNED_TICKS && Match.FRACTURE_DOWNED_TICKS == 400, "20s bleed-out in FRACTURE");
+        check(fm.downedDurationTicks() == Match.FRACTURE_DOWNED_TICKS && Match.FRACTURE_DOWNED_TICKS == 500, "25s bleed-out in FRACTURE");
         check(Match.LAST_BREATH_REVIVE_HEALTH == 2.0, "revive health is 2.0 HP (1 heart)");
         check(Match.LAST_BREATH_REVIVE_FOOD == 2, "revive foodLevel is 2 (1 drumstick)");
         check(Match.LAST_BREATH_SLOW_SECONDS == 60, "revive slowness is 60s");
@@ -61,13 +61,13 @@ public final class PolishAndLastBreathTest {
         check(fm.destroy(t1a, 0), "team 0 bed destroyed");
         check(fm.defeat(t0a, t1a, 100, true, false) == Match.Defeat.DOWNED, "no bed + teammate alive -> DOWNED");
         check(fm.member(t0a).downed() && fm.member(t0a).alive(), "t0a is downed but still alive");
-        check(fm.downUntil(t0a) == 500, "downUntil = 100 + 400 ticks (20s)");
+        check(fm.downUntil(t0a) == 600, "downUntil = 100 + 500 ticks (25s)");
 
-        // Teammate revives (60 ticks = 3s)
+        // Teammate revives (200 ticks = 10s normal)
         check(fm.beginRescue(t0b, t0a, 120), "teammate begins rescue");
-        check(fm.rescueAt(t0a) == 180, "rescue completes at +60 ticks (3s)");
-        check(!fm.completeRescue(t0a, 179), "no early revive");
-        check(fm.completeRescue(t0a, 180), "revive completes at exact 3s");
+        check(fm.rescueAt(t0a) == 320, "rescue completes at +200 ticks (10s)");
+        check(!fm.completeRescue(t0a, 319), "no early revive");
+        check(fm.completeRescue(t0a, 320), "revive completes at exact 10s");
         check(!fm.member(t0a).downed() && fm.member(t0a).active(), "t0a active after revive");
 
         // Solo/no alive teammate -> immediate ELIMINATED
@@ -80,10 +80,10 @@ public final class PolishAndLastBreathTest {
         exp.join(t0a); exp.join(t1a); exp.join(t0b); exp.join(t1b); exp.start();
         exp.destroy(t1a, 0);
         check(exp.defeat(t0a, t1a, 50, true, false) == Match.Defeat.DOWNED, "exp downed");
-        exp.expireDowned(449);
-        check(exp.member(t0a).alive() && exp.member(t0a).downed(), "still downed at 399 ticks");
-        exp.expireDowned(450);
-        check(!exp.member(t0a).alive(), "eliminated at exact 400 ticks (20s)");
+        exp.expireDowned(549);
+        check(exp.member(t0a).alive() && exp.member(t0a).downed(), "still downed at 499 ticks");
+        exp.expireDowned(550);
+        check(!exp.member(t0a).alive(), "eliminated at exact 500 ticks (25s)");
 
         // Finisher hit -> immediate ELIMINATED
         Match fin = new Match(2, 2, Match.Mode.FRACTURE, 444L, true);

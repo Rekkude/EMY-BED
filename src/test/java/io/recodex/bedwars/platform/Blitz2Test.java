@@ -228,7 +228,7 @@ public final class Blitz2Test {
         check(Blitz2Rules.supportsTntAndFireball(io.recodex.bedwars.core.Match.Mode.CLASSIC), "TNT/Fireball enabled in CLASSIC");
         check(Blitz2Rules.supportsTntAndFireball(io.recodex.bedwars.core.Match.Mode.BLITZ), "TNT/Fireball enabled in BLITZ");
         java.util.List<String> bSide = ExperienceService.blitz2Sidebar(bm, bm.member(bp), 2, 75, "-1/5s", new int[]{3, 2}, 2, false);
-        check(bSide.stream().anyMatch(l -> l.contains("BLITZ")), "BLITZ sidebar has BLITZ mode line");
+        check(bSide.get(0).contains("Arena"), "BLITZ sidebar has date · map line");
         check(bSide.stream().anyMatch(l -> l.contains("play.emy.lat")), "BLITZ sidebar has play.emy.lat footer");
         check(bSide.stream().anyMatch(l -> l.contains("Pozo:") && l.contains("75")), "BLITZ sidebar shows La Banca pool");
         check(bSide.stream().anyMatch(l -> l.contains("Bajas:") && l.contains("Fin:")), "BLITZ sidebar shows compact Bajas/Fin");

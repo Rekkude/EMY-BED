@@ -214,11 +214,37 @@ public final class FractureEvents {
     public static String shortHudLabel(EventType type) {
         if (type == null) return "";
         switch (type) {
-            case RIFT_COLLAPSE: return "\u00a1COLAPSO!";
+            case RIFT_COLLAPSE: return "\u00a7c\u00a1COLAPSO!";
             case SHARD_RAIN: return "\u00a7d\u00a1FRAGMENTOS!";
             case VOID_PULSE: return "\u00a7b\u00a1PULSO!";
             default: return type.displayName;
         }
+    }
+
+    public static BossBarService.Color bossBarColor(EventType type) {
+        if (type == null) return BossBarService.Color.YELLOW;
+        switch (type) {
+            case RIFT_COLLAPSE: return BossBarService.Color.RED;
+            case SHARD_RAIN: return BossBarService.Color.PURPLE;
+            case VOID_PULSE: return BossBarService.Color.BLUE;
+            default: return BossBarService.Color.PURPLE;
+        }
+    }
+
+    public static String bossBarText(EventType type, int remainingSeconds) {
+        int s = Math.max(0, remainingSeconds);
+        if (type == null) return "";
+        switch (type) {
+            case RIFT_COLLAPSE: return "\u00a7c\u2716 COLAPSO DE PUENTES \u00b7 \u00a7f" + s + "s";
+            case SHARD_RAIN: return "\u00a7d\u2726 LLUVIA DE FRAGMENTOS \u00b7 \u00a7f" + s + "s";
+            case VOID_PULSE: return "\u00a7b\u2604 PULSO DE GRAVEDAD \u00b7 \u00a7f" + s + "s";
+            default: return type.displayName + " \u00b7 " + s + "s";
+        }
+    }
+
+    public static String warnBossBarText(EventType type, int remainingSeconds) {
+        int s = Math.max(0, remainingSeconds);
+        return "\u00a7e\u26a1 \u00a1" + (type == null ? "Evento" : type.displayName) + " en " + s + "s!";
     }
 
     public int secondsUntilNextEvent(String arenaId, int matchSeconds) {
@@ -227,19 +253,18 @@ public final class FractureEvents {
         return Math.max(0, st.nextStartSec - matchSeconds);
     }
 
-    /** Clean compact line for FRACTURE scoreboard: "Evento: MM:SS" or "¡COLAPSO! 18s". */
+    /** Clean compact line for FRACTURE scoreboard synchronized with BossBar colors. */
     public String hudEventLine(String arenaId, int matchSeconds) {
         ArenaState st = ensureState(arenaId);
         if (st.active != null) {
             int rem = Math.max(0, st.activeEndSec - matchSeconds);
-            String label = shortHudLabel(st.active);
-            String colored = label.startsWith("\u00a7") ? label : ("\u00a7c" + label);
-            return colored + " \u00a7f" + rem + "s";
+            return shortHudLabel(st.active) + " \u00a7f" + rem + "s";
         }
         int wait = Math.max(0, st.nextStartSec - matchSeconds);
         int mins = wait / 60;
         int secs = wait % 60;
-        return String.format(Locale.ROOT, "\u00a77Evento: \u00a7e%02d:%02d", mins, secs);
+        String tCol = wait <= WARN_BEFORE_SEC ? "\u00a7e" : "\u00a7d";
+        return String.format(Locale.ROOT, "\u00a7fEvento: %s%02d:%02d", tCol, mins, secs);
     }
 
     public void saveBlock(String arenaId, BlockSnapshot snap) {
