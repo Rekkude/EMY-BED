@@ -4638,6 +4638,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     }
     private void update(){
         ticks++;
+        if(Bukkit.getOnlinePlayers().isEmpty())return;
         for(Arena a:new ArrayList<>(arenas.values())){
             try{updateArena(a);}catch(Exception e){getLogger().severe("Arena "+a.id+" detenida: "+e);a.published=false;abort(a);}
         }
@@ -5032,6 +5033,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         }catch(Throwable ignored){}
     }
     private void tickIpShine(){
+        if(Bukkit.getOnlinePlayers().isEmpty())return;
         String ip=serverIpDisplay();
         int cycle=ip.length()+14;
         ipShineFrame=(ipShineFrame+1)%cycle;
