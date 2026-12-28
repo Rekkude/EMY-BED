@@ -101,6 +101,18 @@ public final class LobbyModeNpcManager {
         } catch (Throwable ignored) {}
     }
 
+    public static String featuredArenaForMode(Match.Mode mode) { return ArenaRouting.featuredArenaForMode(mode); }
+    public static int arenaPriorityRank(Match.Mode mode, String arenaId) { return ArenaRouting.arenaPriorityRank(mode, arenaId); }
+
+    public static int countRooms(Collection<Arena> arenas, Match.Mode mode) {
+        if (arenas == null || mode == null) return 0;
+        int total = 0;
+        for (Arena a : arenas) {
+            if (a != null && a.published && !a.resetting && a.mode == mode) total++;
+        }
+        return total;
+    }
+
     public void respawnAll(Collection<Arena> arenas) {
         cleanup();
         String wn = plugin.getConfig().getString("worlds.bedwars-lobby", "world");
@@ -120,7 +132,7 @@ public final class LobbyModeNpcManager {
             double z = plugin.getConfig().getDouble(base + ".z", defs[i][2]);
             float yaw = (float) plugin.getConfig().getDouble(base + ".yaw", defs[i][3]);
             Location loc = new Location(w, x, y, z, yaw, 0f);
-            spawnOne(loc, mode, countPlayers(arenas, mode));
+            spawnOne(loc, mode, countPlayers(arenas, mode), countRooms(arenas, mode));
         }
     }
 
@@ -160,7 +172,8 @@ public final class LobbyModeNpcManager {
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
-    private void spawnOne(Location loc, Match.Mode mode, int playing) {
+    private void spawnOne(Location loc, Match.Mode mode, int playing) { spawnOne(loc, mode, playing, 0); }
+    private void spawnOne(Location loc, Match.Mode mode, int playing, int rooms) {
         EntityType type = resolveEntityType(mode);
         Entity ent = loc.getWorld().spawnEntity(loc, type);
         // Clear customName completely so Minecraft never renders internal tag on hover
@@ -189,7 +202,7 @@ public final class LobbyModeNpcManager {
 
         double hTop = holoHeightFor(ent.getType());
         ArmorStand title = spawnHolo(loc.clone().add(0, hTop, 0), animatedTitleFor(mode, 0), mode);
-        ArmorStand sub = spawnHolo(loc.clone().add(0, hTop - 0.28, 0), formatCountLine(playing), mode);
+        ArmorStand sub = spawnHolo(loc.clone().add(0, hTop - 0.28, 0), formatCountLine(playing, rooms), mode);
         spawned.add(title);
         spawned.add(sub);
         entityToMode.put(title.getUniqueId(), mode);
@@ -241,7 +254,7 @@ public final class LobbyModeNpcManager {
         for (Map.Entry<Match.Mode, ArmorStand> en : countLines.entrySet()) {
             ArmorStand st = en.getValue();
             if (st != null && st.isValid()) {
-                st.setCustomName(formatCountLine(countPlayers(arenas, en.getKey())));
+                st.setCustomName(formatCountLine(countPlayers(arenas, en.getKey()), countRooms(arenas, en.getKey())));
             }
         }
     }
@@ -325,8 +338,16 @@ public final class LobbyModeNpcManager {
             else if (!a.match.members().isEmpty()) waiting.add(a);
             else empty.add(a);
         }
-        waiting.sort((a, b) -> Integer.compare(b.match.members().size(), a.match.members().size()));
-        empty.sort((a, b) -> (a.displayName != null ? a.displayName : a.id).compareToIgnoreCase(b.displayName != null ? b.displayName : b.id));
+        waiting.sort((a, b) -> {
+            int cmp = Integer.compare(b.match.members().size(), a.match.members().size());
+            if (cmp != 0) return cmp;
+            return Integer.compare(arenaPriorityRank(mode, a.id), arenaPriorityRank(mode, b.id));
+        });
+        empty.sort((a, b) -> {
+            int pr = Integer.compare(arenaPriorityRank(mode, a.id), arenaPriorityRank(mode, b.id));
+            if (pr != 0) return pr;
+            return (a.displayName != null ? a.displayName : a.id).compareToIgnoreCase(b.displayName != null ? b.displayName : b.id);
+        });
         live.sort((a, b) -> a.id.compareToIgnoreCase(b.id));
         List<Arena> ordered = new ArrayList<>();
         ordered.addAll(waiting);
@@ -374,7 +395,9 @@ public final class LobbyModeNpcManager {
         return old != null ? new ItemStack(old, 1, (short) legacyData) : new ItemStack(Material.PAPER, 1);
     }
 
-    private static String formatCountLine(int n) {
+    private static String formatCountLine(int n) { return formatCountLine(n, 0); }
+    private static String formatCountLine(int n, int rooms) {
+        if (rooms > 0) return "\u00a77Jugadores: \u00a7a" + n + " \u00a78\u2502 \u00a77Salas: \u00a7f" + rooms;
         return "\u00a77Jugadores: \u00a7a" + n + " \u00a78\u2502 \u00a77Clic para jugar";
     }
 

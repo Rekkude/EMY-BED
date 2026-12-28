@@ -138,6 +138,19 @@ public final class ExperienceService {
             io.recodex.bedwars.core.Incursion.Phase incursionPhase,
             int maxPlayers,
             boolean compact188) {
+        return sidebar(match, viewer, teams, arenaId, generatorLine, incursionPhase, maxPlayers, compact188, null);
+    }
+
+    public static List<String> sidebar(
+            Match match,
+            Match.Member viewer,
+            int teams,
+            String arenaId,
+            String generatorLine,
+            io.recodex.bedwars.core.Incursion.Phase incursionPhase,
+            int maxPlayers,
+            boolean compact188,
+            String fractureEventLine) {
         List<String> lines = new ArrayList<>();
         String footer = "\u00a7e" + serverIp;
         String header = arenaHeader(match.mode(), arenaId);
@@ -188,15 +201,15 @@ public final class ExperienceService {
             switch (match.mode()) {
                 case CLASSIC: modeTag = "\u00a77" + date + " \u00a78\u2022 \u00a7bCl\u00e1sico"; break;
                 case BLITZ: modeTag = "\u00a77" + date + " \u00a78\u2022 \u00a7eBlitz"; break;
-                case FRACTURE: modeTag = "\u00a77" + date + " \u00a78\u2022 \u00a7dFracture"; break;
+                case FRACTURE: modeTag = "\u00a77" + date + " \u00a78\u2022 \u00a7d" + (match.bedAnchors() && arenaId != null && arenaId.toLowerCase(Locale.ROOT).contains("rift") ? "Grieta" : "Fracture"); break;
                 default: modeTag = "\u00a77" + date + " \u00a78\u2022 \u00a7f" + prettyMode(match.mode()); break;
             }
             lines.add(modeTag);
-            if (match.mode() != Match.Mode.CLASSIC && match.mode() != Match.Mode.BLITZ) lines.add("\u00a77" + formatTime(match.seconds()) + (match.test() ? " \u00a78[T]" : ""));
+            if (match.mode() != Match.Mode.CLASSIC && match.mode() != Match.Mode.BLITZ && match.mode() != Match.Mode.FRACTURE) lines.add("\u00a77" + formatTime(match.seconds()) + (match.test() ? " \u00a78[T]" : ""));
             switch (match.mode()) {
                 case CLASSIC: classicBody(lines, match, viewer, teams, compact188); break;
                 case BLITZ: blitzBody(lines, match, viewer, incursionPhase); break;
-                case FRACTURE: fractureBody(lines, match, viewer); break;
+                case FRACTURE: fractureBody(lines, match, viewer, teams, compact188, fractureEventLine); break;
                 default: evolutionBody(lines, match, viewer); break;
             }
             if (match.mode() != Match.Mode.CLASSIC || Math.min(8, teams) <= 4) {
@@ -532,20 +545,40 @@ public final class ExperienceService {
         lines.add("\u00a7fBajas: \u00a7a" + viewer.kills() + (match.mode() == Match.Mode.BLITZ ? "  \u00a7fOro: " + oroCol : "  \u00a7fCre: \u00a7e" + viewer.credits()));
     }
 
-    private static void fractureBody(List<String> lines, Match match, Match.Member viewer) {
-        boolean bedAnchors = match.bedAnchors();
-        lines.add("\u00a7b\u25c6 \u00a77Objetivo: \u00a7f" + (bedAnchors ? "Cama viva" : "N\u00facleo vivo"));
-        lines.add(row("Tiempo", formatTime(match.seconds())));
+    private static void fractureBody(List<String> lines, Match match, Match.Member viewer, int teams, boolean compact188, String fractureEventLine) {
+        if (match.bedAnchors()) {
+            lines.add("\u00a71");
+            lines.add(fractureEventLine != null && !fractureEventLine.isEmpty() ? fractureEventLine : "\u00a77Evento: \u00a7e" + formatTime(match.seconds()));
+            lines.add("\u00a72");
+            int shown = Math.min(8, teams);
+            for (int i = 0; i < shown; i++) {
+                boolean hasMember = false;
+                int alive = 0;
+                for (Match.Member member : match.members()) {
+                    if (member.team == i) {
+                        hasMember = true;
+                        if (member.alive()) alive++;
+                    }
+                }
+                boolean hasAnchor = hasMember && match.team(i).anchor();
+                String okMark = compact188 ? "\u00a7a+" : "\u00a7a\u2714";
+                String deadMark = compact188 ? "\u00a7cx" : "\u00a7c\u2718";
+                String status = hasAnchor ? (" " + okMark) : (alive > 0 ? (" \u00a7e" + alive) : (" " + deadMark));
+                String selfTag = i == viewer.team ? " \u00a77(T\u00fa)" : "";
+                lines.add(teamBadge(i) + status + selfTag);
+            }
+            lines.add("\u00a73");
+            lines.add("\u00a7fBajas: \u00a7a" + viewer.kills() + " \u00a78\u2022 \u00a7fFinales: \u00a7e" + viewer.finals());
+            return;
+        }
+        lines.add("\u00a7b\u25c6 \u00a77Objetivo: \u00a7fN\u00facleo vivo");
+        lines.add(fractureEventLine != null && !fractureEventLine.isEmpty() ? fractureEventLine : row("Tiempo", formatTime(match.seconds())));
         io.recodex.bedwars.core.Fracture fracture = match.fracture();
         if (fracture != null) {
             io.recodex.bedwars.core.LivingCore core = fracture.core(viewer.team);
             lines.add(row("Fase", fracturePhaseName(fracture.phase())));
-            if (bedAnchors) {
-                lines.add(row("Cama", match.team(viewer.team).anchor() ? "Activa" : "Destruida"));
-            } else {
-                lines.add(row("Nucleo", core.integrity() + "/" + core.maxIntegrity() + " " + core.state()));
-                lines.add(row("Socket", String.valueOf(core.socket() + 1)));
-            }
+            lines.add(row("Nucleo", core.integrity() + "/" + core.maxIntegrity() + " " + core.state()));
+            lines.add(row("Socket", String.valueOf(core.socket() + 1)));
             lines.add(row("Nivel", String.valueOf(fracture.level(viewer.team))));
             String card = activeFractureCard(match, viewer.id);
             if (card != null) lines.add(row("Poder", card));

@@ -13,7 +13,7 @@ public final class Match {
     public static final class Member {
         public final UUID id;
         public final int team;
-        private int credits, kills, bedsBroken;
+        private int credits, kills, finals, bedsBroken;
         private boolean forfeited;
         public boolean forfeited(){return forfeited;}
         private boolean alive = true;
@@ -24,6 +24,7 @@ public final class Match {
         public boolean active(){return alive&&!downed();}
         public int credits() { return credits; }
         public int kills() { return kills; }
+        public int finals() { return finals; }
         public int bedsBroken() { return bedsBroken; }
         public boolean alive() { return alive; }
         Member(UUID id, int team) { this.id=id; this.team=team; }
@@ -203,6 +204,8 @@ public final class Match {
         awardDefeat(p,killer);
         p.credits=card(p.id,PowerDraft.Card.RESERVE)?p.credits*65/100:p.credits/2;
         if(teams[p.team].anchor&&!(lastBreath&&bedEligible&&terminal))return Defeat.RESPAWN;
+        Member att=members.get(killer);
+        if(att!=null&&att.active()&&att.team!=p.team)att.finals++;
         eliminate(p);
         evaluate();
         return Defeat.ELIMINATED;

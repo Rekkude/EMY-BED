@@ -211,6 +211,37 @@ public final class FractureEvents {
         return st == null ? null : st.active;
     }
 
+    public static String shortHudLabel(EventType type) {
+        if (type == null) return "";
+        switch (type) {
+            case RIFT_COLLAPSE: return "\u00a1COLAPSO!";
+            case SHARD_RAIN: return "\u00a7d\u00a1FRAGMENTOS!";
+            case VOID_PULSE: return "\u00a7b\u00a1PULSO!";
+            default: return type.displayName;
+        }
+    }
+
+    public int secondsUntilNextEvent(String arenaId, int matchSeconds) {
+        ArenaState st = ensureState(arenaId);
+        if (st.active != null) return Math.max(0, st.activeEndSec - matchSeconds);
+        return Math.max(0, st.nextStartSec - matchSeconds);
+    }
+
+    /** Clean compact line for FRACTURE scoreboard: "Evento: MM:SS" or "¡COLAPSO! 18s". */
+    public String hudEventLine(String arenaId, int matchSeconds) {
+        ArenaState st = ensureState(arenaId);
+        if (st.active != null) {
+            int rem = Math.max(0, st.activeEndSec - matchSeconds);
+            String label = shortHudLabel(st.active);
+            String colored = label.startsWith("\u00a7") ? label : ("\u00a7c" + label);
+            return colored + " \u00a7f" + rem + "s";
+        }
+        int wait = Math.max(0, st.nextStartSec - matchSeconds);
+        int mins = wait / 60;
+        int secs = wait % 60;
+        return String.format(Locale.ROOT, "\u00a77Evento: \u00a7e%02d:%02d", mins, secs);
+    }
+
     public void saveBlock(String arenaId, BlockSnapshot snap) {
         if (arenaId == null || snap == null) return;
         ArenaState st = ensureState(arenaId);
