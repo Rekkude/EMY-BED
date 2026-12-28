@@ -342,6 +342,22 @@ public final class Match {
         addCredits(member,actual);
         return actual;
     }
+    /**
+     * Grants BLITZ Oro directly to the real scoreboard/drain source of truth (member.credits),
+     * never blocked by anchorsExpired or bankruptcy/grace state. Capped at 500 Oro.
+     */
+    public int grantBlitzGold(UUID id,int amount){
+        Member member=members.get(id);
+        if(mode!=Mode.BLITZ||state!=State.LIVE||member==null||!member.alive()||amount<=0)return 0;
+        int actual=Math.min(amount,Math.max(0,500-member.credits));
+        addCredits(member,actual);
+        return actual;
+    }
+    /** Forces a deterministic winner when time expires (used by EndgameAndTieBreak, zero draws). */
+    public void forceFinish(int winningTeam){
+        if(state!=State.LIVE)return;
+        finish(winningTeam);
+    }
     private void addCredits(Member p,int x){p.credits=Math.min(500,p.credits+x);}
     private boolean hasAlive(int team){for(Member p:members.values())if(p.alive&&p.team==team)return true;return false;}
     private void evaluate(){
@@ -349,6 +365,7 @@ public final class Match {
             if(p.downed()&&!hasActive(p.team,p.id))eliminate(p);
         int n=0,last=-1;
         for(int i=0;i<teams.length;i++)if(hasAlive(i)){n++;last=i;}
+        if(test&&n>=1)return;
         if(n<=1)finish(last);
     }
     private void finish(int winningTeam){
