@@ -945,7 +945,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         },3L,3L);
         if(arenas.values().stream().anyMatch(a->a.innerRegenTest))modernRegenInput=registerRegenInput();
         registerSwapHandPing();
-        if(arenas.values().stream().anyMatch(a->a.lastBreathTest||a.innerRegenTest))
+        if(arenas.values().stream().anyMatch(a->a.lastBreath()||a.lastBreathTest||a.innerRegenTest))
             getServer().getScheduler().runTaskTimer(this,this::updateAbilities,1L,1L);
         for(Player p:Bukkit.getOnlinePlayers())recover(p);
         ensureMainLobbyPlatform();
@@ -3608,7 +3608,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 p.sendMessage(BlitzMessages.START_CHAT);
                 p.sendMessage(BlitzMessages.VAULT_START_CHAT);
             }else{
-                msg(p,"Protege tu nexo, conquista el relevo y elige tu evolucion.");
+                msg(p,a.usesBeds()?"\u00a7d\u2726 FRACTURE \u00a78\u25b8 \u00a7fProtege tu cama, usa Cartas de Grieta y domina el centro.":"Protege tu cama, conquista el relevo y elige tu evolucion.");
             }
             if(a.lastBreath())msg(p,"Last Breath: tras perder la cama, haz clic derecho en un compa�ero derribado y qu�date quieto 3 s.");
             if(a.innerRegen())msg(p,"Inner Regen: mant�n Shift sin moverte. Tras 3 s, cada pulso cura un coraz�n y cuesta 2 puntos de hambre.");
@@ -6105,7 +6105,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(a.mode==Match.Mode.CLASSIC)updateClassicEndgame(a,oldClassicPhase);
         else if(!expired&&a.match.anchorsExpired()){
             if(a.lastBreath())for(ClassicBed bed:a.beds)if(bed!=null)bed.remove();
-            if(a.mode!=Match.Mode.BLITZ)broadcast(a,"COLAPSO: todos los nexos pierden su poder de reaparicion.");
+            if(a.mode!=Match.Mode.BLITZ)broadcast(a,a.usesBeds()?"\u00a7c\u2726 COLAPSO \u00a78\u25b8 \u00a7fTodas las camas pierden su poder de reaparici\u00f3n.":"COLAPSO: todos los nexos pierden su poder de reaparicion.");
         }
         if(a.match.state()==Match.State.FINISHED){
             if(a.finishAt<0){
@@ -7237,7 +7237,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                         Long prevR=lastBlitzRespawnMsgMs.get(p.getUniqueId());
                         if(prevR==null||nowR-prevR>=1500L){
                             lastBlitzRespawnMsgMs.put(p.getUniqueId(),nowR);
-                            msg(p,yamlText("messages.yml","actionbars.blitz-respawn","Nexo activo: reaparici\u00f3n y p\u00e9rdida de mitad de cr\u00e9ditos."));
+                            msg(p,a.mode==Match.Mode.FRACTURE&&a.usesBeds()?"\u00a7dCama activa \u2022 Reapareciendo":yamlText("messages.yml","actionbars.blitz-respawn","Nexo activo: reaparici\u00f3n y p\u00e9rdida de mitad de cr\u00e9ditos."));
                         }
                     }
                 }
@@ -7246,9 +7246,10 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 a.downedPlayers.add(p.getUniqueId());
                 a.shield.remove(p.getUniqueId());
                 p.closeInventory();
-                p.setHealth(1.0);
+                p.setHealth(Math.min(p.getMaxHealth(),Match.LAST_BREATH_REVIVE_HEALTH));
                 p.setNoDamageTicks(0);
-                msg(p,"Derribado durante 15 s. Un compa�ero puede rescatarte con clic derecho.");
+                effect(p,"SLOWNESS","SLOW",a.match.downedDurationTicks()+20,4);
+                msg(p,"\u00a7d\u2726 \u00a7c\u00a1Has ca\u00eddo en El \u00daltimo Aliento! \u00a7fUn compa\u00f1ero puede reanimarte (Shift o clic derecho, "+(a.match.downedDurationTicks()/20)+"s).");
                 break;
             case ELIMINATED:
                 a.downedPlayers.remove(p.getUniqueId());
@@ -7289,7 +7290,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         return helper!=null&&target!=null&&helper.isOnline()&&target.isOnline()
                 &&arena(helper)==a&&arena(target)==a&&live(helper,a)&&downed(target,a)
                 &&helper.getWorld().equals(a.world)&&target.getWorld().equals(a.world)
-                &&helper.getLocation().distanceSquared(target.getLocation())<=9
+                &&helper.getLocation().distanceSquared(target.getLocation())<=6.25
                 &&helper.hasLineOfSight(target);
     }
     private void updateAbilities(){
@@ -7320,7 +7321,26 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 continue;
             }
             UUID helperId=a.match.rescuer(id);
-            if(helperId==null){a.rescueOrigins.remove(id);continue;}
+            if(helperId==null){
+                a.rescueOrigins.remove(id);
+                if(target!=null&&abilityTick%10==0){
+                    int remSec=Math.max(0,(int)Math.ceil((a.match.downUntil(id)-abilityTick)/20.0));
+                    MatchFeedback.action(target,"\u00a7c\u2620 Derribado \u2022 \u00a7e"+remSec+"s \u00a77(esperando aliado)");
+                    CosmeticsManager.spawnParticle(target.getLocation().add(0,1.6,0),"SPELL_WITCH","PORTAL",4,0.25);
+                }
+                if(target!=null&&a.lastBreath()){
+                    for(Match.Member mm:a.match.members()){
+                        if(mm.team!=member.team||mm.id.equals(id)||!mm.active())continue;
+                        Player cand=Bukkit.getPlayer(mm.id);
+                        if(cand!=null&&cand.isSneaking()&&canRescue(cand,target,a)&&a.match.beginRescue(cand.getUniqueId(),id,abilityTick)){
+                            a.rescueOrigins.put(id,cand.getLocation().clone());
+                            helperId=cand.getUniqueId();
+                            break;
+                        }
+                    }
+                }
+                if(helperId==null)continue;
+            }
             Player helper=Bukkit.getPlayer(helperId);
             Location origin=a.rescueOrigins.get(id);
             if(!canRescue(helper,target,a)||origin==null||helper.getLocation().distanceSquared(origin)>.0625){
@@ -7328,10 +7348,25 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 a.rescueOrigins.remove(id);
                 continue;
             }
+            if(abilityTick%5==0){
+                long rAt=a.match.rescueAt(id);
+                double pct=Math.max(0.0,Math.min(1.0,1.0-(rAt-abilityTick)/60.0));
+                int filled=(int)Math.round(pct*5.0);
+                StringBuilder bar=new StringBuilder("\u00a7a");
+                for(int bi=0;bi<5;bi++)bar.append(bi<filled?"\u2588":"\u00a78\u2591");
+                String pTxt="\u00a7d\u2726 Reanimando ["+bar+"\u00a7d] \u00a7f"+Math.round(pct*100)+"%";
+                MatchFeedback.action(helper,pTxt);
+                if(target!=null)MatchFeedback.action(target,pTxt);
+            }
             if(a.match.completeRescue(id,abilityTick)){
-                target.setHealth(1.0);
+                target.setHealth(Math.min(target.getMaxHealth(),Match.LAST_BREATH_REVIVE_HEALTH));
+                target.setFoodLevel(Match.LAST_BREATH_REVIVE_FOOD);
+                effect(target,"SLOWNESS","SLOW",Match.LAST_BREATH_SLOW_SECONDS*20,0);
                 target.setNoDamageTicks(0);
-                msg(target,"Rescatado con 1 HP.");
+                target.sendMessage(Match.LAST_BREATH_REVIVED_MSG);
+                MatchFeedback.title(target,"\u00a7d\u00a1Reanimado!","\u00a771 coraz\u00f3n \u2022 Lentitud 60s");
+                Sound rSnd=resolveSound("BLOCK_BEACON_ACTIVATE","LEVEL_UP");
+                if(rSnd!=null)try{target.playSound(target.getLocation(),rSnd,0.85f,1.25f);}catch(Throwable ignored){}
                 a.rescueOrigins.remove(id);
                 pending.remove();
             }
@@ -7976,7 +8011,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                     signal(a,"blitz-event",90,ChatColor.RED+""+ChatColor.BOLD+"\u2715 CAMA DESTRUIDA \u2022 "+tNameB,1.0,4000L);
                 }
             }
-            boolean bedMode=a.usesBeds()||a.mode==Match.Mode.CLASSIC;String tName=ExperienceService.teamName(t);if(a.match.destroy(p.getUniqueId(),t)){statsRepo.recordBedBreak(p.getUniqueId());if(!a.match.test()&&economyManager!=null){long bc=getConfig().getLong("economy.rewards.bed-break",40L);economyManager.give(p.getUniqueId(),bc);msg(p,"\u00a76+"+bc+" monedas \u00a77(Cama destruida)");}if(!a.match.test()&&legendTop!=null)legendTop.recordStat(p.getUniqueId(),p.getName(),LegendBalloonsTop.Metric.BEDS,1);if(cosmeticsManager!=null&&a.anchor[t]!=null&&getConfig().getBoolean("features.cosmetics-enabled",true)&&getConfig().getBoolean("cosmetics.bed-break-effects",true))cosmeticsManager.playBedBreakEffect(p.getUniqueId(),a.anchor[t],t);if(cosmeticsManager!=null&&getConfig().getBoolean("features.cosmetics-enabled",true)&&getConfig().getBoolean("cosmetics.war-cries",true))cosmeticsManager.playWarCry(p.getUniqueId(),p);removeTeamIslandBalloon(a,t);removeBedHolo(a,t);if(a.usesBeds()&&a.beds[t]!=null)a.beds[t].remove();if(bedMode&&a.mode==Match.Mode.CLASSIC)spawnBedMemorial(a,t,p.getName());awardsTracker.recordBed(p.getUniqueId());for(Match.Member m:a.match.members()){Player pl=Bukkit.getPlayer(m.id);if(pl!=null){playCue(pl,io.recodex.bedwars.platform.audio.SoundCue.BED_DESTROYED);if(bedMode&&m.team==t){MatchFeedback.title(pl,ChatColor.RED+"\u00a1Cama destruida!",ChatColor.GRAY+"Ya no reaparecer\u00e1s");pl.sendMessage(epicMessages.bedDestroyedOwn());if(a.mode==Match.Mode.BLITZ&&getConfig().getBoolean("modes.blitz.last-breath.enabled",true)&&blitzState.lastBreath.triggerOnce(a.id,t,System.currentTimeMillis(),getConfig().getLong("modes.blitz.last-breath.last-breath-seconds",6L)*1000L)){int lbTicks=(int)(getConfig().getLong("modes.blitz.last-breath.last-breath-seconds",6L)*20L);PotionEffectType spd=effectType("SPEED","SPEED");if(spd!=null)pl.addPotionEffect(new PotionEffect(spd,lbTicks,0));PotionEffectType abs=effectType("ABSORPTION","ABSORPTION");if(abs!=null)pl.addPotionEffect(new PotionEffect(abs,lbTicks,0));MatchFeedback.action(pl,io.recodex.bedwars.platform.blitz.BlitzMechanics.LastBreathPolicy.ACTION_BAR);}}}}if(bedMode)signal(a,"event",80,"\u00a7c\u00a7l\u2715 CAMA DESTRUIDA \u00a78| \u00a7f"+tName,1.0,4000L);broadcastRaw(a,bedMode?epicMessages.bedDestroyed(teamColorCode(t)+tName,p.getName()):"Nexo de "+tName+" destruido por "+p.getName());notifyHud(a,-1,"bed",io.recodex.bedwars.platform.hud.NotificationQueue.Priority.ALERT,(bedMode?"Cama ":"Nexo ")+tName+" destruida",4000);}else if(a.mode==Match.Mode.BLITZ){long nw=System.currentTimeMillis();if(nw>=blitzNexusWarnUntil.getOrDefault(p.getUniqueId(),0L)){blitzNexusWarnUntil.put(p.getUniqueId(),nw+2000L);actionBarRouter.pushAlert(p.getUniqueId(),BlitzMessages.BED_PROTECTED,ActionBarRouter.P2_ALERT,nw,1600L);}}else msg(p,bedMode?"No puedes romper tu propia cama o ya cay\u00f3":"Nexo propio, inactivo o ya destruido");return;}
+            boolean bedMode=a.usesBeds()||a.mode==Match.Mode.CLASSIC||(a.mode==Match.Mode.FRACTURE&&a.beds!=null&&a.beds.length>0);String tName=ExperienceService.teamName(t);if(a.match.destroy(p.getUniqueId(),t)){statsRepo.recordBedBreak(p.getUniqueId());if(!a.match.test()&&economyManager!=null){long bc=getConfig().getLong("economy.rewards.bed-break",40L);economyManager.give(p.getUniqueId(),bc);msg(p,"\u00a76+"+bc+" monedas \u00a77(Cama destruida)");}if(!a.match.test()&&legendTop!=null)legendTop.recordStat(p.getUniqueId(),p.getName(),LegendBalloonsTop.Metric.BEDS,1);if(cosmeticsManager!=null&&a.anchor[t]!=null&&getConfig().getBoolean("features.cosmetics-enabled",true)&&getConfig().getBoolean("cosmetics.bed-break-effects",true))cosmeticsManager.playBedBreakEffect(p.getUniqueId(),a.anchor[t],t);if(cosmeticsManager!=null&&getConfig().getBoolean("features.cosmetics-enabled",true)&&getConfig().getBoolean("cosmetics.war-cries",true))cosmeticsManager.playWarCry(p.getUniqueId(),p);removeTeamIslandBalloon(a,t);removeBedHolo(a,t);if(a.usesBeds()&&a.beds[t]!=null)a.beds[t].remove();if(bedMode&&a.mode==Match.Mode.CLASSIC)spawnBedMemorial(a,t,p.getName());awardsTracker.recordBed(p.getUniqueId());for(Match.Member m:a.match.members()){Player pl=Bukkit.getPlayer(m.id);if(pl!=null){playCue(pl,io.recodex.bedwars.platform.audio.SoundCue.BED_DESTROYED);if(bedMode&&m.team==t){MatchFeedback.title(pl,ChatColor.RED+"\u00a1Cama destruida!",ChatColor.GRAY+"Ya no reaparecer\u00e1s");pl.sendMessage(epicMessages.bedDestroyedOwn());if(a.mode==Match.Mode.BLITZ&&getConfig().getBoolean("modes.blitz.last-breath.enabled",true)&&blitzState.lastBreath.triggerOnce(a.id,t,System.currentTimeMillis(),getConfig().getLong("modes.blitz.last-breath.last-breath-seconds",6L)*1000L)){int lbTicks=(int)(getConfig().getLong("modes.blitz.last-breath.last-breath-seconds",6L)*20L);PotionEffectType spd=effectType("SPEED","SPEED");if(spd!=null)pl.addPotionEffect(new PotionEffect(spd,lbTicks,0));PotionEffectType abs=effectType("ABSORPTION","ABSORPTION");if(abs!=null)pl.addPotionEffect(new PotionEffect(abs,lbTicks,0));MatchFeedback.action(pl,io.recodex.bedwars.platform.blitz.BlitzMechanics.LastBreathPolicy.ACTION_BAR);}}}}if(bedMode)signal(a,"event",80,"\u00a7c\u00a7l\u2715 CAMA DESTRUIDA \u00a78| \u00a7f"+tName,1.0,4000L);broadcastRaw(a,bedMode?epicMessages.bedDestroyed(teamColorCode(t)+tName,p.getName()):"Nexo de "+tName+" destruido por "+p.getName());notifyHud(a,-1,"bed",io.recodex.bedwars.platform.hud.NotificationQueue.Priority.ALERT,(bedMode?"Cama ":"Nexo ")+tName+" destruida",4000);}else if(a.mode==Match.Mode.BLITZ){long nw=System.currentTimeMillis();if(nw>=blitzNexusWarnUntil.getOrDefault(p.getUniqueId(),0L)){blitzNexusWarnUntil.put(p.getUniqueId(),nw+2000L);actionBarRouter.pushAlert(p.getUniqueId(),BlitzMessages.BED_PROTECTED,ActionBarRouter.P2_ALERT,nw,1600L);}}else msg(p,bedMode?"No puedes romper tu propia cama o ya cay\u00f3":"Nexo propio, inactivo o ya destruido");return;}
         if(a.mode==Match.Mode.CLASSIC&&trapWebCells.contains(new Arena.Cell(e.getBlock()))){
             e.getBlock().setType(Material.AIR,false);
             trapWebCells.remove(new Arena.Cell(e.getBlock()));
@@ -10405,7 +10440,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             clearIpShineFromBoard(board);
             Match g=a.match;
             Blitz2Rules.Phase b2p=Blitz2Rules.phaseAt(g.seconds());
-            List<String> desired=ExperienceService.blitz2Sidebar(g,m,a.spawn.length,bankPool,drainTag,charges,streak,!modernTeams);
+            List<String> desired=ExperienceService.blitz2Sidebar(g,m,a.spawn.length,bankPool,drainTag,charges,streak,!modernTeams,a.id);
             render(p,director,desired);
             updateBlitzTitle(animEnabled,b2p,m.credits()==0,nightGold);
             flushNotifications(p);

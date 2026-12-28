@@ -630,7 +630,7 @@ def generate_arena_yml() -> str:
             "    - 0.0",
             f"    bed: {t['bed'].upper()}:{t['facing'].upper()}",
         ]
-    lines.append("physical-economy: false")
+    lines.append("physical-economy: true")
     return "\n".join(lines) + "\n"
 
 

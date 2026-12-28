@@ -27,7 +27,7 @@ final class Arena {
     boolean innerRegen(){return innerRegenTest&&mode==Match.Mode.BLITZ;}
     final Set<UUID> downedPlayers=new HashSet<>();
     final Map<UUID,Location> rescueOrigins=new HashMap<>();
-    boolean lastBreath(){return lastBreathTest&&mode==Match.Mode.BLITZ;}
+    boolean lastBreath(){return (lastBreathTest&&mode==Match.Mode.BLITZ)||(mode==Match.Mode.FRACTURE&&fractureBeds());}
     /** FRACTURE bed-anchored variant: no portable-core geometry, physical team beds are the anchors. */
     boolean fractureBeds(){return mode==Match.Mode.FRACTURE&&geometry==null;}
     boolean usesBeds(){return mode==Match.Mode.CLASSIC||mode==Match.Mode.BLITZ||lastBreath()||fractureBeds();}
@@ -63,7 +63,7 @@ final class Arena {
         this.id=id;this.world=world;this.file=file;
         spawn=new Location[teams];anchor=new Location[teams];generator=new Location[teams];beds=new ClassicBed[teams];diamonds=new Location[teams];
     }
-    boolean physical(){return mode==Match.Mode.CLASSIC&&physicalEconomy;}
+    boolean physical(){return (mode==Match.Mode.CLASSIC||(mode==Match.Mode.FRACTURE&&fractureBeds()))&&physicalEconomy;}
     void clearEconomy(){if(economy!=null)economy.clear();economy=null;}
     void resetMatch(){clearEconomy();classicBorderView.reset();downedPlayers.clear();rescueOrigins.clear();regenSessions.clear();match=new Match(spawn.length,capacity,mode,new Random().nextLong(),lastBreath());if(fractureBeds())match.useBedAnchors();incursion=mode==Match.Mode.BLITZ&&incursionRules!=null?incursionRules.create():null;finishAt=-1;resetting=false;shield.clear();reconnectUntil.clear();reconnectUsed.clear();combatUntil.clear();shopActions.clear();shopLastPurchase.clear();lastDefenseAttack.clear();temporary.clear();phaseCooldown.clear();}
     String validate(){

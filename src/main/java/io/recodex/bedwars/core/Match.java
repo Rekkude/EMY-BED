@@ -57,11 +57,16 @@ public final class Match {
     private boolean test;
     private static final int RESCUE_TICKS=60;
     private static final int DOWNED_TICKS=300;
+    public static final int FRACTURE_DOWNED_TICKS=400; // 20 s for FRACTURE "El Último Aliento"
+    public static final double LAST_BREATH_REVIVE_HEALTH=2.0; // 1 corazón (2.0 HP)
+    public static final int LAST_BREATH_REVIVE_FOOD=2;        // 1 muslito (foodLevel = 2)
+    public static final int LAST_BREATH_SLOW_SECONDS=60;      // Lentitud I por 60 s
+    public static final String LAST_BREATH_REVIVED_MSG="\u00a7d\u2726 \u00a1Has vuelto en El \u00daltimo Aliento! Recup\u00e9rate.";
     public Match(int teams, int capacity, Mode mode, long seed) {
         this(teams,capacity,mode,seed,false);
     }
     public Match(int teams, int capacity, Mode mode, long seed, boolean lastBreath) {
-        this.lastBreath=lastBreath&&mode==Mode.BLITZ;
+        this.lastBreath=lastBreath&&(mode==Mode.BLITZ||mode==Mode.FRACTURE);
         if(teams<2 || teams>8 || capacity<1 || capacity>4) throw new IllegalArgumentException("2-8 equipos, 1-4 jugadores");
         this.teams=new Team[teams];
         for(int i=0;i<teams;i++) this.teams[i]=new Team();
@@ -198,7 +203,7 @@ public final class Match {
         if(fracture!=null)fracture.interrupt(p,seconds);
         if(!teams[p.team].anchor&&lastBreath&&bedEligible&&!terminal&&!p.rescueUsed&&hasActive(p.team,p.id)){
             p.rescueUsed=true;
-            p.downUntil=tick+DOWNED_TICKS;
+            p.downUntil=tick+(mode==Mode.FRACTURE?FRACTURE_DOWNED_TICKS:DOWNED_TICKS);
             return Defeat.DOWNED;
         }
         awardDefeat(p,killer);
@@ -238,6 +243,16 @@ public final class Match {
         Member p=members.get(target);
         return p==null?null:p.rescuer;
     }
+    public long downUntil(UUID target){
+        Member p=members.get(target);
+        return p==null?0L:p.downUntil;
+    }
+    public long rescueAt(UUID target){
+        Member p=members.get(target);
+        return p==null?0L:p.rescueAt;
+    }
+    public boolean lastBreathEnabled(){return lastBreath;}
+    public int downedDurationTicks(){return mode==Mode.FRACTURE?FRACTURE_DOWNED_TICKS:DOWNED_TICKS;}
     public boolean completeRescue(UUID target,long tick){
         Member p=members.get(target);
         if(state!=State.LIVE||p==null||!p.downed()||tick>p.downUntil||tick<p.rescueAt)return false;
