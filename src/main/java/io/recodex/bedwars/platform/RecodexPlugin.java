@@ -8943,7 +8943,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 return;
             }
             if(respawningUntil.containsKey(p.getUniqueId())){e.setCancelled(true);if(a.relay!=null)teleport(p,a.relay.clone().add(0,4,0));return;}
-            if((a.match.state()==Match.State.WAITING||a.match.state()==Match.State.COUNTDOWN)&&a.relay!=null&&VoidGuard.shouldRescueWaiting(e.getTo().getY(),a.relay.getY(),a.floor)){
+            if((a.match.state()==Match.State.WAITING||a.match.state()==Match.State.COUNTDOWN)&&a.relay!=null&&VoidGuard.shouldRescueWaiting(e.getTo().getY(),findPrelobbyPlatform(a).getY(),a.floor)){
                 e.setCancelled(true);p.setFallDistance(0f);teleport(p,findPrelobbyPlatform(a));return;
             }
             if(live(p,a)){

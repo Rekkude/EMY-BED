@@ -110,6 +110,7 @@ public final class ExperienceService {
         String low = arenaId.toLowerCase(Locale.ROOT);
         if (low.contains("casino")) return "Casino";
         if (low.contains("rift")) return "Grieta";
+        if (low.contains("seasons") || low.contains("estaciones")) return "Estaciones";
         return prettyArenaName(arenaId);
     }
 

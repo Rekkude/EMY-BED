@@ -1,0 +1,106 @@
+{
+  "schema_version": 1,
+  "arena_id": "classic_seasons_8t",
+  "display_name": "Estaciones",
+  "mc_version": "1.21.4",
+  "mode": "CLASSIC",
+  "teams": 8,
+  "void_y": 38,
+  "prelobby_y": 95,
+  "block_count": 17842,
+  "chunk_count": 60,
+  "bed_count": 8,
+  "forge_count": 8,
+  "npc_count": 16,
+  "diamond_gens": 4,
+  "emerald_gens": 4,
+  "min_y": 55,
+  "max_y": 73,
+  "bounds": {
+    "min": [
+      -71,
+      55,
+      -71
+    ],
+    "max": [
+      71,
+      73,
+      71
+    ]
+  },
+  "symmetry_center_dist": 66.098411,
+  "symmetry_diamond_dist": 34.481879,
+  "sha256_construccion": "aa383e60980f1ead065585c74341fb46a351edcf91bae7f188803510c90af89a",
+  "sha256_1_8_8": "da32b8a4194f173feab18058b9e92f528dfeb5e987ec7bcd694d8b0c3df05027",
+  "cameras": {
+    "style": "panoramic_seasons",
+    "duration_seconds": 10.0,
+    "curve": "CATMULL_ROM",
+    "intro_shots": [
+      {
+        "id": "anillo_estaciones",
+        "title": "Las 4 Estaciones",
+        "t": [
+          0.0,
+          4.0
+        ],
+        "from": [
+          54.0,
+          92.0,
+          54.0
+        ],
+        "to": [
+          28.0,
+          78.0,
+          28.0
+        ],
+        "look_at": [
+          0.0,
+          66.0,
+          0.0
+        ],
+        "easing": "ease_in_out"
+      },
+      {
+        "id": "domo_central",
+        "title": "El Domo Central",
+        "t": [
+          4.0,
+          7.5
+        ],
+        "from": [
+          -32.0,
+          74.0,
+          14.0
+        ],
+        "to": [
+          -14.0,
+          70.0,
+          14.0
+        ],
+        "look_at": [
+          0.0,
+          66.0,
+          0.0
+        ],
+        "easing": "ease_in_out"
+      },
+      {
+        "id": "tu_isla",
+        "title": "Tu Estaci\u00f3n",
+        "t": [
+          7.5,
+          10.0
+        ],
+        "relative_to_base": [
+          0.0,
+          8.0,
+          10.0
+        ],
+        "look_at": "bed_bandera_mid",
+        "easing": "ease_out"
+      }
+    ]
+  },
+  "saved_at": "2026-12-28T20:27:09.634677Z"
+}

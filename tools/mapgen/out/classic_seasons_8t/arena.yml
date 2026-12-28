@@ -1,0 +1,238 @@
+schema: 1
+teams: 8
+capacity: 1
+radius: 90
+floor: 38
+mode: CLASSIC
+published: true
+relay:
+- 0.5
+- 65.0
+- 0.5
+- 0.0
+- 0.0
+team:
+  '0':
+    spawn:
+    - -19.5
+    - 65.0
+    - 63.5
+    - 180.0
+    - 0.0
+    anchor:
+    - -20.0
+    - 65.0
+    - 59.0
+    - 0.0
+    - 0.0
+    generator:
+    - -19.5
+    - 65.0
+    - 67.5
+    - 0.0
+    - 0.0
+    bed: RED_BED:NORTH
+    diamonds:
+    - -29.5
+    - 65.0
+    - 30.5
+    - 0.0
+    - 0.0
+  '1':
+    spawn:
+    - 63.5
+    - 65.0
+    - 20.5
+    - 90.0
+    - 0.0
+    anchor:
+    - 59.0
+    - 65.0
+    - 20.0
+    - 0.0
+    - 0.0
+    generator:
+    - 67.5
+    - 65.0
+    - 20.5
+    - 0.0
+    - 0.0
+    bed: BLUE_BED:WEST
+    diamonds:
+    - 30.5
+    - 65.0
+    - 30.5
+    - 0.0
+    - 0.0
+  '2':
+    spawn:
+    - 63.5
+    - 65.0
+    - -19.5
+    - 90.0
+    - 0.0
+    anchor:
+    - 59.0
+    - 65.0
+    - -20.0
+    - 0.0
+    - 0.0
+    generator:
+    - 67.5
+    - 65.0
+    - -19.5
+    - 0.0
+    - 0.0
+    bed: GREEN_BED:WEST
+    diamonds:
+    - 30.5
+    - 65.0
+    - -29.5
+    - 0.0
+    - 0.0
+  '3':
+    spawn:
+    - 20.5
+    - 65.0
+    - 63.5
+    - 180.0
+    - 0.0
+    anchor:
+    - 20.0
+    - 65.0
+    - 59.0
+    - 0.0
+    - 0.0
+    generator:
+    - 20.5
+    - 65.0
+    - 67.5
+    - 0.0
+    - 0.0
+    bed: YELLOW_BED:NORTH
+    diamonds:
+    - 30.5
+    - 65.0
+    - 30.5
+    - 0.0
+    - 0.0
+  '4':
+    spawn:
+    - -62.5
+    - 65.0
+    - -19.5
+    - 270.0
+    - 0.0
+    anchor:
+    - -59.0
+    - 65.0
+    - -20.0
+    - 0.0
+    - 0.0
+    generator:
+    - -66.5
+    - 65.0
+    - -19.5
+    - 0.0
+    - 0.0
+    bed: CYAN_BED:EAST
+    diamonds:
+    - -29.5
+    - 65.0
+    - -29.5
+    - 0.0
+    - 0.0
+  '5':
+    spawn:
+    - -19.5
+    - 65.0
+    - -62.5
+    - 0.0
+    - 0.0
+    anchor:
+    - -20.0
+    - 65.0
+    - -59.0
+    - 0.0
+    - 0.0
+    generator:
+    - -19.5
+    - 65.0
+    - -66.5
+    - 0.0
+    - 0.0
+    bed: WHITE_BED:SOUTH
+    diamonds:
+    - -29.5
+    - 65.0
+    - -29.5
+    - 0.0
+    - 0.0
+  '6':
+    spawn:
+    - 20.5
+    - 65.0
+    - -62.5
+    - 0.0
+    - 0.0
+    anchor:
+    - 20.0
+    - 65.0
+    - -59.0
+    - 0.0
+    - 0.0
+    generator:
+    - 20.5
+    - 65.0
+    - -66.5
+    - 0.0
+    - 0.0
+    bed: PINK_BED:SOUTH
+    diamonds:
+    - 30.5
+    - 65.0
+    - -29.5
+    - 0.0
+    - 0.0
+  '7':
+    spawn:
+    - -62.5
+    - 65.0
+    - 20.5
+    - 270.0
+    - 0.0
+    anchor:
+    - -59.0
+    - 65.0
+    - 20.0
+    - 0.0
+    - 0.0
+    generator:
+    - -66.5
+    - 65.0
+    - 20.5
+    - 0.0
+    - 0.0
+    bed: GRAY_BED:EAST
+    diamonds:
+    - -29.5
+    - 65.0
+    - 30.5
+    - 0.0
+    - 0.0
+physical-economy: true
+display-name: Estaciones
+emeralds:
+- [14.5, 65.0, 14.5]
+- [-13.5, 65.0, 14.5]
+- [-13.5, 65.0, -13.5]
+- [14.5, 65.0, -13.5]
+prelobby:
+  spawn: [0.5, 96.0, 0.5]
+  base-y: 95
+  rescue-y: 86
+cameras:
+  style: panoramic_seasons
+  duration-seconds: 10.0
+  curve: CATMULL_ROM
+  end-sound: ENTITY_EXPERIENCE_ORB_PICKUP
