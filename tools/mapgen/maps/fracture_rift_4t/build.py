@@ -608,6 +608,7 @@ def generate_arena_yml() -> str:
         cx, cz, dx, dz = t["cx"], t["cz"], t["dx"], t["dz"]
         slx, slz = rot_cw(5, 0, t["steps"])    # spawn toward dock
         glx, glz = rot_cw(3, -5, t["steps"])   # forge marker
+        dmx, dmz = rot_cw(0, -35, t["steps"])  # cardinal checkpoint diamond generator
         lines += [
             f"  '{t['id']}':",
             "    spawn:",
@@ -626,6 +627,12 @@ def generate_arena_yml() -> str:
             f"    - {cx + glx + 0.5}",
             f"    - {FLOOR_Y + 1}.0",
             f"    - {cz + glz + 0.5}",
+            "    - 0.0",
+            "    - 0.0",
+            "    diamonds:",
+            f"    - {dmx + 0.5}",
+            f"    - {FLOOR_Y + 1}.0",
+            f"    - {dmz + 0.5}",
             "    - 0.0",
             "    - 0.0",
             f"    bed: {t['bed'].upper()}:{t['facing'].upper()}",

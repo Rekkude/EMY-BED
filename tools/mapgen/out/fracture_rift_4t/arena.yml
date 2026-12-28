@@ -64,6 +64,12 @@ team:
     - 29.5
     - 0.0
     - 0.0
+    diamonds:
+    - -34.5
+    - 65.0
+    - 0.5
+    - 0.0
+    - 0.0
     bed: RED_BED:NORTH
   '1':
     spawn:
@@ -82,6 +88,12 @@ team:
     - -28.5
     - 65.0
     - -39.5
+    - 0.0
+    - 0.0
+    diamonds:
+    - 0.5
+    - 65.0
+    - -34.5
     - 0.0
     - 0.0
     bed: BLUE_BED:EAST
@@ -104,6 +116,12 @@ team:
     - -28.5
     - 0.0
     - 0.0
+    diamonds:
+    - 35.5
+    - 65.0
+    - 0.5
+    - 0.0
+    - 0.0
     bed: GREEN_BED:SOUTH
   '3':
     spawn:
@@ -124,5 +142,11 @@ team:
     - 40.5
     - 0.0
     - 0.0
+    diamonds:
+    - 0.5
+    - 65.0
+    - 35.5
+    - 0.0
+    - 0.0
     bed: YELLOW_BED:WEST
-physical-economy: false
+physical-economy: true
