@@ -93,17 +93,17 @@ public final class ExperienceServiceTest {
         classic.start();
         check(classic.state() == Match.State.LIVE, "classic live");
         List<String> classicLive = ExperienceService.sidebar(classic, viewer, 2, "demo_classic_2");
-        check(classicLive.stream().anyMatch(l -> l.contains("Cl\u00e1sico")), "classic identity");
+        check(classicLive.stream().anyMatch(l -> l.contains("CL\u00c1SICO")), "classic identity");
         check(classicLive.stream().anyMatch(l -> l.contains("Rojo")) && classicLive.stream().anyMatch(l -> l.contains("Azul")), "classic team board");
-        check(classicLive.stream().anyMatch(l -> l.contains("Bajas:") && l.contains("Camas:")), "classic private stats");
+        check(classicLive.stream().anyMatch(l -> l.contains("Bajas:") && l.contains("Fin:")), "classic private stats");
         check(classicLive.size() <= SidebarRenderer.MAX_LINES, "classic fits client rows");
 
         Match blitz = new Match(2, 2, Match.Mode.BLITZ, 7L);
         UUID b1 = UUID.randomUUID(); blitz.join(b1); blitz.join(UUID.randomUUID()); blitz.start();
         List<String> blitzLines = ExperienceService.sidebar(blitz, blitz.member(b1), 2, "demo_blitz_2");
-        check(blitzLines.stream().anyMatch(l -> l.contains("\u00a78\u2022 \u00a7eBlitz")), "blitz date • mode identity");
+        check(blitzLines.stream().anyMatch(l -> l.contains("\u00b7 \u00a76BLITZ")), "blitz date • mode identity");
         check(blitzLines.stream().noneMatch(l -> l.contains("Modo:")), "blitz omits Modo: label");
-        check(blitzLines.stream().anyMatch(l -> l.contains("CALMA") && l.contains("00:45")), "blitz phase countdown body");
+        check(blitzLines.stream().anyMatch(l -> l.contains("Caza en:") && l.contains("00:45")), "blitz phase countdown body");
         check(blitzLines.stream().noneMatch(l -> l.contains("[T]")), "blitz omits duplicate [T] clock row");
         check(blitzLines.stream().anyMatch(l -> l.contains("\u25c6") && l.contains("T\u00da")), "blitz nexus badge body");
         check(blitzLines.stream().anyMatch(l -> l.contains("Bajas:") && l.contains("Oro:")), "blitz compact summary body");
@@ -116,7 +116,7 @@ public final class ExperienceServiceTest {
         UUID f1 = UUID.randomUUID(); fracture.join(f1); fracture.join(UUID.randomUUID()); fracture.start();
         check(fracture.fracture() != null, "fracture core initialized");
         List<String> fractureLines = ExperienceService.sidebar(fracture, fracture.member(f1), 2, "demo_fracture");
-        check(fractureLines.stream().anyMatch(l -> l.contains("\u00a78\u2022 \u00a7dFracture")), "fracture date • mode identity");
+        check(fractureLines.stream().anyMatch(l -> l.contains("\u00b7 \u00a7dFRACTURE")), "fracture date • mode identity");
         check(fractureLines.stream().noneMatch(l -> l.contains("Modo:")), "fracture omits Modo: label");
         check(fractureLines.stream().anyMatch(l -> l.contains("Nucleo")), "fracture core body");
         check(fractureLines.stream().anyMatch(l -> l.contains("Socket")), "fracture socket body");
@@ -182,7 +182,7 @@ public final class ExperienceServiceTest {
 
         // 9. V3 BLITZ sidebar shows real Incursion phase only when active/warning/retreat
         List<String> blitzWarn = ExperienceService.sidebar(blitz, blitz.member(b1), 2, "demo_blitz_2", null, io.recodex.bedwars.core.Incursion.Phase.WARNING);
-        check(blitzWarn.stream().anyMatch(l -> l.contains("CALMA")), "V3 WARNING keeps compact phase row");
+        check(blitzWarn.stream().anyMatch(l -> l.contains("Caza en:")), "V3 WARNING keeps compact phase row");
         List<String> blitzActive = ExperienceService.sidebar(blitz, blitz.member(b1), 2, "demo_blitz_2", null, io.recodex.bedwars.core.Incursion.Phase.ACTIVE);
         check(blitzActive.stream().anyMatch(l -> l.contains("Bajas:") && l.contains("Oro:")), "V3 ACTIVE keeps compact summary");
         List<String> blitzRetreat = ExperienceService.sidebar(blitz, blitz.member(b1), 2, "demo_blitz_2", null, io.recodex.bedwars.core.Incursion.Phase.RETREAT);
@@ -191,9 +191,9 @@ public final class ExperienceServiceTest {
         check(blitzIdle.stream().noneMatch(l -> l.contains("Evento")), "V3 WAITING hides event row");
 
         // 10. V4 FRACTURE friendly phase name and V5 spectator/finished clean status (no raw commands)
-        check(fractureLines.stream().anyMatch(l -> l.contains("\u00a78\u2022 \u00a7dFracture")), "soft Fracture mode line");
-        check(blitzWarn.stream().anyMatch(l -> l.contains("\u00a78\u2022 \u00a7eBlitz")), "soft Blitz mode line");
-        check(classicLive.get(0).contains("\u00a78\u2022 \u00a7bCl\u00e1sico") && !classicLive.get(0).contains("Modo:"), "classic date • mode line without Modo:");
+        check(fractureLines.stream().anyMatch(l -> l.contains("\u00b7 \u00a7dFRACTURE")), "soft Fracture mode line");
+        check(blitzWarn.stream().anyMatch(l -> l.contains("\u00b7 \u00a76BLITZ")), "soft Blitz mode line");
+        check(classicLive.get(0).contains("\u00b7 \u00a76CL\u00c1SICO") && !classicLive.get(0).contains("Modo:"), "classic date • mode line without Modo:");
         check(fractureLines.stream().anyMatch(l -> l.contains("Inicial")), "V4 FRACTURE localized phase name");
         check(spectator.stream().noneMatch(l -> l.contains("/bed")), "V5 spectator has no raw commands");
         check(finished.stream().noneMatch(l -> l.contains("/bed")), "V5 finished has no raw commands");
@@ -233,7 +233,7 @@ public final class ExperienceServiceTest {
         check(liveClassic.stream().noneMatch(l -> l.contains("Objetivo:")), "CLASSIC live removes Objetivo clutter");
         check(liveClassic.stream().anyMatch(l -> l.contains("Rojo") && l.contains("\u2022 T\u00da")), "CLASSIC live shows colored team name Rojo • TU");
         check(liveClassic.stream().anyMatch(l -> l.contains("Azul")), "CLASSIC live shows colored team name Azul");
-        check(liveClassic.stream().anyMatch(l -> l.contains("Bajas:") && l.contains("Camas:")), "CLASSIC live shows Bajas/Camas");
+        check(liveClassic.stream().anyMatch(l -> l.contains("Bajas:") && l.contains("Fin:")), "CLASSIC live shows Bajas/Fin");
         check(liveClassic.stream().noneMatch(l -> l.contains("B/F/C")), "CLASSIC live has no B/F/C abbreviation");
         check(liveClassic.get(2).contains("\u25b8 Diam. II") && !liveClassic.get(2).contains("["), "compact event line ▸ Diam. II · MM:SS");
         check(liveClassic.stream().noneMatch(l -> l.contains("\u2500\u2500")), "bottom dash separator replaced by clean blank line");
@@ -297,7 +297,7 @@ public final class ExperienceServiceTest {
         check(testClassic.destroy(p1, 1), "TEST bed destroy allowed");
         List<String> afterBreak = ExperienceService.sidebar(testClassic, testClassic.member(p1), 2, "demo_classic", null, null, 4);
         check(testClassic.member(p1).bedsBroken() == 1, "bedsBroken increments in TEST");
-        check(afterBreak.stream().anyMatch(l -> l.contains("Camas:") && l.contains("1")), "sidebar shows Camas: 1 in TEST");
+        check(afterBreak.stream().anyMatch(l -> l.contains("Bajas:") && l.contains("Fin:")), "sidebar shows Bajas/Fin in TEST");
         // 14. 1.8.8 Scoreboard protocol limits: objective <= 32 chars, equal visible width across frames, every getScore entry <= 40 chars
         int titleVisibleWidth = -1;
         for (int f = 0; f < 6; f++) {

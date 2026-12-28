@@ -39,7 +39,7 @@ public final class Blitz2Test {
         check(Blitz2Rules.drainForSecond(39, false) == 1, "normal drain -1/4s at 39s");
         check(Blitz2Rules.drainPer2Seconds(360, false) == 2, "MUERTE_SUBITA drain -2");
         check(Blitz2Rules.drainPer2Seconds(360, true) == 4, "loan doubles MUERTE_SUBITA drain");
-        check(Blitz2Rules.drainLabel(20, false, false).contains("Gracia"), "grace drain label is Gracia");
+        check(Blitz2Rules.drainLabel(20, false, false).contains("Neutral"), "neutral drain label is Neutral");
         check(Blitz2Rules.drainLabel(50, false, false).contains("(\u2193)"), "normal drain label is (↓)");
         check(Blitz2Rules.drainLabel(90, false, false).contains("(\u2193)"), "CAZA drain label is (↓)");
         check(Blitz2Rules.drainLabel(90, false, true).contains("(\u2193\u2193)"), "CAZA double drain label is (↓↓)");
@@ -228,10 +228,10 @@ public final class Blitz2Test {
         check(Blitz2Rules.supportsTntAndFireball(io.recodex.bedwars.core.Match.Mode.CLASSIC), "TNT/Fireball enabled in CLASSIC");
         check(Blitz2Rules.supportsTntAndFireball(io.recodex.bedwars.core.Match.Mode.BLITZ), "TNT/Fireball enabled in BLITZ");
         java.util.List<String> bSide = ExperienceService.blitz2Sidebar(bm, bm.member(bp), 2, 75, "-1/5s", new int[]{3, 2}, 2, false);
-        check(bSide.stream().anyMatch(l -> l.contains("Blitz")), "BLITZ sidebar has Blitz mode line");
+        check(bSide.stream().anyMatch(l -> l.contains("BLITZ")), "BLITZ sidebar has BLITZ mode line");
         check(bSide.stream().anyMatch(l -> l.contains("play.emy.lat")), "BLITZ sidebar has play.emy.lat footer");
         check(bSide.stream().anyMatch(l -> l.contains("Pozo:") && l.contains("75")), "BLITZ sidebar shows La Banca pool");
-        check(bSide.stream().anyMatch(l -> l.contains("B:") && l.contains("R:")), "BLITZ sidebar shows compact B/R");
+        check(bSide.stream().anyMatch(l -> l.contains("Bajas:") && l.contains("Fin:")), "BLITZ sidebar shows compact Bajas/Fin");
 
         // 12. Clean reset of timers/flags on arena reset
         r.clearAll();

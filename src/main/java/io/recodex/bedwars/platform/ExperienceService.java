@@ -199,12 +199,17 @@ public final class ExperienceService {
             String date = shortDate();
             String modeTag;
             switch (match.mode()) {
-                case CLASSIC: modeTag = "\u00a77" + date + " \u00a78\u2022 \u00a7bCl\u00e1sico"; break;
-                case BLITZ: modeTag = "\u00a77" + date + " \u00a78\u2022 \u00a7eBlitz"; break;
-                case FRACTURE: modeTag = "\u00a77" + date + " \u00a78\u2022 \u00a7d" + (match.bedAnchors() && arenaId != null && arenaId.toLowerCase(Locale.ROOT).contains("rift") ? "Grieta" : "Fracture"); break;
-                default: modeTag = "\u00a77" + date + " \u00a78\u2022 \u00a7f" + prettyMode(match.mode()); break;
+                case CLASSIC: modeTag = "\u00a77" + date + " \u00a77\u00b7 \u00a76CL\u00c1SICO"; break;
+                case BLITZ: modeTag = "\u00a77" + date + " \u00a77\u00b7 \u00a76BLITZ"; break;
+                case FRACTURE: modeTag = "\u00a77" + date + " \u00a77\u00b7 \u00a7dFRACTURE"; break;
+                default: modeTag = "\u00a77" + date + " \u00a77\u00b7 \u00a7f" + prettyMode(match.mode()); break;
             }
             lines.add(modeTag);
+            if (match.mode() == Match.Mode.FRACTURE && match.bedAnchors()) {
+                String mapLabel = prettyArenaName(arenaId);
+                if (arenaId != null && arenaId.toLowerCase(Locale.ROOT).contains("rift")) mapLabel = "Grieta";
+                lines.add("\u00a7fMapa: \u00a7a" + mapLabel);
+            }
             if (match.mode() != Match.Mode.CLASSIC && match.mode() != Match.Mode.BLITZ && match.mode() != Match.Mode.FRACTURE) lines.add("\u00a77" + formatTime(match.seconds()) + (match.test() ? " \u00a78[T]" : ""));
             switch (match.mode()) {
                 case CLASSIC: classicBody(lines, match, viewer, teams, compact188); break;
@@ -397,7 +402,7 @@ public final class ExperienceService {
             lines.add(teamBadge(i) + status + selfTag);
         }
         lines.add("\u00a73");
-        lines.add("\u00a7fBajas: \u00a7a" + viewer.kills() + "  \u00a7fCamas: \u00a7e" + viewer.bedsBroken());
+        lines.add("\u00a7fBajas: \u00a7a" + viewer.kills() + " \u00a77\u00b7 \u00a7fFin: \u00a7b" + viewer.finals());
     }
 
     /** Color-code-safe 1.8.8 splitter ensuring prefix <= 16 and suffix <= 16. */
@@ -493,23 +498,22 @@ public final class ExperienceService {
             boolean compact188,
             String arenaId) {
         List<String> lines = new ArrayList<>();
-        if (arenaId != null && !arenaId.trim().isEmpty()) {
-            String shortMap = prettyArenaName(arenaId);
-            if (arenaId.toLowerCase(Locale.ROOT).contains("casino")) shortMap = "Casino";
-            lines.add("\u00a76EMY \u00b7 BLITZ \u00a78\u2022 \u00a7f" + shortMap);
-        } else {
-            lines.add("\u00a77" + shortDate() + " \u00a78\u2022 \u00a7eBlitz");
-        }
+        String shortMap = (arenaId != null && !arenaId.trim().isEmpty()) ? prettyArenaName(arenaId) : null;
+        if (arenaId != null && arenaId.toLowerCase(Locale.ROOT).contains("casino")) shortMap = "Casino";
+        lines.add("\u00a77" + shortDate() + " \u00a77\u00b7 \u00a76BLITZ");
+        if (shortMap != null) lines.add("\u00a7fMapa: \u00a7a" + shortMap);
         int elapsed = Math.max(0, match.seconds());
         Blitz2Rules.Phase ph = Blitz2Rules.phaseAt(elapsed);
         int left = BlitzMessages.secondsToNextPhase(elapsed);
-        lines.add(BlitzMessages.phaseColor(ph) + "\u25b8 " + BlitzMessages.phaseShort(ph) + (left > 0 ? " \u00a7f" + formatTime(left) : ""));
+        String phLabel = BlitzMessages.phaseColor(ph) + BlitzMessages.phaseShort(ph)
+                + (left > 0 ? (" " + (ph == Blitz2Rules.Phase.CALMA ? "\u00a7b" : "\u00a7f") + formatTime(left)) : "");
+        lines.add(phLabel);
         lines.add("\u00a71");
         int bal = viewer.credits();
-        boolean inDebt = bal == 0 || (drainTag != null && (drainTag.contains("QUIEBRA") || drainTag.contains("x2")));
-        String oroVal = bal == 0 ? "\u00a740" : (bal < Blitz2Rules.LOW_GOLD_WARNING ? "\u00a7c" + bal : "\u00a7e" + bal);
-        lines.add("\u00a7fOro: " + oroVal + " " + (drainTag == null ? "\u00a7b(Fijo)" : drainTag));
-        lines.add("\u00a7fPozo: \u00a76" + bankPool + (inDebt ? " \u00a7c\u26a0 DEUDA" : ""));
+        boolean inDebt = bal == 0 || (drainTag != null && (drainTag.contains("QUIEBRA") || drainTag.contains("\u2193\u2193")));
+        String oroVal = inDebt ? ("\u00a7c" + bal) : (bal < Blitz2Rules.LOW_GOLD_WARNING ? ("\u00a7c" + bal) : ("\u00a76" + bal));
+        lines.add("\u00a7fOro: " + oroVal + " " + (drainTag == null ? "\u00a77(Neutral)" : drainTag));
+        lines.add("\u00a7fPozo: \u00a76" + bankPool + (inDebt ? " \u00a7c\u26a0" : ""));
         lines.add("\u00a72");
         int shown = Math.min(8, teams);
         for (int i = 0; i < shown; i++) {
@@ -524,20 +528,16 @@ public final class ExperienceService {
             int ch = (!hasMember || !match.team(i).anchor()) ? 0 : (nexusCharges != null && i < nexusCharges.length ? nexusCharges[i] : Blitz2Rules.BED_MAX_CHARGES);
             String status;
             if (arenaId != null) {
-                status = ch > 0 ? (" \u00a7e" + ch + "/" + Blitz2Rules.BED_MAX_CHARGES) : (alive > 0 ? (" \u00a7c" + alive) : " \u00a7c\u2718");
+                String chCol = ch >= 3 ? "\u00a7a" : (ch == 2 ? "\u00a7e" : "\u00a7c");
+                status = ch > 0 ? (" " + chCol + ch + "/" + Blitz2Rules.BED_MAX_CHARGES) : (alive > 0 ? (" \u00a7c" + alive) : " \u00a7c\u2718");
             } else {
                 status = ch > 0 ? (" " + Blitz2Rules.formatNexusCharges(ch)) : (alive > 0 ? (" \u00a7e" + alive) : " \u00a7c\u2717");
             }
-            String selfTag = i == viewer.team ? (arenaId != null ? " \u00a77(T\u00fa)" : (compact188 ? " \u00a77(T)" : " \u00a77\u2022 T\u00da")) : "";
+            String selfTag = i == viewer.team ? " \u00a77(T\u00fa)" : "";
             lines.add(teamBadge(i) + status + selfTag);
         }
         lines.add("\u00a73");
-        if (arenaId != null) {
-            lines.add("\u00a7fBajas: \u00a7a" + viewer.kills() + " \u00a78\u2022 \u00a7fFinales: \u00a7e" + viewer.finals());
-        } else {
-            String bounty = Blitz2Rules.hasBounty(bal, streak) ? " \u00a76[\u2605]" : "";
-            lines.add("\u00a7fB: \u00a7a" + viewer.kills() + " \u00a78\u2022 \u00a7fR: \u00a7e" + streak + bounty);
-        }
+        lines.add("\u00a7fBajas: \u00a7a" + viewer.kills() + " \u00a77\u00b7 \u00a7fFin: \u00a7b" + viewer.finals());
         lines.add("\u00a7e" + serverIp);
         return lines;
     }
@@ -551,7 +551,7 @@ public final class ExperienceService {
         Blitz2Rules.Phase ph = Blitz2Rules.phaseAt(elapsed);
         int left = BlitzMessages.secondsToNextPhase(elapsed);
         lines.add("\u00a71");
-        lines.add("\u00a7e\u25b8 " + BlitzMessages.phaseColor(ph) + BlitzMessages.phaseDisplay(ph) + (left > 0 ? "  \u00a7f" + formatTime(left) : ""));
+        lines.add(BlitzMessages.phaseColor(ph) + BlitzMessages.phaseShort(ph) + (left > 0 ? "  \u00a7b" + formatTime(left) : ""));
         lines.add("\u00a72");
         int teams = match.teamCount();
         int shown = Math.min(8, teams);
@@ -597,7 +597,7 @@ public final class ExperienceService {
                 lines.add(teamBadge(i) + status + selfTag);
             }
             lines.add("\u00a73");
-            lines.add("\u00a7fBajas: \u00a7a" + viewer.kills() + " \u00a78\u2022 \u00a7fFinales: \u00a7e" + viewer.finals());
+            lines.add("\u00a7fBajas: \u00a7a" + viewer.kills() + " \u00a77\u00b7 \u00a7fFin: \u00a7b" + viewer.finals());
             return;
         }
         lines.add("\u00a7b\u25c6 \u00a77Objetivo: \u00a7fN\u00facleo vivo");

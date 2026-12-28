@@ -119,22 +119,22 @@ public final class BlitzMessages {
     }
 
     public static String phaseShort(Blitz2Rules.Phase phase) {
-        if (phase == null) return "CALMA";
+        if (phase == null) return "Caza en:";
         switch (phase) {
-            case BOVEDA_ABIERTA: return "B\u00d3VEDA";
-            case CAZA: return "CAZA";
-            case MUERTE_SUBITA: return "S\u00daBITA";
-            default: return "CALMA";
+            case BOVEDA_ABIERTA: return "\u00a1CAZA!";
+            case CAZA: return "\u00a1CAZA!";
+            case MUERTE_SUBITA: return "\u00a1ALL-IN!";
+            default: return "Caza en:";
         }
     }
 
     public static String phaseColor(Blitz2Rules.Phase phase) {
-        if (phase == null) return "\u00a7a";
+        if (phase == null) return "\u00a7f";
         switch (phase) {
-            case BOVEDA_ABIERTA: return "\u00a7e";
-            case CAZA: return "\u00a76";
-            case MUERTE_SUBITA: return "\u00a7c";
-            default: return "\u00a7a";
+            case BOVEDA_ABIERTA: return "\u00a7c";
+            case CAZA: return "\u00a7c";
+            case MUERTE_SUBITA: return "\u00a7c\u00a7l";
+            default: return "\u00a7f";
         }
     }
 

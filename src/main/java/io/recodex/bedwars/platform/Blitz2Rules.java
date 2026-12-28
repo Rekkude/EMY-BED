@@ -149,7 +149,7 @@ public final class Blitz2Rules {
 
     public static String drainLabel(int matchSeconds, int currentGold, boolean frozen, boolean doubleDrain, boolean antiCamper) {
         if (currentGold <= 0) return "\u00a7c(QUIEBRA)";
-        if (matchSeconds < GRACE_SECONDS) return "\u00a7a(Gracia " + (GRACE_SECONDS - Math.max(0, matchSeconds)) + "s)";
+        if (matchSeconds < GRACE_SECONDS) return "\u00a77(Neutral " + (GRACE_SECONDS - Math.max(0, matchSeconds)) + "s)";
         if (frozen) return "\u00a7b(Fijo)";
         Phase p = phaseAt(matchSeconds);
         if (doubleDrain || antiCamper || p == Phase.MUERTE_SUBITA) return "\u00a7c(\u2193\u2193)";

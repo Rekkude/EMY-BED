@@ -18,19 +18,19 @@ public final class PolishAndLastBreathTest {
         bm.join(b1); bm.join(b2); bm.join(b3);
         bm.start();
         List<String> linesOk = ExperienceService.blitz2Sidebar(bm, bm.member(b1), 4, 90, "-1/4s", new int[]{3, 2, 1, 0}, 1, false, "blitz_casino_4t");
-        check(linesOk.stream().anyMatch(l -> l.contains("EMY \u00b7 BLITZ") && l.contains("Casino")), "BLITZ header shows Casino");
+        check(linesOk.stream().anyMatch(l -> l.contains("BLITZ")) && linesOk.stream().anyMatch(l -> l.contains("Casino")), "BLITZ header shows Casino");
         check(linesOk.stream().anyMatch(l -> l.contains("3/3")), "shows 3/3 bed charge");
         check(linesOk.stream().anyMatch(l -> l.contains("2/3")), "shows 2/3 bed charge");
         check(linesOk.stream().anyMatch(l -> l.contains("1/3")), "shows 1/3 bed charge");
         check(linesOk.stream().anyMatch(l -> l.contains("(T\u00fa)")), "shows (Tú) marker");
-        check(linesOk.stream().anyMatch(l -> l.contains("Bajas:") && l.contains("Finales:")), "shows Bajas and Finales");
+        check(linesOk.stream().anyMatch(l -> l.contains("Bajas:") && l.contains("Fin:")), "shows Bajas and Fin:");
         check(linesOk.stream().anyMatch(l -> l.contains("play.emy.lat")), "shows play.emy.lat footer");
         check(linesOk.size() <= 15, "fits 15-line cap");
 
         // Debt warning highlighted when Oro == 0 / QUIEBRA
         bm.spend(b1, bm.member(b1).credits());
         List<String> linesDebt = ExperienceService.blitz2Sidebar(bm, bm.member(b1), 4, 90, "\u00a74[QUIEBRA]", new int[]{3, 2, 1, 0}, 0, false, "blitz_casino_4t");
-        check(linesDebt.stream().anyMatch(l -> l.contains("DEUDA")), "highlights DEUDA when bankrupt/risk");
+        check(linesDebt.stream().anyMatch(l -> l.contains("\u26a0")), "highlights debt icon when bankrupt/risk");
 
         // 2. FRACTURE bed-anchored messages contain ZERO "Nexo" / "Beacon" references
         FractureEvents fe = new FractureEvents();

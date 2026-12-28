@@ -88,7 +88,7 @@ public final class FractureLobbyShopHudTest {
         for (String l : lines) {
             if (l.contains("\u00a1COLAPSO!") && l.contains("18s")) hasEvent = true;
             if (l.contains("(T\u00fa)")) hasSelf = true;
-            if (l.contains("Bajas:") && l.contains("Finales:")) hasKills = true;
+            if (l.contains("Bajas:") && l.contains("Fin:")) hasKills = true;
             if (l.contains("play.emy.lat")) hasFooter = true;
             if (l.contains("Grieta")) hasGrieta = true;
         }

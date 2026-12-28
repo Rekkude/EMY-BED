@@ -93,6 +93,8 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private final Set<UUID> hubSnowOff=new HashSet<>();
     private final Set<String> drainingArenas=new HashSet<>();
     private final AdminArenaManager adminArenaManager=new AdminArenaManager();
+    private final LobbyAnnouncer lobbyAnnouncer=new LobbyAnnouncer();
+    private org.bukkit.scheduler.BukkitTask lobbyAnnouncerTask;
     private static final FractureEvents fractureEvents=new FractureEvents();
     private final FractureCards fractureCards=new FractureCards();
     private final Map<String,List<Item>> fractureShardItems=new HashMap<>();
@@ -956,6 +958,15 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         }
         if(legendTop!=null&&getConfig().getBoolean("features.top-3d-enabled",true))legendTop.respawnBalloons();
         if(lobbyModeNpcManager!=null)lobbyModeNpcManager.respawnAll(arenas.values());
+        long annSec=Math.max(30L,getConfig().getLong("lobby-announcer.interval-seconds",LobbyAnnouncer.DEFAULT_INTERVAL_SECONDS));
+        lobbyAnnouncerTask=getServer().getScheduler().runTaskTimer(this,()->{
+            LobbyAnnouncer.Message lm=lobbyAnnouncer.nextMessage();
+            for(Player lp:Bukkit.getOnlinePlayers()){
+                if(arena(lp)==null&&isBedWarsLobbyName(lp.getWorld().getName())){
+                    for(String line:lm.lines)lp.sendMessage(line);
+                }
+            }
+        },annSec*20L,annSec*20L);
         getLogger().info("EMY-BED "+getDescription().getVersion()+"; "+arenas.size()+" arenas. API base 1.8.8; compatibilidad runtime no certificada.");
         if(!getServer().getAllowFlight()&&io.recodex.bedwars.platform.shop.ClassicMechanics.TNT_JUMP_DEFAULT.maxVertical>=1.0){
             getLogger().info("[EMY-BED] Aviso: allow-flight=false en server.properties; si TNT Jump alto causa kicks por vuelo, ajusta allow-flight o /bed jump tnt maxv.");
@@ -963,6 +974,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     }
     @Override public void onDisable(){
         for(Arena ba:new ArrayList<>(arenas.values()))clearIslandBalloons(ba);
+        if(lobbyAnnouncerTask!=null){lobbyAnnouncerTask.cancel();lobbyAnnouncerTask=null;}
         if(lobbyModeNpcManager!=null)lobbyModeNpcManager.cleanup();
         if(economyManager!=null)economyManager.save();
         if(legendTop!=null)legendTop.cleanupWorldEntities();
@@ -3608,9 +3620,12 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 p.sendMessage(BlitzMessages.START_CHAT);
                 p.sendMessage(BlitzMessages.VAULT_START_CHAT);
             }else{
-                msg(p,a.usesBeds()?"\u00a7d\u2726 FRACTURE \u00a78\u25b8 \u00a7fProtege tu cama, usa Cartas de Grieta y domina el centro.":"Protege tu cama, conquista el relevo y elige tu evolucion.");
+                p.sendMessage(LobbyAnnouncer.SEPARATOR);
+                p.sendMessage(" \u00a7d\u2726 FRACTURE \u00a77\u00b7 \u00a7f"+ExperienceService.prettyArenaName(a.id));
+                p.sendMessage(" \u00a77Protege tu cama y usa tu \u00a7d\u00daltimo Aliento\u00a77.");
+                p.sendMessage(LobbyAnnouncer.SEPARATOR);
             }
-            if(a.lastBreath())msg(p,"Last Breath: tras perder la cama, haz clic derecho en un compa�ero derribado y qu�date quieto 3 s.");
+            if(a.lastBreath())msg(p,"\u00a7d\u2726 \u00daltimo Aliento: \u00a7ftras perder tu cama, reanima a un aliado derribado con \u00a7eShift\u00a7f o clic derecho (3s).");
             if(a.innerRegen())msg(p,"Inner Regen: mant�n Shift sin moverte. Tras 3 s, cada pulso cura un coraz�n y cuesta 2 puntos de hambre.");
         }
     }
@@ -5984,6 +5999,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                             p.setGameMode(GameMode.SURVIVAL);
                             p.setCanPickupItems(true);
                             kit(p,a,m);
+                            if(a.mode==Match.Mode.FRACTURE)effect(p,"SPEED","SPEED",40,0);
                             getServer().getScheduler().runTaskLater(this,()->{if(p.isOnline()&&arena(p)==a&&live(p,a))p.setCanPickupItems(true);},1L);
                             MatchFeedback.action(p,ChatColor.GREEN+"\u00a1De vuelta en tu base!");
                         }else{
@@ -7211,14 +7227,15 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             case RESPAWN:
                 a.combatUntil.remove(p.getUniqueId());
                 a.regenSessions.remove(p.getUniqueId());
-                if(a.mode==Match.Mode.CLASSIC){
-                    respawningUntil.put(p.getUniqueId(),ticks+5);
+                if(a.mode==Match.Mode.CLASSIC||a.mode==Match.Mode.FRACTURE){
+                    long waitSec=a.mode==Match.Mode.FRACTURE?3L:5L;
+                    respawningUntil.put(p.getUniqueId(),ticks+waitSec);
                     Sessions.clear(p);
                     p.setFallDistance(0f);p.setFireTicks(0);p.setVelocity(new org.bukkit.util.Vector());
                     p.setGameMode(GameMode.SPECTATOR);
                     if(a.relay!=null)teleport(p,a.relay.clone().add(0,4,0));
                     playCue(p,io.recodex.bedwars.platform.audio.SoundCue.DEFEAT);
-                    MatchFeedback.titleDuration(p,ChatColor.RED+""+ChatColor.BOLD+"\u00a1HAS MUERTO!",ChatColor.GRAY+"Ca\u00edste al vac\u00edo",5,90,10);
+                    MatchFeedback.titleDuration(p,ChatColor.RED+""+ChatColor.BOLD+"\u00a1HAS MUERTO!",ChatColor.GRAY+(a.mode==Match.Mode.FRACTURE?"Reapareces en 3s":"Ca\u00edste al vac\u00edo"),5,a.mode==Match.Mode.FRACTURE?55:90,10);
                     MatchFeedback.action(p,ChatColor.YELLOW+"Reapareces en "+ChatColor.WHITE+ChatColor.BOLD+"5s"+ChatColor.YELLOW+"...");
                 }else{
                     kit(p,a,member);
@@ -7237,7 +7254,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                         Long prevR=lastBlitzRespawnMsgMs.get(p.getUniqueId());
                         if(prevR==null||nowR-prevR>=1500L){
                             lastBlitzRespawnMsgMs.put(p.getUniqueId(),nowR);
-                            msg(p,a.mode==Match.Mode.FRACTURE&&a.usesBeds()?"\u00a7dCama activa \u2022 Reapareciendo":yamlText("messages.yml","actionbars.blitz-respawn","Nexo activo: reaparici\u00f3n y p\u00e9rdida de mitad de cr\u00e9ditos."));
+                            actionBarRouter.pushAlert(p.getUniqueId(),"\u00a7aCama activa \u00b7 Reapareciendo",ActionBarRouter.P2_ALERT,nowR,1800L);
                         }
                     }
                 }
@@ -8891,9 +8908,9 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     }
     private void updateFracture(Arena a,Fracture.Phase old){
         Fracture f=a.match.fracture();int now=a.match.seconds();
-        if(f.phase()!=old){broadcast(a,"FASE "+f.phase()+" · "+(f.phase()==Fracture.Phase.FRACTURE?"Puentes abiertos; traslado habilitado":"Puentes cerrados; nexos sin reaparicion"));}
+        if(f.phase()!=old&&!a.usesBeds()){broadcast(a,"\u00a7d\u2726 FASE "+f.phase());}
         if(now==Fracture.OPEN_AT-10||now==Fracture.COLLAPSE_AT-10)broadcast(a,"AVISO: cambio de fase en 10 s");
-        if(now==5||now==180||now==360){broadcast(a,"Nueva seleccion de poder: usa la estrella o /rx draft antes de 35 s");}
+        if(now==5||now==180||now==360){broadcastRaw(a,"\u00a7b\u2605 \u00a7fElige tu poder con la \u00a7bEstrella \u00a77(35s)");}
         StringBuilder carriers=new StringBuilder();int remaining=35;
         for(int i=0;i<a.spawn.length;i++){
             LivingCore c=f.core(i);if(c.carrier()==null)continue;
@@ -9754,8 +9771,8 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         Material terraIcon=Studio.material("TERRACOTTA","HARD_CLAY");
         Material goldSword=Material.matchMaterial("GOLDEN_SWORD");if(goldSword==null)goldSword=Material.matchMaterial("GOLD_SWORD");if(goldSword==null)goldSword=Material.IRON_SWORD;
         Material pickIcon=Studio.material("STONE_PICKAXE","STONE_PICKAXE");
-        Material[] tabIcons={Material.NETHER_STAR,terraIcon,goldSword,Material.CHAINMAIL_BOOTS,pickIcon,Material.BOW,Material.POTION,a.mode==Match.Mode.FRACTURE?Material.PAPER:Material.TNT,bedIcon};
-        String[] tabNames={"Compra R\u00e1pida","Bloques","Armas","Armaduras","Herramientas","A distancia","Pociones",a.mode==Match.Mode.FRACTURE?"Cartas de Grieta":"Utilidades","Mejoras y Defensa"};
+        Material[] tabIcons={Material.NETHER_STAR,terraIcon,goldSword,Material.CHAINMAIL_BOOTS,pickIcon,Material.BOW,Material.POTION,Material.TNT,bedIcon};
+        String[] tabNames={"Compra R\u00e1pida","Bloques","Armas","Armaduras","Herramientas","A distancia","Pociones","Utilidades","Mejoras y Defensa"};
         int activeTab=Math.max(0,Math.min(7,shop.activeTab));
         for(int i=0;i<tabIcons.length;i++){
             shopSlot(shop,i,tabIcons[i],(i==8?ChatColor.GREEN:i==activeTab?ChatColor.GREEN:ChatColor.AQUA)+tabNames[i],i==8?"Mejoras, trampas y Defensa Adaptativa":(i==activeTab?ChatColor.GREEN+"Categor\u00eda activa":ChatColor.GRAY+"Clic para abrir"));
@@ -9774,8 +9791,12 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         shopSlot(shop,45,Material.GOLD_INGOT,ChatColor.YELLOW+"Tu Cartera",
                 ChatColor.WHITE+"Hierro: "+iron+"\n"+ChatColor.GOLD+"Oro: "+gold+"\n"+ChatColor.AQUA+"Diamante: "+dia+"\n"+ChatColor.GREEN+"Esmeralda: "+eme);
         shopSlot(shop,49,Material.BARRIER,ChatColor.RED+"Cerrar","Clic para cerrar la tienda");
-        if(a.mode==Match.Mode.CLASSIC||a.mode==Match.Mode.BLITZ){
+        if(a.mode==Match.Mode.CLASSIC||a.mode==Match.Mode.BLITZ||a.mode==Match.Mode.FRACTURE){
             renderClassicShop(p,shop);
+            if(a.mode==Match.Mode.FRACTURE&&(activeTab==2||activeTab==7)){
+                shopSlot(shop,25,Material.FISHING_ROD,ChatColor.AQUA+"Ca\u00f1a de Pescar PvP",
+                    "\u00a76"+FractureCards.FISHING_ROD_GOLD_COST+" Oro\n\u00a77Irrompible \u2022 Empuje PvP\n\u00a7a\u25b8 Clic para comprar");
+            }
             return;
         }
         int[] gridSlots={19,20,21,22,23,24,25,28,29,30,31,32,33,34,37,38,39,40,41,42,43};
@@ -9897,7 +9918,15 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             renderShop(p,shop);
             return;
         }
-        if(a.mode==Match.Mode.CLASSIC||a.mode==Match.Mode.BLITZ){
+        if(a.mode==Match.Mode.CLASSIC||a.mode==Match.Mode.BLITZ||a.mode==Match.Mode.FRACTURE){
+            if(a.mode==Match.Mode.FRACTURE&&(shop.activeTab==2||shop.activeTab==7)&&slot==25&&click==ClickType.LEFT){
+                int gCost=FractureCards.FISHING_ROD_GOLD_COST;
+                boolean okBuy=ShopPurchase.buy(p.getInventory(),a.match,id,createFractureRod(),1,0,new ClassicEconomy.Price(Material.GOLD_INGOT,gCost,"oro"))==ShopPurchase.Result.BOUGHT;
+                if(okBuy){playCue(p,io.recodex.bedwars.platform.audio.SoundCue.SHOP_BUY);MatchFeedback.action(p,ChatColor.GREEN+"\u2713 Compraste Ca\u00f1a de Pescar PvP");}
+                else{playCue(p,io.recodex.bedwars.platform.audio.SoundCue.SHOP_DENY);MatchFeedback.action(p,ChatColor.RED+"\u2717 Faltan "+gCost+" Oro");}
+                renderShop(p,shop);
+                return;
+            }
             handleClassicShopClick(p,shop,slot,click);
             return;
         }
