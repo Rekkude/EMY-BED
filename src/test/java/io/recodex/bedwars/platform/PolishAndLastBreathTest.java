@@ -12,16 +12,16 @@ public final class PolishAndLastBreathTest {
     }
 
     public static void main(String[] args) {
-        // 1. Upgraded BLITZ scoreboard (numeric charges 3/3, 2/3, 1/3, debt alert, compact Bajas/Finales, play.emy.lat)
+        // 1. Upgraded BLITZ scoreboard (3 dots ●●●/●●○/●○○, debt alert, compact Bajas/Finales, play.emy.lat)
         Match bm = new Match(4, 2, Match.Mode.BLITZ, 111L);
         UUID b1 = new UUID(5, 1), b2 = new UUID(5, 2), b3 = new UUID(5, 3);
         bm.join(b1); bm.join(b2); bm.join(b3);
         bm.start();
         List<String> linesOk = ExperienceService.blitz2Sidebar(bm, bm.member(b1), 4, 90, "-1/4s", new int[]{3, 2, 1, 0}, 1, false, "blitz_casino_4t");
         check(linesOk.get(0).contains("Casino"), "BLITZ line 1 shows Casino");
-        check(linesOk.stream().anyMatch(l -> l.contains("3/3")), "shows 3/3 bed charge");
-        check(linesOk.stream().anyMatch(l -> l.contains("2/3")), "shows 2/3 bed charge");
-        check(linesOk.stream().anyMatch(l -> l.contains("1/3")), "shows 1/3 bed charge");
+        check(linesOk.stream().anyMatch(l -> l.contains("\u00a7a\u25cf\u25cf\u25cf")), "shows 3/3 dots bed charge");
+        check(linesOk.stream().anyMatch(l -> l.contains("\u00a7e\u25cf\u25cf\u00a77\u25cb")), "shows 2/3 dots bed charge");
+        check(linesOk.stream().anyMatch(l -> l.contains("\u00a7c\u25cf\u00a77\u25cb\u25cb")), "shows 1/3 dots bed charge");
         check(linesOk.stream().anyMatch(l -> l.contains("(T\u00fa)")), "shows (Tú) marker");
         check(linesOk.stream().anyMatch(l -> l.contains("Bajas:") && l.contains("Fin:")), "shows Bajas and Fin:");
         check(linesOk.stream().anyMatch(l -> l.contains("play.emy.lat")), "shows play.emy.lat footer");

@@ -100,6 +100,10 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private static final VoidGuard voidGuard=new VoidGuard();
     private static PassiveRiftCards passiveRiftCards=new PassiveRiftCards();
     private static final String RIFT_DECK_TITLE="\u00a7d\u2726 \u00a7lMazo de Cartas";
+    private static BlitzChests blitzChests=new BlitzChests();
+    private static final String BLITZ_CHESTS_TITLE="\u00a76\u2726 \u00a7lCajas Fuertes";
+    private final Map<String,List<ArmorStand>> blitzChestHolos=new HashMap<>();
+    private final Map<String,Integer> blitzChestOwners=new HashMap<>();
     private final Map<String,List<Item>> fractureShardItems=new HashMap<>();
     private final Random fractureRng=new Random();
     private final Map<UUID,Integer> adminGuiPage=new HashMap<>();
@@ -651,6 +655,18 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         menu.inv.setItem(38,item(Material.EMERALD,ChatColor.GOLD+"Modificador: Doble Generador","Generadores a velocidad x2",io.recodex.bedwars.platform.shop.ShopCatalog.progressBar(mD,tM,5)+" "+mD+" votos",myMod==io.recodex.bedwars.platform.shop.PrelobbyState.GameModifier.DOUBLE_GEN?ChatColor.GREEN+"\u2713 Tu voto":ChatColor.GRAY+"Clic para votar"));
         menu.inv.setItem(39,item(Material.REDSTONE,ChatColor.LIGHT_PURPLE+"Modificador: Eventos R\u00e1pidos","Eventos de mapa m\u00e1s frecuentes",io.recodex.bedwars.platform.shop.ShopCatalog.progressBar(mF,tM,5)+" "+mF+" votos",myMod==io.recodex.bedwars.platform.shop.PrelobbyState.GameModifier.FAST_EVENTS?ChatColor.GREEN+"\u2713 Tu voto":ChatColor.GRAY+"Clic para votar"));
         menu.inv.setItem(40,item(Material.NETHER_STAR,ChatColor.LIGHT_PURPLE+"El Impostor de la Cama","Reservado para Fase B",ChatColor.GRAY+"Herramientas t\u00e1cticas EMY: \u00a7aHabilitadas por defecto"));
+        if(a.mode==Match.Mode.BLITZ){
+            BlitzChests.BlitzChestType myChest=blitzChests.voteOf(a.id,p.getUniqueId());
+            BlitzChests.BlitzChestType[] ctypes=BlitzChests.BlitzChestType.values();
+            int[] cslots={41,42,43};
+            Material[] cmats={Material.CHEST,Material.GOLD_BLOCK,Studio.material("TNT","TNT")};
+            for(int ci=0;ci<ctypes.length&&ci<cslots.length;ci++){
+                BlitzChests.BlitzChestType ct=ctypes[ci];
+                boolean unl=blitzChests.isUnlocked(p.getUniqueId(),ct);
+                String stLine=unl?(myChest==ct?ChatColor.GREEN+"\u2713 Tu voto":ChatColor.YELLOW+"Clic para votar por tu equipo"):("\u00a7cBloqueado \u00b7 Desbloquéalo en el Lobby por \u00a76"+ct.price+" Monedas");
+                menu.inv.setItem(cslots[ci],item(cmats[ci],(unl?"\u00a76\u2726 ":"\u00a77\u2717 ")+ct.displayName,"\u00a77"+ct.description,stLine));
+            }
+        }
         menu.inv.setItem(49,item(Material.BARRIER,ChatColor.RED+"Cerrar","Cerrar votaciones"));
         p.openInventory(menu.inv);
     }
@@ -937,6 +953,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         partyManager=new PartyManager(this);
         cosmeticsManager=new CosmeticsManager(getDataFolder());
         try{passiveRiftCards=PassiveRiftCards.load(new File(getDataFolder(),"rift_cards.properties").toPath());}catch(Throwable ignored){passiveRiftCards=new PassiveRiftCards();}
+        try{blitzChests=BlitzChests.load(new File(getDataFolder(),"blitz_chests.properties").toPath());}catch(Throwable ignored){blitzChests=new BlitzChests();}
         economyManager=new EconomyManager(getDataFolder());
         lobbyModeNpcManager=new LobbyModeNpcManager(this);
         legendTop=new LegendBalloonsTop(this);
@@ -983,6 +1000,9 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(economyManager!=null)economyManager.save();
         if(legendTop!=null)legendTop.cleanupWorldEntities();
         try{if(passiveRiftCards!=null)passiveRiftCards.save(new File(getDataFolder(),"rift_cards.properties").toPath());}catch(Throwable ignored){}
+        try{if(blitzChests!=null)blitzChests.save(new File(getDataFolder(),"blitz_chests.properties").toPath());}catch(Throwable ignored){}
+        for(String bid:new ArrayList<>(blitzChestHolos.keySet()))clearBlitzChestHolos(bid);
+        blitzChests.clearAll();
         voidGuard.clearAll();
         if(cosmeticsManager!=null)cosmeticsManager.save();
         if(partyManager!=null)partyManager.clearAll();
@@ -1191,6 +1211,11 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(args.length>=1&&args[0].equalsIgnoreCase("cosmetics")){
             if(!(s instanceof Player)){msg(s,"Solo jugadores");return true;}
             if(cosmeticsManager!=null)cosmeticsManager.openMainGui((Player)s,economyManager);
+            return true;
+        }
+        if(args.length>=1&&(args[0].equalsIgnoreCase("cajas")||args[0].equalsIgnoreCase("chests"))){
+            if(!(s instanceof Player)){msg(s,"Solo jugadores");return true;}
+            openBlitzChestsGui((Player)s);
             return true;
         }
         if(args.length>=1&&args[0].equalsIgnoreCase("top")){
@@ -3593,6 +3618,10 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         spawnIslandBalloons(a);
         initClassicWaystones(a);
         spawnBedHolos(a);
+        if(a.mode==Match.Mode.BLITZ){
+            blitzChests.freezeArenaWinners(a.id,a.spawn.length);
+            spawnBlitzBridgeChests(a);
+        }
         clearPrelobby(a);
         syncGeometry(a);
         getLogger().info("Inicio "+a.id+" modo "+a.mode+" seed "+a.match.seed());
@@ -5475,6 +5504,30 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             }
             return;
         }
+        if(title.equals(BLITZ_CHESTS_TITLE)){
+            e.setCancelled(true);
+            BlitzChests.BlitzChestType[] all=BlitzChests.BlitzChestType.values();
+            int[] sl={11,13,15};
+            for(int ci=0;ci<all.length&&ci<sl.length;ci++){
+                if(e.getRawSlot()==sl[ci]){
+                    BlitzChests.BlitzChestType ct=all[ci];
+                    if(blitzChests.isUnlocked(p.getUniqueId(),ct)){
+                        msg(p,"\u00a7a\u2713 Ya tienes desbloqueado \u00a76"+ct.displayName+"\u00a7a. V\u00f3talo en el Prelobby de BLITZ.");
+                    }else if(economyManager!=null&&economyManager.balance(p.getUniqueId())>=ct.price){
+                        economyManager.take(p.getUniqueId(),ct.price);
+                        blitzChests.buy(p.getUniqueId(),ct,ct.price);
+                        try{blitzChests.save(new File(getDataFolder(),"blitz_chests.properties").toPath());}catch(Throwable ignored){}
+                        msg(p,"\u00a7a\u2713 Desbloqueaste \u00a76"+ct.displayName+" \u00a77(-"+ct.price+" Monedas)");
+                    }else{
+                        msg(p,"\u00a7c\u2717 Necesitas \u00a76"+ct.price+" Monedas \u00a7cpara "+ct.displayName);
+                    }
+                    openBlitzChestsGui(p);
+                    return;
+                }
+            }
+            if(e.getRawSlot()==22)p.closeInventory();
+            return;
+        }
         if(title.equals(RIFT_DECK_TITLE)){
             e.setCancelled(true);
             PassiveRiftCards.Card[] all=PassiveRiftCards.Card.values();
@@ -5882,9 +5935,32 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                         a.match.rewardIncursion(pm.id,bk);
                         actionBarRouter.pushAlert(pm.id,BlitzMessages.insuranceSaved(bk),ActionBarRouter.P2_ALERT,nowMs,2000L);
                     }else if(bk<0){
-                        blitzBank.addToPool(BlitzBank.BANKRUPTCY_POOL_BONUS);
-                        actionBarRouter.pushAlert(pm.id,BlitzMessages.BANKRUPTCY_DEAD,ActionBarRouter.P1_CRITICAL,nowMs,2000L);
-                        defeat(pl,a,null,false);
+                        int livesNow=blitz2Rules.getBedCharges(pm.team);
+                        Blitz2Rules.BankruptcyOutcome outcome=Blitz2Rules.resolveBankruptcy(livesNow);
+                        if(outcome==Blitz2Rules.BankruptcyOutcome.RESCUE_LIFE_LOST){
+                            int rem=blitz2Rules.applyDebtBedPenalty(pm.team);
+                            a.match.rewardIncursion(pm.id,Blitz2Rules.BANKRUPTCY_RESCUE_GOLD);
+                            pl.sendMessage(Blitz2Rules.BANKRUPTCY_RESCUE_CHAT);
+                            Sound penSnd=resolveSound("BLOCK_NOTE_BLOCK_BASS","NOTE_BASS");
+                            if(penSnd!=null)pl.playSound(pl.getLocation(),penSnd,1.0f,0.6f);
+                            String tNameB=ExperienceService.teamName(pm.team);
+                            if(rem<=0){
+                                if(a.usesBeds()&&a.beds[pm.team]!=null)a.beds[pm.team].remove();
+                                if(a.anchor[pm.team]!=null)a.anchor[pm.team].getBlock().setType(Material.AIR,false);
+                                a.match.destroy(null,pm.team);
+                                signal(a,"blitz-event",95,ChatColor.RED+""+ChatColor.BOLD+"\u2715 CAMA DESTRUIDA \u2022 "+tNameB,1.0,4000L);
+                                broadcastRaw(a,BlitzMessages.bedDestroyed(teamColorCode(pm.team)+tNameB,"Quiebra"));
+                            }else{
+                                String chB=Blitz2Rules.formatNexusCharges(rem);
+                                signal(a,"blitz-event",85,ChatColor.RED+"Quiebra \u2022 "+tNameB+" "+chB,((double)rem)/Blitz2Rules.BED_MAX_CHARGES,3000L);
+                            }
+                            actionBarRouter.pushAlert(pm.id,ChatColor.RED+"\u2716 \u00a1Quiebra! -1 vida \u00b7 \u00a76+30 Oro",ActionBarRouter.P1_CRITICAL,nowMs,2400L);
+                        }else{
+                            blitzBank.addToPool(BlitzBank.BANKRUPTCY_POOL_BONUS);
+                            pl.sendMessage(Blitz2Rules.BANKRUPTCY_FINAL_CHAT);
+                            actionBarRouter.pushAlert(pm.id,BlitzMessages.BANKRUPTCY_DEAD,ActionBarRouter.P1_CRITICAL,nowMs,2200L);
+                            defeat(pl,a,null,true);
+                        }
                     }else if(pm.credits()==0){
                         actionBarRouter.pushAlert(pm.id,BlitzMessages.BANKRUPTCY_GRACE,ActionBarRouter.P1_CRITICAL,nowMs,1800L);
                     }
@@ -6780,7 +6856,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         golemCooldowns.clearAll();silverfishCooldowns.clearAll();slimePadCooldowns.clearAll();
         for(Map.Entry<Arena.Cell,ArmorStand> en:new ArrayList<>(slimePadHolos.entrySet())){if(en.getValue()!=null&&en.getValue().isValid())en.getValue().remove();}
         slimePadHolos.clear();slimePadOwners.clear();bridgeAnchors.clear();firstBloodDone.remove(a.id);firstBedDone.remove(a.id);
-        cancelIntro(a);awardsTracker.clearAll();teamPings.clearAll();teamPingService.clearAll();clutchPulse.clearAll();underdogBalance.clearArena(a.id);cameraService.clearArena(a.id);blitzState.clearArena(a.id);blitz2Rules.clearAll();blitzBank.clearAll();blitzActiveMiniEvent.remove(a.id);blitzMiniEventEndsMs.remove(a.id);blitzLastCommonEvent.remove(a.id);blitzNightGoldUsed.remove(a.id);blitzWindowTriggered.removeIf(k->k.startsWith(a.id+":"));spectatorSocial.clearAll();spectatorTargets.clear();prelobbies.remove(a.id);activeMatchMode.remove(a.id);activeMatchCombat.remove(a.id);activeMatchPace.remove(a.id);activeMatchFragile.remove(a.id);activeMatchAtmosphere.remove(a.id);fragileBridges.clearArena(a.id);restoreVisualAtmosphere(a);
+        cancelIntro(a);awardsTracker.clearAll();teamPings.clearAll();teamPingService.clearAll();clutchPulse.clearAll();underdogBalance.clearArena(a.id);cameraService.clearArena(a.id);blitzState.clearArena(a.id);blitz2Rules.clearAll();blitzBank.clearAll();clearBlitzChestHolos(a.id);blitzChests.clearArena(a.id);blitzActiveMiniEvent.remove(a.id);blitzMiniEventEndsMs.remove(a.id);blitzLastCommonEvent.remove(a.id);blitzNightGoldUsed.remove(a.id);blitzWindowTriggered.removeIf(k->k.startsWith(a.id+":"));spectatorSocial.clearAll();spectatorTargets.clear();prelobbies.remove(a.id);activeMatchMode.remove(a.id);activeMatchCombat.remove(a.id);activeMatchPace.remove(a.id);activeMatchFragile.remove(a.id);activeMatchAtmosphere.remove(a.id);fragileBridges.clearArena(a.id);restoreVisualAtmosphere(a);
         for(Match.Member tm:a.match.members()){tacticalEmyRules.clearPlayer(tm.id);trackerTargets.remove(tm.id);}
         if(a.resetting)return;a.resetting=true;incursions.finish(a);experience.removeArena(a.id);clearProjectiles(a);clearArenaTnts(a);clearArenaUtilities(a);clearIslandNpcs(a);a.clearEconomy();CarrierFeedback.clear(a);
         for(Match.Member m:new ArrayList<>(a.match.members())){clearClassicPlayerState(m.id);Player p=Bukkit.getPlayer(m.id);if(p!=null){try{p.resetPlayerTime();}catch(Throwable ignored){}leave(p);}else{players.remove(m.id,a);a.reconnectUntil.remove(m.id);a.match.leave(m.id);}}
@@ -8329,6 +8405,13 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         }
         if(a==null||editor(p,a))return;
         if(a.mode==Match.Mode.BLITZ&&a.match.state()==Match.State.LIVE&&live(p,a)
+                &&e.getAction()==Action.RIGHT_CLICK_BLOCK&&e.getClickedBlock()!=null
+                &&handleBlitzBridgeChestClick(p,a,e.getClickedBlock())){
+            e.setCancelled(true);
+            e.setUseInteractedBlock(Event.Result.DENY);
+            return;
+        }
+        if(a.mode==Match.Mode.BLITZ&&a.match.state()==Match.State.LIVE&&live(p,a)
                 &&(e.getAction()==Action.RIGHT_CLICK_AIR||e.getAction()==Action.RIGHT_CLICK_BLOCK)){
             ItemStack h=p.getItemInHand();
             if(h!=null&&h.hasItemMeta()&&h.getItemMeta().hasDisplayName()&&h.getItemMeta().getDisplayName().contains("Tienda Express")){
@@ -9409,6 +9492,131 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         }
     }
     private static boolean isLobbyItem(ItemStack i){return i!=null&&i.hasItemMeta()&&i.getItemMeta().hasDisplayName()&&i.getItemMeta().getDisplayName().startsWith(ChatColor.AQUA+"EMY | ");}
+    private void openBlitzChestsGui(Player p){
+        Inventory inv=Bukkit.createInventory(null,27,BLITZ_CHESTS_TITLE);
+        ItemStack bg=glassPane(false);
+        for(int i=0;i<27;i++)inv.setItem(i,bg);
+        BlitzChests.BlitzChestType[] all=BlitzChests.BlitzChestType.values();
+        int[] sl={11,13,15};
+        Material[] mats={Material.CHEST,Material.GOLD_BLOCK,Studio.material("TNT","TNT")};
+        long bal=economyManager==null?0L:economyManager.balance(p.getUniqueId());
+        for(int i=0;i<all.length&&i<sl.length;i++){
+            BlitzChests.BlitzChestType ct=all[i];
+            boolean owned=blitzChests.isUnlocked(p.getUniqueId(),ct);
+            String st=owned?"\u00a7aDesbloqueada \u2713 \u00b7 V\u00f3tala en BLITZ":"\u00a76Precio: \u00a7e"+ct.price+" Monedas";
+            inv.setItem(sl[i],item(mats[i],(owned?"\u00a7a":"\u00a76")+ct.displayName,"\u00a77"+ct.description,st,"\u00a77Saldo: \u00a7e"+bal+" Monedas"));
+        }
+        inv.setItem(22,item(Material.BARRIER,ChatColor.RED+"Cerrar"));
+        p.openInventory(inv);
+    }
+    private String blitzChestKey(Arena a,int x,int y,int z){return a.id+":"+x+":"+y+":"+z;}
+    private boolean isBlitzConnectorChest(Arena a,Block b){
+        if(a==null||b==null||a.relay==null)return false;
+        String tn=b.getType().name();
+        if(!tn.equals("CHEST")&&!tn.equals("TRAPPED_CHEST"))return false;
+        double cx=b.getX()+0.5,cz=b.getZ()+0.5;
+        double dMid=Math.hypot(cx-a.relay.getX(),cz-a.relay.getZ());
+        if(dMid<=16.0)return false;
+        for(Location sp:a.spawn){
+            if(sp==null)continue;
+            if(Math.hypot(cx-sp.getX(),cz-sp.getZ())<=12.0)return false;
+        }
+        return true;
+    }
+    private int closestTeamTo(Arena a,int x,int z){
+        int best=0;double bd=Double.MAX_VALUE;
+        for(int t=0;t<a.spawn.length;t++){
+            Location sp=a.spawn[t];if(sp==null)continue;
+            double d=Math.hypot(x+0.5-sp.getX(),z+0.5-sp.getZ());
+            if(d<bd){bd=d;best=t;}
+        }
+        return best;
+    }
+    private void clearBlitzChestHolos(String arenaId){
+        String pfx=arenaId+":";
+        Iterator<Map.Entry<String,List<ArmorStand>>> it=blitzChestHolos.entrySet().iterator();
+        while(it.hasNext()){
+            Map.Entry<String,List<ArmorStand>> en=it.next();
+            if(en.getKey().startsWith(pfx)){
+                for(ArmorStand as:en.getValue())if(as!=null&&as.isValid())as.remove();
+                it.remove();
+            }
+        }
+        blitzChestOwners.entrySet().removeIf(en->en.getKey().startsWith(pfx));
+    }
+    private void spawnBlitzBridgeChests(Arena a){
+        clearBlitzChestHolos(a.id);
+        if(a==null||a.world==null||a.relay==null)return;
+        int ry=a.relay.getBlockY();
+        Set<String> seen=new HashSet<>();
+        for(int t=0;t<a.spawn.length;t++){
+            Location sp=a.spawn[t];if(sp==null)continue;
+            int mx=(int)Math.round((sp.getX()+a.relay.getX())*0.5);
+            int mz=(int)Math.round((sp.getZ()+a.relay.getZ())*0.5);
+            for(int dx=-14;dx<=14;dx++)for(int dz=-14;dz<=14;dz++)for(int dy=-4;dy<=8;dy++){
+                Block b=a.world.getBlockAt(mx+dx,ry+dy,mz+dz);
+                if(!isBlitzConnectorChest(a,b))continue;
+                String cell=b.getX()+":"+b.getY()+":"+b.getZ();
+                if(!seen.add(cell))continue;
+                int owner=closestTeamTo(a,b.getX(),b.getZ());
+                String key=blitzChestKey(a,b.getX(),b.getY(),b.getZ());
+                blitzChestOwners.put(key,owner);
+                BlitzChests.BlitzChestType ct=blitzChests.activeTypeForTeam(a.id,owner);
+                spawnBlitzChestHolo(a,key,b.getLocation().add(0.5,1.35,0.5),ct);
+            }
+        }
+    }
+    private void spawnBlitzChestHolo(Arena a,String key,Location loc,BlitzChests.BlitzChestType ct){
+        List<ArmorStand> list=new ArrayList<>(2);
+        String[] lines={"\u00a76\u2726 CAJA FUERTE","\u00a7e"+ct.displayName+" \u00a78\u00b7 \u00a77Clic derecho"};
+        for(int i=0;i<lines.length;i++){
+            Location l=loc.clone().add(0,(lines.length-1-i)*0.28,0);
+            spawningPluginEntity=true;
+            try{
+                ArmorStand as=(ArmorStand)a.world.spawnEntity(l,EntityType.ARMOR_STAND);
+                as.setVisible(false);as.setGravity(false);as.setBasePlate(false);as.setSmall(true);
+                as.setCustomName(lines[i]);as.setCustomNameVisible(true);
+                try{as.setMarker(true);}catch(Throwable ignored){}
+                try{as.getClass().getMethod("setInvulnerable",boolean.class).invoke(as,true);}catch(Throwable ignored){}
+                list.add(as);
+            }catch(Throwable ignored){}finally{spawningPluginEntity=false;}
+        }
+        blitzChestHolos.put(key,list);
+    }
+    private boolean handleBlitzBridgeChestClick(Player p,Arena a,Block b){
+        if(!isBlitzConnectorChest(a,b))return false;
+        String cell=b.getX()+":"+b.getY()+":"+b.getZ();
+        String key=blitzChestKey(a,b.getX(),b.getY(),b.getZ());
+        if(!blitzChests.claim(a.id,cell)){
+            actionBarRouter.pushAlert(p.getUniqueId(),"\u00a77Esta caja fuerte ya fue cobrada.",ActionBarRouter.P2_ALERT,System.currentTimeMillis(),1800L);
+            return true;
+        }
+        List<ArmorStand> holos=blitzChestHolos.remove(key);
+        if(holos!=null)for(ArmorStand as:holos)if(as!=null&&as.isValid())as.remove();
+        int owner=blitzChestOwners.getOrDefault(key,closestTeamTo(a,b.getX(),b.getZ()));
+        BlitzChests.BlitzChestType ct=blitzChests.activeTypeForTeam(a.id,owner);
+        BlitzChests.Reward rw=BlitzChests.rollReward(ct,fractureRng.nextInt(100));
+        if(rw.gold>0)a.match.rewardIncursion(p.getUniqueId(),rw.gold);
+        if(rw.goldenApple)p.getInventory().addItem(new ItemStack(Material.GOLDEN_APPLE,1));
+        if(rw.fireCharge)p.getInventory().addItem(new ItemStack(Studio.material("FIRE_CHARGE","FIREBALL"),1));
+        if(rw.teamWool>0){
+            Match.Member pm=a.match.member(p.getUniqueId());
+            if(pm!=null)p.getInventory().addItem(teamBlock(false,pm.team,rw.teamWool));
+        }
+        if(rw.kind==BlitzChests.RewardKind.SPEED_BUFF){
+            PotionEffectType spd=effectType("SPEED","SPEED");
+            if(spd!=null)p.addPotionEffect(new PotionEffect(spd,240,1));
+        }else if(rw.kind==BlitzChests.RewardKind.ABSORPTION_BUFF){
+            PotionEffectType abs=effectType("ABSORPTION","ABSORPTION");
+            if(abs!=null)p.addPotionEffect(new PotionEffect(abs,300,0));
+        }
+        Sound snd=resolveSound("ENTITY_PLAYER_LEVELUP","LEVEL_UP");
+        if(snd!=null)p.playSound(b.getLocation().add(0.5,0.5,0.5),snd,0.9f,1.25f);
+        try{if(a.world!=null)a.world.playEffect(b.getLocation().add(0.5,0.9,0.5),Effect.MOBSPAWNER_FLAMES,0);}catch(Throwable ignored){}
+        actionBarRouter.pushAlert(p.getUniqueId(),rw.actionBar,ActionBarRouter.P2_ALERT,System.currentTimeMillis(),2600L);
+        if(rw.kind==BlitzChests.RewardKind.JACKPOT)broadcastRaw(a,"\u00a76\u2726 \u00a1JACKPOT! \u00a7f"+p.getName()+" abri\u00f3 una Caja Fuerte y gan\u00f3 \u00a7e+40 Oro + 1 Manzana Dorada");
+        return true;
+    }
     private void openRiftDeckGui(Player p){
         Inventory inv=Bukkit.createInventory(null,27,RIFT_DECK_TITLE);
         ItemStack bg=glassPane(false);
@@ -10317,6 +10525,24 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             else if(slot==37)vr=pre.voteModifier(p.getUniqueId(),io.recodex.bedwars.platform.shop.PrelobbyState.GameModifier.NORMAL,cd);
             else if(slot==38)vr=pre.voteModifier(p.getUniqueId(),io.recodex.bedwars.platform.shop.PrelobbyState.GameModifier.DOUBLE_GEN,cd);
             else if(slot==39)vr=pre.voteModifier(p.getUniqueId(),io.recodex.bedwars.platform.shop.PrelobbyState.GameModifier.FAST_EVENTS,cd);
+            else if(va.mode==Match.Mode.BLITZ&&slot>=41&&slot<=43){
+                BlitzChests.BlitzChestType[] ctypes=BlitzChests.BlitzChestType.values();
+                BlitzChests.BlitzChestType ct=ctypes[slot-41];
+                Match.Member vm2=va.match.member(p.getUniqueId());
+                int myTeam=vm2==null?0:vm2.team;
+                BlitzChests.VoteResult cvr=blitzChests.voteForTeam(va.id,myTeam,p.getUniqueId(),ct);
+                if(cvr==BlitzChests.VoteResult.LOCKED){
+                    String lmsg="\u00a7cBloqueado \u00b7 Desbloquéalo en el Lobby por \u00a76"+ct.price+" Monedas";
+                    actionBarRouter.pushAlert(p.getUniqueId(),lmsg,ActionBarRouter.P2_ALERT,System.currentTimeMillis(),2200L);
+                    MatchFeedback.action(p,lmsg);
+                }else if(cvr==BlitzChests.VoteResult.OK){
+                    String omsg="\u00a7a\u2713 Caja Fuerte votada: \u00a76"+ct.displayName;
+                    actionBarRouter.pushAlert(p.getUniqueId(),omsg,ActionBarRouter.P2_ALERT,System.currentTimeMillis(),1800L);
+                    MatchFeedback.action(p,omsg);
+                }
+                openVotesMenu(p,va);
+                return;
+            }
             if(vr==io.recodex.bedwars.platform.shop.PrelobbyState.VoteResult.LOCKED){
                 String lmsg=ChatColor.RED+"\u2717 Votaci\u00f3n cerrada (\u00faltimos 3s)";
                 actionBarRouter.pushAlert(p.getUniqueId(),lmsg,System.currentTimeMillis(),1800L);

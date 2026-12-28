@@ -530,8 +530,10 @@ public final class ExperienceService {
             int ch = (!hasMember || !match.team(i).anchor()) ? 0 : (nexusCharges != null && i < nexusCharges.length ? nexusCharges[i] : Blitz2Rules.BED_MAX_CHARGES);
             String status;
             if (arenaId != null) {
-                String chCol = ch >= 3 ? "\u00a7a" : (ch == 2 ? "\u00a7e" : "\u00a7c");
-                status = ch > 0 ? (" " + chCol + ch + "/" + Blitz2Rules.BED_MAX_CHARGES) : (alive > 0 ? (" \u00a7c" + alive) : " \u00a7c\u2718");
+                if (ch >= 3) status = " \u00a7a\u25cf\u25cf\u25cf";
+                else if (ch == 2) status = " \u00a7e\u25cf\u25cf\u00a77\u25cb";
+                else if (ch == 1) status = " \u00a7c\u25cf\u00a77\u25cb\u25cb";
+                else status = " \u00a7c\u2718";
             } else {
                 status = ch > 0 ? (" " + Blitz2Rules.formatNexusCharges(ch)) : (alive > 0 ? (" \u00a7e" + alive) : " \u00a7c\u2717");
             }

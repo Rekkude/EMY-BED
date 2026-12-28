@@ -160,6 +160,21 @@ public final class Blitz2Rules {
         return drainLabel(matchSeconds, 100, frozen, doubleDrain, false);
     }
 
+    public static final int BANKRUPTCY_RESCUE_GOLD = 30;
+    public static final String BANKRUPTCY_RESCUE_CHAT = "\u00a7c\u2716 \u00a7f\u00a1Quiebra! Perdiste \u00a7c1 vida de cama \u00a7fy recibiste \u00a76+30 Oro \u00a7fde rescate.";
+    public static final String BANKRUPTCY_FINAL_CHAT = "\u00a7c\u2620 \u00a7f\u00a1Quiebra sin cama! \u00a7cEliminaci\u00f3n Final.";
+
+    public enum BankruptcyOutcome { RESCUE_LIFE_LOST, FINAL_ELIMINATION }
+
+    /**
+     * Exact BLITZ bankruptcy rule ("Tu oro es vida"):
+     * - Bed alive (lives > 0): lose 1 bed life + receive +30 Oro rescue loan.
+     * - Bed gone (lives <= 0): immediate Final Elimination.
+     */
+    public static BankruptcyOutcome resolveBankruptcy(int bedLives) {
+        return bedLives > 0 ? BankruptcyOutcome.RESCUE_LIFE_LOST : BankruptcyOutcome.FINAL_ELIMINATION;
+    }
+
     public static String formatNexusCharges(int charges) {
         int c = Math.max(0, Math.min(BED_MAX_CHARGES, charges));
         if (c == 0) return "\u00a7c\u2717";
