@@ -72,6 +72,24 @@ public final class PrelobbyState {
         }
     }
 
+    public enum GameModifier {
+        NORMAL("Normal", 1.0, 1.0),
+        DOUBLE_GEN("Doble Generador", 2.0, 1.0),
+        FAST_EVENTS("Eventos R\u00e1pidos", 1.0, 0.65);
+
+        public final String displayName;
+        /** Multiplier for base generator speed (2.0 for DOUBLE_GEN). */
+        public final double generatorSpeedMult;
+        /** Multiplier for rotating event interval (0.65 for FAST_EVENTS). */
+        public final double eventIntervalFactor;
+
+        GameModifier(String displayName, double generatorSpeedMult, double eventIntervalFactor) {
+            this.displayName = displayName;
+            this.generatorSpeedMult = generatorSpeedMult;
+            this.eventIntervalFactor = eventIntervalFactor;
+        }
+    }
+
     private final int teamCount;
     private final int teamSize;
     private final Map<UUID, Integer> manualTeam = new HashMap<>();
@@ -80,6 +98,7 @@ public final class PrelobbyState {
     private final Map<UUID, MatchPace> paceVotes = new HashMap<>();
     private final Map<UUID, FragileBridges> fragileVotes = new HashMap<>();
     private final Map<UUID, VisualAtmosphere> atmosphereVotes = new HashMap<>();
+    private final Map<UUID, GameModifier> modifierVotes = new HashMap<>();
 
     public PrelobbyState(int teamCount, int teamSize) {
         if (teamCount < 2 || teamCount > 8) throw new IllegalArgumentException("teamCount out of range");
@@ -240,6 +259,37 @@ public final class PrelobbyState {
                 + " \u00a78\u2022 \u00a7bAmbiente: \u00a7f" + a.displayName;
     }
 
+    public VoteResult voteModifier(UUID id, GameModifier mod, int countdownRemaining) {
+        if (id == null || mod == null) return VoteResult.INVALID;
+        if (countdownRemaining >= 0 && countdownRemaining <= VOTE_LOCK_SEC) return VoteResult.LOCKED;
+        modifierVotes.put(id, mod);
+        return VoteResult.OK;
+    }
+
+    public GameModifier modifierVoteOf(UUID id) { return modifierVotes.get(id); }
+
+    public int countModifier(GameModifier m) {
+        int n = 0; for (GameModifier v : modifierVotes.values()) if (v == m) n++; return n;
+    }
+
+    /** Deterministic tie-break: NORMAL wins ties (order NORMAL -> DOUBLE_GEN -> FAST_EVENTS). */
+    public GameModifier winningModifier() {
+        GameModifier best = GameModifier.NORMAL;
+        int bestCount = countModifier(GameModifier.NORMAL);
+        for (GameModifier m : new GameModifier[]{GameModifier.DOUBLE_GEN, GameModifier.FAST_EVENTS}) {
+            int c = countModifier(m);
+            if (c > bestCount) { best = m; bestCount = c; }
+        }
+        return best;
+    }
+
+    public static String summaryLineWithModifier(VisualAtmosphere atm, GameModifier mod) {
+        VisualAtmosphere a = atm == null ? VisualAtmosphere.MAP_DEFAULT : atm;
+        GameModifier m = mod == null ? GameModifier.NORMAL : mod;
+        return "\u00a7bHorario: \u00a7f" + a.displayName
+                + " \u00a78\u2022 \u00a7bModificador: \u00a7f" + m.displayName;
+    }
+
     // --- Legacy votes (kept for backward compatibility) ---
     public VoteResult voteMode(UUID id, ClassicMechanics.ClassicProfile profile, int countdownRemaining) {
         if (id == null || profile == null) return VoteResult.INVALID;
@@ -290,6 +340,7 @@ public final class PrelobbyState {
         paceVotes.remove(id);
         fragileVotes.remove(id);
         atmosphereVotes.remove(id);
+        modifierVotes.remove(id);
     }
 
     public void clearAll() {
@@ -299,5 +350,6 @@ public final class PrelobbyState {
         paceVotes.clear();
         fragileVotes.clear();
         atmosphereVotes.clear();
+        modifierVotes.clear();
     }
 }

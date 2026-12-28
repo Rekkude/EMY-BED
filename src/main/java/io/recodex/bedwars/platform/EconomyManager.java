@@ -91,12 +91,15 @@ public final class EconomyManager {
                 if ("FLAMES".equals(k)) return 700L;
                 if ("SOFT_LIGHTNING".equals(k)) return 850L;
                 if ("INK_CLOUD".equals(k)) return 1200L;
+                if ("AMETHYST_BURST".equals(k)) return 1300L;
                 if ("SOLAR_ERUPTION".equals(k)) return 1450L;
                 if ("STAR_SHOWER".equals(k)) return 1600L;
                 return 1000L;
             case BALLOON:
                 if ("PLAYER_HEAD".equals(k)) return 4000L;
                 if ("GOLD".equals(k)) return 800L;
+                if ("CASINO_CHIP".equals(k)) return 1200L;
+                if ("AMETHYST_CRYSTAL".equals(k)) return 1400L;
                 if ("EMERALD".equals(k)) return 1000L;
                 if ("DIAMOND".equals(k)) return 1200L;
                 if ("CRIMSON".equals(k)) return 1300L;

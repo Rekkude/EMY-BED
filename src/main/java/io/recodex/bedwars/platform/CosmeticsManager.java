@@ -45,13 +45,13 @@ public final class CosmeticsManager {
         KILL("Kill", Material.IRON_SWORD,
             new String[]{"NONE", "SPARKS", "SMOKE", "HEARTS", "GOLD_FLASH", "SOUL_BLAST", "MUSICAL_NOTES", "ELECTRIC_LIGHTNING", "CONFETTI_BURST", "DARK_WHIRLWIND"}),
         BED("Romper Cama", Studio.material("RED_BED", "BED"),
-            new String[]{"NONE", "SOFT_LIGHTNING", "FIREWORKS", "FLAMES", "PURPLE_VORTEX", "SHATTERED_ICE", "SHOCKWAVE", "INK_CLOUD", "SOLAR_ERUPTION", "STAR_SHOWER"}),
+            new String[]{"NONE", "SOFT_LIGHTNING", "FIREWORKS", "AMETHYST_BURST", "FLAMES", "PURPLE_VORTEX", "SHATTERED_ICE", "SHOCKWAVE", "INK_CLOUD", "SOLAR_ERUPTION", "STAR_SHOWER"}),
         ARROW("Estela de Flechas", Material.ARROW,
             new String[]{"NONE", "CRIT", "FLAME", "HEART", "NOTE", "STAR_DUST", "BLACK_SMOKE", "BUBBLES", "EMERALD_GLINT", "RAINBOW", "MAGMA_TRAIL"}),
         FINAL_SOUND("Sonido Final", Material.NOTE_BLOCK,
             new String[]{"DEFAULT", "THUNDER", "ANVIL", "LEVEL_UP", "SOFT_WITHER", "BELL", "END_PORTAL", "SOFT_DRAGON", "BEACON", "GLASS_SHATTER"}),
         BALLOON("Globos de Isla", Studio.material("LEAD", "LEASH"),
-            new String[]{"NONE", "CLASSIC", "GOLD", "EMERALD", "DIAMOND", "CRIMSON", "OBSIDIAN", "BLAZE", "ICE", "POKEBALL", "PLANET", "DRAGON", "STEAMPUNK", "PLAYER_HEAD"}),
+            new String[]{"NONE", "CLASSIC", "CASINO_CHIP", "AMETHYST_CRYSTAL", "GOLD", "EMERALD", "DIAMOND", "CRIMSON", "OBSIDIAN", "BLAZE", "ICE", "POKEBALL", "PLANET", "DRAGON", "STEAMPUNK", "PLAYER_HEAD"}),
         SHOP_NPC("Apariencia NPC", Material.EMERALD,
             new String[]{"VILLAGER", "BLACKSMITH", "LIBRARIAN", "WITCH", "WITHER_SKELETON"}),
         KILL_MESSAGE("Mensajes Kill/Cama", Material.PAPER,
@@ -185,6 +185,7 @@ public final class CosmeticsManager {
         } else if (cat == Category.BED) {
             if ("SOFT_LIGHTNING".equals(k)) return new ItemStack(Material.NETHER_STAR, 1);
             if ("FIREWORKS".equals(k)) return new ItemStack(Studio.material("FIREWORK_ROCKET", "FIREWORK"), 1);
+            if ("AMETHYST_BURST".equals(k)) return new ItemStack(Studio.material("AMETHYST_CLUSTER", "PRISMARINE_CRYSTALS"), 1);
             if ("FLAMES".equals(k)) return new ItemStack(Material.BLAZE_POWDER, 1);
             if ("PURPLE_VORTEX".equals(k)) return new ItemStack(Material.ENDER_PEARL, 1);
             if ("SHATTERED_ICE".equals(k)) return new ItemStack(Material.PACKED_ICE, 1);
@@ -331,7 +332,7 @@ public final class CosmeticsManager {
             case "DEFAULT": return "Por defecto";
             case "FIREWORKS": return "Fuegos artificiales";
             case "GOLD_RAIN": return "Lluvia dorada";
-            case "SOFT_LIGHTNING": return "Rayo suave";
+            case "SOFT_LIGHTNING": return "Rayo cosm\u00e9tico";
             case "CONFETTI_STORM": return "Tormenta de confeti";
             case "GOLDEN_ASCENSION": return "Ascensi\u00f3n dorada";
             case "DRAGON_RING": return "Anillo de drag\u00f3n";
@@ -378,7 +379,10 @@ public final class CosmeticsManager {
             case "WITCH": return "Bruja";
             case "WITHER_SKELETON": return "Wither Skeleton";
             case "CLASSIC": return "Cl\u00e1sico";
+            case "CASINO_CHIP": return "Ficha All-In";
+            case "AMETHYST_CRYSTAL": return "Cristal de Amatista";
             case "GOLD": return "Corona dorada";
+            case "AMETHYST_BURST": return "Explosi\u00f3n de Amatista";
             case "EMERALD": return "Esmeralda";
             case "DIAMOND": return "Diamante";
             case "CRIMSON": return "Carmes\u00ed";
@@ -422,6 +426,8 @@ public final class CosmeticsManager {
         if ("NONE".equals(k)) return null;
         switch (k) {
             case "PLAYER_HEAD": return makeSkull(ownerName);
+            case "CASINO_CHIP": return woolItem("RED_CONCRETE", 14);
+            case "AMETHYST_CRYSTAL": return new ItemStack(Studio.material("AMETHYST_BLOCK", "PURPLE_STAINED_GLASS"), 1);
             case "GOLD": return texturedHead(TEX_GOLD_CROWN, Material.GOLD_BLOCK);
             case "EMERALD": return new ItemStack(Material.EMERALD_BLOCK, 1);
             case "DIAMOND": return new ItemStack(Material.DIAMOND_BLOCK, 1);
@@ -656,11 +662,19 @@ public final class CosmeticsManager {
         }
     }
 
-    public void playBedBreakEffect(UUID breakerId, Location loc) { playBedBreakEffectByOpt(get(breakerId, Category.BED), loc); }
-    private void playBedBreakEffectByOpt(String opt, Location loc) {
+    public void playBedBreakEffect(UUID breakerId, Location loc) { playBedBreakEffectByOpt(get(breakerId, Category.BED), loc, -1); }
+    public void playBedBreakEffect(UUID breakerId, Location loc, int teamIdx) { playBedBreakEffectByOpt(get(breakerId, Category.BED), loc, teamIdx); }
+    private void playBedBreakEffectByOpt(String opt, Location loc) { playBedBreakEffectByOpt(opt, loc, -1); }
+    private void playBedBreakEffectByOpt(String opt, Location loc, int teamIdx) {
         if (loc == null || loc.getWorld() == null || "NONE".equals(opt)) return;
         if ("SOFT_LIGHTNING".equals(opt)) { try { loc.getWorld().strikeLightningEffect(loc); } catch (Throwable ignored) {} }
-        else if ("FIREWORKS".equals(opt)) spawnFirework(loc);
+        else if ("FIREWORKS".equals(opt)) spawnTeamFirework(loc, teamIdx);
+        else if ("AMETHYST_BURST".equals(opt)) {
+            spawnParticle(loc.clone().add(0, 0.7, 0), "PORTAL", "PORTAL", 18, 0.65);
+            spawnParticle(loc.clone().add(0, 0.9, 0), "FIREWORKS_SPARK", "END_ROD", 12, 0.55);
+            Sound chime = findSound("BLOCK_AMETHYST_BLOCK_BREAK", "GLASS");
+            if (chime != null) try { loc.getWorld().playSound(loc, chime, 0.9f, 1.15f); } catch (Throwable ignored) {}
+        }
         else if ("FLAMES".equals(opt)) spawnParticle(loc.clone().add(0, 0.6, 0), "FLAME", "FLAME", 10, 0.5);
         else if ("PURPLE_VORTEX".equals(opt)) spawnParticle(loc.clone().add(0, 0.6, 0), "PORTAL", "PORTAL", 14, 0.6);
         else if ("SHATTERED_ICE".equals(opt)) spawnParticle(loc.clone().add(0, 0.6, 0), "SNOWBALL", "SNOWFLAKE", 10, 0.5);
@@ -771,12 +785,23 @@ public final class CosmeticsManager {
         return null;
     }
 
-    private static void spawnFirework(Location loc) {
+    private static void spawnFirework(Location loc) { spawnTeamFirework(loc, -1); }
+    private static void spawnTeamFirework(Location loc, int teamIdx) {
         try {
             Firework fw = loc.getWorld().spawn(loc.clone().add(0, 1, 0), Firework.class);
             org.bukkit.inventory.meta.FireworkMeta fm = fw.getFireworkMeta();
             fm.setPower(1);
-            fm.addEffect(FireworkEffect.builder().withColor(Color.YELLOW, Color.ORANGE).with(FireworkEffect.Type.BURST).build());
+            Color primary = Color.YELLOW;
+            Color fade = Color.ORANGE;
+            if (teamIdx == 0) { primary = Color.RED; fade = Color.WHITE; }
+            else if (teamIdx == 1) { primary = Color.BLUE; fade = Color.AQUA; }
+            else if (teamIdx == 2) { primary = Color.GREEN; fade = Color.LIME; }
+            else if (teamIdx == 3) { primary = Color.YELLOW; fade = Color.WHITE; }
+            else if (teamIdx == 4) { primary = Color.AQUA; fade = Color.WHITE; }
+            else if (teamIdx == 5) { primary = Color.FUCHSIA; fade = Color.WHITE; }
+            else if (teamIdx == 6) { primary = Color.WHITE; fade = Color.SILVER; }
+            else if (teamIdx == 7) { primary = Color.ORANGE; fade = Color.YELLOW; }
+            fm.addEffect(FireworkEffect.builder().withColor(primary).withFade(fade).with(FireworkEffect.Type.BURST).build());
             fw.setFireworkMeta(fm);
         } catch (Throwable ignored) {}
     }

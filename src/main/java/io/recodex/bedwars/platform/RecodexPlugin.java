@@ -636,6 +636,14 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         menu.inv.setItem(30,item(Studio.material("ORANGE_TERRACOTTA","STAINED_CLAY"),ChatColor.GOLD+"Ambiente: Atardecer","Hora fija 12500",io.recodex.bedwars.platform.shop.ShopCatalog.progressBar(aSun,tA,5)+" "+aSun+" votos",myAtm==io.recodex.bedwars.platform.shop.PrelobbyState.VisualAtmosphere.SUNSET?ChatColor.GREEN+"\u2713 Tu voto":ChatColor.GRAY+"Clic para votar"));
         menu.inv.setItem(31,item(Material.OBSIDIAN,ChatColor.DARK_PURPLE+"Ambiente: Noche","Hora fija 18000",io.recodex.bedwars.platform.shop.ShopCatalog.progressBar(aNgt,tA,5)+" "+aNgt+" votos",myAtm==io.recodex.bedwars.platform.shop.PrelobbyState.VisualAtmosphere.NIGHT?ChatColor.GREEN+"\u2713 Tu voto":ChatColor.GRAY+"Clic para votar"));
         menu.inv.setItem(32,item(Material.WATER_BUCKET,ChatColor.AQUA+"Ambiente: Tormenta visual","Lluvia cosm\u00e9tica (sin rayos ni da\u00f1o)",io.recodex.bedwars.platform.shop.ShopCatalog.progressBar(aStm,tA,5)+" "+aStm+" votos",myAtm==io.recodex.bedwars.platform.shop.PrelobbyState.VisualAtmosphere.STORM?ChatColor.GREEN+"\u2713 Tu voto":ChatColor.GRAY+"Clic para votar"));
+        io.recodex.bedwars.platform.shop.PrelobbyState.GameModifier myMod=pre.modifierVoteOf(p.getUniqueId());
+        int mN=pre.countModifier(io.recodex.bedwars.platform.shop.PrelobbyState.GameModifier.NORMAL);
+        int mD=pre.countModifier(io.recodex.bedwars.platform.shop.PrelobbyState.GameModifier.DOUBLE_GEN);
+        int mF=pre.countModifier(io.recodex.bedwars.platform.shop.PrelobbyState.GameModifier.FAST_EVENTS);
+        int tM=Math.max(1,mN+mD+mF);
+        menu.inv.setItem(37,item(Material.IRON_INGOT,ChatColor.GREEN+"Modificador: Normal","Generadores y eventos est\u00e1ndar",io.recodex.bedwars.platform.shop.ShopCatalog.progressBar(mN,tM,5)+" "+mN+" votos",myMod==io.recodex.bedwars.platform.shop.PrelobbyState.GameModifier.NORMAL?ChatColor.GREEN+"\u2713 Tu voto":ChatColor.GRAY+"Clic para votar (default)"));
+        menu.inv.setItem(38,item(Material.EMERALD,ChatColor.GOLD+"Modificador: Doble Generador","Generadores a velocidad x2",io.recodex.bedwars.platform.shop.ShopCatalog.progressBar(mD,tM,5)+" "+mD+" votos",myMod==io.recodex.bedwars.platform.shop.PrelobbyState.GameModifier.DOUBLE_GEN?ChatColor.GREEN+"\u2713 Tu voto":ChatColor.GRAY+"Clic para votar"));
+        menu.inv.setItem(39,item(Material.REDSTONE,ChatColor.LIGHT_PURPLE+"Modificador: Eventos R\u00e1pidos","Eventos de mapa m\u00e1s frecuentes",io.recodex.bedwars.platform.shop.ShopCatalog.progressBar(mF,tM,5)+" "+mF+" votos",myMod==io.recodex.bedwars.platform.shop.PrelobbyState.GameModifier.FAST_EVENTS?ChatColor.GREEN+"\u2713 Tu voto":ChatColor.GRAY+"Clic para votar"));
         menu.inv.setItem(40,item(Material.NETHER_STAR,ChatColor.LIGHT_PURPLE+"El Impostor de la Cama","Reservado para Fase B",ChatColor.GRAY+"Herramientas t\u00e1cticas EMY: \u00a7aHabilitadas por defecto"));
         menu.inv.setItem(49,item(Material.BARRIER,ChatColor.RED+"Cerrar","Cerrar votaciones"));
         p.openInventory(menu.inv);
@@ -3493,17 +3501,23 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     }
     private void startPlayers(Arena a){
         sweepTemporaryEntities(a);
+        io.recodex.bedwars.platform.shop.PrelobbyState preAny=prelobbies.get(a.id);
+        io.recodex.bedwars.platform.shop.PrelobbyState.VisualAtmosphere winAtmAny=preAny==null?io.recodex.bedwars.platform.shop.PrelobbyState.VisualAtmosphere.MAP_DEFAULT:preAny.winningAtmosphere();
+        io.recodex.bedwars.platform.shop.PrelobbyState.GameModifier winModAny=preAny==null?io.recodex.bedwars.platform.shop.PrelobbyState.GameModifier.NORMAL:preAny.winningModifier();
         if(a.mode==Match.Mode.CLASSIC){
-            io.recodex.bedwars.platform.shop.PrelobbyState pre=prelobbies.get(a.id);
+            io.recodex.bedwars.platform.shop.PrelobbyState pre=preAny;
             io.recodex.bedwars.platform.shop.PrelobbyState.MatchPace winPace=pre==null?io.recodex.bedwars.platform.shop.PrelobbyState.MatchPace.NORMAL:pre.winningPace();
+            if(winModAny==io.recodex.bedwars.platform.shop.PrelobbyState.GameModifier.DOUBLE_GEN&&winPace==io.recodex.bedwars.platform.shop.PrelobbyState.MatchPace.NORMAL){
+                winPace=io.recodex.bedwars.platform.shop.PrelobbyState.MatchPace.FRENETIC;
+            }
             io.recodex.bedwars.platform.shop.PrelobbyState.FragileBridges winFrag=pre==null?io.recodex.bedwars.platform.shop.PrelobbyState.FragileBridges.OFF:pre.winningFragile();
-            io.recodex.bedwars.platform.shop.PrelobbyState.VisualAtmosphere winAtm=pre==null?io.recodex.bedwars.platform.shop.PrelobbyState.VisualAtmosphere.MAP_DEFAULT:pre.winningAtmosphere();
+            io.recodex.bedwars.platform.shop.PrelobbyState.VisualAtmosphere winAtm=winAtmAny;
             activeMatchPace.put(a.id,winPace);
             activeMatchFragile.put(a.id,winFrag);
             activeMatchAtmosphere.put(a.id,winAtm);
-            a.match.setClassicPaceFactor(winPace.phaseTimeFactor);
+            a.match.setClassicPaceFactor(winModAny==io.recodex.bedwars.platform.shop.PrelobbyState.GameModifier.FAST_EVENTS?Math.min(winPace.phaseTimeFactor,0.65):winPace.phaseTimeFactor);
             applyVisualAtmosphere(a,winAtm);
-            String voteSummary=io.recodex.bedwars.platform.shop.PrelobbyState.summaryLine(winPace,winFrag,winAtm);
+            String voteSummary=io.recodex.bedwars.platform.shop.PrelobbyState.summaryLine(winPace,winFrag,winAtm)+" \u00a78\u2022 \u00a7bModificador: \u00a7f"+winModAny.displayName;
             broadcastRaw(a,"\u00a78\u25b8 "+voteSummary);
             bossBarService.pushArenaAlert(a.id,voteSummary,1.0,BossBarService.Color.YELLOW,BossBarService.Style.SOLID,BossBarService.Priority.START,System.currentTimeMillis(),5000L);
             if(pre!=null){
@@ -3511,6 +3525,16 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 activeMatchCombat.put(a.id,io.recodex.bedwars.platform.ClassicBed.supported()?pre.winningCombat():io.recodex.bedwars.platform.shop.AlmaEmy.CombatProfile.FAST);
                 pre.clearAll();
             }
+        }else{
+            activeMatchAtmosphere.put(a.id,winAtmAny);
+            applyVisualAtmosphere(a,winAtmAny);
+            if(a.mode==Match.Mode.FRACTURE){
+                fractureEvents.configureArena(a.id,winModAny==io.recodex.bedwars.platform.shop.PrelobbyState.GameModifier.FAST_EVENTS);
+            }
+            String voteSummary=io.recodex.bedwars.platform.shop.PrelobbyState.summaryLineWithModifier(winAtmAny,winModAny);
+            broadcastRaw(a,"\u00a78\u25b8 "+voteSummary);
+            bossBarService.pushArenaAlert(a.id,voteSummary,1.0,BossBarService.Color.YELLOW,BossBarService.Style.SOLID,BossBarService.Priority.START,System.currentTimeMillis(),4500L);
+            if(preAny!=null)preAny.clearAll();
         }
         if(a.physical()){
             List<Integer> memberTeamsEco=new ArrayList<>();
@@ -7946,7 +7970,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                     signal(a,"blitz-event",90,ChatColor.RED+""+ChatColor.BOLD+"\u2715 CAMA DESTRUIDA \u2022 "+tNameB,1.0,4000L);
                 }
             }
-            boolean bedMode=a.usesBeds()||a.mode==Match.Mode.CLASSIC;String tName=ExperienceService.teamName(t);if(a.match.destroy(p.getUniqueId(),t)){statsRepo.recordBedBreak(p.getUniqueId());if(!a.match.test()&&economyManager!=null){long bc=getConfig().getLong("economy.rewards.bed-break",40L);economyManager.give(p.getUniqueId(),bc);msg(p,"\u00a76+"+bc+" monedas \u00a77(Cama destruida)");}if(!a.match.test()&&legendTop!=null)legendTop.recordStat(p.getUniqueId(),p.getName(),LegendBalloonsTop.Metric.BEDS,1);if(cosmeticsManager!=null&&a.anchor[t]!=null&&getConfig().getBoolean("features.cosmetics-enabled",true)&&getConfig().getBoolean("cosmetics.bed-break-effects",true))cosmeticsManager.playBedBreakEffect(p.getUniqueId(),a.anchor[t]);if(cosmeticsManager!=null&&getConfig().getBoolean("features.cosmetics-enabled",true)&&getConfig().getBoolean("cosmetics.war-cries",true))cosmeticsManager.playWarCry(p.getUniqueId(),p);removeTeamIslandBalloon(a,t);removeBedHolo(a,t);if(a.usesBeds()&&a.beds[t]!=null)a.beds[t].remove();if(bedMode&&a.mode==Match.Mode.CLASSIC)spawnBedMemorial(a,t,p.getName());awardsTracker.recordBed(p.getUniqueId());for(Match.Member m:a.match.members()){Player pl=Bukkit.getPlayer(m.id);if(pl!=null){playCue(pl,io.recodex.bedwars.platform.audio.SoundCue.BED_DESTROYED);if(bedMode&&m.team==t){MatchFeedback.title(pl,ChatColor.RED+"\u00a1Cama destruida!",ChatColor.GRAY+"Ya no reaparecer\u00e1s");pl.sendMessage(epicMessages.bedDestroyedOwn());if(a.mode==Match.Mode.BLITZ&&getConfig().getBoolean("modes.blitz.last-breath.enabled",true)&&blitzState.lastBreath.triggerOnce(a.id,t,System.currentTimeMillis(),getConfig().getLong("modes.blitz.last-breath.last-breath-seconds",6L)*1000L)){int lbTicks=(int)(getConfig().getLong("modes.blitz.last-breath.last-breath-seconds",6L)*20L);PotionEffectType spd=effectType("SPEED","SPEED");if(spd!=null)pl.addPotionEffect(new PotionEffect(spd,lbTicks,0));PotionEffectType abs=effectType("ABSORPTION","ABSORPTION");if(abs!=null)pl.addPotionEffect(new PotionEffect(abs,lbTicks,0));MatchFeedback.action(pl,io.recodex.bedwars.platform.blitz.BlitzMechanics.LastBreathPolicy.ACTION_BAR);}}}}if(bedMode)signal(a,"event",80,"\u00a7c\u00a7l\u2715 CAMA DESTRUIDA \u00a78| \u00a7f"+tName,1.0,4000L);broadcastRaw(a,bedMode?epicMessages.bedDestroyed(teamColorCode(t)+tName,p.getName()):"Nexo de "+tName+" destruido por "+p.getName());notifyHud(a,-1,"bed",io.recodex.bedwars.platform.hud.NotificationQueue.Priority.ALERT,(bedMode?"Cama ":"Nexo ")+tName+" destruida",4000);}else if(a.mode==Match.Mode.BLITZ){long nw=System.currentTimeMillis();if(nw>=blitzNexusWarnUntil.getOrDefault(p.getUniqueId(),0L)){blitzNexusWarnUntil.put(p.getUniqueId(),nw+2000L);actionBarRouter.pushAlert(p.getUniqueId(),BlitzMessages.BED_PROTECTED,ActionBarRouter.P2_ALERT,nw,1600L);}}else msg(p,bedMode?"No puedes romper tu propia cama o ya cay\u00f3":"Nexo propio, inactivo o ya destruido");return;}
+            boolean bedMode=a.usesBeds()||a.mode==Match.Mode.CLASSIC;String tName=ExperienceService.teamName(t);if(a.match.destroy(p.getUniqueId(),t)){statsRepo.recordBedBreak(p.getUniqueId());if(!a.match.test()&&economyManager!=null){long bc=getConfig().getLong("economy.rewards.bed-break",40L);economyManager.give(p.getUniqueId(),bc);msg(p,"\u00a76+"+bc+" monedas \u00a77(Cama destruida)");}if(!a.match.test()&&legendTop!=null)legendTop.recordStat(p.getUniqueId(),p.getName(),LegendBalloonsTop.Metric.BEDS,1);if(cosmeticsManager!=null&&a.anchor[t]!=null&&getConfig().getBoolean("features.cosmetics-enabled",true)&&getConfig().getBoolean("cosmetics.bed-break-effects",true))cosmeticsManager.playBedBreakEffect(p.getUniqueId(),a.anchor[t],t);if(cosmeticsManager!=null&&getConfig().getBoolean("features.cosmetics-enabled",true)&&getConfig().getBoolean("cosmetics.war-cries",true))cosmeticsManager.playWarCry(p.getUniqueId(),p);removeTeamIslandBalloon(a,t);removeBedHolo(a,t);if(a.usesBeds()&&a.beds[t]!=null)a.beds[t].remove();if(bedMode&&a.mode==Match.Mode.CLASSIC)spawnBedMemorial(a,t,p.getName());awardsTracker.recordBed(p.getUniqueId());for(Match.Member m:a.match.members()){Player pl=Bukkit.getPlayer(m.id);if(pl!=null){playCue(pl,io.recodex.bedwars.platform.audio.SoundCue.BED_DESTROYED);if(bedMode&&m.team==t){MatchFeedback.title(pl,ChatColor.RED+"\u00a1Cama destruida!",ChatColor.GRAY+"Ya no reaparecer\u00e1s");pl.sendMessage(epicMessages.bedDestroyedOwn());if(a.mode==Match.Mode.BLITZ&&getConfig().getBoolean("modes.blitz.last-breath.enabled",true)&&blitzState.lastBreath.triggerOnce(a.id,t,System.currentTimeMillis(),getConfig().getLong("modes.blitz.last-breath.last-breath-seconds",6L)*1000L)){int lbTicks=(int)(getConfig().getLong("modes.blitz.last-breath.last-breath-seconds",6L)*20L);PotionEffectType spd=effectType("SPEED","SPEED");if(spd!=null)pl.addPotionEffect(new PotionEffect(spd,lbTicks,0));PotionEffectType abs=effectType("ABSORPTION","ABSORPTION");if(abs!=null)pl.addPotionEffect(new PotionEffect(abs,lbTicks,0));MatchFeedback.action(pl,io.recodex.bedwars.platform.blitz.BlitzMechanics.LastBreathPolicy.ACTION_BAR);}}}}if(bedMode)signal(a,"event",80,"\u00a7c\u00a7l\u2715 CAMA DESTRUIDA \u00a78| \u00a7f"+tName,1.0,4000L);broadcastRaw(a,bedMode?epicMessages.bedDestroyed(teamColorCode(t)+tName,p.getName()):"Nexo de "+tName+" destruido por "+p.getName());notifyHud(a,-1,"bed",io.recodex.bedwars.platform.hud.NotificationQueue.Priority.ALERT,(bedMode?"Cama ":"Nexo ")+tName+" destruida",4000);}else if(a.mode==Match.Mode.BLITZ){long nw=System.currentTimeMillis();if(nw>=blitzNexusWarnUntil.getOrDefault(p.getUniqueId(),0L)){blitzNexusWarnUntil.put(p.getUniqueId(),nw+2000L);actionBarRouter.pushAlert(p.getUniqueId(),BlitzMessages.BED_PROTECTED,ActionBarRouter.P2_ALERT,nw,1600L);}}else msg(p,bedMode?"No puedes romper tu propia cama o ya cay\u00f3":"Nexo propio, inactivo o ya destruido");return;}
         if(a.mode==Match.Mode.CLASSIC&&trapWebCells.contains(new Arena.Cell(e.getBlock()))){
             e.getBlock().setType(Material.AIR,false);
             trapWebCells.remove(new Arena.Cell(e.getBlock()));
@@ -9969,6 +9993,9 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             else if(slot==30)vr=pre.voteAtmosphere(p.getUniqueId(),io.recodex.bedwars.platform.shop.PrelobbyState.VisualAtmosphere.SUNSET,cd);
             else if(slot==31)vr=pre.voteAtmosphere(p.getUniqueId(),io.recodex.bedwars.platform.shop.PrelobbyState.VisualAtmosphere.NIGHT,cd);
             else if(slot==32)vr=pre.voteAtmosphere(p.getUniqueId(),io.recodex.bedwars.platform.shop.PrelobbyState.VisualAtmosphere.STORM,cd);
+            else if(slot==37)vr=pre.voteModifier(p.getUniqueId(),io.recodex.bedwars.platform.shop.PrelobbyState.GameModifier.NORMAL,cd);
+            else if(slot==38)vr=pre.voteModifier(p.getUniqueId(),io.recodex.bedwars.platform.shop.PrelobbyState.GameModifier.DOUBLE_GEN,cd);
+            else if(slot==39)vr=pre.voteModifier(p.getUniqueId(),io.recodex.bedwars.platform.shop.PrelobbyState.GameModifier.FAST_EVENTS,cd);
             if(vr==io.recodex.bedwars.platform.shop.PrelobbyState.VoteResult.LOCKED){
                 String lmsg=ChatColor.RED+"\u2717 Votaci\u00f3n cerrada (\u00faltimos 3s)";
                 actionBarRouter.pushAlert(p.getUniqueId(),lmsg,System.currentTimeMillis(),1800L);
