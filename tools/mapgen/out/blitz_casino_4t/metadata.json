@@ -17,7 +17,7 @@
     ]
   },
   "sha256_1_21": "7e9c1eac73a305e0cdf98b941dd7daf72400691d01558756159f1fdcbd1034d7",
-  "sha256_1_8_8": "61a2d71647c617fee39edb133f593247e588ea175d8e419527b7962c7f315ebb",
+  "sha256_1_8_8": "4cf6d00dda7aeab8f975e67fd3add5f18c465aabc6e3bd4699cc1894ac60711c",
   "schem_exported": true,
   "bed_lives": 3,
   "gold_bank": true,
@@ -26,5 +26,240 @@
     4.3,
     0
   ],
-  "lobby_npc_mode": "BLITZ"
+  "lobby_npc_mode": "BLITZ",
+  "prelobby": {
+    "name": "El Salón Dorado All-In",
+    "center": [
+      0,
+      95,
+      0
+    ],
+    "y": 95,
+    "radius": 10,
+    "spawn": [
+      0.5,
+      96.0,
+      0.5
+    ],
+    "block_count": 2710,
+    "bounds": {
+      "min": [
+        -10,
+        85,
+        -10
+      ],
+      "max": [
+        10,
+        100,
+        10
+      ]
+    },
+    "blueprint_1_21": "prelobby.txt",
+    "blueprint_1_8_8": "prelobby_1_8_8.txt",
+    "sha256_1_21": "9d7df28657dc90d4ab11f36928028a2d74d9ac1f244df02108e12e04ec892cb4",
+    "sha256_1_8_8": "d56fff0d6a15a07bf496b458e9fb9ad1e0c6fb97cd7719c69d726da6faebb1fa"
+  },
+  "cameras": {
+    "style": "golden_casino_all_in",
+    "duration_seconds": 12.0,
+    "curve": "CATMULL_ROM",
+    "easing": "linear_slow",
+    "end_sound": "BLOCK_BEACON_AMBIENT",
+    "intro_shots": [
+      {
+        "id": "hero",
+        "title": "El Salón Dorado All-In",
+        "t": [
+          0.0,
+          4.0
+        ],
+        "from": [
+          52.0,
+          112.0,
+          52.0
+        ],
+        "to": [
+          46.0,
+          108.0,
+          46.0
+        ],
+        "look_at": [
+          0.0,
+          74.0,
+          0.0
+        ],
+        "easing": "ease_in_out"
+      },
+      {
+        "id": "skylight_drop",
+        "title": "Claraboya de la Suerte",
+        "t": [
+          4.0,
+          6.5
+        ],
+        "from": [
+          0.0,
+          102.0,
+          0.0
+        ],
+        "to": [
+          0.0,
+          97.5,
+          0.0
+        ],
+        "look_at": [
+          0.0,
+          64.0,
+          0.0
+        ],
+        "easing": "linear"
+      },
+      {
+        "id": "vip_bar",
+        "title": "Mostrador Dorado del Crupier",
+        "t": [
+          6.5,
+          9.0
+        ],
+        "from": [
+          0.0,
+          98.0,
+          6.0
+        ],
+        "to": [
+          0.0,
+          97.5,
+          4.0
+        ],
+        "look_at": [
+          0.0,
+          97.0,
+          -9.0
+        ],
+        "easing": "ease_out"
+      },
+      {
+        "id": "base_red",
+        "title": "Base Roja",
+        "t": [
+          9.0,
+          12.0
+        ],
+        "from": [
+          22.0,
+          72.0,
+          42.0
+        ],
+        "to": [
+          18.0,
+          70.0,
+          45.0
+        ],
+        "look_at": [
+          0.0,
+          66.0,
+          58.0
+        ],
+        "easing": "ease_in_out"
+      }
+    ]
+  },
+  "intro_cameras": [
+    {
+      "id": "hero",
+      "title": "El Salón Dorado All-In",
+      "t": [
+        0.0,
+        4.0
+      ],
+      "from": [
+        52.0,
+        112.0,
+        52.0
+      ],
+      "to": [
+        46.0,
+        108.0,
+        46.0
+      ],
+      "look_at": [
+        0.0,
+        74.0,
+        0.0
+      ],
+      "easing": "ease_in_out"
+    },
+    {
+      "id": "skylight_drop",
+      "title": "Claraboya de la Suerte",
+      "t": [
+        4.0,
+        6.5
+      ],
+      "from": [
+        0.0,
+        102.0,
+        0.0
+      ],
+      "to": [
+        0.0,
+        97.5,
+        0.0
+      ],
+      "look_at": [
+        0.0,
+        64.0,
+        0.0
+      ],
+      "easing": "linear"
+    },
+    {
+      "id": "vip_bar",
+      "title": "Mostrador Dorado del Crupier",
+      "t": [
+        6.5,
+        9.0
+      ],
+      "from": [
+        0.0,
+        98.0,
+        6.0
+      ],
+      "to": [
+        0.0,
+        97.5,
+        4.0
+      ],
+      "look_at": [
+        0.0,
+        97.0,
+        -9.0
+      ],
+      "easing": "ease_out"
+    },
+    {
+      "id": "base_red",
+      "title": "Base Roja",
+      "t": [
+        9.0,
+        12.0
+      ],
+      "from": [
+        22.0,
+        72.0,
+        42.0
+      ],
+      "to": [
+        18.0,
+        70.0,
+        45.0
+      ],
+      "look_at": [
+        0.0,
+        66.0,
+        58.0
+      ],
+      "easing": "ease_in_out"
+    }
+  ]
 }

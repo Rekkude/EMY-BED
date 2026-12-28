@@ -2261,6 +2261,9 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         getLogger().info("[Prelobby] "+a.id+": "+placed.size()+" bloques colocados desde "+f.getName());
         return placed.size();
     }
+    private boolean hasThematicPrelobby(Arena a){
+        return a!=null&&prelobbyBlueprintFile(a)!=null;
+    }
     private int clearPrelobby(Arena a){
         if(a==null||a.world==null)return 0;
         int cleared=0;
@@ -2285,6 +2288,20 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 }
             }
         }
+        // Safety sweep for BLITZ Y=95 thematic prelobby (radius 10, hull Y=85..100; the arena dome tops at Y=80)
+        if(a.mode==Match.Mode.BLITZ&&hasThematicPrelobby(a)){
+            int bMaxY=Math.min(a.world.getMaxHeight()-1,112);
+            for(int x=-11;x<=11;x++){
+                for(int z=-11;z<=11;z++){
+                    int cx=x>>4,cz=z>>4;
+                    if(!a.world.isChunkLoaded(cx,cz))a.world.loadChunk(cx,cz);
+                    for(int y=84;y<=bMaxY;y++){
+                        Block b=a.world.getBlockAt(x,y,z);
+                        if(b.getType()!=Material.AIR){b.setType(Material.AIR,false);cleared++;}
+                    }
+                }
+            }
+        }
         // Safety sweep across x,z in [-6,6], Y in [125,152] (removes barriers, chains, bars, lanterns, vines, glass, end_rods)
         int maxY=Math.min(a.world.getMaxHeight()-1,152);
         for(int x=-6;x<=6;x++){
@@ -2297,7 +2314,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 }
             }
         }
-        if(cleared>0)getLogger().info("[Prelobby] "+a.id+": "+cleared+" bloques retirados (Y=125..152)");
+        if(cleared>0)getLogger().info("[Prelobby] "+a.id+": "+cleared+" bloques retirados");
         return cleared;
     }
     private int countPrelobbyBlocks(Arena a){
@@ -2312,13 +2329,39 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 }
             }
         }
+        if(hasThematicPrelobby(a)){
+            if(a.mode==Match.Mode.FRACTURE){
+                int fMaxY=Math.min(a.world.getMaxHeight()-1,102);
+                for(int x=-7;x<=7;x++){
+                    for(int z=-7;z<=7;z++){
+                        int cx=x>>4,cz=z>>4;
+                        if(!a.world.isChunkLoaded(cx,cz))a.world.loadChunk(cx,cz);
+                        for(int y=94;y<=fMaxY;y++){
+                            if(a.world.getBlockAt(x,y,z).getType()!=Material.AIR)count++;
+                        }
+                    }
+                }
+            }else if(a.mode==Match.Mode.BLITZ){
+                int bMaxY=Math.min(a.world.getMaxHeight()-1,112);
+                for(int x=-11;x<=11;x++){
+                    for(int z=-11;z<=11;z++){
+                        int cx=x>>4,cz=z>>4;
+                        if(!a.world.isChunkLoaded(cx,cz))a.world.loadChunk(cx,cz);
+                        for(int y=84;y<=bMaxY;y++){
+                            if(a.world.getBlockAt(x,y,z).getType()!=Material.AIR)count++;
+                        }
+                    }
+                }
+            }
+        }
         return count;
     }
     private Location findPrelobbyPlatform(Arena a){
         if(a==null||a.world==null||a.relay==null)return a==null?null:a.relay;
         int cx0=0>>4,cz0=0>>4;
         if(!a.world.isChunkLoaded(cx0,cz0))a.world.loadChunk(cx0,cz0);
-        if(a.mode==Match.Mode.FRACTURE&&a.world.getBlockAt(0,95,0).getType().isSolid()&&!a.world.getBlockAt(0,96,0).getType().isSolid()&&!a.world.getBlockAt(0,97,0).getType().isSolid()){
+        boolean y95Prelobby=a.mode==Match.Mode.FRACTURE||(a.mode==Match.Mode.BLITZ&&hasThematicPrelobby(a));
+        if(y95Prelobby&&a.world.getBlockAt(0,95,0).getType().isSolid()&&!a.world.getBlockAt(0,96,0).getType().isSolid()&&!a.world.getBlockAt(0,97,0).getType().isSolid()){
             return new Location(a.world,0.5,96.0,0.5,a.relay.getYaw(),a.relay.getPitch());
         }
         if(a.world.getBlockAt(0,125,0).getType().isSolid()&&!a.world.getBlockAt(0,126,0).getType().isSolid()&&!a.world.getBlockAt(0,127,0).getType().isSolid()){
@@ -2541,7 +2584,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     }
     private void runIntroThenStart(Arena a,Runnable finish){
         cancelIntro(a);
-        // Remove prelobby cleanly (Y=125..152) BEFORE launching camera so nothing blocks any shot
+        // Remove prelobby cleanly (thematic Y=95 / Y=125..152) BEFORE launching camera so nothing blocks any shot
         clearPrelobby(a);
         if(!getConfig().getBoolean("cameras.intro.enabled",true)||a==null||a.world==null||a.relay==null||a.match.members().isEmpty()){
             getLogger().info("[EMY-BED] Intro omitida en "+(a==null?"null":a.id)+": enabled="+getConfig().getBoolean("cameras.intro.enabled",true)+" world="+(a!=null&&a.world!=null)+" relay="+(a!=null&&a.relay!=null)+" members="+(a==null?0:a.match.members().size()));

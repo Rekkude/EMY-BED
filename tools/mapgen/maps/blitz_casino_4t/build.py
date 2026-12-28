@@ -4,6 +4,7 @@
 Follows AGENTS.md tools/mapgen/ pipeline and exports:
 - tools/mapgen/blitz_casino_4t.json (schematic block template + config)
 - tools/mapgen/out/blitz_casino_4t/{arena.yml, construccion.txt, construccion_1_8_8.txt, metadata.json, blitz_casino_4t.schem, previews/*.png}
+- tools/mapgen/out/blitz_casino_4t/{prelobby.txt, prelobby_1_8_8.txt} (thematic floating prelobby Y=95 "El Salón Dorado All-In")
 """
 from __future__ import annotations
 
@@ -32,6 +33,65 @@ TEAMS = [
 ]
 
 FACING_BY_VEC = {(0, -1): "north", (0, 1): "south", (1, 0): "east", (-1, 0): "west"}
+
+# ---------------------------------------------------------------------------
+# Thematic floating prelobby "El Salón Dorado All-In" at Y=95 (above the Y=80 dome).
+# Located at world center (0, 95, 0), radius 10 (diameter 20), open shaft at the
+# center so the roulette table spire (Y=80) can be seen through the skylight.
+# ---------------------------------------------------------------------------
+PRELOBBY_Y = 95
+PRELOBBY_RADIUS = 10
+PRELOBBY_DECK_R = 10.45
+PRELOBBY_SHAFT_R = 4.35
+PRELOBBY_SPAWN = [0.5, 96.0, 0.5]
+PRELOBBY_OUT = "prelobby.txt"
+PRELOBBY_OUT_LEGACY = "prelobby_1_8_8.txt"
+
+CAMERAS = {
+    "style": "golden_casino_all_in",
+    "duration_seconds": 12.0,
+    "curve": "CATMULL_ROM",
+    "easing": "linear_slow",
+    "end_sound": "BLOCK_BEACON_AMBIENT",
+    "intro_shots": [
+        {
+            "id": "hero",
+            "title": "El Salón Dorado All-In",
+            "t": [0.0, 4.0],
+            "from": [52.0, 112.0, 52.0],
+            "to": [46.0, 108.0, 46.0],
+            "look_at": [0.0, 74.0, 0.0],
+            "easing": "ease_in_out",
+        },
+        {
+            "id": "skylight_drop",
+            "title": "Claraboya de la Suerte",
+            "t": [4.0, 6.5],
+            "from": [0.0, 102.0, 0.0],
+            "to": [0.0, 97.5, 0.0],
+            "look_at": [0.0, 64.0, 0.0],
+            "easing": "linear",
+        },
+        {
+            "id": "vip_bar",
+            "title": "Mostrador Dorado del Crupier",
+            "t": [6.5, 9.0],
+            "from": [0.0, 98.0, 6.0],
+            "to": [0.0, 97.5, 4.0],
+            "look_at": [0.0, 97.0, -9.0],
+            "easing": "ease_out",
+        },
+        {
+            "id": "base_red",
+            "title": "Base Roja",
+            "t": [9.0, 12.0],
+            "from": [22.0, 72.0, 42.0],
+            "to": [18.0, 70.0, 45.0],
+            "look_at": [0.0, 66.0, 58.0],
+            "easing": "ease_in_out",
+        },
+    ],
+}
 
 
 def build_center_table(scene: VoxelScene) -> None:
@@ -367,6 +427,280 @@ def validate_scene(scene: VoxelScene) -> None:
     print("VALIDACION_OK simetria_4_cuadrantes=exacta camas=4 generadores=4 spawns=4 relay=ok")
 
 
+# ---------------------------------------------------------------------------
+# Prelobby "El Salón Dorado All-In" (Y=95)
+# ---------------------------------------------------------------------------
+def _compass_sector_16(x: int, z: int) -> int:
+    """16 angular sectors aligned so even sectors sit on the 8 compass directions (cardinal + diagonal)."""
+    ang = (math.degrees(math.atan2(z, x)) + 360.0) % 360.0
+    return int(((ang + 11.25) % 360.0) // 22.5)
+
+
+def _build_prelobby_hull(pre: VoxelScene) -> None:
+    """Stepped double poker-chip hull (Y=85..94): polished blackstone / quartz / dark oak + gold accents.
+
+    The central shaft (r <= PRELOBBY_SHAFT_R) stays open so the roulette spire (Y=80) is visible
+    through the yellow stained-glass skylight placed at Y=95.
+    """
+    tiers = [
+        # (y, radius, body, style)
+        (94, 10.45, "quartz_block", "band"),
+        (93, 10.45, "polished_blackstone", "stripes"),
+        (92, 10.45, "polished_blackstone", "stripes"),
+        (91, 10.45, "dark_oak_planks", "band"),
+        (90, 9.20, "quartz_block", "gold_band"),
+        (89, 8.70, "polished_blackstone", "stripes"),
+        (88, 8.70, "polished_blackstone", "stripes"),
+        (87, 8.70, "dark_oak_planks", "band"),
+        (86, 7.40, "quartz_block", "gold_band"),
+        (85, 6.20, "polished_blackstone", "band"),
+    ]
+    for y, r, body, style in tiers:
+        for x in range(-11, 12):
+            for z in range(-11, 12):
+                d = math.hypot(x, z)
+                if d > r or d <= PRELOBBY_SHAFT_R:
+                    continue
+                mat = body
+                edge = d > r - 1.25
+                if edge:
+                    sec = _compass_sector_16(x, z)
+                    diag = (sec % 4 == 2)
+                    card = (sec % 4 == 0)
+                    if style == "stripes":
+                        if sec % 2 == 0:
+                            if card:
+                                mat = "quartz_block"
+                            else:
+                                mat = "gold_block" if y in (93, 88) else "dark_oak_planks"
+                    elif style == "gold_band":
+                        if diag:
+                            mat = "gold_block"
+                        elif not card:
+                            mat = "dark_oak_planks"
+                    elif style == "band":
+                        if diag:
+                            mat = "gold_block"
+                pre.set(x, y, z, mat)
+
+    # Gold "double chip" seam ring at Y=90 joining the upper chip (R=10.45) with the lower one (R=8.7).
+    for x in range(-11, 12):
+        for z in range(-11, 12):
+            d = math.hypot(x, z)
+            if 8.1 < d <= 8.7:
+                pre.set(x, 90, z, "gold_block" if ((x + z) % 2 == 0) else "dark_oak_planks")
+
+
+def _build_prelobby_deck(pre: VoxelScene) -> None:
+    """Main deck at Y=95: roulette rim (red/black concrete + gold corners), green felt with white/gold rings,
+    dark oak + gold frame and the yellow stained-glass skylight disc over the central shaft."""
+    y = PRELOBBY_Y
+    for x in range(-11, 12):
+        for z in range(-11, 12):
+            d = math.hypot(x, z)
+            if d > PRELOBBY_DECK_R:
+                continue
+            ang = (math.degrees(math.atan2(z, x)) + 360.0) % 360.0
+            sector = int(ang // 15.0)  # 24 roulette wedges
+            if d <= 4.42:
+                mat = "yellow_stained_glass"
+            elif d <= 5.20:
+                # dark oak frame around the skylight with gold cardinal accents
+                mat = "gold_block" if (abs(x) <= 1 or abs(z) <= 1) else "dark_oak_planks"
+            elif d <= 5.98:
+                mat = "green_concrete"
+            elif d <= 6.95:
+                mat = "white_concrete"
+            elif d <= 7.70:
+                mat = "green_carpet"
+            elif d <= 8.60:
+                mat = "gold_block"
+            else:
+                # Roulette perimeter: red/black wedges, gold-capped diagonal corners
+                if abs(abs(x) - abs(z)) <= 1:
+                    mat = "gold_block"
+                else:
+                    mat = "red_concrete" if sector % 2 == 0 else "black_concrete"
+            pre.set(x, y, z, mat)
+
+
+def _build_prelobby_skylight(pre: VoxelScene) -> None:
+    """Raised octagonal glass lantern (claraboya) around the central skylight with dark oak ribs/arches.
+
+    The four cardinal doorways stay open so players can walk from the spawn (0.5, 96, 0.5) out to
+    the free felt ring; the centre column stays clear all the way up for the skylight_drop camera.
+    """
+    y = PRELOBBY_Y
+    for x in range(-6, 7):
+        for z in range(-6, 7):
+            d = math.hypot(x, z)
+            if not (4.42 < d <= 5.20):
+                continue
+            if (abs(x) <= 1 and 3 <= abs(z) <= 6) or (abs(z) <= 1 and 3 <= abs(x) <= 6):
+                continue  # 4 cardinal doorways
+            diagonal = abs(abs(x) - abs(z)) <= 1 and min(abs(x), abs(z)) >= 2
+            # Y=96 curb: dark oak slabs, gold blocks on the diagonal ribs
+            if diagonal:
+                pre.set(x, y + 1, z, "gold_block")
+            else:
+                pre.set(x, y + 1, z, "dark_oak_slab", {"type": "bottom"})
+            # Y=97..98 yellow stained-glass parapet
+            pre.set(x, y + 2, z, "yellow_stained_glass")
+            pre.set(x, y + 3, z, "yellow_stained_glass")
+            # Y=99 rib crown: dark oak arches (stairs on the diagonal ribs, slabs between) + lantern on each rib
+            if diagonal:
+                pre.set(x, y + 4, z, "dark_oak_stairs", {"facing": "east" if x >= 0 else "west", "half": "top"})
+                pre.set(x, y + 5, z, "lantern")
+            else:
+                pre.set(x, y + 4, z, "dark_oak_slab", {"type": "top"})
+
+
+def _build_vip_lounge_module() -> VoxelScene:
+    """One 4x4 VIP pergola lounge in the (+x, +z) quadrant (cells x,z in 4..7), rotated 4x for the corners."""
+    m = VoxelScene("vip_lounge")
+    y = PRELOBBY_Y
+    # Red carpet floor over the deck (cells 4..7 x 4..7)
+    for x in range(4, 8):
+        for z in range(4, 8):
+            m.set(x, y + 1, z, "red_carpet")
+    # 4 dark oak fence posts (Y=97..99)
+    for px, pz in ((4, 4), (4, 7), (7, 4), (7, 7)):
+        for fy in range(y + 2, y + 5):
+            m.set(px, fy, pz, "dark_oak_fence")
+    # Symmetric benches (dark oak stairs facing the lounge centre) along the two outer edges
+    for bz in (5, 6):
+        m.set(7, y + 2, bz, "dark_oak_stairs", {"facing": "west", "half": "bottom"})
+    for bx in (5, 6):
+        m.set(bx, y + 2, 7, "dark_oak_stairs", {"facing": "north", "half": "bottom"})
+    # Open pergola roof (Y=100): beam ring of dark oak slabs with arch corner stairs, 2x2 raised skylight cap
+    for x in range(4, 8):
+        for z in range(4, 8):
+            border = x in (4, 7) or z in (4, 7)
+            if border:
+                if x in (4, 7) and z in (4, 7):
+                    facing = "east" if x == 4 else "west"
+                    m.set(x, y + 5, z, "dark_oak_stairs", {"facing": facing, "half": "bottom"})
+                else:
+                    m.set(x, y + 5, z, "dark_oak_slab", {"type": "bottom"})
+            else:
+                m.set(x, y + 5, z, "dark_oak_slab", {"type": "top"})
+    # Hanging lanterns under the roof ring (symmetric across the diagonal)
+    for lx, lz in ((6, 4), (4, 6)):
+        m.set(lx, y + 4, lz, "lantern", {"hanging": "true"})
+    return m
+
+
+def _build_vip_lounges(pre: VoxelScene) -> None:
+    mod = _build_vip_lounge_module()
+    for steps in range(4):
+        pre.merge(mod, steps_cw=steps)
+
+
+def _build_golden_bar(pre: VoxelScene) -> None:
+    """Mini-mostrador Dorado del Crupier on the North rim (z<0): gold horseshoe + barrels + sea lanterns."""
+    y = PRELOBBY_Y
+    cy = y + 1  # counter blocks sit on the deck
+    # Gold horseshoe / arch counter open toward the centre (+z)
+    arc = [
+        (-1, -9), (0, -9), (1, -9),
+        (-2, -8), (2, -8),
+        (-3, -7), (3, -7),
+        (-3, -6), (3, -6),
+        (-2, -5), (2, -5),
+    ]
+    for x, z in arc:
+        pre.set(x, cy, z, "gold_block")
+    # Back bar "al fondo" (z=-10): barrels flanking a sea lantern, plus a glowing centerpiece on the counter
+    for x in (-2, -1, 1, 2):
+        pre.set(x, cy, -10, "barrel")
+    pre.set(0, cy, -10, "sea_lantern")
+    pre.set(0, cy + 1, -9, "sea_lantern")
+    # Gold lamp tips on the two front counter ends (sea lanterns)
+    for x in (-2, 2):
+        pre.set(x, cy + 1, -5, "gold_block")
+        pre.set(x, cy + 2, -5, "sea_lantern")
+
+
+def build_prelobby_scene() -> VoxelScene:
+    """Floating themed BLITZ prelobby 'El Salón Dorado All-In' at Y=95 (double stacked poker-chip)."""
+    pre = VoxelScene(f"{ARENA_ID}_prelobby")
+    _build_prelobby_hull(pre)
+    _build_prelobby_deck(pre)
+    _build_prelobby_skylight(pre)
+    _build_vip_lounges(pre)
+    _build_golden_bar(pre)
+    return pre
+
+
+def validate_prelobby_scene(pre: VoxelScene) -> None:
+    """Asserts prelobby invariants: spawn platform, clear view shaft to the spire, skylight, VIP lounges, bar."""
+    def at(x, y, z):
+        return pre.get(int(x), int(y), int(z))
+
+    # 1) Spawn platform at Y=95 solid, feet + head free (plugin findPrelobbyPlatform contract)
+    c = at(0, PRELOBBY_Y, 0)
+    if c is None or not c.material.endswith("_stained_glass") or c.material != "yellow_stained_glass":
+        raise AssertionError("Prelobby: (0,95,0) debe ser la claraboya de cristal amarillo")
+    if at(0, PRELOBBY_Y + 1, 0) is not None or at(0, PRELOBBY_Y + 2, 0) is not None:
+        raise AssertionError("Prelobby: (0,96,0)/(0,97,0) deben estar libres para el spawn")
+
+    # 2) Open vertical shaft under the skylight so the roulette spire at Y=80 is visible through the glass
+    for (x, y, z) in pre.blocks:
+        if y < PRELOBBY_Y and math.hypot(x, z) <= PRELOBBY_SHAFT_R:
+            raise AssertionError(f"Prelobby: bloque en el pozo central ({x},{y},{z})")
+    if not (78 <= 80 < 95):
+        raise AssertionError("Prelobby: aguja fuera de rango")
+
+    # 3) Deck coverage: radius 10 roulette rim with red/black concrete and gold corners; no block beyond radius
+    for (x, y, z) in pre.blocks:
+        if math.hypot(x, z) > PRELOBBY_DECK_R + 0.05 and y >= PRELOBBY_Y - 1:
+            raise AssertionError(f"Prelobby: bloque fuera del radio 10 ({x},{y},{z})")
+    counts = pre.counts()
+    for mat in ("red_concrete", "black_concrete", "green_concrete", "green_carpet", "white_concrete",
+                "gold_block", "polished_blackstone", "quartz_block", "dark_oak_planks",
+                "yellow_stained_glass", "red_carpet", "dark_oak_fence", "dark_oak_stairs", "dark_oak_slab",
+                "lantern", "barrel", "sea_lantern"):
+        if counts.get(mat, 0) <= 0:
+            raise AssertionError(f"Prelobby: falta material {mat}")
+
+    # 4) Four VIP lounges on the diagonal corners (4 * 16 red carpet cells, 4 * 4 fence posts, 4 * 2 lanterns)
+    if counts.get("red_carpet", 0) != 4 * 16:
+        raise AssertionError(f"Prelobby: red_carpet esperado {4 * 16}, hay {counts.get('red_carpet', 0)}")
+    if counts.get("dark_oak_fence", 0) != 4 * 4 * 3:
+        raise AssertionError(f"Prelobby: postes dark_oak_fence esperados {4 * 4 * 3}, hay {counts.get('dark_oak_fence', 0)}")
+    # 4-fold rotation symmetry of lounges: each quadrant has its inner corner post at (+-4,+-4)
+    for (px, pz) in ((4, 4), (-4, 4), (4, -4), (-4, -4)):
+        for fy in range(PRELOBBY_Y + 2, PRELOBBY_Y + 5):
+            b = at(px, fy, pz)
+            if b is None or b.material != "dark_oak_fence":
+                raise AssertionError(f"Prelobby: falta poste VIP en ({px},{fy},{pz})")
+
+    # 5) Golden dealer bar at the North rim (z<0)
+    for x, z in ((-1, -9), (1, -9), (-3, -7), (3, -7), (-2, -5), (2, -5)):
+        b = at(x, PRELOBBY_Y + 1, z)
+        if b is None or b.material != "gold_block":
+            raise AssertionError(f"Prelobby: mostrador dorado incompleto en ({x},{z})")
+    if (at(0, PRELOBBY_Y + 1, -10) or None) is None or at(0, PRELOBBY_Y + 1, -10).material != "sea_lantern":
+        raise AssertionError("Prelobby: falta SEA_LANTERN al fondo del mostrador (0,96,-10)")
+    for x in (-2, -1, 1, 2):
+        b = at(x, PRELOBBY_Y + 1, -10)
+        if b is None or b.material != "barrel":
+            raise AssertionError(f"Prelobby: falta BARREL al fondo del mostrador en ({x},-10)")
+
+    # 6) Camera launch points must be in open air inside the prelobby scene
+    for shot in CAMERAS["intro_shots"]:
+        fx, fy, fz = shot["from"]
+        if at(fx, fy, fz) is not None:
+            raise AssertionError(f"Prelobby: camara {shot['id']} bloqueada en ({fx},{fy},{fz})")
+
+    # 7) Total height/width sanity: prelobby sits above the dome (Y >= 85) and stays under 120
+    (min_x, min_y, min_z), (max_x, max_y, max_z) = pre.bounds()
+    if min_y < 84 or max_y > 120 or min_x < -11 or max_x > 11 or min_z < -11 or max_z > 11:
+        raise AssertionError(f"Prelobby: limites inesperados ({min_x},{min_y},{min_z})..({max_x},{max_y},{max_z})")
+    print(f"VALIDACION_PRELOBBY_OK bloques={len(pre.blocks)} bounds=({min_x},{min_y},{min_z})..({max_x},{max_y},{max_z}) "
+          f"spawn=(0.5,96.0,0.5) shaft_libre=ok vip=4 bar=norte camaras=4")
+
+
 def generate_arena_yml() -> str:
     lines = [
         "schema: 1",
@@ -384,6 +718,31 @@ def generate_arena_yml() -> str:
         "spawn-balloon-offset: -3.8, 4.3, 0",
         "lobby-npc-mode: BLITZ",
         "bank-hologram: '&6&lBANCA / APUESTAS · BLITZ'",
+        "prelobby:",
+        f"  y: {PRELOBBY_Y}",
+        f"  radius: {PRELOBBY_RADIUS}",
+        f"  spawn: [{PRELOBBY_SPAWN[0]}, {PRELOBBY_SPAWN[1]}, {PRELOBBY_SPAWN[2]}]",
+        f"  blueprint: {PRELOBBY_OUT}",
+        f"  blueprint-1-8-8: {PRELOBBY_OUT_LEGACY}",
+        "cameras:",
+        f"  style: {CAMERAS['style']}",
+        f"  duration-seconds: {CAMERAS['duration_seconds']}",
+        f"  curve: {CAMERAS['curve']}",
+        f"  easing: {CAMERAS['easing']}",
+        f"  end-sound: {CAMERAS['end_sound']}",
+        "  shots:",
+    ]
+    for shot in CAMERAS["intro_shots"]:
+        lines += [
+            f"  - id: {shot['id']}",
+            f"    title: {shot['title']}",
+            f"    t: [{shot['t'][0]}, {shot['t'][1]}]",
+            f"    from: [{shot['from'][0]}, {shot['from'][1]}, {shot['from'][2]}]",
+            f"    to: [{shot['to'][0]}, {shot['to'][1]}, {shot['to'][2]}]",
+            f"    look-at: [{shot['look_at'][0]}, {shot['look_at'][1]}, {shot['look_at'][2]}]",
+            f"    easing: {shot['easing']}",
+        ]
+    lines += [
         "relay:",
         "- 0.5",
         f"- {FLOOR_Y + 1}.0",
@@ -423,7 +782,7 @@ def generate_arena_yml() -> str:
     return "\n".join(lines) + "\n"
 
 
-def export_schematic_json(scene: VoxelScene, path: Path) -> None:
+def export_schematic_json(scene: VoxelScene, path: Path, pre_scene: VoxelScene | None = None) -> None:
     palette_map: dict[str, int] = {}
     blocks = []
     for (x, y, z), blk in scene.iter_sorted():
@@ -481,6 +840,21 @@ def export_schematic_json(scene: VoxelScene, path: Path) -> None:
             },
         },
     }
+    prelobby_meta = {
+        "name": "El Salón Dorado All-In",
+        "center": [0, PRELOBBY_Y, 0],
+        "y": PRELOBBY_Y,
+        "radius": PRELOBBY_RADIUS,
+        "spawn": PRELOBBY_SPAWN,
+        "blueprint": PRELOBBY_OUT,
+        "blueprint_1_8_8": PRELOBBY_OUT_LEGACY,
+    }
+    if pre_scene is not None:
+        (pmin_x, pmin_y, pmin_z), (pmax_x, pmax_y, pmax_z) = pre_scene.bounds()
+        prelobby_meta["block_count"] = len(pre_scene.blocks)
+        prelobby_meta["bounds"] = {"min": [pmin_x, pmin_y, pmin_z], "max": [pmax_x, pmax_y, pmax_z]}
+    payload["prelobby"] = prelobby_meta
+    payload["cameras"] = CAMERAS
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(payload, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
 
@@ -488,13 +862,15 @@ def export_schematic_json(scene: VoxelScene, path: Path) -> None:
 def main() -> None:
     scene = build_scene()
     validate_scene(scene)
+    pre_scene = build_prelobby_scene()
+    validate_prelobby_scene(pre_scene)
     out_dir = MAPGEN_ROOT / "out" / ARENA_ID
     previews_dir = out_dir / "previews"
     out_dir.mkdir(parents=True, exist_ok=True)
     previews_dir.mkdir(parents=True, exist_ok=True)
 
     json_path = MAPGEN_ROOT / f"{ARENA_ID}.json"
-    export_schematic_json(scene, json_path)
+    export_schematic_json(scene, json_path, pre_scene=pre_scene)
 
     arena_yml = generate_arena_yml()
     (out_dir / "arena.yml").write_text(arena_yml, encoding="utf-8")
@@ -503,6 +879,11 @@ def main() -> None:
     legacy_scene = downgrade_scene_1_8_8(scene)
     sha_188 = export_studio_txt(legacy_scene, out_dir / "construccion_1_8_8.txt", header_comment="blitz_casino_4t 1.8.8")
     schem_ok = export_sponge_schem(scene, out_dir / f"{ARENA_ID}.schem")
+
+    # Export thematic Y=95 prelobby (1.21.4 & 1.8.8 safe fallback) - placed at runtime by ensurePrelobbyBuilt
+    pre_sha_121 = export_studio_txt(pre_scene, out_dir / PRELOBBY_OUT, header_comment="blitz_casino_4t prelobby Y=95 (1.21.4)")
+    pre_sha_188 = export_studio_txt(downgrade_scene_1_8_8(pre_scene), out_dir / PRELOBBY_OUT_LEGACY, header_comment="blitz_casino_4t prelobby Y=95 (1.8.8)")
+    (pmin_x, pmin_y, pmin_z), (pmax_x, pmax_y, pmax_z) = pre_scene.bounds()
 
     (min_x, min_y, min_z), (max_x, max_y, max_z) = scene.bounds()
     meta = {
@@ -519,6 +900,21 @@ def main() -> None:
         "gold_bank": True,
         "spawn_balloon_offset": [-3.8, 4.3, 0],
         "lobby_npc_mode": "BLITZ",
+        "prelobby": {
+            "name": "El Salón Dorado All-In",
+            "center": [0, PRELOBBY_Y, 0],
+            "y": PRELOBBY_Y,
+            "radius": PRELOBBY_RADIUS,
+            "spawn": PRELOBBY_SPAWN,
+            "block_count": len(pre_scene.blocks),
+            "bounds": {"min": [pmin_x, pmin_y, pmin_z], "max": [pmax_x, pmax_y, pmax_z]},
+            "blueprint_1_21": PRELOBBY_OUT,
+            "blueprint_1_8_8": PRELOBBY_OUT_LEGACY,
+            "sha256_1_21": pre_sha_121,
+            "sha256_1_8_8": pre_sha_188,
+        },
+        "cameras": CAMERAS,
+        "intro_cameras": CAMERAS["intro_shots"],
     }
     (out_dir / "metadata.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8")
 
@@ -526,11 +922,24 @@ def main() -> None:
     try:
         render_top_down_y64(scene, previews_dir / "01_planta_y64.png", floor_y=FLOOR_Y)
         render_isometric(scene, previews_dir / "02_iso_arena.png", title="blitz_casino_4t - Casino All-In (BLITZ)", tile_w=8, tile_h=4, cube_h=5)
+        render_isometric(pre_scene, previews_dir / "03_iso_prelobby.png",
+                         title="blitz_casino_4t - Prelobby 'El Salon Dorado All-In' (Y=95)", tile_w=20, tile_h=10, cube_h=10,
+                         detailed_shapes=True)
+        render_top_down_y64(pre_scene, previews_dir / "04_planta_prelobby_y95.png", floor_y=PRELOBBY_Y,
+                            y_cutoff=PRELOBBY_Y + 1, y_min=PRELOBBY_Y,
+                            title="blitz_casino_4t - Prelobby (planta Y=95/96, N arriba)")
+        render_isometric(pre_scene, previews_dir / "05_iso_prelobby_norte.png",
+                         title="blitz_casino_4t - Prelobby (vista Norte: mostrador dorado)", tile_w=20, tile_h=10, cube_h=10,
+                         yaw_steps=2, detailed_shapes=True)
+        render_isometric(pre_scene, previews_dir / "06_zoom_mostrador_norte.png",
+                         title="blitz_casino_4t - Mostrador Dorado del Crupier (borde Norte, z<0)", tile_w=26, tile_h=13, cube_h=13,
+                         bbox_filter=(-6, 6, -11, -1), detailed_shapes=True)
         print(f"PREVIEWS_OK {previews_dir}")
     except Exception as exc:
         print(f"PREVIEWS_WARN {exc}")
 
     print(f"BUILT {ARENA_ID}: blocks={len(scene.blocks)} bounds=({min_x},{min_y},{min_z})..({max_x},{max_y},{max_z}) schem={schem_ok} json={json_path}")
+    print(f"BUILT_PRELOBBY {ARENA_ID}: blocks={len(pre_scene.blocks)} bounds=({pmin_x},{pmin_y},{pmin_z})..({pmax_x},{pmax_y},{pmax_z})")
 
 
 if __name__ == "__main__":

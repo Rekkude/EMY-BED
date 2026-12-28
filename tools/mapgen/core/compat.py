@@ -64,6 +64,14 @@ EQUIV_1_21_TO_1_8: dict[str, str] = {
     "vine": "vine",
     "vines": "vine",
     "light_gray_stained_glass": "stained_glass",
+    "yellow_stained_glass": "stained_glass",
+    "polished_blackstone": "obsidian",
+    "dark_oak_slab": "wood_step",
+    "oak_slab": "wood_step",
+    "red_carpet": "carpet",
+    "green_carpet": "carpet",
+    "black_carpet": "carpet",
+    "white_carpet": "carpet",
 }
 
 

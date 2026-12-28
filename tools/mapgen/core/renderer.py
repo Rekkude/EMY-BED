@@ -121,6 +121,12 @@ BLOCK_COLORS: Dict[str, Tuple[int, int, int]] = {
     "purple_wool": (124, 42, 176),
     "purple_concrete": (104, 32, 150),
     "purple_bed": (124, 42, 176),
+    # BLITZ Casino All-In prelobby palette
+    "polished_blackstone": (46, 40, 50),
+    "black_concrete": (14, 16, 20),
+    "green_carpet": (62, 102, 34),
+    "yellow_stained_glass": (232, 200, 92),
+    "dark_oak_stairs": (62, 41, 21),
 }
 
 BG_FOG = (212, 202, 152)  # Level 0 warm yellow fog backdrop
@@ -148,7 +154,14 @@ def _font(size: int) -> ImageFont.ImageFont:
     return ImageFont.load_default()
 
 
-def render_top_down_y64(scene: VoxelScene, out_path: Path, floor_y: int = 64) -> None:
+def render_top_down_y64(
+    scene: VoxelScene,
+    out_path: Path,
+    floor_y: int = 64,
+    y_cutoff: Optional[int] = None,
+    y_min: Optional[int] = None,
+    title: Optional[str] = None,
+) -> None:
     (min_x, _, min_z), (max_x, _, max_z) = scene.bounds()
     pad = 4
     w_blk = (max_x - min_x + 1) + pad * 2
@@ -158,9 +171,12 @@ def render_top_down_y64(scene: VoxelScene, out_path: Path, floor_y: int = 64) ->
     draw = ImageDraw.Draw(img)
 
     # Top-most visible block at or below Y=floor_y+1 (so roofs don't hide base interiors!)
+    cutoff = floor_y + 1 if y_cutoff is None else y_cutoff
     top_map: Dict[Tuple[int, int], Tuple[int, Block]] = {}
     for (x, y, z), blk in scene.blocks.items():
-        if y > floor_y + 1:
+        if y > cutoff:
+            continue
+        if y_min is not None and y < y_min:
             continue
         prev = top_map.get((x, z))
         if prev is None or y > prev[0]:
@@ -204,7 +220,8 @@ def render_top_down_y64(scene: VoxelScene, out_path: Path, floor_y: int = 64) ->
             draw.text((px - 3, py - 6), label, fill=(10, 10, 10), font=f_sm)
 
     draw.rectangle([0, 0, img.width, 40], fill=(42, 38, 28))
-    draw.text((12, 10), f"{scene.name} — Planta Y={floor_y}..{floor_y+1}  |  S=Spawn  F=Forja  T=Tienda  M=Mejoras", fill=(242, 232, 188), font=_font(16))
+    header = title or f"{scene.name} — Planta Y={floor_y}..{floor_y+1}  |  S=Spawn  F=Forja  T=Tienda  M=Mejoras"
+    draw.text((12, 10), header, fill=(242, 232, 188), font=_font(16))
     out_path.parent.mkdir(parents=True, exist_ok=True)
     img.save(out_path)
 
@@ -255,6 +272,7 @@ def render_isometric(
     yaw_steps: int = 0,
     bbox_filter: Optional[Tuple[int, int, int, int]] = None,
     extra_npcs: Optional[list] = None,
+    detailed_shapes: bool = False,
 ) -> None:
     """Crisp painter's-algorithm isometric 3D voxel render with 3-face shading."""
     src = scene if yaw_steps % 4 == 0 else scene.transformed(yaw_steps)
@@ -313,6 +331,26 @@ def render_isometric(
             cy += cube_h * 0.35
         elif m in ("chain", "iron_bars", "oak_fence", "spruce_fence"):
             shrink = 0.24 if m in ("chain", "iron_bars") else 0.32
+        if detailed_shapes:
+            if m.endswith("_slab"):
+                h_top = max(2, int(round(cube_h * 0.5)))
+                if "type=top" not in blk.props:
+                    cy += (cube_h - h_top)
+            elif m.endswith("_carpet"):
+                h_top = max(1, int(round(cube_h * 0.14)))
+                cy += (cube_h - h_top)
+            elif m.endswith("_stairs"):
+                h_top = max(2, int(round(cube_h * 0.5)))
+                if "half=top" not in blk.props:
+                    cy += (cube_h - h_top)
+            elif m == "lantern":
+                shrink = 0.42
+                h_top = max(2, int(round(cube_h * 0.62)))
+                cy += (cube_h - h_top)
+            elif m == "yellow_stained_glass":
+                shrink = 0.94
+            elif m in ("dark_oak_fence", "nether_brick_fence"):
+                shrink = 0.28
 
         shw = hw * shrink
         shh = hh * shrink
