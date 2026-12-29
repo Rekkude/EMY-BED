@@ -195,12 +195,42 @@ public final class MapEditorSessionTest {
                 true, true, "WAITING", true, false,
                 16, 16, 4, 4, 4, 4, 56, 56, 0, 4, 0, Collections.emptyList()
         );
+        okRep.chestsActual = 8; okRep.chestsExpected = 8;
+        okRep.endersActual = 8; okRep.endersExpected = 8;
         List<String> okMsgs = MapEditorSession.formatSaveMessages(okRep);
         ok(okMsgs.get(0).contains("GUARDADO Y EN FUNCIONAMIENTO"), "first line confirms saved & active");
-        ok(okMsgs.get(1).contains("saliste al Spawn"), "second line confirms spawn exit");
+        ok(okMsgs.get(1).contains("spawn de BedWars"), "second line confirms spawn exit");
         ok(okMsgs.get(2).contains("Validación post-guardado"), "third line begins validation block");
         ok(okMsgs.stream().anyMatch(l -> l.contains("WAITING") && l.contains("OFF")), "validation includes WAITING and Editing OFF");
+        ok(okMsgs.stream().anyMatch(l -> l.contains("Cofres:") && l.contains("8/8") && l.contains("EnderChests:")), "validation includes chest counts");
         ok(okMsgs.stream().anyMatch(l -> l.contains("16/16") && l.contains("4/4")), "validation includes exact live counts");
+
+        // 10b. Slot 2 chests (place/select/move/remove + 1-step reversible autochests batch)
+        String chAdd = mgr.placeOrSelectChest(a1, 0, 10, 64, 10, false, "SOUTH");
+        ok(chAdd.contains("Colocar Cofre") && mgr.get(a1).chests.size() == 1, "slot 2 places normal chest");
+        String chSel = mgr.placeOrSelectChest(a1, 0, 10, 64, 10, false, "SOUTH");
+        ok(chSel.contains("Seleccionado") && mgr.get(a1).selectedChest == 0, "slot 2 selects existing chest");
+        ok(mgr.onSlotChange(a1, 0) && mgr.get(a1).selectedChest == -1, "slot change releases chest selection");
+        mgr.placeOrSelectChest(a1, 0, 10, 64, 10, false, "SOUTH");
+        String chMov = mgr.placeOrSelectChest(a1, 0, 12, 64, 10, false, "WEST");
+        ok(chMov.contains("Movido y deseleccionado") && mgr.get(a1).selectedChest == -1, "slot 2 one-shot moves chest");
+        ok(mgr.get(a1).chests.get(0).x == 12 && "WEST".equals(mgr.get(a1).chests.get(0).facing), "moved chest updates coords and facing");
+        List<MapEditorSession.ChestPoint> batch = Arrays.asList(
+                new MapEditorSession.ChestPoint(0, 13, 64, 10, true, "WEST"),
+                new MapEditorSession.ChestPoint(1, -12, 64, -10, false, "EAST")
+        );
+        ok(mgr.applyAutoChestsBatch(a1, batch) == 2 && mgr.get(a1).chests.size() == 3, "autochests batch adds 2 chests");
+        mgr.undoMany(a1, 1);
+        ok(mgr.get(a1).chests.size() == 1, "1-step undo reverses entire autochests batch");
+        mgr.redoMany(a1, 1);
+        ok(mgr.get(a1).chests.size() == 3, "1-step redo restores entire autochests batch");
+        ok(mgr.removeChestAt(a1, 2) && mgr.get(a1).chests.size() == 2, "removeChestAt removes chest");
+        String[] h0 = MapEditorSession.hotbarLabelAndLore(0, mgr.get(a1));
+        String[] h2 = MapEditorSession.hotbarLabelAndLore(2, mgr.get(a1));
+        String[] h7 = MapEditorSession.hotbarLabelAndLore(7, mgr.get(a1));
+        ok(h0[1].contains("Shift+der.: quitar"), "slot 0 documents Shift+right remove NPC");
+        ok(h2[0].contains("Cofre Normal"), "slot 2 displays normal chest mode");
+        ok(h7[0].contains("Spawn"), "slot 7 confirms save + spawn exit");
 
         // 10. Exact formatSaveMessages(): honest failure (NEVER says "en funcionamiento")
         MapEditorSession.SaveValidationReport failRep = new MapEditorSession.SaveValidationReport(

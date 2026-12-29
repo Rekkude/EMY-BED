@@ -953,7 +953,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(fs!=null)for(File f:fs){
             String id=f.getName().substring(0,f.getName().length()-4);
             if(arenas.size()>=maxArenas)break;
-            try{World w=Studio.openOrAdopt(id);if(VaultTecPrelobbyBuilder.isFalloutArena(id)&&w.getBlockAt(0,FalloutMapBuilder.MID_Y,0).getType()==Material.AIR){List<FalloutMapBuilder.BlockSpec> built=FalloutMapBuilder.buildArena();for(FalloutMapBuilder.BlockSpec ms:built){int chx=ms.x>>4,chz=ms.z>>4;if(!w.isChunkLoaded(chx,chz))w.loadChunk(chx,chz);setFalloutBlock(w.getBlockAt(ms.x,ms.y,ms.z),ms.role);}w.save();getLogger().info("[Fallout] Refugio 77 monumental construido en rx_fallout_4t ("+built.size()+" bloques)");}try{w.setAutoSave(false);w.setKeepSpawnInMemory(false);}catch(Throwable ignored){}Arena a=Arena.load(id,w,f);register(a);Journal.recover(a);if(a.published&&a.restoreBeds())a.world.save();if(a.mode==Match.Mode.FRACTURE){if(a.geometry!=null)a.geometry.restore(a);else{boolean bedsReady=a.fractureBeds();for(ClassicBed cb:a.beds)if(cb==null)bedsReady=false;if(!bedsReady)throw new IOException("Falta geometria");}}if(a.mode==Match.Mode.FRACTURE&&a.geometry!=null)a.world.save();if(a.published){try{File tpl=new File(getDataFolder(),"world_templates/"+id);if(ArenaWorldResetter.ensureTemplate(w.getWorldFolder().toPath(),tpl.toPath()))getLogger().info("[ArenaReset] Plantilla limpia creada para "+id);}catch(Throwable ex){getLogger().warning("[ArenaReset] No se pudo crear plantilla "+id+": "+ex.getMessage());}}if(a.published&&a.validate()!=null){a.published=false;getLogger().warning(id+": "+a.validate());}}
+            try{World w=Studio.openOrAdopt(id);if(VaultTecPrelobbyBuilder.isFalloutArena(id)&&w.getBlockAt(0,FalloutMapBuilder.MID_Y,0).getType()==Material.AIR){List<FalloutMapBuilder.BlockSpec> built=FalloutMapBuilder.buildArena();for(FalloutMapBuilder.BlockSpec ms:built){int chx=ms.x>>4,chz=ms.z>>4;if(!w.isChunkLoaded(chx,chz))w.loadChunk(chx,chz);setFalloutBlock(w.getBlockAt(ms.x,ms.y,ms.z),ms.role);}w.save();getLogger().info("[Fallout] Refugio 77 monumental construido en rx_fallout_4t ("+built.size()+" bloques)");}try{w.setAutoSave(false);w.setKeepSpawnInMemory(false);}catch(Throwable ignored){}Arena a=Arena.load(id,w,f);register(a);Journal.recover(a);if(a.published&&a.restoreBeds())a.world.save();if(a.mode==Match.Mode.FRACTURE){if(a.geometry!=null)a.geometry.restore(a);else{boolean bedsReady=a.fractureBeds();for(ClassicBed cb:a.beds)if(cb==null)bedsReady=false;if(!bedsReady)throw new IOException("Falta geometria");}}if(a.mode==Match.Mode.FRACTURE&&a.geometry!=null)a.world.save();int placedCh=ensureTeamChestsInWorld(a,false);if(placedCh>0){a.world.save();getLogger().info("[Chests] "+a.id+": +"+placedCh+" cofres de equipo colocados");}if(a.published){try{File tpl=new File(getDataFolder(),"world_templates/"+id);if(placedCh>0&&tpl.isDirectory())ArenaWorldResetter.updateTemplate(w.getWorldFolder().toPath(),tpl.toPath());else if(ArenaWorldResetter.ensureTemplate(w.getWorldFolder().toPath(),tpl.toPath()))getLogger().info("[ArenaReset] Plantilla limpia creada para "+id);}catch(Throwable ex){getLogger().warning("[ArenaReset] No se pudo crear plantilla "+id+": "+ex.getMessage());}}if(a.published&&a.validate()!=null){a.published=false;getLogger().warning(id+": "+a.validate());}}
             catch(Exception ex){getLogger().severe("Arena "+id+" no disponible: "+ex.getMessage());Arena a=arenas.get(id);if(a!=null)a.published=false;}
         }
         getServer().getPluginManager().registerEvents(this,this);getCommand("rx").setTabCompleter(this);
@@ -2406,7 +2406,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             if(a.length==2)options=Arrays.asList("tnt","fireball");
         }
         else if(isAdm&&a[0].equalsIgnoreCase("editor")){
-            if(a.length==2){List<String> opts=new ArrayList<>(arenas.keySet());opts.addAll(Arrays.asList("undo","redo","history","revert","save","exit"));options=opts;}
+            if(a.length==2){List<String> opts=new ArrayList<>(arenas.keySet());opts.addAll(Arrays.asList("undo","redo","history","revert","autochests","save","exit"));options=opts;}
             else if(a.length==3&&a[1].equalsIgnoreCase("save"))options=Collections.singletonList("keep");
             else if(a.length==3&&(a[1].equalsIgnoreCase("undo")||a[1].equalsIgnoreCase("redo")))options=Arrays.asList("1","2","3","5");
         }
@@ -3556,7 +3556,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             health=p.getHealth();foodLevel=p.getFoodLevel();saturation=p.getSaturation();
             inv=p.getInventory().getContents().clone();armor=p.getInventory().getArmorContents().clone();
         }
-        void restore(Player p,Location overrideLoc){
+        void restoreNoTeleport(Player p){
             if(p==null||!p.isOnline())return;
             p.getInventory().setContents(inv);p.getInventory().setArmorContents(armor);
             p.setGameMode(mode);p.setAllowFlight(allowFlight);p.setFlying(allowFlight&&flying);
@@ -3564,10 +3564,24 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             try{p.setFoodLevel(Math.max(0,Math.min(20,foodLevel)));p.setSaturation(Math.max(0f,saturation));}catch(Throwable ignored){}
             p.setFallDistance(0f);
             try{p.setVelocity(new org.bukkit.util.Vector(0,0,0));}catch(Throwable ignored){}
+        }
+        void restore(Player p,Location overrideLoc){
+            if(p==null||!p.isOnline())return;
+            restoreNoTeleport(p);
             Location dest=overrideLoc!=null&&overrideLoc.getWorld()!=null?overrideLoc:loc;
             if(dest!=null&&dest.getWorld()!=null)p.teleport(dest);
         }
         void restore(Player p){restore(p,null);}
+    }
+    private boolean teleportToBedWarsLobby(Player p){
+        if(p==null||!p.isOnline())return false;
+        Location sp=lobbySpawnLocation();
+        if(sp==null||sp.getWorld()==null)return false;
+        int cx=sp.getBlockX()>>4,cz=sp.getBlockZ()>>4;
+        if(!sp.getWorld().isChunkLoaded(cx,cz))sp.getWorld().loadChunk(cx,cz);
+        p.setFallDistance(0f);
+        try{p.setVelocity(new org.bukkit.util.Vector(0,0,0));}catch(Throwable ignored){}
+        return teleport(p,sp);
     }
     private static final String SHOP_NPC_NAME=ChatColor.AQUA+""+ChatColor.BOLD+"TIENDA";
     private static final String SHOP_NPC_SUB=ChatColor.YELLOW+""+ChatColor.BOLD+"CLIC DERECHO";
@@ -4112,6 +4126,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             }
             getLogger().info("[EMY-BED] Camas activas en "+a.id+": "+placedBeds+" colocadas, "+omittedBeds+" omitidas (equipos vacios)");
         }
+        ensureTeamChestsInWorld(a,true);
         spawnIslandNpcs(a);
         spawnIslandBalloons(a);
         initClassicWaystones(a);
@@ -12997,6 +13012,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
 
     private boolean isBoundChestBlock(Arena a,Block b){
         if(a==null||b==null)return false;
+        if(a.isTeamChestAt(b))return true;
         io.recodex.bedwars.platform.studio.StudioArenaState st=studioProStates.get(a.id);
         if(st==null)return false;
         io.recodex.bedwars.platform.studio.Vec3i v=new io.recodex.bedwars.platform.studio.Vec3i(b.getX(),b.getY(),b.getZ());
@@ -13004,6 +13020,50 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             if(v.equals(tm.teamChest)||v.equals(tm.enderChest))return true;
         }
         return false;
+    }
+
+    @SuppressWarnings("deprecation")
+    private boolean setDirectionalChestBlock(World w,int x,int y,int z,boolean ender,String facingStr,boolean clearInv){
+        if(w==null)return false;
+        int cx=x>>4,cz=z>>4;
+        if(!w.isChunkLoaded(cx,cz))w.loadChunk(cx,cz);
+        Block b=w.getBlockAt(x,y,z);
+        Material want=ender?Studio.material("ENDER_CHEST","ENDER_CHEST"):Material.CHEST;
+        if(want==null)return false;
+        boolean changed=(b.getType()!=want);
+        if(changed)b.setType(want,false);
+        TeamChestPlacer.Facing f;
+        try{f=TeamChestPlacer.Facing.valueOf(facingStr==null?"NORTH":facingStr.toUpperCase(Locale.ROOT));}
+        catch(Throwable ignored){f=TeamChestPlacer.Facing.NORTH;}
+        boolean oriented=false;
+        try{
+            Class<?> bdCls=Class.forName("org.bukkit.block.data.BlockData");
+            Object bd=Bukkit.class.getMethod("createBlockData",String.class).invoke(null,want.name().toLowerCase(Locale.ROOT)+"[facing="+f.name().toLowerCase(Locale.ROOT)+"]");
+            b.getClass().getMethod("setBlockData",bdCls,boolean.class).invoke(b,bd,false);
+            oriented=true;
+        }catch(Throwable ignored){}
+        if(!oriented){
+            try{b.getClass().getMethod("setData",byte.class,boolean.class).invoke(b,f.legacyData,false);}catch(Throwable ignored){}
+        }
+        if(clearInv&&!ender){
+            try{
+                org.bukkit.block.BlockState st=b.getState();
+                if(st instanceof org.bukkit.block.Chest)((org.bukkit.block.Chest)st).getBlockInventory().clear();
+            }catch(Throwable ignored){}
+        }
+        return changed;
+    }
+
+    private int ensureTeamChestsInWorld(Arena a,boolean clearInventories){
+        if(a==null||a.world==null)return 0;
+        int placed=0;
+        for(Arena.ChestPoint cp:a.teamChests){
+            if(setDirectionalChestBlock(a.world,cp.x,cp.y,cp.z,false,cp.facing,clearInventories))placed++;
+        }
+        for(Arena.ChestPoint cp:a.teamEnderChests){
+            if(setDirectionalChestBlock(a.world,cp.x,cp.y,cp.z,true,cp.facing,false))placed++;
+        }
+        return placed;
     }
 
     private void clearMatchChests(Arena a){
@@ -13822,11 +13882,16 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             msg(p,"\u00a7e/bed editor redo [1-10] \u00a77- Rehace paso(s) deshecho(s)");
             msg(p,"\u00a7e/bed editor history \u00a77- Ver \u00faltimas 8 acciones");
             msg(p,"\u00a7e/bed editor revert \u00a77- Revierte todo al \u00faltimo guardado");
+            msg(p,"\u00a7e/bed editor autochests \u00a77- Auto-coloca Cofre y Ender Chest faltantes");
             msg(p,"\u00a7e/bed editor save [keep] \u00a77- Guarda, abre WAITING y sale al Spawn");
             msg(p,"\u00a7e/bed editor exit \u00a77- Sale y restaura inventario/ubicaci\u00f3n");
             return;
         }
         String arg=args[1].toLowerCase(Locale.ROOT);
+        if(arg.equals("autochests")||arg.equals("cofres")){
+            runEditorAutoChests(p);
+            return;
+        }
         if(arg.equals("exit")||arg.equals("salir")){
             MapEditorSession.Session cur=mapEditor.get(p.getUniqueId());
             if(cur!=null&&mapEditor.needsExitConfirm(p.getUniqueId(),System.currentTimeMillis(),false)){
@@ -13917,6 +13982,8 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         }
         MapEditorSession.Session ms=mapEditor.enter(p.getUniqueId(),target.id,npcs,dias,ems);
         if(ms==null){msg(p,"\u00a7cOtro administrador ya est\u00e1 editando "+target.id+".");return;}
+        for(Arena.ChestPoint cp:target.teamChests)ms.chests.add(new MapEditorSession.ChestPoint(cp.team,cp.x,cp.y,cp.z,false,cp.facing));
+        for(Arena.ChestPoint cp:target.teamEnderChests)ms.chests.add(new MapEditorSession.ChestPoint(cp.team,cp.x,cp.y,cp.z,true,cp.facing));
         if(!editorBackups.containsKey(p.getUniqueId()))editorBackups.put(p.getUniqueId(),new EditorBackup(p));
         target.clearEconomy();
         p.getInventory().clear();p.getInventory().setArmorContents(new ItemStack[4]);
@@ -13927,7 +13994,66 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         respawnEditorPreview(target,ms);
         startEditorReminderTask();
         auditEditorAction(p,"ENTER "+target.id);
-        msg(p,"\u00a7a\u2713 Editor abierto para \u00a7e"+target.id+"\u00a7a ("+npcs.size()+" NPCs, "+dias.size()+" Diamantes, "+ems.size()+" Esmeraldas).");
+        msg(p,"\u00a7a\u2713 Editor abierto para \u00a7e"+target.id+"\u00a7a ("+npcs.size()+" NPCs, "+target.teamChests.size()+" Cofres, "+target.teamEnderChests.size()+" Ender, "+dias.size()+" Diamantes, "+ems.size()+" Esmeraldas).");
+    }
+    private void runEditorAutoChests(Player p){
+        MapEditorSession.Session ms=mapEditor.get(p.getUniqueId());
+        if(ms==null){msg(p,"\u00a7cNo est\u00e1s editando ninguna arena.");return;}
+        Arena a=arenas.get(ms.arenaId);
+        if(a==null||a.world==null){msg(p,"\u00a7cArena no cargada.");return;}
+        World w=a.world;
+        Set<String> existingChests=new HashSet<>();
+        for(MapEditorSession.ChestPoint c:ms.chests)if(!c.ender)existingChests.add(c.key());
+        List<TeamChestPlacer.BlockPos> npcPos=new ArrayList<>();
+        for(MapEditorSession.NpcPoint np:ms.npcs)npcPos.add(new TeamChestPlacer.BlockPos((int)Math.floor(np.x),(int)Math.floor(np.y),(int)Math.floor(np.z)));
+        TeamChestPlacer.SolidProbe probe=new TeamChestPlacer.SolidProbe(){
+            public boolean isSolid(int x,int y,int z){
+                int cx=x>>4,cz=z>>4;if(!w.isChunkLoaded(cx,cz))w.loadChunk(cx,cz);
+                Material t=w.getBlockAt(x,y,z).getType();
+                return t!=Material.AIR&&t.isSolid();
+            }
+            public boolean isAir(int x,int y,int z){
+                int cx=x>>4,cz=z>>4;if(!w.isChunkLoaded(cx,cz))w.loadChunk(cx,cz);
+                return w.getBlockAt(x,y,z).getType()==Material.AIR;
+            }
+        };
+        List<MapEditorSession.ChestPoint> additions=new ArrayList<>();
+        for(int t=0;t<a.spawn.length;t++){
+            Location sp=a.spawn[t];if(sp==null)continue;
+            int sx=sp.getBlockX(),sy=sp.getBlockY(),sz=sp.getBlockZ();
+            Block bedBlk=(t<a.beds.length&&a.beds[t]!=null)?a.beds[t].foot:null;
+            int bedX=bedBlk!=null?bedBlk.getX():sx+100;
+            int bedZ=bedBlk!=null?bedBlk.getZ():sz+100;
+            Location genLoc=(t<a.generator.length&&a.generator[t]!=null)?a.generator[t]:null;
+            int genX=genLoc!=null?genLoc.getBlockX():sx+100;
+            int genZ=genLoc!=null?genLoc.getBlockZ():sz+100;
+            TeamChestPlacer.BlockPos keepC=null,keepE=null;
+            for(MapEditorSession.ChestPoint c:ms.chests){
+                if(c.team==t){
+                    if(!c.ender&&keepC==null)keepC=new TeamChestPlacer.BlockPos(c.x,c.y,c.z);
+                    if(c.ender&&keepE==null)keepE=new TeamChestPlacer.BlockPos(c.x,c.y,c.z);
+                }
+            }
+            TeamChestPlacer.PairResult pr=TeamChestPlacer.findPair(sx,sy,sz,bedX,bedZ,genX,genZ,npcPos,existingChests,keepC,keepE,probe);
+            if(keepC==null&&pr.chest!=null){
+                additions.add(new MapEditorSession.ChestPoint(t,pr.chest.pos.x,pr.chest.pos.y,pr.chest.pos.z,false,pr.chest.facing.name()));
+                existingChests.add(pr.chest.pos.key());
+                setDirectionalChestBlock(w,pr.chest.pos.x,pr.chest.pos.y,pr.chest.pos.z,false,pr.chest.facing.name(),false);
+            }
+            if(keepE==null&&pr.enderChest!=null){
+                additions.add(new MapEditorSession.ChestPoint(t,pr.enderChest.pos.x,pr.enderChest.pos.y,pr.enderChest.pos.z,true,pr.enderChest.facing.name()));
+                setDirectionalChestBlock(w,pr.enderChest.pos.x,pr.enderChest.pos.y,pr.enderChest.pos.z,true,pr.enderChest.facing.name(),false);
+            }
+        }
+        if(additions.isEmpty()){
+            msg(p,"\u00a7a\u2713 Todos los equipos ya tienen Cofre Normal y Ender Chest asignados.");
+            return;
+        }
+        int added=mapEditor.applyAutoChestsBatch(p.getUniqueId(),additions);
+        ms.dirtyBlocks=true;
+        refreshEditorSlot5(p,ms);
+        auditEditorAction(p,"AUTO_CHESTS "+a.id+" added="+added);
+        msg(p,"\u00a7a\u2713 Auto-colocados \u00a7f"+added+"\u00a7a cofres en \u00a7e"+a.id+"\u00a7a. Pulsa \u00a76Slot 5 (Undo)\u00a7a si quieres revertir.");
     }
     private void startEditorReminderTask(){
         if(editorReminderTask!=null)return;
@@ -13957,7 +14083,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         Material[] mats={
             Studio.material("BLAZE_ROD","BLAZE_ROD"),
             Studio.material("VILLAGER_SPAWN_EGG","MONSTER_EGG"),
-            Material.SHEARS,
+            ms!=null&&ms.addChestTypeEnder?Material.ENDER_CHEST:Material.CHEST,
             Material.DIAMOND,
             Material.EMERALD,
             Studio.material("SPECTRAL_ARROW","ARROW"),
@@ -13970,6 +14096,11 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             String[] loreLines=ll[1].split(" \\| ");
             p.getInventory().setItem(i,item(mats[i],ll[0],loreLines));
         }
+    }
+    private void refreshEditorSlot2(Player p,MapEditorSession.Session ms){
+        if(p==null||ms==null)return;
+        String[] ll=MapEditorSession.hotbarLabelAndLore(2,ms);
+        p.getInventory().setItem(2,item(ms.addChestTypeEnder?Material.ENDER_CHEST:Material.CHEST,ll[0],ll[1].split(" \\| ")));
     }
     private void refreshEditorSlot5(Player p,MapEditorSession.Session ms){
         if(p==null||ms==null)return;
@@ -14086,7 +14217,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             if(d<bestD){bestD=d;nearest=i;}
         }
         if(nearest<0)return true;
-        if(slot==2&&p.isSneaking()){
+        if(slot==0&&p.isSneaking()){
             mapEditor.removeNpc(p.getUniqueId(),nearest);
             respawnEditorPreview(arenas.get(ms.arenaId),ms);
             refreshEditorSlot5(p,ms);
@@ -14156,6 +14287,58 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 refreshEditorSlot5(p,ms);
                 MatchFeedback.action(p,"\u00a7a"+ms.lastAction);
                 auditEditorAction(p,"ADD_NPC "+ms.arenaId+" "+ms.lastAction);
+            }
+            return true;
+        }
+        if(slot==2){
+            if(left){
+                ms.addChestTypeEnder=!ms.addChestTypeEnder;
+                refreshEditorSlot2(p,ms);
+                MatchFeedback.action(p,ms.addChestTypeEnder?"\u00a7dModo cofre: \u00a7fEnder Chest":"\u00a76Modo cofre: \u00a7fCofre Normal");
+                return true;
+            }
+            if(act==Action.RIGHT_CLICK_BLOCK&&e.getClickedBlock()!=null&&a!=null&&a.world!=null){
+                Block cb=e.getClickedBlock();
+                int hitExisting=mapEditor.findChestIndexAt(p.getUniqueId(),cb.getX(),cb.getY(),cb.getZ());
+                int tx=hitExisting>=0?cb.getX():cb.getX();
+                int ty=hitExisting>=0?cb.getY():cb.getY()+1;
+                int tz=hitExisting>=0?cb.getZ():cb.getZ();
+                if(p.isSneaking()&&hitExisting>=0){
+                    MapEditorSession.ChestPoint rem=ms.chests.get(hitExisting);
+                    a.world.getBlockAt(rem.x,rem.y,rem.z).setType(Material.AIR,false);
+                    mapEditor.removeChestAt(p.getUniqueId(),hitExisting);
+                    ms.dirtyBlocks=true;
+                    refreshEditorSlot5(p,ms);
+                    MatchFeedback.action(p,"\u00a7c"+ms.lastAction);
+                    auditEditorAction(p,"REMOVE_CHEST "+ms.arenaId+" "+ms.lastAction);
+                    return true;
+                }
+                boolean movingExisting=(ms.selectedChest>=0&&hitExisting<0);
+                if(movingExisting&&mapEditor.needsCrossIslandConfirm(p.getUniqueId(),tx+0.5,ty,tz+0.5,System.currentTimeMillis(),p.isSneaking())){
+                    int dist=(int)Math.round(mapEditor.distanceToSelection(p.getUniqueId(),tx+0.5,ty,tz+0.5));
+                    String warn="\u00a7e\u26a0 Destino lejano ("+dist+"m). Repite clic der. en 5s o Shift+clic der. para mover all\u00ed.";
+                    MatchFeedback.action(p,warn);msg(p,warn);return true;
+                }
+                int tm=nearestTeamIndex(a,new Location(a.world,tx+0.5,ty,tz+0.5));
+                Location spRef=(tm>=0&&tm<a.spawn.length&&a.spawn[tm]!=null)?a.spawn[tm]:p.getLocation();
+                String facing=TeamChestPlacer.facingToward(tx+0.5,tz+0.5,spRef.getX(),spRef.getZ()).name();
+                MapEditorSession.ChestPoint prevSel=movingExisting&&ms.selectedChest<ms.chests.size()?ms.chests.get(ms.selectedChest).copy():null;
+                boolean placeEnder=prevSel!=null?prevSel.ender:ms.addChestTypeEnder;
+                String res=mapEditor.placeOrSelectChest(p.getUniqueId(),tm,tx,ty,tz,placeEnder,facing);
+                if(hitExisting<0){
+                    if(prevSel!=null)a.world.getBlockAt(prevSel.x,prevSel.y,prevSel.z).setType(Material.AIR,false);
+                    setDirectionalChestBlock(a.world,tx,ty,tz,placeEnder,facing,false);
+                    ms.dirtyBlocks=true;
+                    Sound moved=resolveSound("ENTITY_EXPERIENCE_ORB_PICKUP","ORB_PICKUP");
+                    if(moved!=null)try{p.playSound(p.getLocation(),moved,0.85f,1.25f);}catch(Throwable ignored){}
+                    MatchFeedback.action(p,"\u00a7a\u2714 "+res);
+                }else{
+                    Sound clk=resolveSound("UI_BUTTON_CLICK","CLICK");
+                    if(clk!=null)try{p.playSound(p.getLocation(),clk,0.7f,1.25f);}catch(Throwable ignored){}
+                    MatchFeedback.action(p,"\u00a7e\u25cf "+res);
+                }
+                refreshEditorSlot5(p,ms);
+                auditEditorAction(p,"EDIT_CHEST "+ms.arenaId+" "+res);
             }
             return true;
         }
@@ -14288,6 +14471,14 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             }
             a.emeralds.clear();
             for(MapEditorSession.GenPoint g:uniqE)a.emeralds.add(new Location(a.world,g.x+0.5,g.y,g.z+0.5));
+            a.teamChests.clear();a.teamEnderChests.clear();
+            Set<String> seenCh=new HashSet<>();
+            for(MapEditorSession.ChestPoint cp:ms.chests){
+                if(!seenCh.add(cp.key()))continue;
+                if(cp.ender)a.teamEnderChests.add(new Arena.ChestPoint(cp.team,cp.x,cp.y,cp.z,cp.facing));
+                else a.teamChests.add(new Arena.ChestPoint(cp.team,cp.x,cp.y,cp.z,cp.facing));
+            }
+            if(ensureTeamChestsInWorld(a,false)>0)wasDirtyBlocks=true;
             boolean priorPub=a.published;
             boolean isTestArena="bp_test".equalsIgnoreCase(a.id)||"test_arena_v2".equalsIgnoreCase(a.id);
             a.published=isTestArena?priorPub:true;
@@ -14303,16 +14494,20 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             String yamlMtime=new java.text.SimpleDateFormat("HH:mm:ss").format(new java.util.Date(a.file.lastModified()));
             // Sync reloaded state back into live Arena + transition cleanly to WAITING
             a.customNpcs.clear();a.customNpcs.addAll(reloaded.customNpcs);
+            a.teamChests.clear();a.teamChests.addAll(reloaded.teamChests);
+            a.teamEnderChests.clear();a.teamEnderChests.addAll(reloaded.teamEnderChests);
             for(int i=0;i<a.diamonds.length;i++)a.diamonds[i]=i<reloaded.diamonds.length?reloaded.diamonds[i]:null;
             a.emeralds.clear();a.emeralds.addAll(reloaded.emeralds);
             a.published=reloaded.published;
             a.clearEconomy();clearIslandNpcs(a);clearBedHolos(a);
             a.resetMatch();a.resetting=false;
+            ensureTeamChestsInWorld(a,false);
             // Preload spawn & relay chunks
             if(a.relay!=null){int rx=a.relay.getBlockX()>>4,rz=a.relay.getBlockZ()>>4;if(!a.world.isChunkLoaded(rx,rz))a.world.loadChunk(rx,rz);}
             for(Location sp:a.spawn)if(sp!=null){int sx=sp.getBlockX()>>4,sz=sp.getBlockZ()>>4;if(!a.world.isChunkLoaded(sx,sz))a.world.loadChunk(sx,sz);}
             // Respawn definitive NPCs + generator holograms
-            spawnIslandNpcs(a);
+            ensureTeamChestsInWorld(a,true);
+        spawnIslandNpcs(a);
             int liveDias=uniqD.size(),liveEms=uniqE.size(),holosActual=0,holosExpected=a.customNpcs.size()*2;
             int holosDup=0;
             Set<String> seenHoloPos=new HashSet<>();
@@ -14355,13 +14550,16 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 if(!a.inside(gl))warnings.add("Esmeralda fuera de radio ("+gp.x+","+gp.y+","+gp.z+")");
                 else if(!a.world.getBlockAt(gp.x,gp.y-1,gp.z).getType().isSolid())warnings.add("Esmeralda sin piso sólido ("+gp.x+","+gp.y+","+gp.z+")");
             }
+            int liveChests=0,liveEnders=0;
+            for(Arena.ChestPoint cp:a.teamChests)if(a.world.getBlockAt(cp.x,cp.y,cp.z).getType()==Material.CHEST)liveChests++;
+            Material ecMat=Studio.material("ENDER_CHEST","ENDER_CHEST");
+            for(Arena.ChestPoint cp:a.teamEnderChests)if(a.world.getBlockAt(cp.x,cp.y,cp.z).getType()==ecMat)liveEnders++;
             mapEditor.markSaved(p.getUniqueId());
             if(exitToSpawn){
                 mapEditor.exit(p.getUniqueId());
                 EditorBackup eb=editorBackups.remove(p.getUniqueId());
-                Location lobbySp=lobbySpawnLocation();
-                if(eb!=null)eb.restore(p,lobbySp);
-                else if(lobbySp!=null){p.setFallDistance(0f);try{p.setVelocity(new org.bukkit.util.Vector(0,0,0));}catch(Throwable ignored){}teleport(p,lobbySp);}
+                if(eb!=null)eb.restoreNoTeleport(p);
+                teleportToBedWarsLobby(p);
             }else{
                 refreshEditorSlot5(p,ms);
             }
@@ -14371,11 +14569,13 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 liveNpcs,a.customNpcs.size(),liveDias,uniqD.size(),liveEms,uniqE.size(),
                 holosActual,holosExpected,holosDup,remD[0],remE[0],warnings
             );
+            rep.chestsActual=liveChests;rep.chestsExpected=a.teamChests.size();
+            rep.endersActual=liveEnders;rep.endersExpected=a.teamEnderChests.size();
             for(String ln:MapEditorSession.formatSaveMessages(rep))msg(p,ln);
             Sound ok=resolveSound("ENTITY_PLAYER_LEVELUP","LEVEL_UP");
             if(ok!=null)try{p.playSound(p.getLocation(),ok,0.9f,1.2f);}catch(Throwable ignored){}
             MatchFeedback.title(p,"\u00a7a\u00a7l\u2714 \u00a1"+a.id+" LISTO!",exitToSpawn?"\u00a77Guardado \u00b7 En espera \u00b7 Spawn":"\u00a77Guardado y validado");
-            auditEditorAction(p,"SAVE "+a.id+" exit="+exitToSpawn+" state="+a.match.state().name()+" npcs="+liveNpcs+"/"+a.customNpcs.size()+" dia="+liveDias+"/"+uniqD.size()+" eme="+liveEms+"/"+uniqE.size()+" blocks="+wasDirtyBlocks+" tpl="+templateSynced+" warns="+warnings.size());
+            auditEditorAction(p,"SAVE "+a.id+" exit="+exitToSpawn+" state="+a.match.state().name()+" npcs="+liveNpcs+"/"+a.customNpcs.size()+" ch="+liveChests+"/"+a.teamChests.size()+" ec="+liveEnders+"/"+a.teamEnderChests.size()+" dia="+liveDias+"/"+uniqD.size()+" eme="+liveEms+"/"+uniqE.size()+" blocks="+wasDirtyBlocks+" tpl="+templateSynced+" warns="+warnings.size());
         }catch(Exception ex){
             auditEditorAction(p,"SAVE_FAIL "+a.id+" err="+ex.getMessage());
             for(String ln:MapEditorSession.formatSaveMessages(new MapEditorSession.SaveValidationReport(a.id,false,false,ex.getMessage(),exitToSpawn,0,"",wasDirtyBlocks,templateSynced,a.match.state().name(),a.published,true,0,0,0,0,0,0,0,0,0,0,0,Collections.emptyList())))msg(p,ln);
@@ -14395,6 +14595,9 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             auditEditorAction(p,"EXIT "+ms.arenaId);
         }
         EditorBackup eb=editorBackups.remove(p.getUniqueId());
-        if(restorePlayer&&eb!=null)eb.restore(p);
+        if(restorePlayer&&eb!=null){
+            eb.restoreNoTeleport(p);
+            if(!teleportToBedWarsLobby(p)&&eb.loc!=null&&eb.loc.getWorld()!=null)teleport(p,eb.loc);
+        }
     }
 }

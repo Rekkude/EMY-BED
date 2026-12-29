@@ -52,8 +52,48 @@ public final class MapEditorSession {
         ADD_GEN,
         MOVE_GEN,
         REMOVE_GEN,
+        ADD_CHEST,
+        MOVE_CHEST,
+        REMOVE_CHEST,
+        AUTO_CHESTS,
         REALIGN_HOLOS,
         BLOCK_CHANGE
+    }
+
+    public static final class ChestPoint {
+        public int team;
+        public int x, y, z;
+        public boolean ender;
+        public String facing;
+
+        public ChestPoint(int team, int x, int y, int z, boolean ender, String facing) {
+            this.team = team;
+            this.x = x;
+            this.y = y;
+            this.z = z;
+            this.ender = ender;
+            this.facing = facing == null ? "NORTH" : facing.toUpperCase(Locale.ROOT);
+        }
+
+        public ChestPoint copy() {
+            return new ChestPoint(team, x, y, z, ender, facing);
+        }
+
+        public String key() {
+            return HologramLayout.cellKey(x, y, z);
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            if (!(o instanceof ChestPoint)) return false;
+            ChestPoint c = (ChestPoint) o;
+            return team == c.team && x == c.x && y == c.y && z == c.z && ender == c.ender && Objects.equals(facing, c.facing);
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(team, x, y, z, ender, facing);
+        }
     }
 
     public static final class NpcPoint {
@@ -158,17 +198,20 @@ public final class MapEditorSession {
         public final List<NpcPoint> npcs;
         public final List<GenPoint> diamonds;
         public final List<GenPoint> emeralds;
+        public final List<ChestPoint> chests;
 
-        Snapshot(List<NpcPoint> npcs, List<GenPoint> diamonds, List<GenPoint> emeralds) {
+        Snapshot(List<NpcPoint> npcs, List<GenPoint> diamonds, List<GenPoint> emeralds, List<ChestPoint> chests) {
             this.npcs = copyNpcs(npcs);
             this.diamonds = copyGens(diamonds);
             this.emeralds = copyGens(emeralds);
+            this.chests = copyChests(chests);
         }
 
-        public boolean sameLayout(List<NpcPoint> otherNpcs, List<GenPoint> otherDias, List<GenPoint> otherEms) {
+        public boolean sameLayout(List<NpcPoint> otherNpcs, List<GenPoint> otherDias, List<GenPoint> otherEms, List<ChestPoint> otherChests) {
             return Objects.equals(npcs, otherNpcs)
                     && Objects.equals(diamonds, otherDias)
-                    && Objects.equals(emeralds, otherEms);
+                    && Objects.equals(emeralds, otherEms)
+                    && Objects.equals(chests, otherChests);
         }
     }
 
@@ -212,6 +255,10 @@ public final class MapEditorSession {
         public final int holosDuplicate;
         public final int dedupedDiamonds;
         public final int dedupedEmeralds;
+        public int chestsActual;
+        public int chestsExpected;
+        public int endersActual;
+        public int endersExpected;
         public final List<String> warnings;
 
         public SaveValidationReport(String arenaId, boolean saveOk, boolean activatedOk, String errorCause,
@@ -257,12 +304,15 @@ public final class MapEditorSession {
         public final List<NpcPoint> npcs;
         public final List<GenPoint> diamonds;
         public final List<GenPoint> emeralds;
+        public final List<ChestPoint> chests = new ArrayList<>();
         public final Deque<HistoryEntry> undoStack = new ArrayDeque<>();
         public final Deque<HistoryEntry> redoStack = new ArrayDeque<>();
         public Snapshot savedSnapshot;
         public int selectedNpc = -1;
         public int selectedDiamond = -1;
         public int selectedEmerald = -1;
+        public int selectedChest = -1;
+        public boolean addChestTypeEnder = false;
         public NpcType addNpcType = NpcType.SHOP;
         public boolean markersVisible = true;
         public boolean dirty = false;
@@ -283,11 +333,11 @@ public final class MapEditorSession {
             this.npcs = copyNpcs(npcs);
             this.diamonds = copyGens(diamonds);
             this.emeralds = copyGens(emeralds);
-            this.savedSnapshot = new Snapshot(this.npcs, this.diamonds, this.emeralds);
+            this.savedSnapshot = new Snapshot(this.npcs, this.diamonds, this.emeralds, this.chests);
         }
 
         Snapshot snapshotNow() {
-            return new Snapshot(npcs, diamonds, emeralds);
+            return new Snapshot(npcs, diamonds, emeralds, chests);
         }
 
         void applySnapshot(Snapshot snap) {
@@ -297,13 +347,17 @@ public final class MapEditorSession {
             diamonds.addAll(copyGens(snap.diamonds));
             emeralds.clear();
             emeralds.addAll(copyGens(snap.emeralds));
+            chests.clear();
+            chests.addAll(copyChests(snap.chests));
         }
 
         void pushEntry(HistoryEntry entry) {
             if (undoStack.size() >= MAX_UNDO) undoStack.removeFirst();
             undoStack.addLast(entry);
             redoStack.clear();
-            if (entry.type == ActionType.BLOCK_CHANGE) {
+            if (entry.type == ActionType.BLOCK_CHANGE || entry.type == ActionType.ADD_CHEST
+                    || entry.type == ActionType.MOVE_CHEST || entry.type == ActionType.REMOVE_CHEST
+                    || entry.type == ActionType.AUTO_CHESTS) {
                 pendingBlockChanges++;
             }
             refreshDirty();
@@ -312,7 +366,7 @@ public final class MapEditorSession {
         }
 
         void refreshDirty() {
-            boolean layoutDirty = savedSnapshot == null || !savedSnapshot.sameLayout(npcs, diamonds, emeralds);
+            boolean layoutDirty = savedSnapshot == null || !savedSnapshot.sameLayout(npcs, diamonds, emeralds, chests);
             dirtyBlocks = pendingBlockChanges > 0;
             dirty = layoutDirty || dirtyBlocks;
         }
@@ -330,6 +384,12 @@ public final class MapEditorSession {
     private static List<GenPoint> copyGens(List<GenPoint> src) {
         List<GenPoint> out = new ArrayList<>();
         if (src != null) for (GenPoint g : src) if (g != null) out.add(g.copy());
+        return out;
+    }
+
+    private static List<ChestPoint> copyChests(List<ChestPoint> src) {
+        List<ChestPoint> out = new ArrayList<>();
+        if (src != null) for (ChestPoint c : src) if (c != null) out.add(c.copy());
         return out;
     }
 
@@ -384,6 +444,7 @@ public final class MapEditorSession {
         s.selectedNpc = -1;
         s.selectedDiamond = -1;
         s.selectedEmerald = -1;
+        s.selectedChest = -1;
         s.dragConfirmPending = false;
         s.dragConfirmAtMs = 0L;
         s.dragConfirmKey = "";
@@ -391,13 +452,18 @@ public final class MapEditorSession {
 
     public boolean hasSelection(UUID adminId) {
         Session s = get(adminId);
-        return s != null && (s.selectedNpc >= 0 || s.selectedDiamond >= 0 || s.selectedEmerald >= 0);
+        return s != null && (s.selectedNpc >= 0 || s.selectedDiamond >= 0 || s.selectedEmerald >= 0 || s.selectedChest >= 0);
     }
 
     public boolean onSlotChange(UUID adminId, int newSlot) {
         Session s = get(adminId);
         if (s == null) return false;
         if (s.selectedNpc >= 0 && newSlot != 0) {
+            deselectAll(adminId);
+            s.lastAction = "Selecci\u00f3n soltada";
+            return true;
+        }
+        if (s.selectedChest >= 0 && newSlot != 2) {
             deselectAll(adminId);
             s.lastAction = "Selecci\u00f3n soltada";
             return true;
@@ -422,6 +488,10 @@ public final class MapEditorSession {
             NpcPoint p = s.npcs.get(s.selectedNpc);
             return p.type.label + teamSuffix(p.team);
         }
+        if (s.selectedChest >= 0 && s.selectedChest < s.chests.size()) {
+            ChestPoint c = s.chests.get(s.selectedChest);
+            return (c.ender ? "Ender Chest" : "Cofre Normal") + teamSuffix(c.team);
+        }
         if (s.selectedDiamond >= 0 && s.selectedDiamond < s.diamonds.size()) {
             return "Gen. Diamante #" + (s.selectedDiamond + 1);
         }
@@ -438,6 +508,10 @@ public final class MapEditorSession {
             NpcPoint p = s.npcs.get(s.selectedNpc);
             return new double[]{p.x, p.y, p.z};
         }
+        if (s.selectedChest >= 0 && s.selectedChest < s.chests.size()) {
+            ChestPoint c = s.chests.get(s.selectedChest);
+            return new double[]{c.x + 0.5, c.y, c.z + 0.5};
+        }
         if (s.selectedDiamond >= 0 && s.selectedDiamond < s.diamonds.size()) {
             GenPoint g = s.diamonds.get(s.selectedDiamond);
             return new double[]{g.x + 0.5, g.y, g.z + 0.5};
@@ -447,6 +521,89 @@ public final class MapEditorSession {
             return new double[]{g.x + 0.5, g.y, g.z + 0.5};
         }
         return null;
+    }
+
+    public int findChestIndexAt(UUID adminId, int bx, int by, int bz) {
+        Session s = get(adminId);
+        if (s == null) return -1;
+        for (int i = 0; i < s.chests.size(); i++) {
+            ChestPoint c = s.chests.get(i);
+            if (c.x == bx && c.y == by && c.z == bz) return i;
+        }
+        return -1;
+    }
+
+    public String placeOrSelectChest(UUID adminId, int team, int bx, int by, int bz, boolean ender, String facing) {
+        Session s = get(adminId);
+        if (s == null) return "Sin sesi\u00f3n";
+        int hit = findChestIndexAt(adminId, bx, by, bz);
+        if (s.selectedChest < 0) {
+            if (hit >= 0) {
+                deselectAll(adminId);
+                s.selectedChest = hit;
+                ChestPoint c = s.chests.get(hit);
+                s.lastAction = "Seleccionado: " + (c.ender ? "Ender Chest" : "Cofre Normal") + teamSuffix(c.team);
+                return s.lastAction;
+            }
+            Snapshot before = s.snapshotNow();
+            ChestPoint added = new ChestPoint(team, bx, by, bz, ender, facing);
+            s.chests.add(added);
+            Snapshot after = s.snapshotNow();
+            String desc = "Colocar " + (ender ? "Ender Chest" : "Cofre") + teamSuffix(team);
+            s.pushEntry(new HistoryEntry(ActionType.ADD_CHEST, desc, before, after, null));
+            s.lastAction = desc + " (" + bx + ", " + by + ", " + bz + ")";
+            return s.lastAction;
+        }
+        if (hit >= 0 && hit != s.selectedChest) {
+            deselectAll(adminId);
+            s.selectedChest = hit;
+            ChestPoint c = s.chests.get(hit);
+            s.lastAction = "Seleccionado: " + (c.ender ? "Ender Chest" : "Cofre Normal") + teamSuffix(c.team);
+            return s.lastAction;
+        }
+        if (hit == s.selectedChest) {
+            s.lastAction = "Cofre ya seleccionado";
+            return s.lastAction;
+        }
+        if (s.selectedChest < s.chests.size()) {
+            Snapshot before = s.snapshotNow();
+            ChestPoint c = s.chests.get(s.selectedChest);
+            c.x = bx; c.y = by; c.z = bz; c.facing = facing == null ? c.facing : facing;
+            if (team >= 0) c.team = team;
+            String lbl = (c.ender ? "Ender Chest" : "Cofre Normal") + teamSuffix(c.team);
+            deselectAll(adminId);
+            Snapshot after = s.snapshotNow();
+            s.pushEntry(new HistoryEntry(ActionType.MOVE_CHEST, "Mover " + lbl, before, after, null));
+            s.lastAction = "Movido y deseleccionado: " + lbl;
+            return s.lastAction;
+        }
+        deselectAll(adminId);
+        return "Selecci\u00f3n reiniciada";
+    }
+
+    public boolean removeChestAt(UUID adminId, int index) {
+        Session s = get(adminId);
+        if (s == null || index < 0 || index >= s.chests.size()) return false;
+        Snapshot before = s.snapshotNow();
+        ChestPoint rem = s.chests.remove(index);
+        deselectAll(adminId);
+        Snapshot after = s.snapshotNow();
+        String desc = "Quitar " + (rem.ender ? "Ender Chest" : "Cofre") + teamSuffix(rem.team);
+        s.pushEntry(new HistoryEntry(ActionType.REMOVE_CHEST, desc, before, after, null));
+        s.lastAction = desc;
+        return true;
+    }
+
+    public int applyAutoChestsBatch(UUID adminId, List<ChestPoint> additions) {
+        Session s = get(adminId);
+        if (s == null || additions == null || additions.isEmpty()) return 0;
+        Snapshot before = s.snapshotNow();
+        for (ChestPoint cp : additions) s.chests.add(cp.copy());
+        deselectAll(adminId);
+        Snapshot after = s.snapshotNow();
+        s.pushEntry(new HistoryEntry(ActionType.AUTO_CHESTS, "Auto-colocar cofres (" + additions.size() + ")", before, after, null));
+        s.lastAction = "Auto-colocados " + additions.size() + " cofres";
+        return additions.size();
     }
 
     public double distanceToSelection(UUID adminId, double tx, double ty, double tz) {
@@ -864,7 +1021,7 @@ public final class MapEditorSession {
         // FIRST: unmistakable confirmation that map is saved and active
         out.add("\u00a7a\u00a7l\u2714 \u00a1" + r.arenaId + " GUARDADO Y EN FUNCIONAMIENTO!");
         out.add(r.exitToSpawn
-                ? "\u00a77Ya est\u00e1 activo en espera y saliste al Spawn."
+                ? "\u00a77Te llev\u00e9 al spawn de BedWars; los cambios ya est\u00e1n activos en espera."
                 : "\u00a77Ya est\u00e1 activo en espera (sigues en el editor).");
         // IMMEDIATELY BELOW: real disk + live validation block
         out.add("\u00a78\u2014 \u00a7fValidaci\u00f3n post-guardado:");
@@ -877,6 +1034,11 @@ public final class MapEditorSession {
         out.add("\u00a7a\u2714 \u00a77Estado en vivo: \u00a7e" + r.liveState
                 + " \u00a78| \u00a7fAbierta: \u00a7" + (r.published ? "aS\u00ed" : "eNo")
                 + " \u00a78| \u00a7fEditing: \u00a7" + (r.editingActive ? "cON" : "aOFF"));
+        if (r.chestsExpected > 0 || r.endersExpected > 0) {
+            boolean chOk = r.chestsActual == r.chestsExpected && r.endersActual == r.endersExpected;
+            out.add((chOk ? "\u00a7a\u2714" : "\u00a7e\u26a0") + " \u00a77Cofres: \u00a7f" + r.chestsActual + "/" + r.chestsExpected
+                    + " \u00a78| \u00a7fEnderChests: \u00a7f" + r.endersActual + "/" + r.endersExpected);
+        }
         boolean countsOk = r.npcsActual == r.npcsExpected && r.diamondsActual == r.diamondsExpected && r.emeraldsActual == r.emeraldsExpected;
         out.add((countsOk ? "\u00a7a\u2714" : "\u00a7e\u26a0") + " \u00a77NPCs vivos: \u00a7f" + r.npcsActual + "/" + r.npcsExpected
                 + " \u00a78| \u00a7fDiamantes: \u00a7f" + r.diamondsActual + "/" + r.diamondsExpected
@@ -921,9 +1083,15 @@ public final class MapEditorSession {
 
     public static String[] hotbarLabelAndLore(int slot, Session s) {
         switch (slot) {
-            case 0: return new String[]{"\u00a7e\u2726 Selector / Mover NPC", "\u00a77Clic der. NPC: seleccionar | Clic piso: mover"};
+            case 0: return new String[]{"\u00a7e\u2726 Selector / Mover / Quitar NPC", "\u00a77Der. NPC: seleccionar | Piso: mover | Shift+der.: quitar"};
             case 1: return new String[]{"\u00a7a+ A\u00f1adir NPC", "\u00a77Shift/Izq: alternar tipo | Clic der.: colocar"};
-            case 2: return new String[]{"\u00a7c\u2716 Quitar NPC", "\u00a77Shift + Clic der. sobre NPC para borrar"};
+            case 2: {
+                boolean ec = s != null && s.addChestTypeEnder;
+                return new String[]{
+                        ec ? "\u00a7d\u2726 Ender Chest (Equipo)" : "\u00a76\u2726 Cofre Normal (Equipo)",
+                        "\u00a77Izq: alternar tipo | Der.: poner/mover | Shift+der.: quitar"
+                };
+            }
             case 3: return new String[]{"\u00b7 \u00a7bGen. Diamante", "\u00a77Clic der.: poner/mover | Shift+der.: quitar"};
             case 4: return new String[]{"\u00b7 \u00a7aGen. Esmeralda", "\u00a77Clic der.: poner/mover | Shift+der.: quitar"};
             case 5: {
@@ -937,7 +1105,7 @@ public final class MapEditorSession {
                 };
             }
             case 6: return new String[]{"\u00a7d\u25c9 Vista y Utilidades", "\u00a77Clic der.: marcadores/bloques | Shift+der.: realinear holos"};
-            case 7: return new String[]{"\u00a7a\u2714 Guardar, Spawn y Abrir", "\u00a77Clic der.: guardar y activar | Shift+der.: guardar aqu\u00ed"};
+            case 7: return new String[]{"\u00a7a\u2714 Guardar, Spawn y Abrir", "\u00a77Clic der.: Guardar, ir al spawn y abrir | Shift+der.: Guardar y seguir aqu\u00ed"};
             default: return new String[]{"\u00a7c\u2718 Salir del Editor", "\u00a77Shift+der. o doble clic para descartar cambios"};
         }
     }

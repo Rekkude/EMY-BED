@@ -16,6 +16,20 @@ final class Arena {
     final Location[] diamonds;
     final List<Location> emeralds=new ArrayList<>();
     final List<MapEditorSession.NpcPoint> customNpcs=new ArrayList<>();
+    final List<ChestPoint> teamChests=new ArrayList<>();
+    final List<ChestPoint> teamEnderChests=new ArrayList<>();
+    static final class ChestPoint {
+        final int team,x,y,z; final String facing;
+        ChestPoint(int team,int x,int y,int z,String facing){this.team=team;this.x=x;this.y=y;this.z=z;this.facing=facing==null?"NORTH":facing.toUpperCase(Locale.ROOT);}
+        ChestPoint copy(){return new ChestPoint(team,x,y,z,facing);}
+    }
+    boolean isTeamChestAt(Block b){
+        if(b==null)return false;
+        int bx=b.getX(),by=b.getY(),bz=b.getZ();
+        for(ChestPoint cp:teamChests)if(cp.x==bx&&cp.y==by&&cp.z==bz)return true;
+        for(ChestPoint cp:teamEnderChests)if(cp.x==bx&&cp.y==by&&cp.z==bz)return true;
+        return false;
+    }
     List<Location> getEmeralds(){
         if(!emeralds.isEmpty())return Collections.unmodifiableList(emeralds);
         if(relay!=null)return Collections.singletonList(relay);
@@ -158,6 +172,16 @@ final class Arena {
             }
             y.set("npcs",nlList);
         }
+        if(!teamChests.isEmpty()){
+            List<Map<String,Object>> cl=new ArrayList<>();
+            for(ChestPoint cp:teamChests){Map<String,Object> m=new LinkedHashMap<>();m.put("team",cp.team);m.put("x",cp.x);m.put("y",cp.y);m.put("z",cp.z);m.put("facing",cp.facing);cl.add(m);}
+            y.set("team-chests",cl);
+        }
+        if(!teamEnderChests.isEmpty()){
+            List<Map<String,Object>> el2=new ArrayList<>();
+            for(ChestPoint cp:teamEnderChests){Map<String,Object> m=new LinkedHashMap<>();m.put("team",cp.team);m.put("x",cp.x);m.put("y",cp.y);m.put("z",cp.z);m.put("facing",cp.facing);el2.add(m);}
+            y.set("team-ender-chests",el2);
+        }
         if(incursionRules!=null)incursionRules.save(y);
         File tmp=new File(file.getParentFile(),file.getName()+".tmp");
         y.save(tmp);
@@ -209,6 +233,8 @@ final class Arena {
                 }catch(Throwable ignored){}
             }
         }
+        if(y.contains("team-chests"))for(Map<?,?> m:y.getMapList("team-chests")){try{a.teamChests.add(new ChestPoint(((Number)m.get("team")).intValue(),((Number)m.get("x")).intValue(),((Number)m.get("y")).intValue(),((Number)m.get("z")).intValue(),String.valueOf(m.get("facing"))));}catch(Throwable ignored){}}
+        if(y.contains("team-ender-chests"))for(Map<?,?> m:y.getMapList("team-ender-chests")){try{a.teamEnderChests.add(new ChestPoint(((Number)m.get("team")).intValue(),((Number)m.get("x")).intValue(),((Number)m.get("y")).intValue(),((Number)m.get("z")).intValue(),String.valueOf(m.get("facing"))));}catch(Throwable ignored){}}
         if(y.contains("fracture"))a.geometry=FractureMap.load(a,y);
         a.innerRegenTest=y.getBoolean("inner-regen-test",false);
         a.lastBreathTest=y.getBoolean("last-breath-test",false);

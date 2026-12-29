@@ -860,6 +860,26 @@ public final class FalloutMapBuilder {
         };
     }
 
+    /** Exact base CHEST coordinates for the 4 Vault-Tec bases (lateral edge, clear AIR above, zero door interference). */
+    public static int[][] teamChestCoords() {
+        return new int[][]{
+            {-3, BASE_Y + 1, -BASE_DIST + 2},  // Team 0 (Red)
+            {3, BASE_Y + 1, BASE_DIST - 2},    // Team 1 (Blue)
+            {-BASE_DIST + 2, BASE_Y + 1, 3},   // Team 2 (Green)
+            {BASE_DIST - 2, BASE_Y + 1, -3}    // Team 3 (Yellow)
+        };
+    }
+
+    /** Exact base ENDER_CHEST coordinates adjacent to each CHEST (safe pair, facing toward spawn). */
+    public static int[][] teamEnderChestCoords() {
+        return new int[][]{
+            {-3, BASE_Y + 1, -BASE_DIST + 3},  // Team 0 (Red)
+            {3, BASE_Y + 1, BASE_DIST - 3},    // Team 1 (Blue)
+            {-BASE_DIST + 3, BASE_Y + 1, 3},   // Team 2 (Green)
+            {BASE_DIST - 3, BASE_Y + 1, -3}    // Team 3 (Yellow)
+        };
+    }
+
     /** Exact Red Rocket diamond generator coordinates (3x3 light-blue pad center, inner side). */
     public static int[][] diamondGenerators() {
         return new int[][]{
