@@ -1513,7 +1513,12 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 }
                 if(args.length!=3||!(args[1].equalsIgnoreCase("iniciar")||args[1].equalsIgnoreCase("fin")))throw new IllegalArgumentException("/bed test iniciar|fin|nightgold|event <arena>");
                 Arena target=required(args[2]);
-                if(args[1].equalsIgnoreCase("iniciar"))startTest(target);else finishTest(target);
+                if(args[1].equalsIgnoreCase("iniciar")){
+                    if(isFalloutArena(target)&&getConfig().getBoolean("cameras.intro.enabled",true)){
+                        introAlreadyPlayed.add(target.id);
+                        runIntroThenStart(target,()->{try{startTest(target);}catch(Exception ex){msg(s,ex.getMessage());}});
+                    }else startTest(target);
+                }else finishTest(target);
                 return true;
             }
             if(sub.equals("permisos")||sub.equals("permissions")){
@@ -2900,14 +2905,20 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         float[] ang=CameraCurves.lookAt(pos,target);
         return new double[]{pos[0],pos[1],pos[2],ang[0],ang[1]};
     }
+    private boolean isFalloutArena(Arena a){
+        return a!=null&&FalloutIntroCamera.isFalloutArena(a.id,a.world==null?null:a.world.getName());
+    }
     private void runFalloutIntro(Arena a,Runnable finish){
         final List<UUID> viewers=new ArrayList<>();
+        final List<String> viewerNames=new ArrayList<>();
         final Map<UUID,Integer> teamIdxMap=new HashMap<>();
         final Map<UUID,Float> lastYawMap=new HashMap<>();
+        final Match.State initialState=a.match.state();
         for(Match.Member mm:a.match.members()){
             Player mp=Bukkit.getPlayer(mm.id);
             if(mp==null||!mp.isOnline())continue;
             viewers.add(mp.getUniqueId());
+            viewerNames.add(mp.getName());
             int tIdx=Math.max(0,Math.min(3,mm.team));
             teamIdxMap.put(mp.getUniqueId(),tIdx);
             falloutIntroCamera.startViewer(mp.getUniqueId());
@@ -2918,11 +2929,12 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             Sound anvil=resolveSound("BLOCK_ANVIL_LAND","ANVIL_LAND");
             if(anvil!=null)try{mp.playSound(mp.getLocation(),anvil,0.7f,0.6f);}catch(Throwable ignored){}
         }
+        getLogger().info("[FalloutIntro] Iniciada para "+String.join(", ",viewerNames)+" en "+a.id+" (state="+initialState+")");
         final int[] tick={0};
         final org.bukkit.scheduler.BukkitTask[] ref=new org.bukkit.scheduler.BukkitTask[1];
         ref[0]=getServer().getScheduler().runTaskTimer(this,()->{
             int t=tick[0];
-            if(t>=FalloutIntroCamera.TOTAL_TICKS||a.world==null||a.match.state()!=Match.State.LIVE){
+            if(FalloutIntroCamera.shouldAbortIntro(t,a.world!=null,a.match.state(),initialState)){
                 if(ref[0]!=null)ref[0].cancel();
                 for(UUID uid:viewers){
                     falloutIntroCamera.clearViewer(uid);
@@ -2942,6 +2954,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                     if(pip!=null)try{vp.playSound(vp.getLocation(),pip,0.9f,1.6f);}catch(Throwable ignored){}
                     vp.sendMessage(FalloutIntroCamera.chatHeader(a.mode.name()));
                 }
+                getLogger().info("[FalloutIntro] Finalizada para "+String.join(", ",viewerNames)+" en "+a.id+" (tick="+t+")");
                 finish.run();
                 return;
             }
@@ -2975,9 +2988,9 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     }
     private void runIntroThenStart(Arena a,Runnable finish){
         cancelIntro(a);
-        // Remove prelobby cleanly (thematic Y=95 / Y=125..152) BEFORE launching camera so nothing blocks any shot
+        // Remove prelobby cleanly (thematic Y=95 / Y=114 / Y=125..152) BEFORE launching camera so nothing blocks any shot
         clearPrelobby(a);
-        if(a!=null&&a.world!=null&&FalloutIntroCamera.isFalloutArena(a.id)&&getConfig().getBoolean("cameras.intro.enabled",true)&&!a.match.members().isEmpty()){
+        if(a!=null&&a.world!=null&&isFalloutArena(a)&&getConfig().getBoolean("cameras.intro.enabled",true)&&!a.match.members().isEmpty()){
             runFalloutIntro(a,finish);
             return;
         }
@@ -7687,7 +7700,10 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                     if(a==null)return;
                     try{
                         if(click==ClickType.RIGHT)finishTest(a);
-                        else startTest(a);
+                        else if(isFalloutArena(a)&&getConfig().getBoolean("cameras.intro.enabled",true)){
+                            introAlreadyPlayed.add(a.id);
+                            runIntroThenStart(a,()->{try{startTest(a);}catch(Exception ex){msg(p,ChatColor.RED+String.valueOf(ex.getMessage()));}});
+                        }else startTest(a);
                         p.closeInventory();
                         msg(p,a.id+": "+(click==ClickType.RIGHT?"TEST finalizado":"TEST iniciado"));
                     }catch(Exception e){msg(p,ChatColor.RED+String.valueOf(e.getMessage()));}

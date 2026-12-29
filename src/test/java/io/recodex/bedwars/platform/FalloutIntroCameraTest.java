@@ -93,6 +93,27 @@ public final class FalloutIntroCameraTest {
         cam.clearAll();
         ok(!cam.isViewing(u), "clearAll wipes viewers on onDisable");
 
+        // isFalloutArena matches id & world name, rejects others
+        ok(FalloutIntroCamera.isFalloutArena("fallout_4t", "rx_fallout_4t"), "accepts fallout_4t/rx_fallout_4t");
+        ok(FalloutIntroCamera.isFalloutArena("custom_id", "rx_fallout_4t"), "accepts via world name rx_fallout_4t");
+        ok(FalloutIntroCamera.isFalloutArena("FALLOUT_4T", "other"), "accepts case-insensitive id");
+        ok(!FalloutIntroCamera.isFalloutArena("backrooms_4t", "rx_backrooms_4t"), "rejects backrooms_4t");
+        ok(!FalloutIntroCamera.isFalloutArena("blitz_casino_4t", "rx_blitz_casino_4t"), "rejects blitz_casino_4t");
+
+        // shouldAbortIntro: /bed start & TEST (WAITING->WAITING) MUST NOT abort on tick 0!
+        ok(!FalloutIntroCamera.shouldAbortIntro(0, true, io.recodex.bedwars.core.Match.State.WAITING, io.recodex.bedwars.core.Match.State.WAITING),
+            "/bed start WAITING at tick 0 continues intro");
+        ok(!FalloutIntroCamera.shouldAbortIntro(64, true, io.recodex.bedwars.core.Match.State.WAITING, io.recodex.bedwars.core.Match.State.WAITING),
+            "/bed start WAITING at tick 64 continues intro");
+        ok(!FalloutIntroCamera.shouldAbortIntro(0, true, io.recodex.bedwars.core.Match.State.LIVE, io.recodex.bedwars.core.Match.State.LIVE),
+            "normal countdown LIVE at tick 0 continues intro");
+        ok(FalloutIntroCamera.shouldAbortIntro(96, true, io.recodex.bedwars.core.Match.State.WAITING, io.recodex.bedwars.core.Match.State.WAITING),
+            "completes and teleports to spawn at tick 96");
+        ok(FalloutIntroCamera.shouldAbortIntro(10, true, io.recodex.bedwars.core.Match.State.FINISHED, io.recodex.bedwars.core.Match.State.LIVE),
+            "aborts cleanly if match finishes early");
+        ok(FalloutIntroCamera.shouldAbortIntro(10, false, io.recodex.bedwars.core.Match.State.WAITING, io.recodex.bedwars.core.Match.State.WAITING),
+            "aborts cleanly if world unloads");
+
         System.out.println("PASS FalloutIntroCameraTest " + checks + " assertions");
     }
 }

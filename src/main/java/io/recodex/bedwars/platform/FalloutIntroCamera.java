@@ -45,6 +45,23 @@ public final class FalloutIntroCamera {
         return VaultTecPrelobbyBuilder.isFalloutArena(arenaId);
     }
 
+    public static boolean isFalloutArena(String arenaId, String worldName) {
+        return VaultTecPrelobbyBuilder.isFalloutArena(arenaId) || VaultTecPrelobbyBuilder.isFalloutArena(worldName);
+    }
+
+    /**
+     * Guard for the 96-tick intro task. Allows /bed start & TEST (initialState=WAITING/COUNTDOWN)
+     * to play the full cinematic before finish.run() calls startTest(a), while still aborting
+     * cleanly on FINISHED, unloaded world, or tick >= TOTAL_TICKS.
+     */
+    public static boolean shouldAbortIntro(int tick, boolean worldLoaded,
+                                           io.recodex.bedwars.core.Match.State currentState,
+                                           io.recodex.bedwars.core.Match.State initialState) {
+        if (tick >= TOTAL_TICKS || !worldLoaded || currentState == null) return true;
+        if (currentState == io.recodex.bedwars.core.Match.State.FINISHED) return true;
+        return currentState != initialState && currentState != io.recodex.bedwars.core.Match.State.LIVE;
+    }
+
     public static String modeLabel(String modeName) {
         if (modeName == null) return "Equipos";
         String m = modeName.toUpperCase();
