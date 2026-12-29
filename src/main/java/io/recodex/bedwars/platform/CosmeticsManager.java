@@ -51,7 +51,7 @@ public final class CosmeticsManager {
         FINAL_SOUND("Sonido Final", Material.NOTE_BLOCK,
             new String[]{"DEFAULT", "THUNDER", "ANVIL", "LEVEL_UP", "SOFT_WITHER", "BELL", "END_PORTAL", "SOFT_DRAGON", "BEACON", "GLASS_SHATTER"}),
         BALLOON("Globos de Isla", Studio.material("LEAD", "LEASH"),
-            new String[]{"NONE", "CLASSIC", "CASINO_CHIP", "AMETHYST_CRYSTAL", "GOLD", "EMERALD", "DIAMOND", "CRIMSON", "OBSIDIAN", "BLAZE", "ICE", "POKEBALL", "PLANET", "DRAGON", "STEAMPUNK", "PLAYER_HEAD"}),
+            BalloonCatalog.allIds()),
         SHOP_NPC("Apariencia NPC", Material.EMERALD,
             new String[]{"VILLAGER", "BLACKSMITH", "LIBRARIAN", "WITCH", "WITHER_SKELETON"}),
         KILL_MESSAGE("Mensajes Kill/Cama", Material.PAPER,
@@ -74,10 +74,56 @@ public final class CosmeticsManager {
 
     private final File file;
     private final YamlConfiguration cfg;
+    private final Map<UUID, Integer> categoryPage = new HashMap<>();
+    private final Map<UUID, List<String>> categorySlotOptions = new HashMap<>();
 
     public CosmeticsManager(File dataFolder) {
         this.file = new File(dataFolder, "cosmetics.yml");
         this.cfg = YamlConfiguration.loadConfiguration(file);
+    }
+
+    public YamlConfiguration config() { return cfg; }
+
+    public int getCategoryPage(UUID id) {
+        return id == null ? 0 : categoryPage.getOrDefault(id, 0);
+    }
+
+    public String optionAtSlot(UUID id, int rawSlot) {
+        if (id == null) return null;
+        List<String> opts = categorySlotOptions.get(id);
+        if (opts == null) return null;
+        int[] slots = PAGED_SLOTS;
+        for (int i = 0; i < slots.length && i < opts.size(); i++) {
+            if (slots[i] == rawSlot) return opts.get(i);
+        }
+        return null;
+    }
+
+    public boolean isBalloonEnabled(String id) {
+        String k = BalloonCatalog.normalizeId(id).toLowerCase(Locale.ROOT);
+        return cfg.getBoolean("balloon-enabled." + k, true);
+    }
+
+    public void setBalloonEnabled(String id, boolean enabled) {
+        String k = BalloonCatalog.normalizeId(id).toLowerCase(Locale.ROOT);
+        cfg.set("balloon-enabled." + k, enabled);
+        save();
+    }
+
+    public void setBalloonPriceOverride(String id, long price) {
+        String k = BalloonCatalog.normalizeId(id).toLowerCase(Locale.ROOT);
+        cfg.set("balloon-prices." + k, Math.max(0L, price));
+        save();
+    }
+
+    public void revoke(UUID id, Category cat, String option) {
+        if (id == null || option == null) return;
+        String k = normalizeOption(cat, option);
+        cfg.set(id + ".unlocked." + cat.name() + "." + k, null);
+        if (cat == Category.BALLOON && k.equalsIgnoreCase(get(id, Category.BALLOON))) {
+            cfg.set(id + ".BALLOON", "CLASSIC");
+        }
+        save();
     }
 
     private static String normalizeOption(Category cat, String v) {
@@ -140,8 +186,21 @@ public final class CosmeticsManager {
     }
 
     public void save() {
-        try { cfg.save(file); } catch (IOException ignored) {}
+        try {
+            File parent = file.getParentFile();
+            if (parent != null) parent.mkdirs();
+            File tmp = new File(parent, file.getName() + ".tmp");
+            cfg.save(tmp);
+            java.nio.file.Files.move(tmp.toPath(), file.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException ignored) {}
     }
+
+    public static final int[] PAGED_SLOTS = {
+        10, 11, 12, 13, 14, 15, 16,
+        19, 20, 21, 22, 23, 24, 25,
+        28, 29, 30, 31, 32, 33, 34,
+        37, 38, 39, 40, 41, 42, 43
+    };
 
     public static int sizeForCategory(Category cat) {
         return (cat != null && cat.options.length > 7) ? 54 : 27;
@@ -327,6 +386,8 @@ public final class CosmeticsManager {
 
     public static String optionLabel(String key) {
         if (key == null) return "";
+        BalloonCatalog.BalloonDef bd = BalloonCatalog.find(key);
+        if (bd != null) return bd.label;
         switch (key.toUpperCase(Locale.ROOT)) {
             case "NONE": return "Ninguno";
             case "DEFAULT": return "Por defecto";
@@ -419,41 +480,42 @@ public final class CosmeticsManager {
         return resolveBalloonItem(opt, teamIdx, null);
     }
 
-    /** Overload that supports PLAYER_HEAD using the owning player's real skin. */
+    /** Overload that supports PLAYER_HEAD using the owning player's real skin + upgraded BalloonCatalog icons. */
     public static ItemStack resolveBalloonItem(String opt, int teamIdx, String ownerName) {
         if (opt == null) return null;
         String k = normalizeOption(Category.BALLOON, opt);
         if ("NONE".equals(k)) return null;
-        switch (k) {
-            case "PLAYER_HEAD": return makeSkull(ownerName);
-            case "CASINO_CHIP": return woolItem("RED_CONCRETE", 14);
-            case "AMETHYST_CRYSTAL": return new ItemStack(Studio.material("AMETHYST_BLOCK", "PURPLE_STAINED_GLASS"), 1);
-            case "GOLD": return texturedHead(TEX_GOLD_CROWN, Material.GOLD_BLOCK);
-            case "EMERALD": return new ItemStack(Material.EMERALD_BLOCK, 1);
-            case "DIAMOND": return new ItemStack(Material.DIAMOND_BLOCK, 1);
-            case "CRIMSON": return texturedHead(TEX_RED_BALLOON, Material.REDSTONE_BLOCK);
-            case "OBSIDIAN": return new ItemStack(Material.OBSIDIAN, 1);
-            case "BLAZE": return texturedHead(TEX_BLAZE, Studio.material("MAGMA_BLOCK", "NETHERRACK"));
-            case "ICE": return texturedHead(TEX_ICE_CLEAR, Studio.material("PACKED_ICE", "ICE"));
-            case "POKEBALL": return texturedHead(TEX_POKEBALL, Material.REDSTONE_BLOCK);
-            case "PLANET": return texturedHead(TEX_EARTH_PLANET, Material.LAPIS_BLOCK);
-            case "DRAGON": return texturedHead(TEX_DRAGON, Material.DRAGON_EGG);
-            case "STEAMPUNK": return texturedHead(TEX_STEAMPUNK, Studio.material("COPPER_BLOCK", "BRICKS"));
-            case "CLASSIC":
-            default: {
-                String tex = TEX_WHITE_BALLOON;
-                if (teamIdx == 0) tex = TEX_RED_BALLOON;
-                else if (teamIdx == 1) tex = TEX_BLUE_BALLOON;
-                else if (teamIdx == 3) tex = TEX_YELLOW_BALLOON;
-                String col = BedMaterialAdapter.normalizeColor(BedMaterialAdapter.defaultColorForTeam(teamIdx));
-                Material wm = Material.matchMaterial(col + "_WOOL");
-                Material fb = wm != null ? wm : Studio.material("WHITE_WOOL", "WOOL");
-                if (teamIdx == 0 || teamIdx == 1 || teamIdx == 3 || teamIdx == 5) {
-                    return texturedHead(tex, fb);
-                }
-                return new ItemStack(fb, 1);
+        BalloonCatalog.BalloonDef bd = BalloonCatalog.find(k);
+        if ("PLAYER_HEAD".equals(k)) return makeSkull(ownerName);
+        if ("CLASSIC".equals(k)) {
+            String tex = TEX_WHITE_BALLOON;
+            if (teamIdx == 0) tex = TEX_RED_BALLOON;
+            else if (teamIdx == 1) tex = TEX_BLUE_BALLOON;
+            else if (teamIdx == 3) tex = TEX_YELLOW_BALLOON;
+            String col = BedMaterialAdapter.normalizeColor(BedMaterialAdapter.defaultColorForTeam(teamIdx));
+            Material wm = Material.matchMaterial(col + "_WOOL");
+            Material fb = wm != null ? wm : Studio.material("WHITE_WOOL", "WOOL");
+            if (teamIdx == 0 || teamIdx == 1 || teamIdx == 3 || teamIdx == 5) {
+                return texturedHead(tex, fb);
             }
+            return new ItemStack(fb, 1);
         }
+        if ("CREEPER".equals(k)) {
+            Material m = Studio.material("CREEPER_HEAD", "SKULL_ITEM");
+            return m.name().equals("SKULL_ITEM") ? new ItemStack(m, 1, (short) 4) : new ItemStack(m, 1);
+        }
+        if ("WITHER".equals(k)) {
+            Material m = Studio.material("WITHER_SKELETON_SKULL", "SKULL_ITEM");
+            return m.name().equals("SKULL_ITEM") ? new ItemStack(m, 1, (short) 1) : new ItemStack(m, 1);
+        }
+        if (bd != null) {
+            Material iconMat = Studio.material(bd.modernIcon, bd.legacyIcon);
+            if (bd.textureHash != null && !bd.textureHash.isEmpty()) {
+                return texturedHead(bd.textureHash, iconMat != null ? iconMat : Material.PAPER);
+            }
+            if (iconMat != null) return new ItemStack(iconMat, 1);
+        }
+        return new ItemStack(Studio.material("WHITE_WOOL", "WOOL"), 1);
     }
 
     public static Material resolveBalloonMaterial(String opt, int teamIdx) {
@@ -561,43 +623,70 @@ public final class CosmeticsManager {
     }
 
     public void openCategoryGui(Player p, Category cat, EconomyManager econ, FileConfiguration mainCfg) {
+        openCategoryGui(p, cat, econ, mainCfg, 0);
+    }
+
+    public void openCategoryGui(Player p, Category cat, EconomyManager econ, FileConfiguration mainCfg, int page) {
         int size = sizeForCategory(cat);
-        Inventory inv = Bukkit.createInventory(null, size, GUI_CAT_PREFIX + cat.label);
+        List<String> visible = new ArrayList<>();
+        for (String opt : cat.options) {
+            if (cat == Category.BALLOON && !isBalloonEnabled(opt) && !isUnlocked(p.getUniqueId(), cat, opt)) continue;
+            visible.add(opt);
+        }
+        boolean paged = (cat == Category.BALLOON || visible.size() > 14);
+        int perPage = paged ? PAGED_SLOTS.length : visible.size();
+        int totalPages = Math.max(1, (visible.size() + PAGED_SLOTS.length - 1) / PAGED_SLOTS.length);
+        int safePage = paged ? Math.max(0, Math.min(totalPages - 1, page)) : 0;
+        categoryPage.put(p.getUniqueId(), safePage);
+        String title = GUI_CAT_PREFIX + cat.label;
+        Inventory inv = Bukkit.createInventory(null, size, title);
         ItemStack pane = makeGlass();
         for (int i = 0; i < size; i++) inv.setItem(i, pane);
         String current = get(p.getUniqueId(), cat);
-        int[] slots = slotsForCount(cat.options.length);
-        for (int i = 0; i < cat.options.length && i < slots.length; i++) {
-            String opt = cat.options[i];
+        int[] slots = paged ? PAGED_SLOTS : slotsForCount(visible.size());
+        int from = paged ? safePage * PAGED_SLOTS.length : 0;
+        int to = paged ? Math.min(visible.size(), from + PAGED_SLOTS.length) : visible.size();
+        List<String> mapped = new ArrayList<>();
+        for (int idx = from, sIdx = 0; idx < to && sIdx < slots.length; idx++, sIdx++) {
+            String opt = visible.get(idx);
+            mapped.add(opt);
             boolean equipped = opt.equalsIgnoreCase(current);
-            long price = EconomyManager.priceOf(cat, opt, mainCfg);
+            long price = EconomyManager.priceOf(cat, opt, mainCfg, cfg);
             boolean owned = econ == null || isUnlocked(p.getUniqueId(), cat, opt) || price == 0L;
             ItemStack item = (cat == Category.BALLOON && "PLAYER_HEAD".equalsIgnoreCase(opt))
                 ? makeSkull(p.getName()) : iconForOption(cat, opt);
+            BalloonCatalog.Rarity br = cat == Category.BALLOON ? BalloonCatalog.rarityByPriceOrDef(opt, price) : null;
             ItemMeta meta = item.getItemMeta();
             if (meta != null) {
-                meta.setDisplayName((equipped ? "\u00a7a" : (owned ? "\u00a7f" : "\u00a77")) + optionLabel(opt) + (equipped ? " \u2713" : ""));
+                String nameCol = equipped ? "\u00a7a" : (br != null ? br.color : (owned ? "\u00a7f" : "\u00a77"));
+                meta.setDisplayName(nameCol + optionLabel(opt) + (equipped ? " \u2713" : ""));
                 String status = equipped ? "\u00a7aEquipado \u2713"
-                    : (owned ? "\u00a7bDesbloqueado \u00a77(Clic izq.: equipar)" : "\u00a76Precio: \u00a7e" + price + " monedas");
+                    : (owned ? "\u00a7bDesbloqueado" : "\u00a7cBloqueado");
+                String desc = (cat == Category.BALLOON && BalloonCatalog.find(opt) != null)
+                    ? BalloonCatalog.find(opt).shortDesc : shortDesc(cat, opt);
                 List<String> lore = new ArrayList<>();
-                lore.add(rarityOf(price));
-                lore.add("\u00a77" + shortDesc(cat, opt));
+                lore.add("\u00a77Rareza: " + (br != null ? (br.color + br.label) : rarityOf(price)));
+                lore.add("\u00a77Precio: " + (price == 0L ? "\u00a7aGratis" : "\u00a7e" + price + " monedas"));
+                lore.add("\u00a77Estado: " + status);
+                lore.add("\u00a78" + desc);
                 if (cat == Category.KILL_MESSAGE) {
                     lore.add("\u00a78Ejemplo: " + formatKillMessage(opt, "Steve", p.getName()));
                 }
-                lore.add(status);
-                lore.add("\u00a78Clic der.: vista previa");
+                lore.add("\u00a7eClic izq.: " + (equipped ? "Equipado" : (owned ? "Equipar" : "Comprar")) + " \u00b7 Clic der.: Vista previa");
                 meta.setLore(lore);
                 item.setItemMeta(meta);
             }
             if (equipped) addGlow(item);
-            inv.setItem(slots[i], item);
+            inv.setItem(slots[sIdx], item);
         }
+        categorySlotOptions.put(p.getUniqueId(), mapped);
         int backSlot = size == 54 ? 49 : 22;
-        int coinSlot = size == 54 ? 53 : 26;
+        int coinSlot = size == 54 ? 50 : 26;
         inv.setItem(backSlot, makeItem(Material.ARROW, "\u00a7eVolver", "\u00a77Regresar a categor\u00edas"));
+        if (paged && safePage > 0) inv.setItem(45, makeItem(Material.ARROW, "\u00a7e\u25c4 Anterior", "\u00a77P\u00e1gina " + safePage + "/" + totalPages));
+        if (paged && safePage + 1 < totalPages) inv.setItem(53, makeItem(Material.ARROW, "\u00a7eSiguiente \u25ba", "\u00a77P\u00e1gina " + (safePage + 2) + "/" + totalPages));
         if (econ != null) {
-            inv.setItem(coinSlot, makeItem(Material.EMERALD, "\u00a7aTus monedas", "\u00a76Saldo: \u00a7e" + econ.balance(p.getUniqueId())));
+            inv.setItem(size == 54 ? 48 : coinSlot, makeItem(Material.EMERALD, "\u00a7aTus monedas", "\u00a76Saldo: \u00a7e" + econ.balance(p.getUniqueId())));
         }
         p.openInventory(inv);
     }
@@ -826,7 +915,20 @@ public final class CosmeticsManager {
         ItemStack is = m.name().equals("SKULL_ITEM") ? new ItemStack(m, 1, (short) 3) : new ItemStack(m, 1);
         try {
             SkullMeta sm = (SkullMeta) is.getItemMeta();
-            if (sm != null && owner != null && !owner.isEmpty()) { sm.setOwner(owner); is.setItemMeta(sm); }
+            if (sm != null && owner != null && !owner.isEmpty()) {
+                boolean set = false;
+                try {
+                    java.lang.reflect.Method cp = Bukkit.class.getMethod("createPlayerProfile", String.class);
+                    Object prof = cp.invoke(null, owner);
+                    Class<?> ppCls = Class.forName("org.bukkit.profile.PlayerProfile");
+                    sm.getClass().getMethod("setOwnerProfile", ppCls).invoke(sm, prof);
+                    set = true;
+                } catch (Throwable ignored) {}
+                if (!set) {
+                    try { sm.setOwner(owner); } catch (Throwable ignored) {}
+                }
+                is.setItemMeta(sm);
+            }
         } catch (Throwable ignored) {}
         return is;
     }

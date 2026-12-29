@@ -56,7 +56,23 @@ public final class EconomyManager {
     }
 
     public void save() {
-        try { cfg.save(file); } catch (IOException ignored) {}
+        try {
+            File parent = file.getParentFile();
+            if (parent != null) parent.mkdirs();
+            File tmp = new File(parent, file.getName() + ".tmp");
+            cfg.save(tmp);
+            java.nio.file.Files.move(tmp.toPath(), file.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException ignored) {}
+    }
+
+    public Set<UUID> knownPlayerIds() {
+        Set<UUID> out = new HashSet<>();
+        if (cfg.isConfigurationSection("balances")) {
+            for (String k : cfg.getConfigurationSection("balances").getKeys(false)) {
+                try { out.add(UUID.fromString(k)); } catch (IllegalArgumentException ignored) {}
+            }
+        }
+        return out;
     }
 
     public static long defaultPrice(CosmeticsManager.Category cat, String opt) {
@@ -95,22 +111,10 @@ public final class EconomyManager {
                 if ("SOLAR_ERUPTION".equals(k)) return 1450L;
                 if ("STAR_SHOWER".equals(k)) return 1600L;
                 return 1000L;
-            case BALLOON:
-                if ("PLAYER_HEAD".equals(k)) return 4000L;
-                if ("GOLD".equals(k)) return 800L;
-                if ("CASINO_CHIP".equals(k)) return 1200L;
-                if ("AMETHYST_CRYSTAL".equals(k)) return 1400L;
-                if ("EMERALD".equals(k)) return 1000L;
-                if ("DIAMOND".equals(k)) return 1200L;
-                if ("CRIMSON".equals(k)) return 1300L;
-                if ("OBSIDIAN".equals(k)) return 1400L;
-                if ("BLAZE".equals(k) || "BLAZE_FIRE".equals(k)) return 1500L;
-                if ("ICE".equals(k) || "ICE_CYAN".equals(k)) return 1500L;
-                if ("POKEBALL".equals(k)) return 1800L;
-                if ("PLANET".equals(k)) return 1850L;
-                if ("STEAMPUNK".equals(k)) return 1950L;
-                if ("DRAGON".equals(k)) return 2400L;
-                return 1500L;
+            case BALLOON: {
+                BalloonCatalog.BalloonDef bd = BalloonCatalog.find(k);
+                return bd != null ? bd.defaultPrice : 1500L;
+            }
             case VICTORY:
                 if ("SOFT_LIGHTNING".equals(k)) return 1200L;
                 if ("GOLD_RAIN".equals(k)) return 1600L;
@@ -146,9 +150,19 @@ public final class EconomyManager {
     }
 
     public static long priceOf(CosmeticsManager.Category cat, String opt, FileConfiguration config) {
+        return priceOf(cat, opt, config, null);
+    }
+
+    public static long priceOf(CosmeticsManager.Category cat, String opt, FileConfiguration config, FileConfiguration cosmeticsCfg) {
         long def = defaultPrice(cat, opt);
-        if (config == null || opt == null) return def;
-        String path = "economy.prices." + cat.name().toLowerCase(Locale.ROOT) + "." + opt.toLowerCase(Locale.ROOT);
+        if (opt == null) return def;
+        String normOpt = (cat == CosmeticsManager.Category.BALLOON ? BalloonCatalog.normalizeId(opt) : opt).toLowerCase(Locale.ROOT);
+        if (cat == CosmeticsManager.Category.BALLOON && cosmeticsCfg != null) {
+            String cp = "balloon-prices." + normOpt;
+            if (cosmeticsCfg.contains(cp)) return Math.max(0L, cosmeticsCfg.getLong(cp, def));
+        }
+        if (config == null) return def;
+        String path = "economy.prices." + cat.name().toLowerCase(Locale.ROOT) + "." + normOpt;
         return Math.max(0L, config.getLong(path, def));
     }
 
