@@ -48,6 +48,7 @@ final class ClassicEconomy {
         try { marker = ArmorStand.class.getMethod("setMarker", boolean.class); } catch (Throwable ignored) {}
         setMarker = marker;
         boolean largeTeams = arena.spawn.length <= 4 && arena.capacity >= 3;
+        Set<String> seenDiamonds = new HashSet<>();
         for (int team = 0; team < arena.generator.length; team++) {
             Location base = arena.generator[team];
             // Team Iron/Gold forge: clean base block ONLY (NO hologram!), reserved timings & caps.
@@ -55,11 +56,17 @@ final class ClassicEconomy {
             sources.add(new Source(base, Material.IRON_INGOT, io.recodex.bedwars.platform.shop.AlmaEmy.BASE_IRON_INTERVAL_SEC, io.recodex.bedwars.platform.shop.AlmaEmy.groundCapIron(largeTeams), team, "H", null, ironBase));
             sources.add(new Source(base, Material.GOLD_INGOT, io.recodex.bedwars.platform.shop.AlmaEmy.BASE_GOLD_INTERVAL_SEC, io.recodex.bedwars.platform.shop.AlmaEmy.groundCapGold(largeTeams), team, "O", null, null));
             if (arena.diamonds[team] != null) {
-                sources.add(new Source(arena.diamonds[team], Material.DIAMOND, 30.0, io.recodex.bedwars.platform.shop.AlmaEmy.groundCapDiamond(largeTeams), team, "D", ChatColor.AQUA + "" + ChatColor.BOLD + "\u25c6 DIAMANTE " + ChatColor.DARK_GRAY + "\u2022 " + ChatColor.YELLOW + "Nv. I", Material.DIAMOND_BLOCK));
+                String dKey = HologramLayout.cellKey(arena.diamonds[team].getBlockX(), arena.diamonds[team].getBlockY(), arena.diamonds[team].getBlockZ());
+                if (seenDiamonds.add(dKey)) {
+                    sources.add(new Source(arena.diamonds[team], Material.DIAMOND, 30.0, io.recodex.bedwars.platform.shop.AlmaEmy.groundCapDiamond(largeTeams), team, "D", ChatColor.AQUA + "" + ChatColor.BOLD + "\u25c6 DIAMANTE " + ChatColor.DARK_GRAY + "\u2022 " + ChatColor.YELLOW + "Nv. I", Material.DIAMOND_BLOCK));
+                }
             }
         }
+        Set<String> seenEmeralds = new HashSet<>();
         for (Location emPos : arena.getEmeralds()) {
             if (emPos == null) continue;
+            String eKey = HologramLayout.cellKey(emPos.getBlockX(), emPos.getBlockY(), emPos.getBlockZ());
+            if (!seenEmeralds.add(eKey)) continue;
             sources.add(new Source(emPos, Material.EMERALD, 55.0, io.recodex.bedwars.platform.shop.AlmaEmy.groundCapEmerald(largeTeams), -1, "E", ChatColor.GREEN + "" + ChatColor.BOLD + "\u25c6 ESMERALDA " + ChatColor.DARK_GRAY + "\u2022 " + ChatColor.YELLOW + "Nv. I", Material.EMERALD_BLOCK));
         }
         placeBaseBlocksAndHolograms();
@@ -81,11 +88,15 @@ final class ClassicEconomy {
                     if (below.getType() != source.baseBlock) below.setType(source.baseBlock, false);
                 }
                 if (source.holoTitle == null) continue;
-                // Rotating floating block pedestal well below the 2-line EMY progress hologram.
-                source.spinner = spawnSpinner(source.position.clone().add(0, 0.35, 0), source.baseBlock);
-                source.holoTop = spawnHolo(source.position.clone().add(0, 2.25, 0), source.holoTitle);
+                // Rotating floating block pedestal + standardized 2-line hologram via HologramLayout.
+                double fy = source.position.getY();
+                source.spinner = spawnSpinner(new Location(source.position.getWorld(), source.position.getX(), HologramLayout.spinnerY(fy), source.position.getZ()), source.baseBlock);
+                source.holoTop = spawnHolo(new Location(source.position.getWorld(), source.position.getX(), HologramLayout.genTopY(fy), source.position.getZ()), source.holoTitle);
+                source.lastTopText = source.holoTitle;
                 source.holoTier = null;
-                source.holoTimer = spawnHolo(source.position.clone().add(0, 1.98, 0), progressBar(source.material, (int) Math.round(source.interval), (int) Math.round(source.interval)));
+                String initTimer = progressBar(source.material, (int) Math.round(source.interval), (int) Math.round(source.interval));
+                source.holoTimer = spawnHolo(new Location(source.position.getWorld(), source.position.getX(), HologramLayout.genBottomY(fy), source.position.getZ()), initTimer);
+                source.lastTimerText = initTimer;
             }
         } finally {
             RecodexPlugin.spawningPluginEntity = false;
@@ -145,6 +156,7 @@ final class ClassicEconomy {
     }
 
     void tick(int seconds, Map<Integer, Integer> teamForgeLevels, boolean turbo) {
+        if (arena.world == null || arena.world.getPlayers().isEmpty()) return;
         int cues = 0;
         for (Source source : sources) {
             if (io.recodex.bedwars.platform.shop.ClassicMechanics.shouldPauseGenerator(source.material.name(), source.team, activeTeams)) continue;
@@ -159,12 +171,21 @@ final class ClassicEconomy {
                     : io.recodex.bedwars.platform.shop.AlmaEmy.forgeIntervalSec(baseInt, 0, turbo);
             int effInterval = Math.max(1, (int) Math.round(effDouble));
             if (source.holoTop != null && source.holoTop.isValid()) {
-                if (source.material == Material.DIAMOND) source.holoTop.setCustomName(ChatColor.AQUA + "" + ChatColor.BOLD + "\u25c6 DIAMANTE " + ChatColor.DARK_GRAY + "\u2022 " + ChatColor.YELLOW + "Nv. " + io.recodex.bedwars.platform.shop.AlmaEmy.diamondTierRoman(scaledPhaseSec));
-                else if (source.material == Material.EMERALD) source.holoTop.setCustomName(ChatColor.GREEN + "" + ChatColor.BOLD + "\u25c6 ESMERALDA " + ChatColor.DARK_GRAY + "\u2022 " + ChatColor.YELLOW + "Nv. " + io.recodex.bedwars.platform.shop.AlmaEmy.emeraldTierRoman(scaledPhaseSec));
+                String nextTop = null;
+                if (source.material == Material.DIAMOND) nextTop = ChatColor.AQUA + "" + ChatColor.BOLD + "\u25c6 DIAMANTE " + ChatColor.DARK_GRAY + "\u2022 " + ChatColor.YELLOW + "Nv. " + io.recodex.bedwars.platform.shop.AlmaEmy.diamondTierRoman(scaledPhaseSec);
+                else if (source.material == Material.EMERALD) nextTop = ChatColor.GREEN + "" + ChatColor.BOLD + "\u25c6 ESMERALDA " + ChatColor.DARK_GRAY + "\u2022 " + ChatColor.YELLOW + "Nv. " + io.recodex.bedwars.platform.shop.AlmaEmy.emeraldTierRoman(scaledPhaseSec);
+                if (nextTop != null && !nextTop.equals(source.lastTopText)) {
+                    source.holoTop.setCustomName(nextTop);
+                    source.lastTopText = nextTop;
+                }
             }
             if (source.holoTimer != null && source.holoTimer.isValid()) {
                 int rem = Math.max(0, effInterval - (int) Math.floor(source.acc));
-                source.holoTimer.setCustomName(progressBar(source.material, rem, effInterval));
+                String nextTimer = progressBar(source.material, rem, effInterval);
+                if (!nextTimer.equals(source.lastTimerText)) {
+                    source.holoTimer.setCustomName(nextTimer);
+                    source.lastTimerText = nextTimer;
+                }
             }
             source.acc += 1.0;
             if (source.acc + 1e-6 < effDouble || !source.position.getWorld().isChunkLoaded(source.position.getBlockX() >> 4, source.position.getBlockZ() >> 4)) continue;
@@ -227,7 +248,7 @@ final class ClassicEconomy {
                 if (!arena.world.isChunkLoaded(source.position.getBlockX() >> 4, source.position.getBlockZ() >> 4)) continue;
                 try {
                     source.spinner.setHeadPose(new EulerAngle(0, rad, 0));
-                    Location base = source.position.clone().add(0, 0.35 + bob, 0);
+                    Location base = new Location(source.position.getWorld(), source.position.getX(), HologramLayout.spinnerY(source.position.getY()) + bob, source.position.getZ());
                     source.spinner.teleport(base);
                 } catch (Throwable ignored) {}
             }
@@ -390,6 +411,8 @@ final class ClassicEconomy {
         ArmorStand holoTop;
         ArmorStand holoTier;
         ArmorStand holoTimer;
+        String lastTopText;
+        String lastTimerText;
 
         Source(Location position, Material material, double interval, int cap, int team, String key, String holoTitle, Material baseBlock) {
             this.position = position;

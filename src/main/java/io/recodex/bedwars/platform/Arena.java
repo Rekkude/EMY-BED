@@ -15,6 +15,7 @@ final class Arena {
     final ClassicBed[] beds;
     final Location[] diamonds;
     final List<Location> emeralds=new ArrayList<>();
+    final List<MapEditorSession.NpcPoint> customNpcs=new ArrayList<>();
     List<Location> getEmeralds(){
         if(!emeralds.isEmpty())return Collections.unmodifiableList(emeralds);
         if(relay!=null)return Collections.singletonList(relay);
@@ -147,8 +148,20 @@ final class Arena {
             y.set("emeralds",el);
         }
         if(geometry!=null)geometry.save(y);
+        if(!customNpcs.isEmpty()){
+            List<Map<String,Object>> nlList=new ArrayList<>();
+            for(MapEditorSession.NpcPoint np:customNpcs){
+                Map<String,Object> m=new LinkedHashMap<>();
+                m.put("type",np.type.name());m.put("team",np.team);
+                m.put("x",np.x);m.put("y",np.y);m.put("z",np.z);m.put("yaw",(double)np.yaw);
+                nlList.add(m);
+            }
+            y.set("npcs",nlList);
+        }
         if(incursionRules!=null)incursionRules.save(y);
-        y.save(file);
+        File tmp=new File(file.getParentFile(),file.getName()+".tmp");
+        y.save(tmp);
+        java.nio.file.Files.move(tmp.toPath(),file.toPath(),java.nio.file.StandardCopyOption.REPLACE_EXISTING);
     }
     static Arena load(String id,World w,File file)throws Exception{
         YamlConfiguration y=YamlConfiguration.loadConfiguration(file);
@@ -182,6 +195,18 @@ final class Arena {
                         if(Double.isFinite(ex)&&Double.isFinite(ey)&&Double.isFinite(ez))a.emeralds.add(new Location(w,ex,ey,ez));
                     }
                 }
+            }
+        }
+        if(y.contains("npcs")){
+            for(Map<?,?> m:y.getMapList("npcs")){
+                try{
+                    String ts=String.valueOf(m.get("type")).toUpperCase(Locale.ROOT);
+                    MapEditorSession.NpcType nt=MapEditorSession.NpcType.valueOf(ts);
+                    int tm=m.get("team") instanceof Number?((Number)m.get("team")).intValue():-1;
+                    double nx=((Number)m.get("x")).doubleValue(),ny=((Number)m.get("y")).doubleValue(),nz=((Number)m.get("z")).doubleValue();
+                    float nyaw=m.get("yaw") instanceof Number?((Number)m.get("yaw")).floatValue():0f;
+                    if(Double.isFinite(nx)&&Double.isFinite(ny)&&Double.isFinite(nz))a.customNpcs.add(new MapEditorSession.NpcPoint(nt,tm,nx,ny,nz,nyaw));
+                }catch(Throwable ignored){}
             }
         }
         if(y.contains("fracture"))a.geometry=FractureMap.load(a,y);

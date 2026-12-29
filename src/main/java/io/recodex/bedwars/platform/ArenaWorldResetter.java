@@ -25,7 +25,7 @@ public final class ArenaWorldResetter {
     public static boolean isExcluded(Path path) {
         if (path == null || path.getFileName() == null) return false;
         String name = path.getFileName().toString().toLowerCase();
-        return EXCLUDED_NAMES.contains(name) || name.endsWith(".backup");
+        return EXCLUDED_NAMES.contains(name) || name.endsWith(".backup") || name.endsWith(".tmp") || name.endsWith(".log");
     }
 
     /** Creates template snapshot only if it does not exist yet (never overwrites during live match). */
@@ -102,7 +102,12 @@ public final class ArenaWorldResetter {
             public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) throws IOException {
                 if (isExcluded(file)) return FileVisitResult.CONTINUE;
                 Path target = dst.resolve(src.relativize(file));
-                Files.copy(file, target, StandardCopyOption.REPLACE_EXISTING);
+                try (java.io.InputStream in = new java.io.BufferedInputStream(Files.newInputStream(file), 65536);
+                     java.io.OutputStream out = new java.io.BufferedOutputStream(Files.newOutputStream(target), 65536)) {
+                    byte[] buf = new byte[65536];
+                    int r;
+                    while ((r = in.read(buf)) != -1) out.write(buf, 0, r);
+                }
                 return FileVisitResult.CONTINUE;
             }
         });

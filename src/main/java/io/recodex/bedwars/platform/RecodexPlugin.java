@@ -1031,6 +1031,8 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         spectatorSocial.clearAll();spectatorTargets.clear();
         getServer().getScheduler().cancelTasks(this);
         if(studioSessions!=null)for(Player p:Bukkit.getOnlinePlayers())studioSessions.release(p.getUniqueId());
+        for(UUID eid:new ArrayList<>(editorBackups.keySet())){Player ep=Bukkit.getPlayer(eid);EditorBackup eb=editorBackups.remove(eid);if(ep!=null&&eb!=null)eb.restore(ep);}
+        mapEditor.clearAll();
         for(UUID id:new ArrayList<>(players.keySet())){Player p=Bukkit.getPlayer(id);if(p!=null)leave(p);}
         for(Arena a:arenas.values())try{clearFractureEventState(a);incursions.finish(a);clearProjectiles(a);clearArenaTnts(a);clearArenaUtilities(a);clearIslandNpcs(a);CarrierFeedback.clear(a);a.clearEconomy();Journal.recover(a);if(a.published&&a.restoreBeds())a.world.save();if(a.mode==Match.Mode.FRACTURE&&a.geometry!=null)a.geometry.restore(a);if(a.mode==Match.Mode.FRACTURE)a.world.save();}catch(Exception e){getLogger().severe("Journal retenido "+a.id+": "+e.getMessage());}
         fractureEvents.clearAll();fractureCards.clearAll();fractureShardItems.clear();
@@ -1304,6 +1306,13 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 boolean out=radialRadiation.isOutsideCylinder(rp.getLocation().getX(),rp.getLocation().getY(),rp.getLocation().getZ(),cx,cz,sr,ceil);
                 msg(rp,"\u00a7e\u26a0 Radiaci\u00f3n \u00b7 radio: \u00a7f"+(int)sr+"\u00a77, techo Y: \u00a7f"+(int)ceil+"\u00a77, fuera: \u00a7"+(out?"cS\u00cd":"aNO")+"\u00a77, gracia: \u00a7f"+radialRadiation.graceSecondsFor(rp.getUniqueId())+"s");
             }
+            return true;
+        }
+        if(args.length>=1&&args[0].equalsIgnoreCase("editor")){
+            if(!(s instanceof Player)){msg(s,"Solo jugadores.");return true;}
+            Player ep=(Player)s;
+            if(!isSuperOp(ep)){msg(ep,"\u00a7cSolo OP TOTAL puede usar /bed editor.");return true;}
+            handleMapEditorCommand(ep,args);
             return true;
         }
         if(args.length>=1&&args[0].equalsIgnoreCase("falloutcam")){
@@ -2366,6 +2375,9 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         }
         else if(permissions.has(s,PermissionService.ADMIN)&&a[0].equalsIgnoreCase("jump")){
             if(a.length==2)options=Arrays.asList("tnt","fireball");
+        }
+        else if(isAdm&&a[0].equalsIgnoreCase("editor")){
+            if(a.length==2){List<String> opts=new ArrayList<>(arenas.keySet());opts.addAll(Arrays.asList("exit","undo","save"));options=opts;}
         }
         else if(isAdm&&a[0].equalsIgnoreCase("admin")){
             if(a.length==2)options=Arrays.asList("list","info","toggle","enable","disable","drain","rename","mode","category","clone","import","delete","reload","gui","setnpc","coins");
@@ -3501,6 +3513,22 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private final Set<UUID> arenaNpcHolos=new HashSet<>();
     private final Map<UUID,UUID> arenaNpcHoloToNpc=new HashMap<>();
     private final Map<UUID,Long> respawningUntil=new HashMap<>();
+    private final MapEditorSession mapEditor=new MapEditorSession();
+    private final Map<UUID,EditorBackup> editorBackups=new HashMap<>();
+    private static final class EditorBackup {
+        final Location loc; final GameMode mode; final boolean allowFlight, flying;
+        final ItemStack[] inv, armor;
+        EditorBackup(Player p){
+            loc=p.getLocation().clone();mode=p.getGameMode();allowFlight=p.getAllowFlight();flying=p.isFlying();
+            inv=p.getInventory().getContents().clone();armor=p.getInventory().getArmorContents().clone();
+        }
+        void restore(Player p){
+            if(p==null||!p.isOnline())return;
+            p.getInventory().setContents(inv);p.getInventory().setArmorContents(armor);
+            p.setGameMode(mode);p.setAllowFlight(allowFlight);p.setFlying(allowFlight&&flying);
+            if(loc!=null&&loc.getWorld()!=null)p.teleport(loc);
+        }
+    }
     private static final String SHOP_NPC_NAME=ChatColor.AQUA+""+ChatColor.BOLD+"TIENDA";
     private static final String SHOP_NPC_SUB=ChatColor.YELLOW+""+ChatColor.BOLD+"CLIC DERECHO";
     private static final String UPGRADES_NPC_NAME=ChatColor.GREEN+""+ChatColor.BOLD+"MEJORAS";
@@ -3509,19 +3537,30 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         World w=preferred.getWorld();if(w==null)return fallback;
         int cx=preferred.getBlockX()>>4,cz=preferred.getBlockZ()>>4;
         if(!w.isChunkLoaded(cx,cz))w.loadChunk(cx,cz);
-        int baseY=preferred.getBlockY();
-        for(int dy=0;dy<=2;dy++){
-            for(int sign:(dy==0?new int[]{1}:new int[]{-1,1})){
+        int bx=preferred.getBlockX(),baseY=preferred.getBlockY(),bz=preferred.getBlockZ();
+        // 1. Exact preferred spot at baseY
+        if(isClearStandingSpot(w,bx,baseY,bz))return new Location(w,bx+0.5,baseY,bz+0.5);
+        // 2. Search adjacent horizontal floor at the SAME baseY (avoids climbing onto wooden shop counters in Estaciones/Ciudadela!)
+        int[][] offsets={{1,0},{-1,0},{0,1},{0,-1},{1,1},{-1,1},{1,-1},{-1,-1}};
+        for(int[] o:offsets){
+            if(isClearStandingSpot(w,bx+o[0],baseY,bz+o[1]))return new Location(w,bx+o[0]+0.5,baseY,bz+o[1]+0.5);
+        }
+        // 3. Vertical fallback if horizontal ring has no floor
+        for(int dy=1;dy<=2;dy++){
+            for(int sign:new int[]{-1,1}){
                 int y=baseY+dy*sign;
-                Block below=w.getBlockAt(preferred.getBlockX(),y-1,preferred.getBlockZ());
-                Block feet=w.getBlockAt(preferred.getBlockX(),y,preferred.getBlockZ());
-                Block head=w.getBlockAt(preferred.getBlockX(),y+1,preferred.getBlockZ());
-                if(below.getType().isSolid()&&!feet.getType().isSolid()&&!head.getType().isSolid()){
-                    return new Location(w,preferred.getBlockX()+0.5,y,preferred.getBlockZ()+0.5);
-                }
+                if(isClearStandingSpot(w,bx,y,bz))return new Location(w,bx+0.5,y,bz+0.5);
             }
         }
         return fallback.clone();
+    }
+    private boolean isClearStandingSpot(World w,int x,int y,int z){
+        int cx=x>>4,cz=z>>4;
+        if(!w.isChunkLoaded(cx,cz))w.loadChunk(cx,cz);
+        Block below=w.getBlockAt(x,y-1,z);
+        Block feet=w.getBlockAt(x,y,z);
+        Block head=w.getBlockAt(x,y+1,z);
+        return below.getType().isSolid()&&!feet.getType().isSolid()&&!head.getType().isSolid();
     }
     private void spawnIslandNpcs(Arena a){
         clearIslandNpcs(a);
@@ -3531,6 +3570,20 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             if(SHOP_NPC_NAME.equals(n)||UPGRADES_NPC_NAME.equals(n))e.remove();
         }
         int spawned=0;
+        if(!a.customNpcs.isEmpty()){
+            for(MapEditorSession.NpcPoint np:a.customNpcs){
+                Location loc=new Location(a.world,np.x,np.y,np.z,np.yaw,0f);
+                Location face=loc.clone().add(-Math.sin(Math.toRadians(np.yaw))*3.0,0,Math.cos(Math.toRadians(np.yaw))*3.0);
+                boolean isUpg=np.type==MapEditorSession.NpcType.UPGRADES;
+                int tm=np.type==MapEditorSession.NpcType.BANK?-99:np.team;
+                String nm=np.type==MapEditorSession.NpcType.BANK?(ChatColor.GOLD+""+ChatColor.BOLD+"\u2726 LA BANCA"):(isUpg?UPGRADES_NPC_NAME:SHOP_NPC_NAME);
+                String tk=tm>=0?tKey(a,tm):"";
+                io.recodex.bedwars.platform.shop.AlmaEmy.NpcTheme th=isUpg?teamUpgradeTheme.getOrDefault(tk,io.recodex.bedwars.platform.shop.AlmaEmy.NpcTheme.VILLAGER):teamShopTheme.getOrDefault(tk,io.recodex.bedwars.platform.shop.AlmaEmy.NpcTheme.VILLAGER);
+                if(spawnTeamNpc(a,tm,loc,face,nm,isUpg,th))spawned++;
+            }
+            getLogger().info("[EMY-BED] NPCs personalizados creados en "+a.id+": "+spawned);
+            return;
+        }
         for(int t=0;t<a.spawn.length;t++){
             Location base=a.spawn[t];if(base==null)continue;
             double yawRad=Math.toRadians(base.getYaw());
@@ -3581,10 +3634,9 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             try{en.getClass().getMethod("setSilent",boolean.class).invoke(en,true);}catch(Throwable ignored){}
             try{en.getClass().getMethod("setCollidable",boolean.class).invoke(en,false);}catch(Throwable ignored){}
             try{en.getClass().getMethod("setPersistent",boolean.class).invoke(en,false);}catch(Throwable ignored){}
-            // Lowered ~0.20 blocks so NPC holograms never overlap the BossBar; raise +0.30 for BLAZE smoke
-            double blazeBoost=theme==io.recodex.bedwars.platform.shop.AlmaEmy.NpcTheme.BLAZE?0.30:0.0;
-            spawnNpcHolo(oriented.clone().add(0,2.05+blazeBoost,0),name,en.getUniqueId());
-            spawnNpcHolo(oriented.clone().add(0,1.80+blazeBoost,0),upgrades?UPGRADES_NPC_SUB:SHOP_NPC_SUB,en.getUniqueId());
+            boolean isBlaze=theme==io.recodex.bedwars.platform.shop.AlmaEmy.NpcTheme.BLAZE;
+            spawnNpcHolo(new Location(oriented.getWorld(),oriented.getX(),HologramLayout.npcTopY(oriented.getY(),isBlaze),oriented.getZ()),name,en.getUniqueId());
+            spawnNpcHolo(new Location(oriented.getWorld(),oriented.getX(),HologramLayout.npcBottomY(oriented.getY(),isBlaze),oriented.getZ()),upgrades?UPGRADES_NPC_SUB:SHOP_NPC_SUB,en.getUniqueId());
             arenaNpcs.put(en.getUniqueId(),upgrades);
             arenaNpcTeams.put(en.getUniqueId(),npcTeam);
             return true;
@@ -9185,7 +9237,8 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             if(isStandaloneLobby()&&!Bukkit.getWorlds().isEmpty()&&e.getBlock().getWorld()==Bukkit.getWorlds().get(0)&&!studioProRegistry.isEditing(e.getPlayer().getUniqueId())&&e.getPlayer().getGameMode()!=GameMode.CREATIVE)e.setCancelled(true);
             return;
         }
-        boolean isEdit=editor(e.getPlayer(),a)||studioProRegistry.isEditing(e.getPlayer().getUniqueId());
+        boolean isEdit=editor(e.getPlayer(),a)||studioProRegistry.isEditing(e.getPlayer().getUniqueId())||mapEditor.isEditing(e.getPlayer().getUniqueId());
+        if(mapEditor.isEditing(e.getPlayer().getUniqueId())){MapEditorSession.Session ms=mapEditor.get(e.getPlayer().getUniqueId());if(ms!=null&&ms.markersVisible)e.setCancelled(true);return;}
         if(io.recodex.bedwars.platform.shop.ClassicMechanics.isPrelobbyProtected(a.match.state().name(),introActivePlayers.contains(e.getPlayer().getUniqueId()),isEdit)){e.setCancelled(true);return;}
         if(editor(e.getPlayer(),a))return;
         e.setCancelled(true);Player p=e.getPlayer();if(!live(p,a))return;
@@ -9377,13 +9430,18 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         }
         renderBossBar(a);
     }
+    @EventHandler(ignoreCancelled=true) public void onLeavesDecay(org.bukkit.event.block.LeavesDecayEvent e){
+        World w=e.getBlock().getWorld();
+        if(w!=null&&(worlds.containsKey(w)||w.getName().toLowerCase(Locale.ROOT).startsWith("rx_")))e.setCancelled(true);
+    }
     @EventHandler(ignoreCancelled=true) public void blockFade(BlockFadeEvent e){Arena a=worlds.get(e.getBlock().getWorld());if(a!=null&&a.published)e.setCancelled(true);}
     @EventHandler(ignoreCancelled=true) public void blockForm(BlockFormEvent e){Arena a=worlds.get(e.getBlock().getWorld());if(a!=null&&a.published)e.setCancelled(true);}
     @EventHandler(ignoreCancelled=true) public void blockSpread(BlockSpreadEvent e){Arena a=worlds.get(e.getBlock().getWorld());if(a!=null&&a.published)e.setCancelled(true);}
     @EventHandler public void redstone(BlockRedstoneEvent e){Arena a=worlds.get(e.getBlock().getWorld());if(a!=null&&a.published)e.setNewCurrent(e.getOldCurrent());}
-    @EventHandler(ignoreCancelled=true) public void food(FoodLevelChangeEvent e){if(e.getEntity() instanceof Player&&arena((Player)e.getEntity())!=null)e.setCancelled(true);}
+    @EventHandler(ignoreCancelled=true) public void food(FoodLevelChangeEvent e){if(e.getEntity() instanceof Player&&(arena((Player)e.getEntity())!=null||mapEditor.isEditing(e.getEntity().getUniqueId())))e.setCancelled(true);}
     @EventHandler(ignoreCancelled=true) public void drop(PlayerDropItemEvent e){
         Player p=e.getPlayer();
+        if(mapEditor.isEditing(p.getUniqueId())){e.setCancelled(true);return;}
         if(p.getWorld()!=null&&isAuthOrHubWorld(p.getWorld().getName())){
             e.setCancelled(true);
             return;
@@ -9484,6 +9542,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private boolean isRecallItem(ItemStack it){return it!=null&&it.getType()==Material.FEATHER&&it.hasItemMeta()&&it.getItemMeta().hasDisplayName()&&it.getItemMeta().getDisplayName().contains("Regreso");}
     @EventHandler public void interact(PlayerInteractEvent e){
         Player p=e.getPlayer();
+        if(handleMapEditorInteract(e))return;
         if(handleStudioInteract(e))return;
         if(handleSpectatorInteract(e))return;
         Arena a=worlds.get(p.getWorld());
@@ -9830,6 +9889,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         }
     }
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=false) public void entityInteract(PlayerInteractEntityEvent e){
+        if(mapEditor.isEditing(e.getPlayer().getUniqueId())){e.setCancelled(true);handleMapEditorEntityClick(e.getPlayer(),e.getRightClicked());return;}
         if(hallOfLegends!=null&&hallOfLegends.handleEntityClick(e.getRightClicked(),e.getPlayer())){e.setCancelled(true);return;}
         UUID npcId=resolveArenaNpcId(e.getRightClicked().getUniqueId());
         if(npcId!=null){
@@ -9906,6 +9966,8 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true) public void tp(PlayerTeleportEvent e){
         Player p=e.getPlayer();cancelRegen(p,arena(p));if(internal.contains(p.getUniqueId()))return;
         Arena to=e.getTo()==null?null:worlds.get(e.getTo().getWorld());Arena from=worlds.get(e.getFrom().getWorld());
+        MapEditorSession.Session mes=mapEditor.get(p.getUniqueId());
+        if(mes!=null&&((to!=null&&to.id.equalsIgnoreCase(mes.arenaId))||(from!=null&&from.id.equalsIgnoreCase(mes.arenaId))))return;
         if(arena(p)!=null||(to!=null&&!editor(p,to))||(from!=null&&!editor(p,from)))e.setCancelled(true);
     }
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true) public void move(PlayerMoveEvent e){
@@ -10074,10 +10136,12 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     }
     @EventHandler public void kick(org.bukkit.event.player.PlayerKickEvent e){
         Player p=e.getPlayer();Arena a=arena(p);
+        exitMapEditor(p,true);
         if(a!=null)leave(p);
     }
     @EventHandler public void quit(PlayerQuitEvent e){
         Player p=e.getPlayer();UUID id=p.getUniqueId();Arena a=arena(p);
+        exitMapEditor(p,true);
         bedAdminGui.clearPlayer(id);economyStatsGui.clearPlayer(id);prelobbyRescueCooldownMs.remove(id);falloutIntroCamera.clearViewer(id);
         if(a!=null){
             radialRadiation.clearPlayer(id);
@@ -10139,6 +10203,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     }
     @EventHandler public void join(PlayerJoinEvent e){
         Player p=e.getPlayer();UUID id=p.getUniqueId();Arena a=arena(p);
+        exitMapEditor(p,true);
         bedAdminGui.clearPlayer(id);economyStatsGui.clearPlayer(id);prelobbyRescueCooldownMs.remove(id);falloutIntroCamera.clearViewer(id);
         if(a!=null){
             radialRadiation.clearPlayer(id);
@@ -12986,5 +13051,293 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             MatchFeedback.action(p,"\u00a7a\u2713 Aliento enviado: \u00a7f"+text);
             p.closeInventory();
         }
+    }
+    // =========================================================================
+    // Simple 9-slot In-Game Map Editor (/bed editor <arena|exit|undo|save>)
+    // OP Total (isSuperOp) locked + audited in admin-audit.log
+    // =========================================================================
+    private void auditEditorAction(Player p,String action){
+        try{
+            File log=new File(getDataFolder(),"admin-audit.log");
+            String line="["+java.time.LocalDateTime.now()+"] EDITOR "+p.getName()+" ("+p.getUniqueId()+"): "+action+System.lineSeparator();
+            java.nio.file.Files.write(log.toPath(),line.getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                java.nio.file.StandardOpenOption.CREATE,java.nio.file.StandardOpenOption.APPEND);
+        }catch(Throwable ignored){}
+    }
+    private void handleMapEditorCommand(Player p,String[] args){
+        if(args.length<2){
+            msg(p,"\u00a76=== Editor In-Game (/bed editor) ===");
+            msg(p,"\u00a7e/bed editor <arena> \u00a77- Abre el editor (hotbar de 9 \u00fatiles)");
+            msg(p,"\u00a7e/bed editor save \u00a77- Guarda at\u00f3micamente en .yml y recarga");
+            msg(p,"\u00a7e/bed editor undo \u00a77- Deshace la \u00faltima acci\u00f3n");
+            msg(p,"\u00a7e/bed editor exit \u00a77- Sale y restaura tu inventario/ubicaci\u00f3n");
+            msg(p,"\u00a77Slots: \u00a7e0\u00a77=Mover NPC \u00a7a1\u00a77=+NPC \u00a7c2\u00a77=-NPC \u00a7b3\u00a77=Diamante \u00a7a4\u00a77=Esmeralda \u00a765\u00a77=Holos \u00a7d6\u00a77=Gu\u00edas \u00a7a7\u00a77=Guardar \u00a7c8\u00a77=Salir");
+            return;
+        }
+        String arg=args[1].toLowerCase(Locale.ROOT);
+        if(arg.equals("exit")||arg.equals("salir")){
+            exitMapEditor(p,true);
+            msg(p,"\u00a7a\u2713 Saliste del editor. Inventario y ubicaci\u00f3n restaurados.");
+            return;
+        }
+        if(arg.equals("undo")||arg.equals("deshacer")){
+            MapEditorSession.Session ms=mapEditor.get(p.getUniqueId());
+            if(ms==null){msg(p,"\u00a7cNo est\u00e1s editando ninguna arena.");return;}
+            if(!mapEditor.undo(p.getUniqueId())){msg(p,"\u00a7eNo hay acciones para deshacer.");return;}
+            respawnEditorPreview(arenas.get(ms.arenaId),ms);
+            MatchFeedback.action(p,"\u00a7e\u21a9 "+ms.lastAction);
+            auditEditorAction(p,"UNDO "+ms.arenaId);
+            return;
+        }
+        if(arg.equals("save")||arg.equals("guardar")){
+            saveMapEditorSession(p);
+            return;
+        }
+        Arena target=arenas.get(args[1]);
+        if(target==null||target.world==null){msg(p,"\u00a7cArena no encontrada: "+args[1]);return;}
+        if(target.match.state()==Match.State.LIVE&&!target.match.test()){
+            msg(p,"\u00a7cHay una partida real en curso en "+target.id+". Usa \u00a7e/bed editor "+target.id+" \u00a7ccuando termine.");
+            return;
+        }
+        if(arena(p)!=null)leave(p);
+        List<MapEditorSession.NpcPoint> npcs=new ArrayList<>();
+        if(!target.customNpcs.isEmpty()){
+            for(MapEditorSession.NpcPoint np:target.customNpcs)npcs.add(np.copy());
+        }else{
+            for(int t=0;t<target.spawn.length;t++){
+                Location base=target.spawn[t];if(base==null)continue;
+                double yr=Math.toRadians(base.getYaw()),fx=-Math.sin(yr),fz=Math.cos(yr),rx=-fz,rz=fx;
+                Location sl=findSolidSpot(base.clone().add(rx*3.5,0,rz*3.5),base.clone().add(rx*2.5,0,rz*2.5));
+                Location ul=findSolidSpot(base.clone().add(-rx*3.5,0,-rz*3.5),base.clone().add(-rx*2.5,0,-rz*2.5));
+                npcs.add(new MapEditorSession.NpcPoint(MapEditorSession.NpcType.SHOP,t,sl.getX(),sl.getY(),sl.getZ(),base.getYaw()));
+                npcs.add(new MapEditorSession.NpcPoint(MapEditorSession.NpcType.UPGRADES,t,ul.getX(),ul.getY(),ul.getZ(),base.getYaw()));
+            }
+            if(target.mode==Match.Mode.BLITZ&&target.relay!=null){
+                npcs.add(new MapEditorSession.NpcPoint(MapEditorSession.NpcType.BANK,-99,target.relay.getX(),target.relay.getY(),target.relay.getZ(),0f));
+            }
+        }
+        List<MapEditorSession.GenPoint> dias=new ArrayList<>();
+        Set<String> sd=new HashSet<>();
+        for(Location d:target.diamonds){
+            if(d==null)continue;
+            String k=HologramLayout.cellKey(d.getBlockX(),d.getBlockY(),d.getBlockZ());
+            if(sd.add(k))dias.add(new MapEditorSession.GenPoint(d.getBlockX(),d.getBlockY(),d.getBlockZ()));
+        }
+        List<MapEditorSession.GenPoint> ems=new ArrayList<>();
+        Set<String> se=new HashSet<>();
+        for(Location em:target.getEmeralds()){
+            if(em==null)continue;
+            String k=HologramLayout.cellKey(em.getBlockX(),em.getBlockY(),em.getBlockZ());
+            if(se.add(k))ems.add(new MapEditorSession.GenPoint(em.getBlockX(),em.getBlockY(),em.getBlockZ()));
+        }
+        MapEditorSession.Session ms=mapEditor.enter(p.getUniqueId(),target.id,npcs,dias,ems);
+        if(ms==null){msg(p,"\u00a7cOtro administrador ya est\u00e1 editando "+target.id+".");return;}
+        if(!editorBackups.containsKey(p.getUniqueId()))editorBackups.put(p.getUniqueId(),new EditorBackup(p));
+        p.getInventory().clear();p.getInventory().setArmorContents(new ItemStack[4]);
+        p.setGameMode(GameMode.CREATIVE);p.setAllowFlight(true);p.setFlying(true);
+        giveMapEditorHotbar(p);
+        Location tpLoc=target.relay!=null?target.relay.clone().add(0,3,0):target.world.getSpawnLocation();
+        teleport(p,tpLoc);
+        respawnEditorPreview(target,ms);
+        auditEditorAction(p,"ENTER "+target.id);
+        msg(p,"\u00a7a\u2713 Editor abierto para \u00a7e"+target.id+"\u00a7a ("+npcs.size()+" NPCs, "+dias.size()+" Diamantes, "+ems.size()+" Esmeraldas).");
+    }
+    private void giveMapEditorHotbar(Player p){
+        Material[] mats={
+            Studio.material("BLAZE_ROD","BLAZE_ROD"),
+            Studio.material("VILLAGER_SPAWN_EGG","MONSTER_EGG"),
+            Material.SHEARS,
+            Material.DIAMOND,
+            Material.EMERALD,
+            Material.COMPASS,
+            Studio.material("ENDER_EYE","EYE_OF_ENDER"),
+            Material.EMERALD_BLOCK,
+            Studio.material("BARRIER","REDSTONE_BLOCK")
+        };
+        for(int i=0;i<9;i++){
+            String[] ll=MapEditorSession.hotbarLabelAndLore(i);
+            p.getInventory().setItem(i,item(mats[i],ll[0],ll[1]));
+        }
+    }
+    private void respawnEditorPreview(Arena a,MapEditorSession.Session ms){
+        if(a==null||a.world==null||ms==null)return;
+        clearIslandNpcs(a);
+        spawningPluginEntity=true;
+        try{
+            for(MapEditorSession.NpcPoint np:ms.npcs){
+                Location loc=new Location(a.world,np.x,np.y,np.z,np.yaw,0f);
+                Location face=loc.clone().add(-Math.sin(Math.toRadians(np.yaw))*3.0,0,Math.cos(Math.toRadians(np.yaw))*3.0);
+                boolean isUpg=np.type==MapEditorSession.NpcType.UPGRADES;
+                int tm=np.type==MapEditorSession.NpcType.BANK?-99:np.team;
+                String nm=np.type==MapEditorSession.NpcType.BANK?(ChatColor.GOLD+""+ChatColor.BOLD+"\u2726 LA BANCA"):(isUpg?UPGRADES_NPC_NAME:SHOP_NPC_NAME);
+                spawnTeamNpc(a,tm,loc,face,nm,isUpg,io.recodex.bedwars.platform.shop.AlmaEmy.NpcTheme.VILLAGER);
+            }
+            for(MapEditorSession.GenPoint g:ms.diamonds){
+                spawnNpcHolo(new Location(a.world,g.x+0.5,HologramLayout.genTopY(g.y),g.z+0.5),"\u00a7b\u00a7l\u25c6 DIAMANTE \u00a78\u2022 \u00a7eEDITOR",null);
+                spawnNpcHolo(new Location(a.world,g.x+0.5,HologramLayout.genBottomY(g.y),g.z+0.5),"\u00a77("+g.x+", "+g.y+", "+g.z+")",null);
+            }
+            for(MapEditorSession.GenPoint g:ms.emeralds){
+                spawnNpcHolo(new Location(a.world,g.x+0.5,HologramLayout.genTopY(g.y),g.z+0.5),"\u00a7a\u00a7l\u25c6 ESMERALDA \u00a78\u2022 \u00a7eEDITOR",null);
+                spawnNpcHolo(new Location(a.world,g.x+0.5,HologramLayout.genBottomY(g.y),g.z+0.5),"\u00a77("+g.x+", "+g.y+", "+g.z+")",null);
+            }
+        }finally{spawningPluginEntity=false;}
+    }
+    private boolean handleMapEditorEntityClick(Player p,Entity ent){
+        MapEditorSession.Session ms=mapEditor.get(p.getUniqueId());
+        if(ms==null||ent==null)return false;
+        int slot=p.getInventory().getHeldItemSlot();
+        int nearest=-1;double bestD=9.0;
+        Location el=ent.getLocation();
+        for(int i=0;i<ms.npcs.size();i++){
+            MapEditorSession.NpcPoint np=ms.npcs.get(i);
+            double dx=np.x-el.getX(),dy=np.y-el.getY(),dz=np.z-el.getZ();
+            double d=dx*dx+dy*dy+dz*dz;
+            if(d<bestD){bestD=d;nearest=i;}
+        }
+        if(nearest<0)return true;
+        if(slot==2&&p.isSneaking()){
+            mapEditor.removeNpc(p.getUniqueId(),nearest);
+            respawnEditorPreview(arenas.get(ms.arenaId),ms);
+            MatchFeedback.action(p,"\u00a7c"+ms.lastAction);
+            auditEditorAction(p,"REMOVE_NPC "+ms.arenaId+" "+ms.lastAction);
+            return true;
+        }
+        if(slot==0){
+            mapEditor.selectNpc(p.getUniqueId(),nearest);
+            MatchFeedback.action(p,"\u00a7e"+ms.lastAction);
+            return true;
+        }
+        return true;
+    }
+    private boolean handleMapEditorInteract(PlayerInteractEvent e){
+        Player p=e.getPlayer();
+        MapEditorSession.Session ms=mapEditor.get(p.getUniqueId());
+        if(ms==null)return false;
+        int slot=p.getInventory().getHeldItemSlot();
+        Action act=e.getAction();
+        boolean right=(act==Action.RIGHT_CLICK_AIR||act==Action.RIGHT_CLICK_BLOCK);
+        boolean left=(act==Action.LEFT_CLICK_AIR||act==Action.LEFT_CLICK_BLOCK);
+        if(!right&&!left)return true;
+        e.setCancelled(true);
+        Arena a=arenas.get(ms.arenaId);
+        if(slot==0){
+            if(left){mapEditor.deselectAll(p.getUniqueId());MatchFeedback.action(p,"\u00a77Selecci\u00f3n limpiada");return true;}
+            if(act==Action.RIGHT_CLICK_BLOCK&&e.getClickedBlock()!=null&&ms.selectedNpc>=0){
+                Block cb=e.getClickedBlock();
+                float yaw=p.isSneaking()?FalloutIntroCamera.lookAt(cb.getX()+0.5,cb.getY()+1,cb.getZ()+0.5,0.5,cb.getY()+1,0.5,1).yaw:p.getLocation().getYaw()+180f;
+                mapEditor.moveSelectedNpc(p.getUniqueId(),cb.getX(),cb.getY()+1,cb.getZ(),yaw);
+                respawnEditorPreview(a,ms);
+                MatchFeedback.action(p,"\u00a7a"+ms.lastAction);
+                auditEditorAction(p,"MOVE_NPC "+ms.arenaId+" "+ms.lastAction);
+            }
+            return true;
+        }
+        if(slot==1){
+            if(left||(right&&p.isSneaking())){
+                ms.addNpcType=ms.addNpcType.next();
+                MatchFeedback.action(p,"\u00a7aTipo de NPC: \u00a7e"+ms.addNpcType.label);
+                return true;
+            }
+            if(act==Action.RIGHT_CLICK_BLOCK&&e.getClickedBlock()!=null){
+                Block cb=e.getClickedBlock();
+                int tm=ms.addNpcType==MapEditorSession.NpcType.BANK?-99:nearestTeamIndex(a,cb.getLocation());
+                mapEditor.addNpc(p.getUniqueId(),ms.addNpcType,tm,cb.getX(),cb.getY()+1,cb.getZ(),p.getLocation().getYaw()+180f);
+                respawnEditorPreview(a,ms);
+                MatchFeedback.action(p,"\u00a7a"+ms.lastAction);
+                auditEditorAction(p,"ADD_NPC "+ms.arenaId+" "+ms.lastAction);
+            }
+            return true;
+        }
+        if(slot==3||slot==4){
+            boolean em=(slot==4);
+            if(act==Action.RIGHT_CLICK_BLOCK&&e.getClickedBlock()!=null){
+                Block cb=e.getClickedBlock();
+                if(p.isSneaking()){
+                    if(mapEditor.removeGenNear(p.getUniqueId(),em,cb.getX(),cb.getY()+1,cb.getZ(),9.0)){
+                        respawnEditorPreview(a,ms);
+                        MatchFeedback.action(p,"\u00a7c"+ms.lastAction);
+                        auditEditorAction(p,"REMOVE_GEN "+ms.arenaId+" "+ms.lastAction);
+                    }else MatchFeedback.action(p,"\u00a77No hay generador cerca.");
+                }else{
+                    String res=mapEditor.placeOrSelectGen(p.getUniqueId(),em,cb.getX(),cb.getY()+1,cb.getZ());
+                    respawnEditorPreview(a,ms);
+                    MatchFeedback.action(p,"\u00a7a"+res);
+                    auditEditorAction(p,"EDIT_GEN "+ms.arenaId+" "+res);
+                }
+            }
+            return true;
+        }
+        if(slot==5&&right){
+            respawnEditorPreview(a,ms);
+            msg(p,"\u00a76[Editor] \u00a7f"+ms.arenaId+" \u00a78| \u00a77NPCs: \u00a7e"+ms.npcs.size()+" \u00a77Diamantes: \u00a7b"+ms.diamonds.size()+" \u00a77Esmeraldas: \u00a7a"+ms.emeralds.size()+" \u00a78("+HologramLayout.formatHeightSummary(a!=null&&a.relay!=null?a.relay.getY():65.0)+")");
+            return true;
+        }
+        if(slot==6&&right){
+            ms.markersVisible=!ms.markersVisible;
+            if(ms.markersVisible)respawnEditorPreview(a,ms);else clearIslandNpcs(a);
+            MatchFeedback.action(p,"\u00a7dMarcadores: "+(ms.markersVisible?"\u00a7aON \u00a77(bloques protegidos)":"\u00a7cOFF \u00a77(edici\u00f3n libre de bloques)"));
+            return true;
+        }
+        if(slot==7&&right){saveMapEditorSession(p);return true;}
+        if(slot==8&&right){
+            if(ms.dirty&&!ms.exitWarned&&!p.isSneaking()){
+                ms.exitWarned=true;
+                msg(p,"\u00a7e\u26a0 Tienes cambios sin guardar. Pulsa \u00a7aSlot 7\u00a7e para guardar o \u00a7cShift+Clic der.\u00a7e para salir sin guardar.");
+                return true;
+            }
+            exitMapEditor(p,true);
+            msg(p,"\u00a7a\u2713 Saliste del editor.");
+            return true;
+        }
+        return true;
+    }
+    private int nearestTeamIndex(Arena a,Location loc){
+        if(a==null||a.spawn==null||loc==null)return 0;
+        int best=0;double bestD=Double.MAX_VALUE;
+        for(int i=0;i<a.spawn.length;i++){
+            if(a.spawn[i]==null)continue;
+            double d=a.spawn[i].distanceSquared(loc);
+            if(d<bestD){bestD=d;best=i;}
+        }
+        return best;
+    }
+    private void saveMapEditorSession(Player p){
+        MapEditorSession.Session ms=mapEditor.get(p.getUniqueId());
+        if(ms==null){msg(p,"\u00a7cNo est\u00e1s editando ninguna arena.");return;}
+        Arena a=arenas.get(ms.arenaId);
+        if(a==null||a.world==null){msg(p,"\u00a7cArena no cargada.");return;}
+        try{
+            a.customNpcs.clear();
+            for(MapEditorSession.NpcPoint np:ms.npcs)a.customNpcs.add(np.copy());
+            for(int i=0;i<a.diamonds.length;i++)a.diamonds[i]=null;
+            for(int i=0;i<ms.diamonds.size()&&i<a.diamonds.length;i++){
+                MapEditorSession.GenPoint g=ms.diamonds.get(i);
+                a.diamonds[i]=new Location(a.world,g.x+0.5,g.y,g.z+0.5);
+            }
+            a.emeralds.clear();
+            for(MapEditorSession.GenPoint g:ms.emeralds){
+                a.emeralds.add(new Location(a.world,g.x+0.5,g.y,g.z+0.5));
+            }
+            a.save();
+            mapEditor.markSaved(p.getUniqueId());
+            respawnEditorPreview(a,ms);
+            String err=a.validate();
+            auditEditorAction(p,"SAVE "+a.id+" npcs="+ms.npcs.size()+" dia="+ms.diamonds.size()+" eme="+ms.emeralds.size());
+            if(err==null)msg(p,"\u00a7a\u2713 Guardado at\u00f3micamente en \u00a7e"+a.file.getName()+"\u00a7a (validaci\u00f3n OK).");
+            else msg(p,"\u00a7e\u26a0 Guardado, pero aviso de validaci\u00f3n: \u00a7f"+err);
+        }catch(Exception ex){
+            msg(p,"\u00a7cError guardando YAML: "+ex.getMessage());
+        }
+    }
+    private void exitMapEditor(Player p,boolean restorePlayer){
+        if(p==null)return;
+        MapEditorSession.Session ms=mapEditor.exit(p.getUniqueId());
+        if(ms!=null){
+            Arena a=arenas.get(ms.arenaId);
+            if(a!=null)clearIslandNpcs(a);
+            auditEditorAction(p,"EXIT "+ms.arenaId);
+        }
+        EditorBackup eb=editorBackups.remove(p.getUniqueId());
+        if(restorePlayer&&eb!=null)eb.restore(p);
     }
 }
