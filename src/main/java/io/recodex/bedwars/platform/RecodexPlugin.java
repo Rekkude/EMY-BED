@@ -1000,7 +1000,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         }
     }
     @Override public void onDisable(){
-        bedAdminGui.clearAll();economyStatsGui.clearAll();radialRadiation.resetArena();blitzMillionaire.resetArena();
+        bedAdminGui.clearAll();economyStatsGui.clearAll();radialRadiation.resetArena();blitzMillionaire.resetArena();lastMillionaireAnnounceMs.clear();
         for(Arena ba:new ArrayList<>(arenas.values()))clearIslandBalloons(ba);
         if(lobbyAnnouncerTask!=null){lobbyAnnouncerTask.cancel();lobbyAnnouncerTask=null;}
         if(lobbyModeNpcManager!=null)lobbyModeNpcManager.cleanup();
@@ -5460,8 +5460,13 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         inv.setItem(BedAdminGui.SLOT_CONFIRM_NO,item(Studio.material("RED_WOOL","WOOL"),"\u00a7c\u2716 Cancelar"));
         p.openInventory(inv);
     }
+    private final Map<String,Long> lastMillionaireAnnounceMs=new HashMap<>();
     private void announceMillionaireCrowned(Arena a,Player pp,boolean isTest){
         if(a==null||pp==null)return;
+        long nowMs=System.currentTimeMillis();
+        Long prevAnn=lastMillionaireAnnounceMs.get(a.id);
+        if(!isTest&&prevAnn!=null&&(nowMs-prevAnn)<2000L)return;
+        lastMillionaireAnnounceMs.put(a.id,nowMs);
         effect(pp,"ABSORPTION","ABSORPTION",BlitzMillionaire.GRACE_SECONDS*20,0);
         int bounty=BlitzMillionaire.BASE_BOUNTY_GOLD;
         for(String ln:BlitzMillionaire.crownChatLines(pp.getName(),bounty)){
@@ -6539,7 +6544,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                             double progC=Math.max(0.0,Math.min(1.0,(double)remCycle/Math.max(1,BlitzMillionaire.CYCLE_SECONDS)));
                             bossBarService.pushArenaAlert(a.id,BlitzMillionaire.bossBarText(pl.getName(),BlitzMillionaire.BASE_BOUNTY_GOLD,remCycle,blitzMillionaire.potGold()),progC,BossBarService.Color.YELLOW,BossBarService.Style.SOLID,BossBarService.Priority.EVENT,nowMs,1800L);
                             if(!hasInvisibility(pl)){
-                                try{if(a.world!=null)a.world.playEffect(pl.getLocation().add(0,1.2,0),Effect.MOBSPAWNER_FLAMES,0);}catch(Throwable ignored){}
+                                try{if(a.world!=null)a.world.playEffect(pl.getLocation().add(0,0.25,0),Effect.MOBSPAWNER_FLAMES,0);}catch(Throwable ignored){}
                             }
                             boolean bedAlive=pm.team>=0&&blitz2Rules.getBedCharges(pm.team)>0;
                             int div=blitzMillionaire.collectCycleDividend(mSec,bedAlive,pm.credits());
@@ -7965,7 +7970,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                     Player ap=Bukkit.getPlayer(bRes.assistId);
                     if(ap!=null)MatchFeedback.action(ap,"\u00a76\u2726 Asistencia Millonario \u00a7e+"+bRes.assistGold+" Oro");
                 }
-                broadcastRaw(a,"\u00a76\u2726 \u00a7f"+p.getName()+" perdi\u00f3 la corona \u00a76"+BlitzMillionaire.TAG_BADGE+"\u00a7f.");
+                broadcastRaw(a,"\u00a76\u2726 \u00a7f"+p.getName()+" perdi\u00f3 la corona \u00a76"+BlitzMillionaire.TAG_BADGE+" \u00a77("+(resolvedKiller!=null?"caza":"ca\u00edda")+").");
             }
         }
         // First Blood (once per match) + Clean Defense (<= 10 blocks from own living bed)
@@ -8841,6 +8846,10 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(io.recodex.bedwars.platform.shop.ClassicMechanics.isPrelobbyProtected(a.match.state().name(),introActivePlayers.contains(e.getPlayer().getUniqueId()),isEdit)){e.setCancelled(true);return;}
         if(editor(e.getPlayer(),a))return;
         if(live(e.getPlayer(),a)&&isInsideGeneratorNoBuild(a,e.getBlock())){e.setCancelled(true);warnGeneratorNoBuild(e.getPlayer());return;}
+        if(a.mode==Match.Mode.BLITZ&&live(e.getPlayer(),a)&&e.getBlockReplacedState()!=null&&e.getBlockReplacedState().getType().name().contains("CARPET")){
+            // Allow building directly over decorative Casino carpets (tracked for arena reset)
+            a.placed.add(new Arena.Cell(e.getBlock()));
+        }
         if(Blitz2Rules.supportsTntAndFireball(a.mode)&&live(e.getPlayer(),a)&&e.getBlock().getType()==Material.TNT){
             if(!a.inside(e.getBlock().getLocation())){e.setCancelled(true);return;}
             e.setCancelled(true);
