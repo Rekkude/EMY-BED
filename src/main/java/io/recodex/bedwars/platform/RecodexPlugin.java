@@ -953,7 +953,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(fs!=null)for(File f:fs){
             String id=f.getName().substring(0,f.getName().length()-4);
             if(arenas.size()>=maxArenas)break;
-            try{World w=Studio.openOrAdopt(id);if(VaultTecPrelobbyBuilder.isFalloutArena(id)&&w.getBlockAt(0,FalloutMapBuilder.MID_Y,0).getType()==Material.AIR){for(FalloutMapBuilder.BlockSpec ms:FalloutMapBuilder.buildArena()){int chx=ms.x>>4,chz=ms.z>>4;if(!w.isChunkLoaded(chx,chz))w.loadChunk(chx,chz);setCompatBlock(w.getBlockAt(ms.x,ms.y,ms.z),ms.role.modernMaterial,ms.role.legacyMaterial,ms.role.legacyData);}w.save();getLogger().info("[Fallout] Refugio 77 construido en rx_fallout_4t");}try{w.setAutoSave(false);w.setKeepSpawnInMemory(false);}catch(Throwable ignored){}Arena a=Arena.load(id,w,f);register(a);Journal.recover(a);if(a.published&&a.restoreBeds())a.world.save();if(a.mode==Match.Mode.FRACTURE){if(a.geometry!=null)a.geometry.restore(a);else{boolean bedsReady=a.fractureBeds();for(ClassicBed cb:a.beds)if(cb==null)bedsReady=false;if(!bedsReady)throw new IOException("Falta geometria");}}if(a.mode==Match.Mode.FRACTURE&&a.geometry!=null)a.world.save();if(a.published){try{File tpl=new File(getDataFolder(),"world_templates/"+id);if(ArenaWorldResetter.ensureTemplate(w.getWorldFolder().toPath(),tpl.toPath()))getLogger().info("[ArenaReset] Plantilla limpia creada para "+id);}catch(Throwable ex){getLogger().warning("[ArenaReset] No se pudo crear plantilla "+id+": "+ex.getMessage());}}if(a.published&&a.validate()!=null){a.published=false;getLogger().warning(id+": "+a.validate());}}
+            try{World w=Studio.openOrAdopt(id);if(VaultTecPrelobbyBuilder.isFalloutArena(id)&&w.getBlockAt(0,FalloutMapBuilder.MID_Y,0).getType()==Material.AIR){List<FalloutMapBuilder.BlockSpec> built=FalloutMapBuilder.buildArena();for(FalloutMapBuilder.BlockSpec ms:built){int chx=ms.x>>4,chz=ms.z>>4;if(!w.isChunkLoaded(chx,chz))w.loadChunk(chx,chz);setFalloutBlock(w.getBlockAt(ms.x,ms.y,ms.z),ms.role);}w.save();getLogger().info("[Fallout] Refugio 77 monumental construido en rx_fallout_4t ("+built.size()+" bloques)");}try{w.setAutoSave(false);w.setKeepSpawnInMemory(false);}catch(Throwable ignored){}Arena a=Arena.load(id,w,f);register(a);Journal.recover(a);if(a.published&&a.restoreBeds())a.world.save();if(a.mode==Match.Mode.FRACTURE){if(a.geometry!=null)a.geometry.restore(a);else{boolean bedsReady=a.fractureBeds();for(ClassicBed cb:a.beds)if(cb==null)bedsReady=false;if(!bedsReady)throw new IOException("Falta geometria");}}if(a.mode==Match.Mode.FRACTURE&&a.geometry!=null)a.world.save();if(a.published){try{File tpl=new File(getDataFolder(),"world_templates/"+id);if(ArenaWorldResetter.ensureTemplate(w.getWorldFolder().toPath(),tpl.toPath()))getLogger().info("[ArenaReset] Plantilla limpia creada para "+id);}catch(Throwable ex){getLogger().warning("[ArenaReset] No se pudo crear plantilla "+id+": "+ex.getMessage());}}if(a.published&&a.validate()!=null){a.published=false;getLogger().warning(id+": "+a.validate());}}
             catch(Exception ex){getLogger().severe("Arena "+id+" no disponible: "+ex.getMessage());Arena a=arenas.get(id);if(a!=null)a.published=false;}
         }
         getServer().getPluginManager().registerEvents(this,this);getCommand("rx").setTabCompleter(this);
@@ -2397,6 +2397,10 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(b==null||role==null)return;
         setCompatBlock(b,role.modernMaterial,role.legacyMaterial,role.legacyData);
     }
+    private void setFalloutBlock(Block b,FalloutMapBuilder.BlockRole role){
+        if(b==null||role==null)return;
+        setCompatBlock(b,role.modernMaterial,role.legacyMaterial,role.legacyData);
+    }
     private int ensurePrelobbyBuilt(Arena a){
         if(a==null||a.world==null)return 0;
         List<Arena.Cell> prev=activePrelobbyCells.get(a.id);
@@ -2408,7 +2412,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 for(FalloutMapBuilder.BlockSpec ms:FalloutMapBuilder.buildArena()){
                     int chx=ms.x>>4,chz=ms.z>>4;
                     if(!a.world.isChunkLoaded(chx,chz))a.world.loadChunk(chx,chz);
-                    setCompatBlock(a.world.getBlockAt(ms.x,ms.y,ms.z),ms.role.modernMaterial,ms.role.legacyMaterial,ms.role.legacyData);
+                    setFalloutBlock(a.world.getBlockAt(ms.x,ms.y,ms.z),ms.role);
                 }
             }
             List<VaultTecPrelobbyBuilder.BlockSpec> specs=VaultTecPrelobbyBuilder.buildControlChamber(0,cy,0);
@@ -2887,7 +2891,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                     Match.Member vm=a.match.member(uid);
                     if(vm!=null&&vm.team>=0&&vm.team<a.spawn.length&&a.spawn[vm.team]!=null){
                         Location base=a.spawn[vm.team].clone();
-                        FalloutIntroCamera.CameraFrame look=FalloutIntroCamera.lookAt(base.getX(),base.getY(),base.getZ(),0.5,65.0,0.5,3);
+                        FalloutIntroCamera.CameraFrame look=FalloutIntroCamera.lookAt(base.getX(),base.getY(),base.getZ(),0.5,FalloutMapBuilder.MID_Y+2.0,0.5,3);
                         base.setYaw(look.yaw);base.setPitch(0f);
                         teleport(vp,base);
                     }
@@ -2908,7 +2912,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                     introActivePlayers.remove(uid);
                     continue;
                 }
-                double[] tb=teamBases.getOrDefault(uid,new double[]{0.5,66.0,0.5});
+                double[] tb=teamBases.getOrDefault(uid,new double[]{0.5,FalloutMapBuilder.BASE_Y+1.0,0.5});
                 FalloutIntroCamera.CameraFrame fr=FalloutIntroCamera.frameAt(t,tb[0],tb[1],tb[2]);
                 teleport(vp,new Location(a.world,fr.x,fr.y,fr.z,fr.yaw,fr.pitch));
                 if(t==FalloutIntroCamera.SHOT1_END){

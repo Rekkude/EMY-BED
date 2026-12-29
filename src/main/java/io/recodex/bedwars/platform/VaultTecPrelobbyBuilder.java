@@ -6,22 +6,27 @@ import java.util.List;
 
 /**
  * Pure-Java builder for the exclusive Vault-Tec Control Chamber prelobby of rx_fallout_4t.
- * 15x15 footprint (dx, dz in [-7..+7]), dy in [-1..+6], plus compact roof antenna up to dy=+9.
+ * Floats at (0, 106, 0) — 18 blocks of clear sky above the Atomic Reactor peak (Y=88).
+ * 17x17 chamfered industrial Vault-Tec bunker (dx, dz in [-8..+8]), dy in [-2..+7],
+ * with massive dark corner pillars, blue/white/yellow fascia, yellow roof crests,
+ * circular clear-glass observation floor with open AIR beneath, and roof radio antenna.
  * 100% solid full cubes: ZERO BARRIER, ZERO CARPET, ZERO slabs, ZERO fences, ZERO glass panes.
  * Dual-compatible (1.8.8 legacy data bytes + 1.13..1.21.11..26.x modern materials) and Bedrock safe.
  */
 public final class VaultTecPrelobbyBuilder {
-    public static final int DEFAULT_Y = 102;
-    public static final int HALF = 7; // 15x15 (-7..+7)
-    public static final int FALL_RESCUE_Y = 100;
+    public static final int DEFAULT_Y = 106;
+    public static final int HALF = 8; // 17x17 (-8..+8)
+    public static final int FALL_RESCUE_Y = 103;
     public static final long FALL_RESCUE_COOLDOWN_MS = 350L;
 
     public enum MaterialRole {
         IRON("IRON_BLOCK", "IRON_BLOCK", (byte) 0),
         STONE_BRICKS("STONE_BRICKS", "SMOOTH_BRICK", (byte) 0),
-        VAULT_BLUE("BLUE_TERRACOTTA", "STAINED_CLAY", (byte) 11),
-        VAULT_YELLOW("YELLOW_TERRACOTTA", "STAINED_CLAY", (byte) 4),
+        VAULT_BLUE("BLUE_WOOL", "WOOL", (byte) 11),
+        VAULT_YELLOW("YELLOW_WOOL", "WOOL", (byte) 4),
+        VAULT_GOLD("GOLD_BLOCK", "GOLD_BLOCK", (byte) 0),
         DARK_STEEL("GRAY_TERRACOTTA", "STAINED_CLAY", (byte) 7),
+        STEEL_BLACK("OBSIDIAN", "OBSIDIAN", (byte) 0),
         MIRADOR("GLASS", "GLASS", (byte) 0),
         LIME_GLASS("LIME_STAINED_GLASS", "STAINED_GLASS", (byte) 5),
         YELLOW_GLASS("YELLOW_STAINED_GLASS", "STAINED_GLASS", (byte) 4),
@@ -71,31 +76,46 @@ public final class VaultTecPrelobbyBuilder {
     }
 
     public static List<BlockSpec> buildControlChamber(int cx, int cy, int cz) {
-        List<BlockSpec> out = new ArrayList<>(1200);
+        List<BlockSpec> out = new ArrayList<>(1600);
 
-        // dy = -1: 15x15 steel hull with 5x5 open AIR beneath central glass mirador
+        // dy = -2: recessed metallic underside collar around circular mirador
+        for (int dx = -HALF + 1; dx <= HALF - 1; dx++) {
+            for (int dz = -HALF + 1; dz <= HALF - 1; dz++) {
+                double r = Math.hypot(dx, dz);
+                if (r <= 4.3 || r > 6.8) continue;
+                MaterialRole role = (r <= 5.2) ? MaterialRole.VAULT_BLUE : MaterialRole.DARK_STEEL;
+                out.add(new BlockSpec(cx + dx, cy - 2, cz + dz, dx, -2, dz, role));
+            }
+        }
+
+        // dy = -1: 17x17 steel & white Vault-Tec hull with open AIR beneath central circular/5x5 mirador
         for (int dx = -HALF; dx <= HALF; dx++) {
             for (int dz = -HALF; dz <= HALF; dz++) {
                 int ax = Math.abs(dx), az = Math.abs(dz);
-                if (ax <= 2 && az <= 2) continue; // open AIR under 5x5 mirador
-                MaterialRole r = (ax == HALF || az == HALF) ? MaterialRole.DARK_STEEL : MaterialRole.IRON;
+                if (Math.hypot(dx, dz) <= 3.6) continue; // open AIR under central mirador (includes 5x5)
+                MaterialRole r;
+                if (ax >= 7 && az >= 7) r = MaterialRole.STEEL_BLACK;
+                else if (ax == HALF || az == HALF) r = MaterialRole.QUARTZ;
+                else if (Math.hypot(dx, dz) <= 4.8) r = MaterialRole.VAULT_BLUE;
+                else r = MaterialRole.IRON;
                 out.add(new BlockSpec(cx + dx, cy - 1, cz + dz, dx, -1, dz, r));
             }
         }
 
-        // dy = 0: flat metallic floor with Vault-Tec blue/yellow framing & 5x5 clear glass mirador
+        // dy = 0: walkable observation deck with circular/5x5 clear glass mirador + Vault-Tec trim
         for (int dx = -HALF; dx <= HALF; dx++) {
             for (int dz = -HALF; dz <= HALF; dz++) {
                 int ax = Math.abs(dx), az = Math.abs(dz);
+                double rad = Math.hypot(dx, dz);
                 MaterialRole r;
-                if (ax <= 2 && az <= 2) {
+                if (rad <= 3.6) {
                     r = MaterialRole.MIRADOR;
-                } else if (ax == 3 || az == 3) {
-                    r = (ax <= 3 && az <= 3) ? MaterialRole.VAULT_YELLOW : MaterialRole.VAULT_BLUE;
-                } else if (ax >= 6 && az >= 6) {
-                    r = MaterialRole.DARK_STEEL;
+                } else if (rad <= 4.6) {
+                    r = ((dx + dz) & 1) == 0 ? MaterialRole.VAULT_YELLOW : MaterialRole.VAULT_BLUE;
+                } else if (ax >= 7 && az >= 7) {
+                    r = MaterialRole.STEEL_BLACK;
                 } else if (ax == HALF || az == HALF) {
-                    r = MaterialRole.IRON;
+                    r = MaterialRole.QUARTZ;
                 } else if (((dx + dz) & 1) == 0) {
                     r = MaterialRole.IRON;
                 } else {
@@ -105,35 +125,45 @@ public final class VaultTecPrelobbyBuilder {
             }
         }
 
-        // dy = +1..+4: Vault-Tec plinth + lime/yellow panoramic windows + 4 dark iron corner towers
-        for (int dy = 1; dy <= 4; dy++) {
+        // dy = +1..+5: massive dark corner pillars, Vault-Tec blue/white/yellow ribs & lime/yellow panoramic windows
+        for (int dy = 1; dy <= 5; dy++) {
             for (int dx = -HALF; dx <= HALF; dx++) {
                 for (int dz = -HALF; dz <= HALF; dz++) {
                     int ax = Math.abs(dx), az = Math.abs(dz);
                     boolean onWall = (ax == HALF || az == HALF);
                     if (!onWall) continue;
-                    boolean corner = (ax >= 6 && az >= 6);
+                    boolean cornerPillar = (ax >= 6 && az >= 6);
+                    int along = Math.min(ax, az); // distance from face center (0..8)
                     MaterialRole r;
-                    if (corner) {
-                        r = (dy == 2 && ax == HALF && az == HALF) ? MaterialRole.LIGHT : MaterialRole.DARK_STEEL;
+                    if (cornerPillar) {
+                        if (ax == HALF && az == HALF) r = MaterialRole.STEEL_BLACK;
+                        else if (dy == 3 && (ax == 7 && az == 7)) r = MaterialRole.LIGHT;
+                        else r = (dy == 1 || dy == 5) ? MaterialRole.STEEL_BLACK : MaterialRole.DARK_STEEL;
+                    } else if (along == 3) {
+                        // Bold vertical yellow/gold Vault-Tec ribs framing the windows
+                        r = (dy == 1 || dy == 5) ? MaterialRole.VAULT_GOLD : MaterialRole.VAULT_YELLOW;
                     } else if (dy == 1) {
-                        r = ((Math.min(ax, az) % 2) == 0) ? MaterialRole.VAULT_BLUE : MaterialRole.VAULT_YELLOW;
-                    } else if (dy == 4) {
-                        r = MaterialRole.VAULT_BLUE;
+                        r = (along % 2 == 0) ? MaterialRole.VAULT_BLUE : MaterialRole.QUARTZ;
+                    } else if (dy == 5) {
+                        r = (along <= 2) ? MaterialRole.QUARTZ : MaterialRole.VAULT_BLUE;
                     } else {
-                        r = (Math.min(ax, az) >= 4) ? MaterialRole.YELLOW_GLASS : MaterialRole.LIME_GLASS;
+                        // Panoramic yellow/lime Vault-Tec glass windows (dy = 2..4)
+                        r = (dy == 3 && along == 0) ? MaterialRole.LIME_GLASS
+                            : ((along <= 2) ? MaterialRole.LIME_GLASS : MaterialRole.YELLOW_GLASS);
                     }
                     out.add(new BlockSpec(cx + dx, cy + dy, cz + dz, dx, dy, dz, r));
                 }
             }
         }
 
-        // dy = +5: closed steel cornice + central skylight
+        // dy = +6: closed industrial roof deck with central skylight + corner tower caps
         for (int dx = -HALF; dx <= HALF; dx++) {
             for (int dz = -HALF; dz <= HALF; dz++) {
                 int ax = Math.abs(dx), az = Math.abs(dz);
                 MaterialRole r;
-                if (ax == HALF || az == HALF) {
+                if (ax >= 6 && az >= 6) {
+                    r = MaterialRole.STEEL_BLACK;
+                } else if (ax == HALF || az == HALF) {
                     r = MaterialRole.DARK_STEEL;
                 } else if (ax >= 5 || az >= 5) {
                     r = MaterialRole.IRON;
@@ -142,27 +172,38 @@ public final class VaultTecPrelobbyBuilder {
                 } else {
                     r = MaterialRole.MIRADOR;
                 }
-                out.add(new BlockSpec(cx + dx, cy + 5, cz + dz, dx, 5, dz, r));
+                out.add(new BlockSpec(cx + dx, cy + 6, cz + dz, dx, 6, dz, r));
             }
         }
 
-        // dy = +6: Vault-Tec roof trim + corner beacons
+        // dy = +7: Vault-Tec yellow parapet crests at face centers + corner tower crowns
         for (int dx = -HALF; dx <= HALF; dx++) {
             for (int dz = -HALF; dz <= HALF; dz++) {
                 int ax = Math.abs(dx), az = Math.abs(dz);
-                if (ax == HALF && az == HALF) {
-                    out.add(new BlockSpec(cx + dx, cy + 6, cz + dz, dx, 6, dz, MaterialRole.LIGHT));
-                } else if ((ax == HALF || az == HALF) && ((ax + az) % 2 == 0)) {
-                    out.add(new BlockSpec(cx + dx, cy + 6, cz + dz, dx, 6, dz, MaterialRole.QUARTZ));
+                if (ax >= 7 && az >= 7) {
+                    out.add(new BlockSpec(cx + dx, cy + 7, cz + dz, dx, 7, dz,
+                        (ax == HALF && az == HALF) ? MaterialRole.LIGHT : MaterialRole.STEEL_BLACK));
+                } else if ((ax == HALF && az <= 2) || (az == HALF && ax <= 2)) {
+                    out.add(new BlockSpec(cx + dx, cy + 7, cz + dz, dx, 7, dz, MaterialRole.VAULT_YELLOW));
                 }
             }
         }
+        // Center peak of yellow crests at dy = +8
+        out.add(new BlockSpec(cx, cy + 8, cz - HALF, 0, 8, -HALF, MaterialRole.VAULT_GOLD));
+        out.add(new BlockSpec(cx, cy + 8, cz + HALF, 0, 8, HALF, MaterialRole.VAULT_GOLD));
+        out.add(new BlockSpec(cx - HALF, cy + 8, cz, -HALF, 8, 0, MaterialRole.VAULT_GOLD));
+        out.add(new BlockSpec(cx + HALF, cy + 8, cz, HALF, 8, 0, MaterialRole.VAULT_GOLD));
 
-        // Decorative roof antenna on one corner tower (solid full cubes only)
-        out.add(new BlockSpec(cx - 5, cy + 6, cz - 5, -5, 6, -5, MaterialRole.IRON));
-        out.add(new BlockSpec(cx - 5, cy + 7, cz - 5, -5, 7, -5, MaterialRole.DARK_STEEL));
-        out.add(new BlockSpec(cx - 5, cy + 8, cz - 5, -5, 8, -5, MaterialRole.IRON));
-        out.add(new BlockSpec(cx - 5, cy + 9, cz - 5, -5, 9, -5, MaterialRole.LIGHT));
+        // Roof radio antenna tower on one corner (dy = +7..+13, solid full cubes only)
+        for (int dy = 7; dy <= 12; dy++) {
+            out.add(new BlockSpec(cx - 5, cy + dy, cz - 5, -5, dy, -5,
+                (dy % 2 == 0) ? MaterialRole.IRON : MaterialRole.DARK_STEEL));
+        }
+        out.add(new BlockSpec(cx - 6, cy + 10, cz - 5, -6, 10, -5, MaterialRole.IRON));
+        out.add(new BlockSpec(cx - 4, cy + 10, cz - 5, -4, 10, -5, MaterialRole.IRON));
+        out.add(new BlockSpec(cx - 5, cy + 10, cz - 6, -5, 10, -6, MaterialRole.IRON));
+        out.add(new BlockSpec(cx - 5, cy + 10, cz - 4, -5, 10, -4, MaterialRole.IRON));
+        out.add(new BlockSpec(cx - 5, cy + 13, cz - 5, -5, 13, -5, MaterialRole.LIGHT));
 
         return Collections.unmodifiableList(out);
     }

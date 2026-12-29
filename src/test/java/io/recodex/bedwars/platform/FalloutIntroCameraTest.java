@@ -29,10 +29,11 @@ public final class FalloutIntroCameraTest {
             }
         }
 
-        // Shot 3 differs per team (orients specifically to each base)
+        // Shot 3 differs per team (orients specifically to each Cardinal base)
         FalloutIntroCamera.CameraFrame t0 = FalloutIntroCamera.frameAt(70, spawns[0][0] + 0.5, spawns[0][1], spawns[0][2] + 0.5);
+        FalloutIntroCamera.CameraFrame t1 = FalloutIntroCamera.frameAt(70, spawns[1][0] + 0.5, spawns[1][1], spawns[1][2] + 0.5);
         FalloutIntroCamera.CameraFrame t2 = FalloutIntroCamera.frameAt(70, spawns[2][0] + 0.5, spawns[2][1], spawns[2][2] + 0.5);
-        ok(Math.abs(t0.x - t2.x) > 50.0 && Math.abs(t0.z - t2.z) > 50.0, "shot 3 targets each team base");
+        ok(Math.abs(t0.z - t1.z) > 60.0 && Math.hypot(t0.x - t2.x, t0.z - t2.z) > 40.0, "shot 3 targets each Cardinal team base");
 
         // Presentation strings: always FALLOUT hero title, mode-specific subtitles
         ok(FalloutIntroCamera.HERO_TITLE.contains("FALLOUT"), "hero title is FALLOUT");
