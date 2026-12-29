@@ -2403,7 +2403,24 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             applyConstructEntry(a,be);
             placed.add(new Arena.Cell(a.world.getBlockAt(be.x,be.y,be.z)));
         }
-        if(!placed.isEmpty())activePrelobbyCells.put(a.id,placed);
+        if(!placed.isEmpty()){
+            Location sp=findPrelobbyPlatform(a);
+            if(sp!=null&&a.world!=null){
+                final org.bukkit.World pw=a.world;
+                PrelobbyBorderBuilder.BlockQuery bq=new PrelobbyBorderBuilder.BlockQuery(){
+                    @Override public boolean isAir(int x,int y,int z){return pw.getBlockAt(x,y,z).getType()==Material.AIR;}
+                    @Override public boolean isSolidFloor(int x,int y,int z){Material m=pw.getBlockAt(x,y,z).getType();return m!=Material.AIR&&m.isSolid()&&!m.name().contains("CARPET");}
+                    @Override public boolean isCarpet(int x,int y,int z){return pw.getBlockAt(x,y,z).getType().name().contains("CARPET");}
+                };
+                List<PrelobbyBorderBuilder.Coord> contour=PrelobbyBorderBuilder.computeContourBarriers(bq,sp.getBlockX(),sp.getBlockY(),sp.getBlockZ(),PrelobbyBorderBuilder.DEFAULT_RADIUS_LIMIT,PrelobbyBorderBuilder.DEFAULT_WALL_HEIGHT,PrelobbyBorderBuilder.DEFAULT_MAX_ITERATIONS);
+                Material barMat=Studio.material("BARRIER","BARRIER");
+                for(PrelobbyBorderBuilder.Coord bc:contour){
+                    Block bb=pw.getBlockAt(bc.x,bc.y,bc.z);
+                    if(bb.getType()==Material.AIR){bb.setType(barMat,false);placed.add(new Arena.Cell(bb));}
+                }
+            }
+            activePrelobbyCells.put(a.id,placed);
+        }
         spawnPrelobbyHolo(a);
         getLogger().info("[Prelobby] "+a.id+": "+placed.size()+" bloques colocados desde "+f.getName());
         return placed.size();
