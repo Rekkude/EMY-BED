@@ -1229,6 +1229,48 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             openBlitzChestsGui((Player)s);
             return true;
         }
+        if(args.length>=1&&(args[0].equalsIgnoreCase("millonario")||args[0].equalsIgnoreCase("millionaire"))){
+            if(!(s instanceof Player)){msg(s,"Solo jugadores.");return true;}
+            Player mp=(Player)s;Arena ma=arena(mp);
+            if(!mp.isOp()&&!mp.hasPermission("emy.admin")&&!permissions.has(mp,PermissionService.ADMIN)){msg(mp,"\u00a7cSolo administradores.");return true;}
+            if(ma==null||ma.mode!=Match.Mode.BLITZ){msg(mp,"\u00a7cEntra primero a una arena BLITZ.");return true;}
+            String subM=args.length>=2?args[1].toLowerCase(Locale.ROOT):"estado";
+            if(subM.equals("forzar")){
+                if(!ma.match.test()){msg(mp,"\u00a7cSolo permitido en modo TEST.");return true;}
+                Match.Member mm=ma.match.member(mp.getUniqueId());
+                if(mm==null){msg(mp,"\u00a7cNo est\u00e1s en la partida.");return true;}
+                blitzMillionaire.crown(mp.getUniqueId(),mm.team,ma.match.seconds());
+                effect(mp,"ABSORPTION","ABSORPTION",BlitzMillionaire.GRACE_SECONDS*20,0);
+                broadcastRaw(ma,"\u00a76\u2726 \u00a7e\u00a1El Millonario! \u00a7f"+mp.getName()+" \u00a76"+BlitzMillionaire.TAG_BADGE+" \u00a77(TEST)");
+            }else if(subM.equals("ciclo")){
+                if(!ma.match.test()){msg(mp,"\u00a7cSolo permitido en modo TEST.");return true;}
+                int div=blitzMillionaire.collectCycleDividend(ma.match.seconds()+BlitzMillionaire.CYCLE_SECONDS,true,100);
+                msg(mp,"\u00a76\u2726 Ciclo adelantado \u00b7 Dividendo simulado: \u00a7e+"+div+" Oro");
+            }else{
+                UUID cur=blitzMillionaire.currentId();
+                String cname=cur==null?"ninguno":(Bukkit.getPlayer(cur)!=null?Bukkit.getPlayer(cur).getName():cur.toString().substring(0,8));
+                msg(mp,"\u00a76\u2726 Millonario: \u00a7f"+cname+" \u00a78| \u00a77Pozo: \u00a76"+blitzMillionaire.potGold()+"/"+blitzMillionaire.maxPotGold()+" \u00a78| \u00a77Seguro usado: \u00a7f"+blitzMillionaire.isInsuranceUsedThisCycle());
+            }
+            return true;
+        }
+        if(args.length>=1&&(args[0].equalsIgnoreCase("radiacion")||args[0].equalsIgnoreCase("radiation"))){
+            if(!(s instanceof Player)){msg(s,"Solo jugadores.");return true;}
+            Player rp=(Player)s;Arena ra=arena(rp);
+            if(!rp.isOp()&&!rp.hasPermission("emy.admin")&&!permissions.has(rp,PermissionService.ADMIN)){msg(rp,"\u00a7cSolo administradores.");return true;}
+            if(ra==null){msg(rp,"\u00a7cEntra primero a una arena.");return true;}
+            double cx=ra.relay!=null?ra.relay.getX():0.0;double cz=ra.relay!=null?ra.relay.getZ():0.0;double cy=ra.relay!=null?ra.relay.getY():64.0;
+            double sr=radialRadiation.safeRadiusFor(RadialRadiation.DEFAULT_BASE_RADIUS,ra.match.seconds());
+            double ceil=radialRadiation.ceilingYFor(cy);
+            String subR=args.length>=2?args[1].toLowerCase(Locale.ROOT):"estado";
+            if(subR.equals("forzar")&&ra.match.test()){
+                sr=Math.max(RadialRadiation.DEFAULT_MIN_RADIUS,12.0);
+                msg(rp,"\u00a7e\u26a0 Radiaci\u00f3n forzada (radio prueba: \u00a7f"+(int)sr+"\u00a7e, techo Y: \u00a7f"+(int)ceil+"\u00a7e).");
+            }else{
+                boolean out=radialRadiation.isOutsideCylinder(rp.getLocation().getX(),rp.getLocation().getY(),rp.getLocation().getZ(),cx,cz,sr,ceil);
+                msg(rp,"\u00a7e\u26a0 Radiaci\u00f3n \u00b7 radio: \u00a7f"+(int)sr+"\u00a77, techo Y: \u00a7f"+(int)ceil+"\u00a77, fuera: \u00a7"+(out?"cS\u00cd":"aNO")+"\u00a77, gracia: \u00a7f"+radialRadiation.graceSecondsFor(rp.getUniqueId())+"s");
+            }
+            return true;
+        }
         if(args.length>=1&&(args[0].equalsIgnoreCase("victories")||args[0].equalsIgnoreCase("victorias"))){
             if(!(s instanceof Player)){msg(s,"Solo jugadores");return true;}
             openVictoryAnimationsGui((Player)s);
@@ -6103,6 +6145,32 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                         a.match.spend(pm.id,Math.min(drain,pm.credits()));
                         if(antiCamper)actionBarRouter.pushAlert(pm.id,BlitzMessages.ANTI_CAMPER_WARN,ActionBarRouter.P2_ALERT,nowMs,1800L);
                     }
+                    // RadialRadiation tick (BLITZ "Impuesto de Cobardía")
+                    if(a.relay!=null&&pl.getWorld()==a.world){
+                        double rSafe=radialRadiation.safeRadiusFor(RadialRadiation.DEFAULT_BASE_RADIUS,mSec);
+                        double rCeil=radialRadiation.ceilingYFor(a.relay.getY());
+                        RadialRadiation.TickResult rrRes=radialRadiation.tickPlayer(
+                            pm.id,RadialRadiation.Mode.BLITZ,true,
+                            pl.getLocation().getX(),pl.getLocation().getY(),pl.getLocation().getZ(),
+                            a.relay.getX(),a.relay.getZ(),rSafe,rCeil,
+                            pm.credits(),blitzMillionaire.isMillionaire(pm.id),nowMs);
+                        if(rrRes.outsideSafeCylinder){
+                            if(rrRes.goldDrainedToBank>0){
+                                a.match.spend(pm.id,rrRes.goldDrainedToBank);
+                                blitzBank.addToPool(rrRes.goldDrainedToBank);
+                            }
+                            if(rrRes.damage>0.0){
+                                double nh=Math.max(0.0,pl.getHealth()-rrRes.damage);
+                                if(nh<=0.0)defeat(pl,a,rrRes.killAttribution);
+                                else pl.setHealth(nh);
+                            }
+                            if(rrRes.actionBar!=null)actionBarRouter.pushAlert(pm.id,rrRes.actionBar,ActionBarRouter.P1_CRITICAL,nowMs,1400L);
+                        }
+                    }
+                    // BlitzMillionaire activity tracking
+                    if(!onOwnIsland&&blitzMillionaire.isMillionaire(pm.id)){
+                        blitzMillionaire.markActivity(pm.id);
+                    }
                     if(pm.credits()>=Blitz2Rules.DEBT_RESET_GOLD)blitz2Rules.resetDebtFalls(pm.id);
                     if(pm.credits()<Blitz2Rules.LOW_GOLD_WARNING&&pm.credits()>0){
                         Sound low=resolveSound("BLOCK_NOTE_BLOCK_BASS","NOTE_BASS");
@@ -7475,6 +7543,30 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             if(ld!=null&&ldt!=null&&ticks-ldt<=12)resolvedKiller=ld;
         }
         lastDamager.remove(p.getUniqueId());lastDamagerTick.remove(p.getUniqueId());
+        radialRadiation.clearPlayer(p.getUniqueId());
+        if(a.mode==Match.Mode.BLITZ&&blitzMillionaire.isMillionaire(p.getUniqueId())){
+            Match.Member vm=a.match.member(p.getUniqueId());
+            Match.Member km=resolvedKiller==null?null:a.match.member(resolvedKiller);
+            boolean sameTeam=vm!=null&&km!=null&&vm.team==km.team;
+            int carried=vm==null?0:vm.credits();
+            boolean bedGone=vm!=null&&blitz2Rules.getBedCharges(vm.team)<=0;
+            BlitzMillionaire.Resolution bRes=blitzMillionaire.resolveDeath(p.getUniqueId(),carried,a.match.seconds(),resolvedKiller,sameTeam,bedGone,System.currentTimeMillis());
+            if(bRes.resolved){
+                if(bRes.victimLoss>0&&carried>0)a.match.spend(p.getUniqueId(),Math.min(bRes.victimLoss,carried));
+                if(bRes.poolAdded>0)blitzBank.addToPool(bRes.poolAdded);
+                if(resolvedKiller!=null&&bRes.killerGold>0){
+                    a.match.grantBlitzGold(resolvedKiller,bRes.killerGold);
+                    Player kp=Bukkit.getPlayer(resolvedKiller);
+                    if(kp!=null)MatchFeedback.action(kp,"\u00a76\u2726 \u00a1Caza del Millonario! \u00a7e+"+bRes.killerGold+" Oro");
+                }
+                if(bRes.assistId!=null&&bRes.assistGold>0){
+                    a.match.grantBlitzGold(bRes.assistId,bRes.assistGold);
+                    Player ap=Bukkit.getPlayer(bRes.assistId);
+                    if(ap!=null)MatchFeedback.action(ap,"\u00a76\u2726 Asistencia Millonario \u00a7e+"+bRes.assistGold+" Oro");
+                }
+                broadcastRaw(a,"\u00a76\u2726 \u00a7f"+p.getName()+" perdi\u00f3 la corona \u00a76"+BlitzMillionaire.TAG_BADGE+"\u00a7f.");
+            }
+        }
         // First Blood (once per match) + Clean Defense (<= 10 blocks from own living bed)
         if(a.mode==Match.Mode.CLASSIC&&resolvedKiller!=null&&!resolvedKiller.equals(p.getUniqueId())){
             Player kp=Bukkit.getPlayer(resolvedKiller);
@@ -8251,6 +8343,27 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         }else if(a.match.team(victim.team).path()==Match.Path.AEGIS)e.setDamage(e.getDamage()*.85);
         if(k!=null&&e.getFinalDamage()>0&&a.anchor[victim.team]!=null&&p.getLocation().distanceSquared(a.anchor[victim.team])<=144)
             pressDefense(a,victim.team);
+        if(k!=null){
+            long nowMsD=System.currentTimeMillis();
+            radialRadiation.recordEnemyHit(p.getUniqueId(),k.getUniqueId(),nowMsD);
+            Match.Member kmD=a.match.member(k.getUniqueId());
+            boolean sameTeamD=kmD!=null&&kmD.team==victim.team;
+            if(a.mode==Match.Mode.BLITZ&&!sameTeamD){
+                blitzMillionaire.recordEnemyHit(p.getUniqueId(),k.getUniqueId(),false,nowMsD);
+                if(blitzMillionaire.isMillionaire(p.getUniqueId())){
+                    double adj=blitzMillionaire.adjustIncomingDamage(p.getUniqueId(),e.getDamage(),a.match.seconds(),false);
+                    if(adj!=e.getDamage())e.setDamage(adj);
+                    double maxHp=p.getMaxHealth()>0?p.getMaxHealth():20.0;
+                    double ratioAfter=Math.max(0.0,(p.getHealth()-e.getFinalDamage())/maxHp);
+                    boolean sudden=Blitz2Rules.phaseAt(a.match.seconds())==Blitz2Rules.Phase.MUERTE_SUBITA;
+                    if(blitzMillionaire.shouldTriggerInsurance(p.getUniqueId(),ratioAfter,false,sudden,nowMsD)){
+                        effect(p,"RESISTANCE","DAMAGE_RESISTANCE",70,0);
+                        effect(p,"ABSORPTION","ABSORPTION",120,0);
+                        MatchFeedback.action(p,"\u00a7e\u26e8 Seguro de La Banca activado");
+                    }
+                }
+            }
+        }
         if(a.mode==Match.Mode.CLASSIC&&k!=null){
             long until=ticks+COMBAT_RECONNECT_LOCK_SECONDS;
             a.combatUntil.put(p.getUniqueId(),until);
@@ -9270,6 +9383,18 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     }
     @EventHandler public void quit(PlayerQuitEvent e){
         Player p=e.getPlayer();UUID id=p.getUniqueId();Arena a=arena(p);
+        if(a!=null){
+            radialRadiation.clearPlayer(id);
+            if(a.mode==Match.Mode.BLITZ&&blitzMillionaire.isMillionaire(id)){
+                Match.Member qbm=a.match.member(id);
+                int qCarried=qbm==null?0:qbm.credits();
+                BlitzMillionaire.Resolution qRes=blitzMillionaire.handleQuit(id,qCarried,a.match.seconds(),System.currentTimeMillis());
+                if(qRes.resolved){
+                    if(qRes.victimLoss>0&&qCarried>0)a.match.spend(id,Math.min(qRes.victimLoss,qCarried));
+                    if(qRes.poolAdded>0)blitzBank.addToPool(qRes.poolAdded);
+                }
+            }
+        }
         String qwn=p.getWorld()!=null?p.getWorld().getName():"";
         if("auth_lobby".equalsIgnoreCase(qwn))e.setQuitMessage(null);
         else if("hub_spawn".equalsIgnoreCase(qwn))e.setQuitMessage("\u00a78[\u00a7c-\u00a78] \u00a77"+p.getName());
@@ -9318,6 +9443,18 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     }
     @EventHandler public void join(PlayerJoinEvent e){
         Player p=e.getPlayer();UUID id=p.getUniqueId();Arena a=arena(p);
+        if(a!=null){
+            radialRadiation.clearPlayer(id);
+            if(a.mode==Match.Mode.BLITZ&&blitzMillionaire.isMillionaire(id)){
+                Match.Member qbm=a.match.member(id);
+                int qCarried=qbm==null?0:qbm.credits();
+                BlitzMillionaire.Resolution qRes=blitzMillionaire.handleQuit(id,qCarried,a.match.seconds(),System.currentTimeMillis());
+                if(qRes.resolved){
+                    if(qRes.victimLoss>0&&qCarried>0)a.match.spend(id,Math.min(qRes.victimLoss,qCarried));
+                    if(qRes.poolAdded>0)blitzBank.addToPool(qRes.poolAdded);
+                }
+            }
+        }
         String wn=p.getWorld()!=null?p.getWorld().getName():"";
         if("auth_lobby".equalsIgnoreCase(wn))e.setJoinMessage(null);
         else if("hub_spawn".equalsIgnoreCase(wn))e.setJoinMessage("\u00a78[\u00a7a+\u00a78] \u00a77"+p.getName());
