@@ -76,6 +76,8 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private final Map<String,BlitzMiniEvents.MiniEvent> blitzActiveMiniEvent=new HashMap<>();
     private final Blitz2Rules blitz2Rules=new Blitz2Rules();
     private final BlitzBank blitzBank=new BlitzBank();
+    private final RadialRadiation radialRadiation=new RadialRadiation();
+    private final BlitzMillionaire blitzMillionaire=new BlitzMillionaire();
     private final Map<String,Long> blitzMiniEventEndsMs=new HashMap<>();
     private final Map<String,BlitzMiniEvents.MiniEvent> blitzLastCommonEvent=new HashMap<>();
     private final Set<String> blitzNightGoldUsed=new HashSet<>();
@@ -3754,6 +3756,8 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 blitzBankLastUntil.remove(a.id);
                 blitz2Rules.clearAll();
                 blitzBank.clearAll();
+                radialRadiation.resetArena();
+                blitzMillionaire.resetArena();
                 MatchFeedback.title(p,BlitzMessages.START_TITLE,BlitzMessages.START_SUBTITLE);
                 p.sendMessage(BlitzMessages.START_CHAT);
                 p.sendMessage(BlitzMessages.VAULT_START_CHAT);
