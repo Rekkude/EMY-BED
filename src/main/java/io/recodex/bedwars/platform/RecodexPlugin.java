@@ -78,6 +78,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private final BlitzBank blitzBank=new BlitzBank();
     private final RadialRadiation radialRadiation=new RadialRadiation();
     private final BlitzMillionaire blitzMillionaire=new BlitzMillionaire();
+    private final BedAdminGui bedAdminGui=new BedAdminGui();
     private final Map<String,Long> blitzMiniEventEndsMs=new HashMap<>();
     private final Map<String,BlitzMiniEvents.MiniEvent> blitzLastCommonEvent=new HashMap<>();
     private final Set<String> blitzNightGoldUsed=new HashSet<>();
@@ -5311,6 +5312,10 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         inv.setItem(12,item(Material.LEVER,"\u00a7bFunciones","\u00a77Toggles ON/OFF en config.yml"));
         inv.setItem(13,item(Studio.material("BLAZE_POWDER","FIREWORK"),"\u00a7dCosm\u00e9ticos","\u00a77Activar/desactivar por categor\u00eda"));
         inv.setItem(14,item(Material.ENDER_PEARL,"\u00a7aUbicaciones","\u00a77Fijar Top 3D y Lobby BedWars"));
+        inv.setItem(15,item(Material.GOLD_INGOT,"\u00a76Radiaci\u00f3n & Millonario",
+            "\u00a77Pozo: \u00a76"+blitzMillionaire.potGold()+"/"+blitzMillionaire.maxPotGold(),
+            "\u00a77Rad.: "+(bedAdminGui.isRadiationEnabled(RadialRadiation.Mode.BLITZ)?"\u00a7aON":"\u00a7cOFF")+" \u00a78| \u00a77Mil.: "+(bedAdminGui.isMillionaireEnabled()?"\u00a7aON":"\u00a7cOFF"),
+            BedAdminGui.unsavedBadge(bedAdminGui.hasUnsavedChanges())));
         inv.setItem(16,item(Material.NETHER_STAR,"\u00a76Recargar todo","\u00a77Recarga config.yml, anuncios y Top 3D"));
         p.openInventory(inv);
     }
@@ -6167,9 +6172,32 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                             if(rrRes.actionBar!=null)actionBarRouter.pushAlert(pm.id,rrRes.actionBar,ActionBarRouter.P1_CRITICAL,nowMs,1400L);
                         }
                     }
-                    // BlitzMillionaire activity tracking
-                    if(!onOwnIsland&&blitzMillionaire.isMillionaire(pm.id)){
-                        blitzMillionaire.markActivity(pm.id);
+                    // BlitzMillionaire activity tracking & automatic 40s draw / 90s cycle dividend
+                    if(bedAdminGui.isMillionaireEnabled()){
+                        if(!onOwnIsland&&blitzMillionaire.isMillionaire(pm.id)){
+                            blitzMillionaire.markActivity(pm.id);
+                        }
+                        if(blitzMillionaire.currentId()==null&&blitzMillionaire.canAssignNow(mSec,a.match.members().size(),a.match.test())){
+                            java.util.List<UUID> aliveList=new java.util.ArrayList<>();
+                            for(Match.Member am:a.match.members())if(am.alive())aliveList.add(am.id);
+                            UUID picked=blitzMillionaire.pickCandidate(aliveList,mSec,a.match.test(),mSec);
+                            if(picked!=null){
+                                Match.Member pickedM=a.match.member(picked);
+                                blitzMillionaire.crown(picked,pickedM==null?0:pickedM.team,mSec);
+                                Player pp=Bukkit.getPlayer(picked);
+                                if(pp!=null){
+                                    effect(pp,"ABSORPTION","ABSORPTION",BlitzMillionaire.GRACE_SECONDS*20,0);
+                                    broadcastRaw(a,"\u00a76\u2726 \u00a7e\u00a1Nuevo Millonario! \u00a7f"+pp.getName()+" \u00a76"+BlitzMillionaire.TAG_BADGE);
+                                }
+                            }
+                        }else if(blitzMillionaire.isMillionaire(pm.id)){
+                            boolean bedAlive=pm.team>=0&&blitz2Rules.getBedCharges(pm.team)>0;
+                            int div=blitzMillionaire.collectCycleDividend(mSec,bedAlive,pm.credits());
+                            if(div>0){
+                                a.match.grantBlitzGold(pm.id,div);
+                                MatchFeedback.action(pl,"\u00a76\u2726 Dividendo Millonario \u00a7e+"+div+" Oro");
+                            }
+                        }
                     }
                     if(pm.credits()>=Blitz2Rules.DEBT_RESET_GOLD)blitz2Rules.resetDebtFalls(pm.id);
                     if(pm.credits()<Blitz2Rules.LOW_GOLD_WARNING&&pm.credits()>0){
@@ -9383,6 +9411,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     }
     @EventHandler public void quit(PlayerQuitEvent e){
         Player p=e.getPlayer();UUID id=p.getUniqueId();Arena a=arena(p);
+        bedAdminGui.clearPlayer(id);
         if(a!=null){
             radialRadiation.clearPlayer(id);
             if(a.mode==Match.Mode.BLITZ&&blitzMillionaire.isMillionaire(id)){
@@ -9443,6 +9472,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     }
     @EventHandler public void join(PlayerJoinEvent e){
         Player p=e.getPlayer();UUID id=p.getUniqueId();Arena a=arena(p);
+        bedAdminGui.clearPlayer(id);
         if(a!=null){
             radialRadiation.clearPlayer(id);
             if(a.mode==Match.Mode.BLITZ&&blitzMillionaire.isMillionaire(id)){
