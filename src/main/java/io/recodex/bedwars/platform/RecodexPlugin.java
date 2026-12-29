@@ -5304,6 +5304,67 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private static final String ADMIN_FEAT_TITLE="\u00a76EMY Admin \u00a78\u00b7 \u00a7fFunciones";
     private static final String ADMIN_COS_TITLE="\u00a76EMY Admin \u00a78\u00b7 \u00a7fCosm\u00e9ticos";
     private static final String ADMIN_LOC_TITLE="\u00a76EMY Admin \u00a78\u00b7 \u00a7fUbicaciones";
+    private void openBedAdminRadiationScreen(Player p){
+        bedAdminGui.open(p.getUniqueId(),BedAdminGui.Screen.RADIATION);
+        Inventory inv=Bukkit.createInventory(null,27,BedAdminGui.Screen.RADIATION.rawTitle);
+        ItemStack pane=item(Studio.material("GRAY_STAINED_GLASS_PANE","STAINED_GLASS_PANE")," ");
+        for(int i=0;i<27;i++)inv.setItem(i,pane);
+        boolean cOn=bedAdminGui.isRadiationEnabled(RadialRadiation.Mode.CLASSIC);
+        boolean bOn=bedAdminGui.isRadiationEnabled(RadialRadiation.Mode.BLITZ);
+        boolean fOn=bedAdminGui.isRadiationEnabled(RadialRadiation.Mode.FRACTURE);
+        inv.setItem(2,item(cOn?Studio.material("LIME_DYE","EMERALD"):Studio.material("GRAY_DYE","REDSTONE"),(cOn?"\u00a7a":"\u00a7c")+"CLASSIC Radiaci\u00f3n",cOn?"\u00a7aON \u2713":"\u00a7cOFF \u2717"));
+        inv.setItem(4,item(bOn?Studio.material("LIME_DYE","EMERALD"):Studio.material("GRAY_DYE","REDSTONE"),(bOn?"\u00a7a":"\u00a7c")+"BLITZ Impuesto",bOn?"\u00a7aON \u2713":"\u00a7cOFF \u2717"));
+        inv.setItem(6,item(fOn?Studio.material("LIME_DYE","EMERALD"):Studio.material("GRAY_DYE","REDSTONE"),(fOn?"\u00a7a":"\u00a7c")+"FRACTURE Corrupci\u00f3n",fOn?"\u00a7aON \u2713":"\u00a7cOFF \u2717"));
+        int radBase=bedAdminGui.getParam(BedAdminGui.NumericParam.RAD_BASE_RADIUS);
+        inv.setItem(BedAdminGui.SLOT_STEP_M10,item(Studio.material("RED_WOOL","WOOL"),"\u00a7c-10 Radio"));
+        inv.setItem(BedAdminGui.SLOT_STEP_M1,item(Studio.material("ORANGE_WOOL","WOOL"),"\u00a7e-1 Radio"));
+        inv.setItem(BedAdminGui.SLOT_STEP_VALUE,item(Material.COMPASS,"\u00a7fRadio base: \u00a7e"+radBase,"\u00a77M\u00ednimo: \u00a7f"+bedAdminGui.getParam(BedAdminGui.NumericParam.RAD_MIN_RADIUS),"\u00a77Techo +Y: \u00a7f"+bedAdminGui.getParam(BedAdminGui.NumericParam.RAD_CEILING_OFFSET)));
+        inv.setItem(BedAdminGui.SLOT_STEP_P1,item(Studio.material("LIME_WOOL","WOOL"),"\u00a7a+1 Radio"));
+        inv.setItem(BedAdminGui.SLOT_STEP_P10,item(Studio.material("GREEN_WOOL","WOOL"),"\u00a72+10 Radio"));
+        inv.setItem(BedAdminGui.SLOT_BACK,item(Material.ARROW,"\u00a7e\u25c0 Volver"));
+        inv.setItem(BedAdminGui.SLOT_SAVE,item(Material.EMERALD,"\u00a7aGuardar config"+BedAdminGui.unsavedBadge(bedAdminGui.hasUnsavedChanges()),"\u00a77Persiste en config.yml"));
+        inv.setItem(BedAdminGui.SLOT_SUB_CLOSE,item(Material.BARRIER,"\u00a7cCerrar"));
+        p.openInventory(inv);
+    }
+    private void openBedAdminBlitzScreen(Player p){
+        bedAdminGui.open(p.getUniqueId(),BedAdminGui.Screen.BLITZ);
+        Inventory inv=Bukkit.createInventory(null,27,BedAdminGui.Screen.BLITZ.rawTitle);
+        ItemStack pane=item(Studio.material("GRAY_STAINED_GLASS_PANE","STAINED_GLASS_PANE")," ");
+        for(int i=0;i<27;i++)inv.setItem(i,pane);
+        boolean mOn=bedAdminGui.isMillionaireEnabled();
+        inv.setItem(3,item(mOn?Studio.material("LIME_DYE","EMERALD"):Studio.material("GRAY_DYE","REDSTONE"),(mOn?"\u00a7a":"\u00a7c")+"El Millonario",mOn?"\u00a7aON \u2713":"\u00a7cOFF \u2717"));
+        inv.setItem(5,item(Material.GOLD_BLOCK,"\u00a76Pozo La Banca: \u00a7e"+blitzMillionaire.potGold()+"/"+blitzMillionaire.maxPotGold(),"\u00a77Clic para vaciar (confirmar)"));
+        int stSec=bedAdminGui.getParam(BedAdminGui.NumericParam.MIL_START_SEC);
+        inv.setItem(BedAdminGui.SLOT_STEP_M10,item(Studio.material("RED_WOOL","WOOL"),"\u00a7c-10s Inicio"));
+        inv.setItem(BedAdminGui.SLOT_STEP_M1,item(Studio.material("ORANGE_WOOL","WOOL"),"\u00a7e-1s Inicio"));
+        inv.setItem(BedAdminGui.SLOT_STEP_VALUE,item(Material.GOLD_INGOT,"\u00a76Inicio: \u00a7e"+stSec+"s","\u00a77Ciclo: \u00a7f"+bedAdminGui.getParam(BedAdminGui.NumericParam.MIL_CYCLE_SEC)+"s"));
+        inv.setItem(BedAdminGui.SLOT_STEP_P1,item(Studio.material("LIME_WOOL","WOOL"),"\u00a7a+1s Inicio"));
+        inv.setItem(BedAdminGui.SLOT_STEP_P10,item(Studio.material("GREEN_WOOL","WOOL"),"\u00a72+10s Inicio"));
+        inv.setItem(BedAdminGui.SLOT_BACK,item(Material.ARROW,"\u00a7e\u25c0 Volver"));
+        inv.setItem(BedAdminGui.SLOT_SAVE,item(Material.EMERALD,"\u00a7aGuardar config"+BedAdminGui.unsavedBadge(bedAdminGui.hasUnsavedChanges()),"\u00a77Persiste en config.yml"));
+        inv.setItem(BedAdminGui.SLOT_SUB_CLOSE,item(Material.BARRIER,"\u00a7cCerrar"));
+        p.openInventory(inv);
+    }
+    private void openBedAdminConfirmScreen(Player p,BedAdminGui.DestructiveAction act,String targetArena){
+        bedAdminGui.requestConfirm(p.getUniqueId(),act,targetArena);
+        Inventory inv=Bukkit.createInventory(null,27,BedAdminGui.Screen.CONFIRM.rawTitle);
+        ItemStack pane=item(Studio.material("GRAY_STAINED_GLASS_PANE","STAINED_GLASS_PANE")," ");
+        for(int i=0;i<27;i++)inv.setItem(i,pane);
+        inv.setItem(4,item(Material.PAPER,"\u00a7e"+act.label,targetArena==null?"\u00a77Acci\u00f3n global":"\u00a77Objetivo: \u00a7f"+targetArena));
+        inv.setItem(BedAdminGui.SLOT_CONFIRM_YES,item(Studio.material("LIME_WOOL","WOOL"),"\u00a7a\u2714 Confirmar"));
+        inv.setItem(BedAdminGui.SLOT_CONFIRM_NO,item(Studio.material("RED_WOOL","WOOL"),"\u00a7c\u2716 Cancelar"));
+        p.openInventory(inv);
+    }
+    private void saveBedAdminConfig(){
+        getConfig().set("radiation.classic-enabled",bedAdminGui.isRadiationEnabled(RadialRadiation.Mode.CLASSIC));
+        getConfig().set("radiation.blitz-enabled",bedAdminGui.isRadiationEnabled(RadialRadiation.Mode.BLITZ));
+        getConfig().set("radiation.fracture-enabled",bedAdminGui.isRadiationEnabled(RadialRadiation.Mode.FRACTURE));
+        getConfig().set("radiation.base-radius",bedAdminGui.getParam(BedAdminGui.NumericParam.RAD_BASE_RADIUS));
+        getConfig().set("millionaire.enabled",bedAdminGui.isMillionaireEnabled());
+        getConfig().set("millionaire.start-seconds",bedAdminGui.getParam(BedAdminGui.NumericParam.MIL_START_SEC));
+        saveConfig();
+        bedAdminGui.markSaved();
+    }
     private void openAdminMainPanel(Player p){
         Inventory inv=Bukkit.createInventory(null,27,ADMIN_MAIN_TITLE);
         ItemStack pane=item(Studio.material("GRAY_STAINED_GLASS_PANE","STAINED_GLASS_PANE")," ");
@@ -5888,16 +5949,64 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         }
         if(title.equals(ADMIN_MAIN_TITLE)){
             e.setCancelled(true);
+            if(!bedAdminGui.allowClick(p.getUniqueId(),System.currentTimeMillis()))return;
             int slot=e.getRawSlot();
             if(slot==10)openAdminGui(p,0,"ALL");
             else if(slot==12)openAdminFeaturesPanel(p);
             else if(slot==13)openAdminCosmeticsPanel(p);
             else if(slot==14)openAdminLocationsPanel(p);
+            else if(slot==15)openBedAdminRadiationScreen(p);
             else if(slot==16){
                 CommandSurface.ReloadResult rr=reloadAllConfigsAtomic();
                 if(legendTop!=null){if(getConfig().getBoolean("features.top-3d-enabled",true))legendTop.respawnBalloons();else legendTop.cleanupWorldEntities();}
                 msg(p,rr.format());
                 p.closeInventory();
+            }
+            return;
+        }
+        if(title.equals(BedAdminGui.Screen.RADIATION.rawTitle)){
+            e.setCancelled(true);
+            if(!bedAdminGui.allowClick(p.getUniqueId(),System.currentTimeMillis()))return;
+            int slot=e.getRawSlot();
+            if(slot==2){bedAdminGui.toggleRadiation(RadialRadiation.Mode.CLASSIC);openBedAdminRadiationScreen(p);}
+            else if(slot==4){bedAdminGui.toggleRadiation(RadialRadiation.Mode.BLITZ);openBedAdminRadiationScreen(p);}
+            else if(slot==6){bedAdminGui.toggleRadiation(RadialRadiation.Mode.FRACTURE);openBedAdminRadiationScreen(p);}
+            else if(slot==BedAdminGui.SLOT_STEP_M10){bedAdminGui.stepParam(BedAdminGui.NumericParam.RAD_BASE_RADIUS,-10);openBedAdminRadiationScreen(p);}
+            else if(slot==BedAdminGui.SLOT_STEP_M1){bedAdminGui.stepParam(BedAdminGui.NumericParam.RAD_BASE_RADIUS,-1);openBedAdminRadiationScreen(p);}
+            else if(slot==BedAdminGui.SLOT_STEP_P1){bedAdminGui.stepParam(BedAdminGui.NumericParam.RAD_BASE_RADIUS,1);openBedAdminRadiationScreen(p);}
+            else if(slot==BedAdminGui.SLOT_STEP_P10){bedAdminGui.stepParam(BedAdminGui.NumericParam.RAD_BASE_RADIUS,10);openBedAdminRadiationScreen(p);}
+            else if(slot==BedAdminGui.SLOT_BACK)openBedAdminBlitzScreen(p);
+            else if(slot==BedAdminGui.SLOT_SAVE){saveBedAdminConfig();msg(p,"\u00a7a\u2713 Configuraci\u00f3n de Radiaci\u00f3n y Millonario guardada.");openBedAdminRadiationScreen(p);}
+            else if(slot==BedAdminGui.SLOT_SUB_CLOSE)p.closeInventory();
+            return;
+        }
+        if(title.equals(BedAdminGui.Screen.BLITZ.rawTitle)){
+            e.setCancelled(true);
+            if(!bedAdminGui.allowClick(p.getUniqueId(),System.currentTimeMillis()))return;
+            int slot=e.getRawSlot();
+            if(slot==3){bedAdminGui.toggleMillionaire();openBedAdminBlitzScreen(p);}
+            else if(slot==5)openBedAdminConfirmScreen(p,BedAdminGui.DestructiveAction.EMPTY_POOL,null);
+            else if(slot==BedAdminGui.SLOT_STEP_M10){bedAdminGui.stepParam(BedAdminGui.NumericParam.MIL_START_SEC,-10);openBedAdminBlitzScreen(p);}
+            else if(slot==BedAdminGui.SLOT_STEP_M1){bedAdminGui.stepParam(BedAdminGui.NumericParam.MIL_START_SEC,-1);openBedAdminBlitzScreen(p);}
+            else if(slot==BedAdminGui.SLOT_STEP_P1){bedAdminGui.stepParam(BedAdminGui.NumericParam.MIL_START_SEC,1);openBedAdminBlitzScreen(p);}
+            else if(slot==BedAdminGui.SLOT_STEP_P10){bedAdminGui.stepParam(BedAdminGui.NumericParam.MIL_START_SEC,10);openBedAdminBlitzScreen(p);}
+            else if(slot==BedAdminGui.SLOT_BACK)openAdminMainPanel(p);
+            else if(slot==BedAdminGui.SLOT_SAVE){saveBedAdminConfig();msg(p,"\u00a7a\u2713 Configuraci\u00f3n guardada.");openBedAdminBlitzScreen(p);}
+            else if(slot==BedAdminGui.SLOT_SUB_CLOSE)p.closeInventory();
+            return;
+        }
+        if(title.equals(BedAdminGui.Screen.CONFIRM.rawTitle)){
+            e.setCancelled(true);
+            if(!bedAdminGui.allowClick(p.getUniqueId(),System.currentTimeMillis()))return;
+            int slot=e.getRawSlot();
+            if(slot==BedAdminGui.SLOT_CONFIRM_YES){
+                BedAdminGui.DestructiveAction act=bedAdminGui.consumeConfirm(p.getUniqueId());
+                if(act==BedAdminGui.DestructiveAction.EMPTY_POOL){blitzBank.resetPool();msg(p,"\u00a7a\u2713 Pozo de La Banca reiniciado.");}
+                else if(act==BedAdminGui.DestructiveAction.REBUILD_LOBBY){p.closeInventory();p.performCommand("bed buildlobby");return;}
+                openAdminMainPanel(p);
+            }else if(slot==BedAdminGui.SLOT_CONFIRM_NO){
+                bedAdminGui.open(p.getUniqueId(),BedAdminGui.Screen.MAIN);
+                openAdminMainPanel(p);
             }
             return;
         }
@@ -8581,6 +8690,8 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                         actionBarRouter.pushAlert(p.getUniqueId(),BlitzMessages.bedCooldown(cdMs),ActionBarRouter.P2_ALERT,nowMs,1200L);
                         return;
                     }
+                    int siegeBonus=blitzMillionaire.claimSiegeBonus(t,rem,false,true);
+                    if(siegeBonus>0)a.match.grantBlitzGold(p.getUniqueId(),siegeBonus);
                     int hitBonus=blitz2Rules.claimFirstNexusHit()?Blitz2Rules.FIRST_BONUS_GOLD:0;
                     blitz2Rules.resetDebtFalls(p.getUniqueId());
                     String tNameB=ExperienceService.teamName(t);
@@ -8609,6 +8720,8 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                         if(a.usesBeds()&&a.beds[t]!=null)a.beds[t].restore();
                         return;
                     }
+                    int grandHeist=blitzMillionaire.resolveBedDestroyedWhileRespawning(t,a.match.seconds());
+                    if(grandHeist>0)a.match.grantBlitzGold(p.getUniqueId(),grandHeist);
                     a.match.rewardIncursion(p.getUniqueId(),Blitz2Rules.BED_DESTROY_REWARD_GOLD+hitBonus);
                     if(a.usesBeds()&&a.beds[t]!=null)a.beds[t].remove();
                     e.getBlock().setType(Material.AIR,false);
@@ -9614,6 +9727,28 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         else experience.arbiterFor(a.id).clear("fracture-carry");
         tickFractureEvents(a,now);
         expireFractureBridgeCells(a);
+        if(bedAdminGui.isRadiationEnabled(RadialRadiation.Mode.FRACTURE)&&a.relay!=null){
+            double fRad=radialRadiation.safeRadiusFor(bedAdminGui.getParam(BedAdminGui.NumericParam.RAD_BASE_RADIUS),now);
+            double fCeil=radialRadiation.ceilingYFor(a.relay.getY());
+            long fNowMs=System.currentTimeMillis();
+            for(Match.Member fm:a.match.members()){
+                if(!fm.alive())continue;
+                Player fp=Bukkit.getPlayer(fm.id);
+                if(fp==null||!fp.isOnline()||fp.getWorld()!=a.world)continue;
+                RadialRadiation.TickResult fr=radialRadiation.tickPlayer(
+                    fm.id,RadialRadiation.Mode.FRACTURE,true,
+                    fp.getLocation().getX(),fp.getLocation().getY(),fp.getLocation().getZ(),
+                    a.relay.getX(),a.relay.getZ(),fRad,fCeil,0,false,fNowMs);
+                if(fr.outsideSafeCylinder){
+                    if(fr.damage>0.0){
+                        double nh=Math.max(0.0,fp.getHealth()-fr.damage);
+                        if(nh<=0.0)defeat(fp,a,fr.killAttribution);
+                        else fp.setHealth(nh);
+                    }
+                    if(fr.actionBar!=null)actionBarRouter.pushAlert(fm.id,fr.actionBar,ActionBarRouter.P1_CRITICAL,fNowMs,1400L);
+                }
+            }
+        }
         renderBossBar(a);
     }
     private void tickFractureEvents(Arena a,int now){
