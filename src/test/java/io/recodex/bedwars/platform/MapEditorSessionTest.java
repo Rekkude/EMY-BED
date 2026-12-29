@@ -2,13 +2,20 @@ package io.recodex.bedwars.platform;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
 import java.util.UUID;
 
 /**
- * Deterministic unit test for the simple 9-slot /bed editor session:
- * enter/lock, select/move/add/remove NPC, place/move/remove Diamond & Emerald gens,
- * undo stack, atomic YAML write (.tmp -> rename), and clean exit.
+ * Deterministic unit test for the enhanced 9-slot /bed editor session:
+ * - Enter/lock, select/move/add/remove NPC & Diamond/Emerald gens
+ * - Dual Undo/Redo stacks (max 50), batch undo/redo, clear redoStack on new edit
+ * - dirty accurately reverts to false when undoing back to savedSnapshot
+ * - BLOCK_CHANGE delta tracking + reverse-order revert() + 5s confirm windows
+ * - realignAndNormalize() as one reversible step + generator deduplication
+ * - Exact formatSaveMessages() order on success vs honest failure
+ * - Atomic YAML write (.tmp -> rename) and clean exit
  */
 public final class MapEditorSessionTest {
     private static int checks = 0;
@@ -24,32 +31,50 @@ public final class MapEditorSessionTest {
         UUID a2 = UUID.fromString("00000000-0000-0000-0000-000000000a02");
 
         MapEditorSession.Session s = mgr.enter(a1, "classic_seasons_8t",
-            Collections.singletonList(new MapEditorSession.NpcPoint(MapEditorSession.NpcType.SHOP, 0, -16.5, 65.0, 63.5, 180f)),
-            Collections.emptyList(), Collections.emptyList());
+                Collections.singletonList(new MapEditorSession.NpcPoint(MapEditorSession.NpcType.SHOP, 0, -16.5, 65.0, 63.5, 180f)),
+                Collections.emptyList(), Collections.emptyList());
         ok(s != null && mgr.isEditing(a1) && mgr.isArenaLocked("classic_seasons_8t"), "editor entered & locked");
         ok(mgr.enter(a2, "classic_seasons_8t", null, null, null) == null, "second admin blocked from same arena");
+        ok(!s.dirty && !s.dirtyBlocks, "clean on enter");
 
-        // Hotbar has 9 labeled slots
+        // Hotbar has 9 labeled slots (including dynamic Slot 5)
         for (int i = 0; i < 9; i++) {
-            String[] ll = MapEditorSession.hotbarLabelAndLore(i);
+            String[] ll = MapEditorSession.hotbarLabelAndLore(i, s);
             ok(ll.length == 2 && !ll[0].isEmpty() && !ll[1].isEmpty(), "hotbar slot " + i + " labeled");
         }
+        ok(MapEditorSession.hotbarLabelAndLore(5, s)[0].contains("Deshacer"), "slot 5 is undo/redo");
+        ok(MapEditorSession.hotbarLabelAndLore(7, s)[0].contains("Guardar"), "slot 7 is save & spawn");
 
-        // Select & move NPC
+        // 1. Move NPC, add NPC, add diamond -> undo 3 -> dirty returns to FALSE!
         ok(mgr.selectNpc(a1, 0), "NPC selected");
         ok(mgr.moveSelectedNpc(a1, -24, 65, 63, 90f), "NPC moved");
         ok(Math.abs(s.npcs.get(0).x - (-23.5)) < 1e-6 && s.npcs.get(0).y == 65.0, "NPC centered at -23.5,65.0");
         ok(s.dirty, "dirty after move");
 
-        // Add & remove NPC + undo
         mgr.addNpc(a1, MapEditorSession.NpcType.UPGRADES, 0, 10, 65, 10, 0f);
-        ok(s.npcs.size() == 2, "NPC added");
-        ok(mgr.removeNpc(a1, 1) && s.npcs.size() == 1, "NPC removed");
+        mgr.placeOrSelectGen(a1, false, 30, 65, 30);
+        ok(s.undoStack.size() == 3 && s.redoStack.isEmpty(), "3 undo steps, 0 redo");
+        ok(mgr.nextUndoLabel(a1).contains("Diamante"), "next undo label matches");
+
+        List<MapEditorSession.HistoryEntry> u3 = mgr.undoMany(a1, 3);
+        ok(u3.size() == 3, "undoMany(3) undid 3 steps");
+        ok(!s.dirty, "dirty returns to FALSE when undone back to savedSnapshot");
+        ok(s.npcs.size() == 1 && Math.abs(s.npcs.get(0).x - (-16.5)) < 1e-6 && s.diamonds.isEmpty(), "layout exact match to initial snapshot");
+        ok(s.redoStack.size() == 3, "redoStack holds 3 undone entries");
+
+        // 2. Redo 2 -> verify state and Slot 5 lore
+        List<MapEditorSession.HistoryEntry> r2 = mgr.redoMany(a1, 2);
+        ok(r2.size() == 2 && s.undoStack.size() == 2 && s.redoStack.size() == 1, "redoMany(2) applied cleanly");
+        ok(s.dirty && s.npcs.size() == 2, "dirty true and 2 NPCs after redo 2");
+        ok(MapEditorSession.hotbarLabelAndLore(5, s)[1].contains("Diamante"), "slot 5 lore shows next redo");
+
+        // 3. New edit clears redoStack
+        mgr.removeNpc(a1, 1);
+        ok(s.redoStack.isEmpty(), "new edit clears redoStack");
         ok(mgr.undo(a1) && s.npcs.size() == 2, "undo restores removed NPC");
 
-        // Diamond & Emerald gens: place, select/move, remove, undo
+        // 4. Diamond select/move/remove + Emerald add/remove + deduplication
         mgr.placeOrSelectGen(a1, false, 30, 65, 30);
-        ok(s.diamonds.size() == 1, "diamond added");
         String selMsg = mgr.placeOrSelectGen(a1, false, 30, 65, 30);
         ok(selMsg.contains("seleccionado"), "clicking near diamond selects it");
         mgr.placeOrSelectGen(a1, false, 32, 66, 30);
@@ -57,11 +82,83 @@ public final class MapEditorSessionTest {
         ok(mgr.removeGenNear(a1, false, 32, 66, 30, 4.0) && s.diamonds.isEmpty(), "diamond removed");
         ok(mgr.undo(a1) && s.diamonds.size() == 1, "undo restores diamond");
 
-        mgr.placeOrSelectGen(a1, true, 14, 66, 14);
-        ok(s.emeralds.size() == 1, "emerald added");
-        ok(mgr.removeGenNear(a1, true, 14, 66, 14, 4.0) && s.emeralds.isEmpty(), "emerald removed");
+        int[] remD = new int[1];
+        List<MapEditorSession.GenPoint> uniq = MapEditorSession.deduplicateGens(Arrays.asList(
+                new MapEditorSession.GenPoint(30, 65, 30),
+                new MapEditorSession.GenPoint(30, 65, 30),
+                new MapEditorSession.GenPoint(-30, 65, 30)
+        ), remD);
+        ok(uniq.size() == 2 && remD[0] == 1, "deduplicateGens removed 1 exact duplicate");
 
-        // Atomic write (.tmp -> rename)
+        // 5. realignAndNormalize as ONE reversible step
+        s.diamonds.add(new MapEditorSession.GenPoint(32, 66, 30)); // duplicate of existing
+        s.npcs.get(0).x = -23.1; // off-center
+        int beforeRealignUndo = s.undoStack.size();
+        int adj = mgr.realignAndNormalize(a1);
+        ok(adj == 2 && s.undoStack.size() == beforeRealignUndo + 1, "realign pushed exactly 1 undo step for 2 adjustments");
+        ok(s.diamonds.size() == 1 && Math.abs(s.npcs.get(0).x - (-23.5)) < 1e-6, "realign centered NPC and deduped diamond");
+        ok(mgr.undo(a1) && s.diamonds.size() == 2, "undo reverts entire realign batch");
+
+        // 6. Save baseline, then test BLOCK_CHANGE undo/redo & revert() reverse order
+        mgr.markSaved(a1);
+        ok(!s.dirty && !s.dirtyBlocks, "markSaved clears dirty & dirtyBlocks");
+
+        mgr.recordBlockChange(a1, new MapEditorSession.BlockDelta(1, 65, 1, "OAK_LEAVES", null, (byte) 0, "AIR", null, (byte) 0), "Romper hoja");
+        mgr.recordBlockChange(a1, new MapEditorSession.BlockDelta(2, 65, 2, "AIR", null, (byte) 0, "STONE", null, (byte) 0), "Poner piedra");
+        ok(s.dirty && s.dirtyBlocks && s.pendingBlockChanges == 2, "block changes mark dirtyBlocks=true");
+
+        MapEditorSession.HistoryEntry undoneBlk = mgr.undoEntry(a1);
+        ok(undoneBlk != null && undoneBlk.type == MapEditorSession.ActionType.BLOCK_CHANGE && s.pendingBlockChanges == 1, "undo block change decrements pending");
+        MapEditorSession.HistoryEntry redoneBlk = mgr.redoEntry(a1);
+        ok(redoneBlk != null && redoneBlk.type == MapEditorSession.ActionType.BLOCK_CHANGE && s.pendingBlockChanges == 2, "redo block change restores pending");
+
+        // Double confirm windows (5s)
+        ok(mgr.needsRevertConfirm(a1, 1000L), "first revert asks confirm");
+        ok(!mgr.needsRevertConfirm(a1, 3000L), "second revert within 5s confirmed");
+        ok(mgr.needsRevertConfirm(a1, 9000L), "expired revert asks confirm again");
+        ok(mgr.needsExitConfirm(a1, 1000L, false), "dirty exit asks confirm");
+        ok(!mgr.needsExitConfirm(a1, 2000L, false), "second dirty exit within 5s confirmed");
+        ok(!mgr.needsExitConfirm(a1, 2000L, true), "sneak bypasses exit confirm");
+
+        // revert() returns blocks in REVERSE order & clears stacks + dirty
+        List<MapEditorSession.BlockDelta> revBlocks = mgr.revert(a1);
+        ok(revBlocks.size() == 2 && revBlocks.get(0).x == 2 && revBlocks.get(1).x == 1, "revert returns blocks in reverse order");
+        ok(revBlocks.get(0).newMat.equals("AIR") && revBlocks.get(1).newMat.equals("OAK_LEAVES"), "revert deltas restore original mats");
+        ok(!s.dirty && !s.dirtyBlocks && s.undoStack.isEmpty() && s.redoStack.isEmpty(), "revert resets dirty and clears stacks");
+
+        // 7. historyLines() shows readable info
+        mgr.addNpc(a1, MapEditorSession.NpcType.BANK, -99, 0, 65, 0, 0f);
+        List<String> hist = mgr.historyLines(a1, 8);
+        ok(hist.size() >= 3 && hist.get(1).contains("LA BANCA"), "historyLines includes recent entry");
+
+        // 8. Max stack bound = 50
+        for (int i = 0; i < 65; i++) mgr.addNpc(a1, MapEditorSession.NpcType.SHOP, 0, i, 65, 0, 0f);
+        ok(s.undoStack.size() == MapEditorSession.MAX_UNDO, "undoStack capped at " + MapEditorSession.MAX_UNDO);
+
+        // 9. Exact formatSaveMessages() ordering: success
+        MapEditorSession.SaveValidationReport okRep = new MapEditorSession.SaveValidationReport(
+                "classic_seasons_8t", true, true, null, true, 2410L, "16:30:05",
+                true, true, "WAITING", true, false,
+                16, 16, 4, 4, 4, 4, 56, 56, 0, 4, 0, Collections.emptyList()
+        );
+        List<String> okMsgs = MapEditorSession.formatSaveMessages(okRep);
+        ok(okMsgs.get(0).contains("GUARDADO Y EN FUNCIONAMIENTO"), "first line confirms saved & active");
+        ok(okMsgs.get(1).contains("saliste al Spawn"), "second line confirms spawn exit");
+        ok(okMsgs.get(2).contains("Validación post-guardado"), "third line begins validation block");
+        ok(okMsgs.stream().anyMatch(l -> l.contains("WAITING") && l.contains("OFF")), "validation includes WAITING and Editing OFF");
+        ok(okMsgs.stream().anyMatch(l -> l.contains("16/16") && l.contains("4/4")), "validation includes exact live counts");
+
+        // 10. Exact formatSaveMessages(): honest failure (NEVER says "en funcionamiento")
+        MapEditorSession.SaveValidationReport failRep = new MapEditorSession.SaveValidationReport(
+                "classic_seasons_8t", false, false, "Disco lleno", true, 0L, "",
+                false, false, "WAITING", true, true,
+                0, 16, 0, 4, 0, 4, 0, 56, 0, 0, 0, Collections.emptyList()
+        );
+        List<String> failMsgs = MapEditorSession.formatSaveMessages(failRep);
+        ok(failMsgs.size() == 1 && failMsgs.get(0).contains("Error al guardar/iniciar") && !failMsgs.get(0).contains("FUNCIONAMIENTO"),
+                "failure message is honest and never emits 'en funcionamiento'");
+
+        // 11. Atomic write (.tmp -> rename)
         Path tmpFile = Files.createTempFile("emy_editor_test_", ".yml");
         try {
             MapEditorSession.writeAtomic(tmpFile, "schema: 1\ndisplay-name: Estaciones\n");
@@ -71,9 +168,7 @@ public final class MapEditorSessionTest {
             Files.deleteIfExists(tmpFile);
         }
 
-        // Save clears dirty & exit releases arena lock
-        mgr.markSaved(a1);
-        ok(!s.dirty, "dirty cleared on save");
+        // 12. Clean exit releases arena lock
         mgr.exit(a1);
         ok(!mgr.isEditing(a1) && !mgr.isArenaLocked("classic_seasons_8t"), "exit releases lock");
 

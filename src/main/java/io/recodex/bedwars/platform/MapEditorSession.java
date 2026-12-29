@@ -9,16 +9,23 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 
 /**
- * Pure-Java session manager and undo stack for the simple 9-slot in-game /bed editor.
- * Zero Bukkit dependencies so full edit/move/add/remove/undo/atomic-save flows are unit-tested.
+ * Pure-Java session manager with dual Undo/Redo stacks (max 50), block-change deltas,
+ * revert-to-saved snapshot, exit/revert double confirmation, and exact post-save message formatting.
+ * Zero Bukkit dependencies for deterministic unit testing.
  */
 public final class MapEditorSession {
-    public static final int MAX_UNDO = 40;
+    public static final int MAX_UNDO = 50;
+    public static final int MAX_BATCH_STEPS = 10;
+    public static final long CONFIRM_WINDOW_MS = 5000L;
 
     public enum NpcType {
         SHOP("TIENDA"),
@@ -35,6 +42,17 @@ public final class MapEditorSession {
             NpcType[] vals = values();
             return vals[(ordinal() + 1) % vals.length];
         }
+    }
+
+    public enum ActionType {
+        ADD_NPC,
+        MOVE_NPC,
+        REMOVE_NPC,
+        ADD_GEN,
+        MOVE_GEN,
+        REMOVE_GEN,
+        REALIGN_HOLOS,
+        BLOCK_CHANGE
     }
 
     public static final class NpcPoint {
@@ -57,6 +75,22 @@ public final class MapEditorSession {
         public NpcPoint copy() {
             return new NpcPoint(type, team, x, y, z, yaw);
         }
+
+        @Override
+        public boolean equals(Object o) {
+            if (!(o instanceof NpcPoint)) return false;
+            NpcPoint n = (NpcPoint) o;
+            return type == n.type && team == n.team
+                    && Math.abs(x - n.x) < 1e-4
+                    && Math.abs(y - n.y) < 1e-4
+                    && Math.abs(z - n.z) < 1e-4
+                    && Math.abs(yaw - n.yaw) < 1e-2f;
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(type, team, Math.round(x * 100), Math.round(y * 100), Math.round(z * 100), Math.round(yaw));
+        }
     }
 
     public static final class GenPoint {
@@ -77,17 +111,142 @@ public final class MapEditorSession {
         public String key() {
             return HologramLayout.cellKey(x, y, z);
         }
+
+        @Override
+        public boolean equals(Object o) {
+            if (!(o instanceof GenPoint)) return false;
+            GenPoint g = (GenPoint) o;
+            return x == g.x && y == g.y && z == g.z;
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(x, y, z);
+        }
     }
 
-    private static final class Snapshot {
-        final List<NpcPoint> npcs;
-        final List<GenPoint> diamonds;
-        final List<GenPoint> emeralds;
+    public static final class BlockDelta {
+        public final int x, y, z;
+        public final String oldMat;
+        public final String oldBlockData;
+        public final byte oldLegacy;
+        public final String newMat;
+        public final String newBlockData;
+        public final byte newLegacy;
+
+        public BlockDelta(int x, int y, int z,
+                          String oldMat, String oldBlockData, byte oldLegacy,
+                          String newMat, String newBlockData, byte newLegacy) {
+            this.x = x;
+            this.y = y;
+            this.z = z;
+            this.oldMat = oldMat == null ? "AIR" : oldMat;
+            this.oldBlockData = oldBlockData;
+            this.oldLegacy = oldLegacy;
+            this.newMat = newMat == null ? "AIR" : newMat;
+            this.newBlockData = newBlockData;
+            this.newLegacy = newLegacy;
+        }
+
+        public BlockDelta reversed() {
+            return new BlockDelta(x, y, z, newMat, newBlockData, newLegacy, oldMat, oldBlockData, oldLegacy);
+        }
+    }
+
+    public static final class Snapshot {
+        public final List<NpcPoint> npcs;
+        public final List<GenPoint> diamonds;
+        public final List<GenPoint> emeralds;
 
         Snapshot(List<NpcPoint> npcs, List<GenPoint> diamonds, List<GenPoint> emeralds) {
             this.npcs = copyNpcs(npcs);
             this.diamonds = copyGens(diamonds);
             this.emeralds = copyGens(emeralds);
+        }
+
+        public boolean sameLayout(List<NpcPoint> otherNpcs, List<GenPoint> otherDias, List<GenPoint> otherEms) {
+            return Objects.equals(npcs, otherNpcs)
+                    && Objects.equals(diamonds, otherDias)
+                    && Objects.equals(emeralds, otherEms);
+        }
+    }
+
+    public static final class HistoryEntry {
+        public final ActionType type;
+        public final String description;
+        public final Snapshot before;
+        public final Snapshot after;
+        public final BlockDelta blockDelta;
+
+        HistoryEntry(ActionType type, String description, Snapshot before, Snapshot after, BlockDelta blockDelta) {
+            this.type = type;
+            this.description = description == null ? type.name() : description;
+            this.before = before;
+            this.after = after;
+            this.blockDelta = blockDelta;
+        }
+    }
+
+    public static final class SaveValidationReport {
+        public final String arenaId;
+        public final boolean saveOk;
+        public final boolean activatedOk;
+        public final String errorCause;
+        public final boolean exitToSpawn;
+        public final long yamlBytes;
+        public final String yamlMtime;
+        public final boolean dirtyBlocksSynced;
+        public final boolean templateSynced;
+        public final String liveState;
+        public final boolean published;
+        public final boolean editingActive;
+        public final int npcsActual;
+        public final int npcsExpected;
+        public final int diamondsActual;
+        public final int diamondsExpected;
+        public final int emeraldsActual;
+        public final int emeraldsExpected;
+        public final int holosActual;
+        public final int holosExpected;
+        public final int holosDuplicate;
+        public final int dedupedDiamonds;
+        public final int dedupedEmeralds;
+        public final List<String> warnings;
+
+        public SaveValidationReport(String arenaId, boolean saveOk, boolean activatedOk, String errorCause,
+                                    boolean exitToSpawn, long yamlBytes, String yamlMtime,
+                                    boolean dirtyBlocksSynced, boolean templateSynced,
+                                    String liveState, boolean published, boolean editingActive,
+                                    int npcsActual, int npcsExpected,
+                                    int diamondsActual, int diamondsExpected,
+                                    int emeraldsActual, int emeraldsExpected,
+                                    int holosActual, int holosExpected, int holosDuplicate,
+                                    int dedupedDiamonds, int dedupedEmeralds,
+                                    List<String> warnings) {
+            this.arenaId = arenaId;
+            this.saveOk = saveOk;
+            this.activatedOk = activatedOk;
+            this.errorCause = errorCause;
+            this.exitToSpawn = exitToSpawn;
+            this.yamlBytes = yamlBytes;
+            this.yamlMtime = yamlMtime == null ? "" : yamlMtime;
+            this.dirtyBlocksSynced = dirtyBlocksSynced;
+            this.templateSynced = templateSynced;
+            this.liveState = liveState == null ? "UNKNOWN" : liveState;
+            this.published = published;
+            this.editingActive = editingActive;
+            this.npcsActual = npcsActual;
+            this.npcsExpected = npcsExpected;
+            this.diamondsActual = diamondsActual;
+            this.diamondsExpected = diamondsExpected;
+            this.emeraldsActual = emeraldsActual;
+            this.emeraldsExpected = emeraldsExpected;
+            this.holosActual = holosActual;
+            this.holosExpected = holosExpected;
+            this.holosDuplicate = holosDuplicate;
+            this.dedupedDiamonds = dedupedDiamonds;
+            this.dedupedEmeralds = dedupedEmeralds;
+            this.warnings = warnings == null ? new ArrayList<>() : new ArrayList<>(warnings);
         }
     }
 
@@ -97,14 +256,21 @@ public final class MapEditorSession {
         public final List<NpcPoint> npcs;
         public final List<GenPoint> diamonds;
         public final List<GenPoint> emeralds;
-        public final Deque<Snapshot> undoStack = new ArrayDeque<>();
+        public final Deque<HistoryEntry> undoStack = new ArrayDeque<>();
+        public final Deque<HistoryEntry> redoStack = new ArrayDeque<>();
+        public Snapshot savedSnapshot;
         public int selectedNpc = -1;
         public int selectedDiamond = -1;
         public int selectedEmerald = -1;
         public NpcType addNpcType = NpcType.SHOP;
         public boolean markersVisible = true;
         public boolean dirty = false;
+        public boolean dirtyBlocks = false;
+        public int pendingBlockChanges = 0;
         public boolean exitWarned = false;
+        public long exitWarnedAtMs = 0L;
+        public boolean revertWarned = false;
+        public long revertWarnedAtMs = 0L;
         public String lastAction = "Editor abierto";
 
         Session(UUID adminId, String arenaId, List<NpcPoint> npcs, List<GenPoint> diamonds, List<GenPoint> emeralds) {
@@ -113,11 +279,38 @@ public final class MapEditorSession {
             this.npcs = copyNpcs(npcs);
             this.diamonds = copyGens(diamonds);
             this.emeralds = copyGens(emeralds);
+            this.savedSnapshot = new Snapshot(this.npcs, this.diamonds, this.emeralds);
         }
 
-        void pushUndo() {
+        Snapshot snapshotNow() {
+            return new Snapshot(npcs, diamonds, emeralds);
+        }
+
+        void applySnapshot(Snapshot snap) {
+            npcs.clear();
+            npcs.addAll(copyNpcs(snap.npcs));
+            diamonds.clear();
+            diamonds.addAll(copyGens(snap.diamonds));
+            emeralds.clear();
+            emeralds.addAll(copyGens(snap.emeralds));
+        }
+
+        void pushEntry(HistoryEntry entry) {
             if (undoStack.size() >= MAX_UNDO) undoStack.removeFirst();
-            undoStack.addLast(new Snapshot(npcs, diamonds, emeralds));
+            undoStack.addLast(entry);
+            redoStack.clear();
+            if (entry.type == ActionType.BLOCK_CHANGE) {
+                pendingBlockChanges++;
+            }
+            refreshDirty();
+            exitWarned = false;
+            revertWarned = false;
+        }
+
+        void refreshDirty() {
+            boolean layoutDirty = savedSnapshot == null || !savedSnapshot.sameLayout(npcs, diamonds, emeralds);
+            dirtyBlocks = pendingBlockChanges > 0;
+            dirty = layoutDirty || dirtyBlocks;
         }
     }
 
@@ -136,9 +329,31 @@ public final class MapEditorSession {
         return out;
     }
 
+    private static String teamSuffix(int team) {
+        if (team < 0) return "";
+        String[] names = {"Rojo", "Azul", "Verde", "Amarillo", "Cian", "Blanco", "Rosa", "Gris"};
+        if (team < names.length) return " (" + names[team] + ")";
+        return " (Eq. " + (team + 1) + ")";
+    }
+
+    public static List<GenPoint> deduplicateGens(List<GenPoint> src, int[] removedOut) {
+        List<GenPoint> out = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        int removed = 0;
+        if (src != null) {
+            for (GenPoint g : src) {
+                if (g == null) continue;
+                if (seen.add(g.key())) out.add(g.copy());
+                else removed++;
+            }
+        }
+        if (removedOut != null && removedOut.length > 0) removedOut[0] = removed;
+        return out;
+    }
+
     public Session enter(UUID adminId, String arenaId, List<NpcPoint> npcs, List<GenPoint> diamonds, List<GenPoint> emeralds) {
         if (adminId == null || arenaId == null || arenaId.isEmpty()) return null;
-        String key = arenaId.toLowerCase();
+        String key = arenaId.toLowerCase(Locale.ROOT);
         UUID owner = lockByArena.get(key);
         if (owner != null && !owner.equals(adminId)) return null;
         Session s = new Session(adminId, arenaId, npcs, diamonds, emeralds);
@@ -156,7 +371,7 @@ public final class MapEditorSession {
     }
 
     public boolean isArenaLocked(String arenaId) {
-        return arenaId != null && lockByArena.containsKey(arenaId.toLowerCase());
+        return arenaId != null && lockByArena.containsKey(arenaId.toLowerCase(Locale.ROOT));
     }
 
     public void deselectAll(UUID adminId) {
@@ -173,46 +388,49 @@ public final class MapEditorSession {
         deselectAll(adminId);
         s.selectedNpc = index;
         NpcPoint p = s.npcs.get(index);
-        s.lastAction = "NPC seleccionado: " + p.type.label + (p.team >= 0 ? " (Eq. " + (p.team + 1) + ")" : "");
+        s.lastAction = "NPC seleccionado: " + p.type.label + teamSuffix(p.team);
         return true;
     }
 
     public boolean moveSelectedNpc(UUID adminId, int bx, int by, int bz, float yaw) {
         Session s = get(adminId);
         if (s == null || s.selectedNpc < 0 || s.selectedNpc >= s.npcs.size()) return false;
-        s.pushUndo();
+        Snapshot before = s.snapshotNow();
         NpcPoint p = s.npcs.get(s.selectedNpc);
         p.x = HologramLayout.centerCoord(bx);
         p.y = by;
         p.z = HologramLayout.centerCoord(bz);
         p.yaw = yaw;
-        s.dirty = true;
-        s.exitWarned = false;
-        s.lastAction = "NPC movido: " + p.type.label + " -> (" + bx + ", " + by + ", " + bz + ")";
+        Snapshot after = s.snapshotNow();
+        String desc = "Mover NPC " + p.type.label + teamSuffix(p.team);
+        s.pushEntry(new HistoryEntry(ActionType.MOVE_NPC, desc, before, after, null));
+        s.lastAction = desc + " -> (" + bx + ", " + by + ", " + bz + ")";
         return true;
     }
 
     public NpcPoint addNpc(UUID adminId, NpcType type, int team, int bx, int by, int bz, float yaw) {
         Session s = get(adminId);
         if (s == null || type == null) return null;
-        s.pushUndo();
+        Snapshot before = s.snapshotNow();
         NpcPoint p = new NpcPoint(type, team, HologramLayout.centerCoord(bx), by, HologramLayout.centerCoord(bz), yaw);
         s.npcs.add(p);
-        s.dirty = true;
-        s.exitWarned = false;
-        s.lastAction = "NPC añadido: " + type.label + " en (" + bx + ", " + by + ", " + bz + ")";
+        Snapshot after = s.snapshotNow();
+        String desc = "Añadir NPC " + type.label + teamSuffix(team);
+        s.pushEntry(new HistoryEntry(ActionType.ADD_NPC, desc, before, after, null));
+        s.lastAction = desc + " en (" + bx + ", " + by + ", " + bz + ")";
         return p;
     }
 
     public boolean removeNpc(UUID adminId, int index) {
         Session s = get(adminId);
         if (s == null || index < 0 || index >= s.npcs.size()) return false;
-        s.pushUndo();
+        Snapshot before = s.snapshotNow();
         NpcPoint rem = s.npcs.remove(index);
         s.selectedNpc = -1;
-        s.dirty = true;
-        s.exitWarned = false;
-        s.lastAction = "NPC eliminado: " + rem.type.label;
+        Snapshot after = s.snapshotNow();
+        String desc = "Quitar NPC " + rem.type.label + teamSuffix(rem.team);
+        s.pushEntry(new HistoryEntry(ActionType.REMOVE_NPC, desc, before, after, null));
+        s.lastAction = desc;
         return true;
     }
 
@@ -222,7 +440,6 @@ public final class MapEditorSession {
         List<GenPoint> list = emerald ? s.emeralds : s.diamonds;
         int sel = emerald ? s.selectedEmerald : s.selectedDiamond;
         String label = emerald ? "Esmeralda" : "Diamante";
-        // If clicking near an existing gen when nothing selected, select it for move
         if (sel < 0) {
             for (int i = 0; i < list.size(); i++) {
                 GenPoint g = list.get(i);
@@ -230,26 +447,29 @@ public final class MapEditorSession {
                 if (dx * dx + dy * dy + dz * dz <= 4) {
                     deselectAll(adminId);
                     if (emerald) s.selectedEmerald = i; else s.selectedDiamond = i;
-                    s.lastAction = "Gen " + label + " seleccionado #" + (i + 1) + " (clic en piso para mover)";
+                    s.lastAction = "Gen. " + label + " seleccionado #" + (i + 1) + " (clic piso para mover)";
                     return s.lastAction;
                 }
             }
-            s.pushUndo();
+            Snapshot before = s.snapshotNow();
             list.add(new GenPoint(bx, by, bz));
-            s.dirty = true;
-            s.exitWarned = false;
-            s.lastAction = "Gen " + label + " añadido en (" + bx + ", " + by + ", " + bz + ") · " + HologramLayout.formatHeightSummary(by);
+            Snapshot after = s.snapshotNow();
+            String desc = "Añadir Gen. " + label;
+            s.pushEntry(new HistoryEntry(ActionType.ADD_GEN, desc, before, after, null));
+            s.lastAction = desc + " (" + bx + ", " + by + ", " + bz + ") · " + HologramLayout.formatHeightSummary(by);
             return s.lastAction;
         }
-        // Move selected gen
         if (sel < list.size()) {
-            s.pushUndo();
+            Snapshot before = s.snapshotNow();
             GenPoint g = list.get(sel);
-            g.x = bx; g.y = by; g.z = bz;
+            g.x = bx;
+            g.y = by;
+            g.z = bz;
             deselectAll(adminId);
-            s.dirty = true;
-            s.exitWarned = false;
-            s.lastAction = "Gen " + label + " movido a (" + bx + ", " + by + ", " + bz + ") · " + HologramLayout.formatHeightSummary(by);
+            Snapshot after = s.snapshotNow();
+            String desc = "Mover Gen. " + label;
+            s.pushEntry(new HistoryEntry(ActionType.MOVE_GEN, desc, before, after, null));
+            s.lastAction = desc + " -> (" + bx + ", " + by + ", " + bz + ") · " + HologramLayout.formatHeightSummary(by);
             return s.lastAction;
         }
         deselectAll(adminId);
@@ -269,40 +489,277 @@ public final class MapEditorSession {
             if (d <= bestD) { bestD = d; best = i; }
         }
         if (best < 0) return false;
-        s.pushUndo();
+        Snapshot before = s.snapshotNow();
         GenPoint rem = list.remove(best);
         deselectAll(adminId);
-        s.dirty = true;
-        s.exitWarned = false;
-        s.lastAction = "Gen " + (emerald ? "Esmeralda" : "Diamante") + " quitado de (" + rem.x + ", " + rem.y + ", " + rem.z + ")";
+        Snapshot after = s.snapshotNow();
+        String desc = "Quitar Gen. " + (emerald ? "Esmeralda" : "Diamante");
+        s.pushEntry(new HistoryEntry(ActionType.REMOVE_GEN, desc, before, after, null));
+        s.lastAction = desc + " (" + rem.x + ", " + rem.y + ", " + rem.z + ")";
         return true;
+    }
+
+    public void recordBlockChange(UUID adminId, BlockDelta delta, String description) {
+        Session s = get(adminId);
+        if (s == null || delta == null) return;
+        Snapshot snap = s.snapshotNow();
+        String desc = (description == null || description.isEmpty()) ? "Bloque editado" : description;
+        s.pushEntry(new HistoryEntry(ActionType.BLOCK_CHANGE, desc, snap, snap, delta));
+        s.lastAction = desc + " (" + delta.x + ", " + delta.y + ", " + delta.z + ")";
+    }
+
+    /**
+     * Centers NPC coords and deduplicates exact Diamond/Emerald coordinates as ONE reversible step.
+     * Returns total number of adjusted/deduplicated entries (0 if already clean).
+     */
+    public int realignAndNormalize(UUID adminId) {
+        Session s = get(adminId);
+        if (s == null) return 0;
+        Snapshot before = s.snapshotNow();
+        int changed = 0;
+        for (NpcPoint np : s.npcs) {
+            double cx = HologramLayout.centerCoord((int) Math.floor(np.x));
+            double cz = HologramLayout.centerCoord((int) Math.floor(np.z));
+            if (Math.abs(np.x - cx) > 1e-4 || Math.abs(np.z - cz) > 1e-4) {
+                np.x = cx;
+                np.z = cz;
+                changed++;
+            }
+        }
+        int[] remD = new int[1], remE = new int[1];
+        List<GenPoint> uniqD = deduplicateGens(s.diamonds, remD);
+        List<GenPoint> uniqE = deduplicateGens(s.emeralds, remE);
+        if (remD[0] > 0) { s.diamonds.clear(); s.diamonds.addAll(uniqD); changed += remD[0]; }
+        if (remE[0] > 0) { s.emeralds.clear(); s.emeralds.addAll(uniqE); changed += remE[0]; }
+        if (changed > 0) {
+            Snapshot after = s.snapshotNow();
+            s.pushEntry(new HistoryEntry(ActionType.REALIGN_HOLOS, "Realinear hologramas", before, after, null));
+            s.lastAction = "Realinear hologramas (" + changed + " ajustes)";
+        } else {
+            s.lastAction = "Hologramas ya alineados (0 cambios)";
+        }
+        return changed;
+    }
+
+    public HistoryEntry undoEntry(UUID adminId) {
+        Session s = get(adminId);
+        if (s == null || s.undoStack.isEmpty()) return null;
+        HistoryEntry entry = s.undoStack.removeLast();
+        if (entry.type == ActionType.BLOCK_CHANGE) {
+            s.pendingBlockChanges = Math.max(0, s.pendingBlockChanges - 1);
+        } else {
+            s.applySnapshot(entry.before);
+        }
+        s.redoStack.addLast(entry);
+        deselectAll(adminId);
+        s.refreshDirty();
+        s.exitWarned = false;
+        s.revertWarned = false;
+        s.lastAction = "\u21a9 Deshecho: " + entry.description + " | Undo: " + s.undoStack.size() + " \u00b7 Redo: " + s.redoStack.size();
+        return entry;
     }
 
     public boolean undo(UUID adminId) {
+        return undoEntry(adminId) != null;
+    }
+
+    public List<HistoryEntry> undoMany(UUID adminId, int count) {
+        int lim = Math.max(1, Math.min(MAX_BATCH_STEPS, count));
+        List<HistoryEntry> out = new ArrayList<>();
+        for (int i = 0; i < lim; i++) {
+            HistoryEntry e = undoEntry(adminId);
+            if (e == null) break;
+            out.add(e);
+        }
+        return out;
+    }
+
+    public HistoryEntry redoEntry(UUID adminId) {
         Session s = get(adminId);
-        if (s == null || s.undoStack.isEmpty()) return false;
-        Snapshot snap = s.undoStack.removeLast();
-        s.npcs.clear(); s.npcs.addAll(snap.npcs);
-        s.diamonds.clear(); s.diamonds.addAll(snap.diamonds);
-        s.emeralds.clear(); s.emeralds.addAll(snap.emeralds);
+        if (s == null || s.redoStack.isEmpty()) return null;
+        HistoryEntry entry = s.redoStack.removeLast();
+        if (entry.type == ActionType.BLOCK_CHANGE) {
+            s.pendingBlockChanges++;
+        } else {
+            s.applySnapshot(entry.after);
+        }
+        s.undoStack.addLast(entry);
         deselectAll(adminId);
-        s.dirty = !s.undoStack.isEmpty();
-        s.lastAction = "Acción deshecha (undo restante: " + s.undoStack.size() + ")";
+        s.refreshDirty();
+        s.exitWarned = false;
+        s.revertWarned = false;
+        s.lastAction = "\u21aa Rehecho: " + entry.description + " | Undo: " + s.undoStack.size() + " \u00b7 Redo: " + s.redoStack.size();
+        return entry;
+    }
+
+    public boolean redo(UUID adminId) {
+        return redoEntry(adminId) != null;
+    }
+
+    public List<HistoryEntry> redoMany(UUID adminId, int count) {
+        int lim = Math.max(1, Math.min(MAX_BATCH_STEPS, count));
+        List<HistoryEntry> out = new ArrayList<>();
+        for (int i = 0; i < lim; i++) {
+            HistoryEntry e = redoEntry(adminId);
+            if (e == null) break;
+            out.add(e);
+        }
+        return out;
+    }
+
+    public boolean needsRevertConfirm(UUID adminId, long nowMs) {
+        Session s = get(adminId);
+        if (s == null) return true;
+        if (s.revertWarned && (nowMs - s.revertWarnedAtMs) <= CONFIRM_WINDOW_MS) {
+            s.revertWarned = false;
+            return false;
+        }
+        s.revertWarned = true;
+        s.revertWarnedAtMs = nowMs;
         return true;
     }
 
+    public boolean needsExitConfirm(UUID adminId, long nowMs, boolean sneaking) {
+        Session s = get(adminId);
+        if (s == null || !s.dirty || sneaking) return false;
+        if (s.exitWarned && (nowMs - s.exitWarnedAtMs) <= CONFIRM_WINDOW_MS) {
+            s.exitWarned = false;
+            return false;
+        }
+        s.exitWarned = true;
+        s.exitWarnedAtMs = nowMs;
+        return true;
+    }
+
+    /**
+     * Reverts all unsaved layout & block edits back to savedSnapshot.
+     * Returns the list of BlockDeltas to revert in REVERSE application order.
+     */
+    public List<BlockDelta> revert(UUID adminId) {
+        List<BlockDelta> blocksToRevert = new ArrayList<>();
+        Session s = get(adminId);
+        if (s == null) return blocksToRevert;
+        // Collect pending BLOCK_CHANGE entries in reverse chronological order
+        List<HistoryEntry> rev = new ArrayList<>(s.undoStack);
+        for (int i = rev.size() - 1; i >= 0; i--) {
+            HistoryEntry e = rev.get(i);
+            if (e.type == ActionType.BLOCK_CHANGE && e.blockDelta != null) {
+                blocksToRevert.add(e.blockDelta.reversed());
+            }
+        }
+        if (s.savedSnapshot != null) s.applySnapshot(s.savedSnapshot);
+        s.undoStack.clear();
+        s.redoStack.clear();
+        s.pendingBlockChanges = 0;
+        s.dirtyBlocks = false;
+        s.dirty = false;
+        s.exitWarned = false;
+        s.revertWarned = false;
+        deselectAll(adminId);
+        s.lastAction = "Revertido al último guardado (" + blocksToRevert.size() + " bloques restaurados)";
+        return blocksToRevert;
+    }
+
+    /** Marks current state as saved, updates savedSnapshot, and clears unsaved block tracking. */
     public void markSaved(UUID adminId) {
         Session s = get(adminId);
         if (s == null) return;
+        s.savedSnapshot = s.snapshotNow();
+        s.pendingBlockChanges = 0;
+        s.dirtyBlocks = false;
         s.dirty = false;
         s.exitWarned = false;
-        s.lastAction = "Cambios guardados en YAML";
+        s.revertWarned = false;
+        s.lastAction = "Cambios guardados y validados";
+    }
+
+    public List<String> historyLines(UUID adminId, int maxItems) {
+        List<String> lines = new ArrayList<>();
+        Session s = get(adminId);
+        if (s == null) {
+            lines.add("\u00a7cNo est\u00e1s editando ninguna arena.");
+            return lines;
+        }
+        lines.add("\u00a76=== Historial de Editor: \u00a7e" + s.arenaId + " \u00a76===");
+        int lim = Math.max(1, maxItems);
+        List<HistoryEntry> all = new ArrayList<>(s.undoStack);
+        if (all.isEmpty()) {
+            lines.add("\u00a77(Sin acciones registradas para deshacer)");
+        } else {
+            int start = Math.max(0, all.size() - lim);
+            int num = 1;
+            for (int i = all.size() - 1; i >= start; i--) {
+                HistoryEntry e = all.get(i);
+                lines.add("\u00a7e" + num + ". \u00a7f" + e.description + " \u00a78(" + e.type.name() + ")");
+                num++;
+            }
+        }
+        lines.add("\u00a77Undo: \u00a7e" + s.undoStack.size() + " \u00a78| \u00a77Redo: \u00a7b" + s.redoStack.size()
+                + " \u00a78| \u00a77Bloques pendientes: \u00a7" + (s.pendingBlockChanges > 0 ? "e" : "a") + s.pendingBlockChanges
+                + " \u00a78| \u00a77Sin guardar: \u00a7" + (s.dirty ? "eS\u00ed" : "aNO"));
+        return lines;
+    }
+
+    public String nextUndoLabel(UUID adminId) {
+        Session s = get(adminId);
+        if (s == null || s.undoStack.isEmpty()) return "Nada";
+        return s.undoStack.peekLast().description;
+    }
+
+    public String nextRedoLabel(UUID adminId) {
+        Session s = get(adminId);
+        if (s == null || s.redoStack.isEmpty()) return "Nada";
+        return s.redoStack.peekLast().description;
+    }
+
+    /** Formats post-save chat output in the STRICT required order. */
+    public static List<String> formatSaveMessages(SaveValidationReport r) {
+        List<String> out = new ArrayList<>();
+        if (r == null) {
+            out.add("\u00a7c\u2716 Error interno al validar el guardado.");
+            return out;
+        }
+        if (!r.saveOk || !r.activatedOk) {
+            String cause = (r.errorCause == null || r.errorCause.trim().isEmpty()) ? "fallo desconocido" : r.errorCause.trim();
+            out.add("\u00a7c\u2716 Error al guardar/iniciar " + r.arenaId + ": " + cause);
+            return out;
+        }
+        // FIRST: unmistakable confirmation that map is saved and active
+        out.add("\u00a7a\u00a7l\u2714 \u00a1" + r.arenaId + " GUARDADO Y EN FUNCIONAMIENTO!");
+        out.add(r.exitToSpawn
+                ? "\u00a77Ya est\u00e1 activo en espera y saliste al Spawn."
+                : "\u00a77Ya est\u00e1 activo en espera (sigues en el editor).");
+        // IMMEDIATELY BELOW: real disk + live validation block
+        out.add("\u00a78\u2014 \u00a7fValidaci\u00f3n post-guardado:");
+        out.add("\u00a7a\u2714 \u00a77Disco (YAML re-le\u00eddo): \u00a7fOK \u00a78(" + r.yamlBytes + " B, " + r.yamlMtime + ")");
+        if (r.dirtyBlocksSynced) {
+            out.add((r.templateSynced ? "\u00a7a\u2714" : "\u00a7e\u26a0") + " \u00a77Plantilla de bloques: \u00a7f" + (r.templateSynced ? "Sincronizada" : "Error al sincronizar"));
+        } else {
+            out.add("\u00a7a\u2714 \u00a77Plantilla de bloques: \u00a7fSin cambios de bloques");
+        }
+        out.add("\u00a7a\u2714 \u00a77Estado en vivo: \u00a7e" + r.liveState
+                + " \u00a78| \u00a7fAbierta: \u00a7" + (r.published ? "aS\u00ed" : "eNo")
+                + " \u00a78| \u00a7fEditing: \u00a7" + (r.editingActive ? "cON" : "aOFF"));
+        boolean countsOk = r.npcsActual == r.npcsExpected && r.diamondsActual == r.diamondsExpected && r.emeraldsActual == r.emeraldsExpected;
+        out.add((countsOk ? "\u00a7a\u2714" : "\u00a7e\u26a0") + " \u00a77NPCs vivos: \u00a7f" + r.npcsActual + "/" + r.npcsExpected
+                + " \u00a78| \u00a7fDiamantes: \u00a7f" + r.diamondsActual + "/" + r.diamondsExpected
+                + " \u00a78| \u00a7fEsmeraldas: \u00a7f" + r.emeraldsActual + "/" + r.emeraldsExpected);
+        boolean holosOk = r.holosActual == r.holosExpected && r.holosDuplicate == 0;
+        out.add((holosOk ? "\u00a7a\u2714" : "\u00a7e\u26a0") + " \u00a77Hologramas: \u00a7f" + r.holosActual + "/" + r.holosExpected
+                + " \u00a78(" + r.holosDuplicate + " duplicados)");
+        if (r.dedupedDiamonds > 0 || r.dedupedEmeralds > 0) {
+            out.add("\u00a7a\u2714 \u00a77Normalizados: \u00a7f" + r.dedupedDiamonds + " diam. \u00a78/ \u00a7f" + r.dedupedEmeralds + " esm. duplicados");
+        }
+        for (String w : r.warnings) {
+            out.add("\u00a7e\u26a0 " + w);
+        }
+        return out;
     }
 
     public Session exit(UUID adminId) {
         Session s = activeByAdmin.remove(adminId);
         if (s != null) {
-            lockByArena.remove(s.arenaId.toLowerCase());
+            lockByArena.remove(s.arenaId.toLowerCase(Locale.ROOT));
         }
         return s;
     }
@@ -322,16 +779,29 @@ public final class MapEditorSession {
     }
 
     public static String[] hotbarLabelAndLore(int slot) {
+        return hotbarLabelAndLore(slot, null);
+    }
+
+    public static String[] hotbarLabelAndLore(int slot, Session s) {
         switch (slot) {
             case 0: return new String[]{"\u00a7e\u2726 Selector / Mover NPC", "\u00a77Clic der. NPC: seleccionar | Clic piso: mover"};
             case 1: return new String[]{"\u00a7a+ A\u00f1adir NPC", "\u00a77Shift/Izq: alternar tipo | Clic der.: colocar"};
             case 2: return new String[]{"\u00a7c\u2716 Quitar NPC", "\u00a77Shift + Clic der. sobre NPC para borrar"};
             case 3: return new String[]{"\u00b7 \u00a7bGen. Diamante", "\u00a77Clic der.: poner/mover | Shift+der.: quitar"};
             case 4: return new String[]{"\u00b7 \u00a7aGen. Esmeralda", "\u00a77Clic der.: poner/mover | Shift+der.: quitar"};
-            case 5: return new String[]{"\u00a76\u2699 Re-alinear Hologramas", "\u00a77Clic der.: recalcula alturas y muestra conteo"};
-            case 6: return new String[]{"\u00a7d\u25c9 Marcadores ON/OFF", "\u00a77Alterna part\u00edculas gu\u00eda y edici\u00f3n de bloques"};
-            case 7: return new String[]{"\u00a7a\u2714 Guardar Cambios", "\u00a77Guardado at\u00f3mico en YAML + valida arena"};
-            default: return new String[]{"\u00a7c\u2718 Salir del Editor", "\u00a77Shift+der. para salir sin guardar"};
+            case 5: {
+                String u = (s == null || s.undoStack.isEmpty()) ? "Nada" : s.undoStack.peekLast().description;
+                String r = (s == null || s.redoStack.isEmpty()) ? "Nada" : s.redoStack.peekLast().description;
+                int uc = s == null ? 0 : s.undoStack.size();
+                int rc = s == null ? 0 : s.redoStack.size();
+                return new String[]{
+                        "\u00a76\u21a9 Deshacer / Rehacer",
+                        "\u00a77Clic: deshacer \u00a78(" + uc + ") \u00a7f" + u + " \u00a78| \u00a77Shift+der.: rehacer \u00a78(" + rc + ") \u00a7f" + r
+                };
+            }
+            case 6: return new String[]{"\u00a7d\u25c9 Vista y Utilidades", "\u00a77Clic der.: marcadores/bloques | Shift+der.: realinear holos"};
+            case 7: return new String[]{"\u00a7a\u2714 Guardar, Spawn y Abrir", "\u00a77Clic der.: guardar y activar | Shift+der.: guardar aqu\u00ed"};
+            default: return new String[]{"\u00a7c\u2718 Salir del Editor", "\u00a77Shift+der. o doble clic para descartar cambios"};
         }
     }
 }

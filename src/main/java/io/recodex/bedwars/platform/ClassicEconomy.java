@@ -34,6 +34,9 @@ final class ClassicEconomy {
     private final List<ArmorStand> holograms = new ArrayList<>();
     private final Set<UUID> trackedEntityIds = new HashSet<>();
     private final Map<Location, Material> restoredBlocks = new HashMap<>();
+    private int diamondCount;
+    private int emeraldCount;
+    private int duplicateCount;
 
     ClassicEconomy(Arena arena) {
         this.arena = arena;
@@ -59,6 +62,9 @@ final class ClassicEconomy {
                 String dKey = HologramLayout.cellKey(arena.diamonds[team].getBlockX(), arena.diamonds[team].getBlockY(), arena.diamonds[team].getBlockZ());
                 if (seenDiamonds.add(dKey)) {
                     sources.add(new Source(arena.diamonds[team], Material.DIAMOND, 30.0, io.recodex.bedwars.platform.shop.AlmaEmy.groundCapDiamond(largeTeams), team, "D", ChatColor.AQUA + "" + ChatColor.BOLD + "\u25c6 DIAMANTE " + ChatColor.DARK_GRAY + "\u2022 " + ChatColor.YELLOW + "Nv. I", Material.DIAMOND_BLOCK));
+                    diamondCount++;
+                } else {
+                    duplicateCount++;
                 }
             }
         }
@@ -66,13 +72,17 @@ final class ClassicEconomy {
         for (Location emPos : arena.getEmeralds()) {
             if (emPos == null) continue;
             String eKey = HologramLayout.cellKey(emPos.getBlockX(), emPos.getBlockY(), emPos.getBlockZ());
-            if (!seenEmeralds.add(eKey)) continue;
+            if (!seenEmeralds.add(eKey)) { duplicateCount++; continue; }
             sources.add(new Source(emPos, Material.EMERALD, 55.0, io.recodex.bedwars.platform.shop.AlmaEmy.groundCapEmerald(largeTeams), -1, "E", ChatColor.GREEN + "" + ChatColor.BOLD + "\u25c6 ESMERALDA " + ChatColor.DARK_GRAY + "\u2022 " + ChatColor.YELLOW + "Nv. I", Material.EMERALD_BLOCK));
+            emeraldCount++;
         }
         placeBaseBlocksAndHolograms();
     }
 
     int hologramCount() { return holograms.size(); }
+    int diamondCount() { return diamondCount; }
+    int emeraldCount() { return emeraldCount; }
+    int duplicateCount() { return duplicateCount; }
 
     private void placeBaseBlocksAndHolograms() {
         RecodexPlugin.spawningPluginEntity = true;
