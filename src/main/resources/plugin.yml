@@ -60,7 +60,7 @@ permissions:
     description: Saltar restricciones de laboratorio
   recodex.bedwars.stats:
     default: true
-    description: Consultar estadisticas propias
+    description: Consultar estadísticas propias
   recodex.bedwars.top:
     default: true
     description: Consultar rankings

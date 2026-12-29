@@ -550,8 +550,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(!nativeArenaTime.containsKey(a.id))nativeArenaTime.put(a.id,a.world.getTime());
         if(!nativeArenaStorm.containsKey(a.id))nativeArenaStorm.put(a.id,a.world.hasStorm());
         io.recodex.bedwars.platform.shop.PrelobbyState.VisualAtmosphere target=atm==null?io.recodex.bedwars.platform.shop.PrelobbyState.VisualAtmosphere.MAP_DEFAULT:atm;
-        try{a.world.setGameRuleValue("doDaylightCycle","false");}catch(Throwable ignored){}
-        try{a.world.setGameRuleValue("doWeatherCycle","false");}catch(Throwable ignored){}
+        try{java.lang.reflect.Method gr=a.world.getClass().getMethod("setGameRuleValue",String.class,String.class);gr.invoke(a.world,"doDaylightCycle","false");gr.invoke(a.world,"doWeatherCycle","false");}catch(Throwable ignored){}
         if(target==io.recodex.bedwars.platform.shop.PrelobbyState.VisualAtmosphere.MAP_DEFAULT){
             restoreVisualAtmosphere(a);
             return;
