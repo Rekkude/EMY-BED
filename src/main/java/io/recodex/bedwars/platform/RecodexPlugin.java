@@ -291,6 +291,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private final Map<String,io.recodex.bedwars.platform.shop.PrelobbyState> prelobbies=new HashMap<>();
     private final Map<String,List<Arena.Cell>> activePrelobbyCells=new HashMap<>();
     private final Map<UUID,Long> prelobbyRescueCooldownMs=new HashMap<>();
+    private final FalloutIntroCamera falloutIntroCamera=new FalloutIntroCamera();
     private final Map<String,List<StudioBlueprint.BlockEntry>> prelobbyCache=new HashMap<>();
     private final Map<String,CustomIntroConfig> customIntroCache=new HashMap<>();
     private final BossBarService bossBarService=new BossBarService();
@@ -1001,7 +1002,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         }
     }
     @Override public void onDisable(){
-        bedAdminGui.clearAll();economyStatsGui.clearAll();radialRadiation.resetArena();blitzMillionaire.resetArena();lastMillionaireAnnounceMs.clear();prelobbyRescueCooldownMs.clear();
+        bedAdminGui.clearAll();economyStatsGui.clearAll();radialRadiation.resetArena();blitzMillionaire.resetArena();lastMillionaireAnnounceMs.clear();prelobbyRescueCooldownMs.clear();falloutIntroCamera.clearAll();
         for(Arena ba:new ArrayList<>(arenas.values()))clearIslandBalloons(ba);
         if(lobbyAnnouncerTask!=null){lobbyAnnouncerTask.cancel();lobbyAnnouncerTask=null;}
         if(lobbyModeNpcManager!=null)lobbyModeNpcManager.cleanup();
@@ -2853,10 +2854,82 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         float[] ang=CameraCurves.lookAt(pos,target);
         return new double[]{pos[0],pos[1],pos[2],ang[0],ang[1]};
     }
+    private void runFalloutIntro(Arena a,Runnable finish){
+        final List<UUID> viewers=new ArrayList<>();
+        final Map<UUID,GameMode> prevModes=new HashMap<>();
+        final Map<UUID,double[]> teamBases=new HashMap<>();
+        for(Match.Member mm:a.match.members()){
+            Player mp=Bukkit.getPlayer(mm.id);
+            if(mp==null||!mp.isOnline())continue;
+            viewers.add(mp.getUniqueId());
+            prevModes.put(mp.getUniqueId(),mp.getGameMode());
+            falloutIntroCamera.startViewer(mp.getUniqueId());
+            introActivePlayers.add(mp.getUniqueId());
+            Location sp=(mm.team>=0&&mm.team<a.spawn.length&&a.spawn[mm.team]!=null)?a.spawn[mm.team]:a.relay;
+            teamBases.put(mp.getUniqueId(),new double[]{sp.getX(),sp.getY(),sp.getZ()});
+            mp.setGameMode(GameMode.SPECTATOR);
+            mp.setFallDistance(0f);
+            MatchFeedback.title(mp,FalloutIntroCamera.HERO_TITLE,FalloutIntroCamera.shot1Subtitle(a.mode.name()));
+            Sound door=resolveSound("BLOCK_IRON_DOOR_OPEN","IRON_DOOR_OPEN");
+            if(door!=null)try{mp.playSound(mp.getLocation(),door,0.9f,0.6f);}catch(Throwable ignored){}
+        }
+        final int[] tick={0};
+        final org.bukkit.scheduler.BukkitTask[] ref=new org.bukkit.scheduler.BukkitTask[1];
+        ref[0]=getServer().getScheduler().runTaskTimer(this,()->{
+            int t=tick[0];
+            if(t>=FalloutIntroCamera.TOTAL_TICKS||a.world==null||a.match.state()!=Match.State.LIVE){
+                if(ref[0]!=null)ref[0].cancel();
+                for(UUID uid:viewers){
+                    falloutIntroCamera.clearViewer(uid);
+                    introActivePlayers.remove(uid);
+                    Player vp=Bukkit.getPlayer(uid);
+                    if(vp==null||!vp.isOnline())continue;
+                    Match.Member vm=a.match.member(uid);
+                    if(vm!=null&&vm.team>=0&&vm.team<a.spawn.length&&a.spawn[vm.team]!=null){
+                        Location base=a.spawn[vm.team].clone();
+                        FalloutIntroCamera.CameraFrame look=FalloutIntroCamera.lookAt(base.getX(),base.getY(),base.getZ(),0.5,65.0,0.5,3);
+                        base.setYaw(look.yaw);base.setPitch(0f);
+                        teleport(vp,base);
+                    }
+                    vp.setGameMode(GameMode.SURVIVAL);
+                    vp.setFallDistance(0f);
+                    Sound pip=resolveSound("BLOCK_NOTE_BLOCK_PLING","NOTE_PLING");
+                    if(pip!=null)try{vp.playSound(vp.getLocation(),pip,0.9f,1.6f);}catch(Throwable ignored){}
+                    vp.sendMessage(FalloutIntroCamera.CHAT_HEADER);
+                }
+                finish.run();
+                return;
+            }
+            for(UUID uid:viewers){
+                if(!falloutIntroCamera.isViewing(uid))continue;
+                Player vp=Bukkit.getPlayer(uid);
+                if(vp==null||!vp.isOnline()||arena(vp)!=a){
+                    falloutIntroCamera.clearViewer(uid);
+                    introActivePlayers.remove(uid);
+                    continue;
+                }
+                double[] tb=teamBases.getOrDefault(uid,new double[]{0.5,66.0,0.5});
+                FalloutIntroCamera.CameraFrame fr=FalloutIntroCamera.frameAt(t,tb[0],tb[1],tb[2]);
+                teleport(vp,new Location(a.world,fr.x,fr.y,fr.z,fr.yaw,fr.pitch));
+                if(t==FalloutIntroCamera.SHOT1_END){
+                    MatchFeedback.title(vp,FalloutIntroCamera.HERO_TITLE,FalloutIntroCamera.shot2Subtitle(a.mode.name()));
+                }else if(t==FalloutIntroCamera.SHOT2_END){
+                    Match.Member vm=a.match.member(uid);
+                    String tc=vm==null?"Equipo":ExperienceService.teamName(vm.team);
+                    MatchFeedback.action(vp,FalloutIntroCamera.shot3ActionBar(tc));
+                }
+            }
+            tick[0]=t+2;
+        },0L,2L);
+    }
     private void runIntroThenStart(Arena a,Runnable finish){
         cancelIntro(a);
         // Remove prelobby cleanly (thematic Y=95 / Y=125..152) BEFORE launching camera so nothing blocks any shot
         clearPrelobby(a);
+        if(a!=null&&a.world!=null&&FalloutIntroCamera.isFalloutArena(a.id)&&getConfig().getBoolean("cameras.intro.enabled",true)&&!a.match.members().isEmpty()){
+            runFalloutIntro(a,finish);
+            return;
+        }
         if(!getConfig().getBoolean("cameras.intro.enabled",true)||a==null||a.world==null||a.relay==null||a.match.members().isEmpty()){
             getLogger().info("[EMY-BED] Intro omitida en "+(a==null?"null":a.id)+": enabled="+getConfig().getBoolean("cameras.intro.enabled",true)+" world="+(a!=null&&a.world!=null)+" relay="+(a!=null&&a.relay!=null)+" members="+(a==null?0:a.match.members().size()));
             finish.run();return;
@@ -9922,7 +9995,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     }
     @EventHandler public void quit(PlayerQuitEvent e){
         Player p=e.getPlayer();UUID id=p.getUniqueId();Arena a=arena(p);
-        bedAdminGui.clearPlayer(id);economyStatsGui.clearPlayer(id);prelobbyRescueCooldownMs.remove(id);
+        bedAdminGui.clearPlayer(id);economyStatsGui.clearPlayer(id);prelobbyRescueCooldownMs.remove(id);falloutIntroCamera.clearViewer(id);
         if(a!=null){
             radialRadiation.clearPlayer(id);
             if(a.mode==Match.Mode.BLITZ&&blitzMillionaire.isMillionaire(id)){
@@ -9983,7 +10056,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     }
     @EventHandler public void join(PlayerJoinEvent e){
         Player p=e.getPlayer();UUID id=p.getUniqueId();Arena a=arena(p);
-        bedAdminGui.clearPlayer(id);economyStatsGui.clearPlayer(id);prelobbyRescueCooldownMs.remove(id);
+        bedAdminGui.clearPlayer(id);economyStatsGui.clearPlayer(id);prelobbyRescueCooldownMs.remove(id);falloutIntroCamera.clearViewer(id);
         if(a!=null){
             radialRadiation.clearPlayer(id);
             if(a.mode==Match.Mode.BLITZ&&blitzMillionaire.isMillionaire(id)){
