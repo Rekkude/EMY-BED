@@ -45,13 +45,35 @@ public final class MapEditorSessionTest {
         ok(MapEditorSession.hotbarLabelAndLore(5, s)[0].contains("Deshacer"), "slot 5 is undo/redo");
         ok(MapEditorSession.hotbarLabelAndLore(7, s)[0].contains("Guardar"), "slot 7 is save & spawn");
 
-        // 1. Move NPC, add NPC, add diamond -> undo 3 -> dirty returns to FALSE!
+        // 1. Move NPC -> AUTO-DESELECTS, then add NPC, add diamond -> undo 3 -> dirty returns to FALSE!
         ok(mgr.selectNpc(a1, 0), "NPC selected");
+        ok(mgr.hasSelection(a1), "hasSelection true after selectNpc");
+        String remNpc = mgr.formatSelectionReminder(a1, -16.5, 65.0, 73.5);
+        ok(remNpc != null && remNpc.contains("TIENDA") && remNpc.contains("10m"), "selection reminder shows type and distance");
+        // Local move (<= 24 blocks) does NOT require cross-island confirm
+        ok(!mgr.needsCrossIslandConfirm(a1, -23.5, 65.0, 63.5, 1000L, false), "local move <=24m moves directly");
         ok(mgr.moveSelectedNpc(a1, -24, 65, 63, 90f), "NPC moved");
+        ok(!mgr.hasSelection(a1) && s.selectedNpc == -1, "NPC auto-deselected after move!");
+        ok(s.lastAction.contains("Movido y deseleccionado"), "lastAction confirms auto-deselect");
         ok(Math.abs(s.npcs.get(0).x - (-23.5)) < 1e-6 && s.npcs.get(0).y == 65.0, "NPC centered at -23.5,65.0");
         ok(s.dirty, "dirty after move");
 
+        // Cross-island drag guard (> 24 blocks)
+        ok(mgr.selectNpc(a1, 0), "NPC re-selected for drag guard");
+        ok(mgr.needsCrossIslandConfirm(a1, 40.5, 65.0, 63.5, 1000L, false), "drag >24m asks confirm on 1st click");
+        ok(mgr.needsCrossIslandConfirm(a1, 60.5, 65.0, 63.5, 2000L, false), "drag >24m to DIFFERENT block asks confirm again");
+        ok(!mgr.needsCrossIslandConfirm(a1, 60.5, 65.0, 63.5, 3000L, false), "drag >24m 2nd click same block within 5s allowed");
+        ok(mgr.needsCrossIslandConfirm(a1, 60.5, 65.0, 63.5, 9500L, false), "expired drag confirm (>5s) asks again");
+        ok(!mgr.needsCrossIslandConfirm(a1, 60.5, 65.0, 63.5, 9500L, true), "sneak bypasses drag guard");
+        // Switching selection to another NPC instead of dragging
         mgr.addNpc(a1, MapEditorSession.NpcType.UPGRADES, 0, 10, 65, 10, 0f);
+        ok(mgr.selectNpc(a1, 0), "selected NPC 0");
+        ok(mgr.selectNpc(a1, 1) && s.selectedNpc == 1 && Math.abs(s.npcs.get(0).x - (-23.5)) < 1e-6, "selecting NPC 1 switches selection without moving NPC 0");
+        // Slot change clears selection
+        ok(mgr.onSlotChange(a1, 3) && !mgr.hasSelection(a1), "changing away from slot 0 clears NPC selection");
+        mgr.selectNpc(a1, 1);
+        ok(!mgr.onSlotChange(a1, 0) && mgr.hasSelection(a1), "staying on slot 0 keeps NPC selection");
+        mgr.deselectAll(a1);
         mgr.placeOrSelectGen(a1, false, 30, 65, 30);
         ok(s.undoStack.size() == 3 && s.redoStack.isEmpty(), "3 undo steps, 0 redo");
         ok(mgr.nextUndoLabel(a1).contains("Diamante"), "next undo label matches");
@@ -73,14 +95,46 @@ public final class MapEditorSessionTest {
         ok(s.redoStack.isEmpty(), "new edit clears redoStack");
         ok(mgr.undo(a1) && s.npcs.size() == 2, "undo restores removed NPC");
 
-        // 4. Diamond select/move/remove + Emerald add/remove + deduplication
+        // 4. Diamond select/move/remove + Emerald add/remove + deduplication + auto-deselect + gen switching + slot clear
         mgr.placeOrSelectGen(a1, false, 30, 65, 30);
+        mgr.placeOrSelectGen(a1, false, -30, 65, 30);
         String selMsg = mgr.placeOrSelectGen(a1, false, 30, 65, 30);
-        ok(selMsg.contains("seleccionado"), "clicking near diamond selects it");
-        mgr.placeOrSelectGen(a1, false, 32, 66, 30);
+        ok(selMsg.contains("seleccionado") && s.selectedDiamond == 0, "clicking near diamond selects #1");
+        String switchMsg = mgr.placeOrSelectGen(a1, false, -30, 65, 30);
+        ok(switchMsg.contains("seleccionado") && s.selectedDiamond == 1 && s.diamonds.get(0).x == 30, "clicking second diamond switches selection without moving #1");
+        ok(mgr.onSlotChange(a1, 4) && !mgr.hasSelection(a1), "leaving slot 3 clears diamond selection");
+        mgr.placeOrSelectGen(a1, false, 30, 65, 30); // select #1 again
+        String moveGenMsg = mgr.placeOrSelectGen(a1, false, 32, 66, 30);
+        ok(moveGenMsg.contains("Movido y deseleccionado") && !mgr.hasSelection(a1), "diamond auto-deselected after move");
         ok(s.diamonds.get(0).x == 32 && s.diamonds.get(0).y == 66, "diamond moved");
+        ok(mgr.removeGenNear(a1, false, -30, 65, 30, 4.0) && s.diamonds.size() == 1, "second diamond removed");
         ok(mgr.removeGenNear(a1, false, 32, 66, 30, 4.0) && s.diamonds.isEmpty(), "diamond removed");
         ok(mgr.undo(a1) && s.diamonds.size() == 1, "undo restores diamond");
+        // Emerald auto-deselect & slot 4 clear
+        mgr.placeOrSelectGen(a1, true, 14, 66, 14);
+        mgr.placeOrSelectGen(a1, true, 14, 66, 14); // select
+        ok(s.selectedEmerald == 0 && !mgr.onSlotChange(a1, 4), "staying on slot 4 keeps emerald selection");
+        ok(mgr.onSlotChange(a1, 0) && !mgr.hasSelection(a1), "leaving slot 4 clears emerald selection");
+        mgr.placeOrSelectGen(a1, true, 14, 66, 14); // select
+        mgr.placeOrSelectGen(a1, true, 16, 66, 14); // move
+        ok(!mgr.hasSelection(a1) && s.emeralds.get(0).x == 16, "emerald auto-deselected after move");
+        mgr.removeGenNear(a1, true, 16, 66, 14, 4.0);
+        // Selection cleared on undo, redo, revert, save
+        mgr.selectNpc(a1, 0);
+        mgr.undo(a1);
+        ok(!mgr.hasSelection(a1), "undo clears selection");
+        mgr.selectNpc(a1, 0);
+        mgr.redo(a1);
+        ok(!mgr.hasSelection(a1), "redo clears selection");
+        mgr.selectNpc(a1, 0);
+        mgr.revert(a1);
+        ok(!mgr.hasSelection(a1), "revert clears selection");
+        mgr.selectNpc(a1, 0);
+        mgr.markSaved(a1);
+        ok(!mgr.hasSelection(a1), "markSaved clears selection");
+        // Re-create state expected by section 5
+        mgr.addNpc(a1, MapEditorSession.NpcType.UPGRADES, 0, 10, 65, 10, 0f);
+        mgr.placeOrSelectGen(a1, false, 32, 66, 30);
 
         int[] remD = new int[1];
         List<MapEditorSession.GenPoint> uniq = MapEditorSession.deduplicateGens(Arrays.asList(

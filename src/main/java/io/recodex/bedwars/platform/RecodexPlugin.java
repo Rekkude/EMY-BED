@@ -1040,6 +1040,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(tntTask!=null){tntTask.cancel();tntTask=null;}
         if(trapWebTask!=null){trapWebTask.cancel();trapWebTask=null;}
         if(recallTask!=null){recallTask.cancel();recallTask=null;}
+        if(editorReminderTask!=null){editorReminderTask.cancel();editorReminderTask=null;}
         for(String vid:new ArrayList<>(victoryTasks.keySet()))cancelVictoryEffects(vid);
         victoryFireworkIds.clear();introAlreadyPlayed.clear();
         partyService.clearAll();rejoinService.clearAll();deltaRollback.clearAll();
@@ -3517,6 +3518,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private final Map<UUID,Long> respawningUntil=new HashMap<>();
     private final MapEditorSession mapEditor=new MapEditorSession();
     private final Map<UUID,EditorBackup> editorBackups=new HashMap<>();
+    private org.bukkit.scheduler.BukkitTask editorReminderTask;
     private static final class EditorBackup {
         final Location loc; final GameMode mode; final boolean allowFlight, flying;
         final double health; final int foodLevel; final float saturation;
@@ -13218,8 +13220,33 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         Location tpLoc=target.relay!=null?target.relay.clone().add(0,3,0):target.world.getSpawnLocation();
         teleport(p,tpLoc);
         respawnEditorPreview(target,ms);
+        startEditorReminderTask();
         auditEditorAction(p,"ENTER "+target.id);
         msg(p,"\u00a7a\u2713 Editor abierto para \u00a7e"+target.id+"\u00a7a ("+npcs.size()+" NPCs, "+dias.size()+" Diamantes, "+ems.size()+" Esmeraldas).");
+    }
+    private void startEditorReminderTask(){
+        if(editorReminderTask!=null)return;
+        editorReminderTask=getServer().getScheduler().runTaskTimer(this,()->{
+            List<UUID> ids=mapEditor.activeAdminIds();
+            if(ids.isEmpty()){
+                if(editorReminderTask!=null){editorReminderTask.cancel();editorReminderTask=null;}
+                return;
+            }
+            for(UUID uid:ids){
+                Player ep=Bukkit.getPlayer(uid);
+                if(ep==null||!ep.isOnline())continue;
+                Location el=ep.getLocation();
+                String rem=mapEditor.formatSelectionReminder(uid,el.getX(),el.getY(),el.getZ());
+                if(rem!=null)MatchFeedback.action(ep,rem);
+            }
+        },10L,10L);
+    }
+    @EventHandler public void onEditorSlotChange(org.bukkit.event.player.PlayerItemHeldEvent e){
+        Player p=e.getPlayer();
+        if(!mapEditor.isEditing(p.getUniqueId()))return;
+        if(mapEditor.onSlotChange(p.getUniqueId(),e.getNewSlot())){
+            MatchFeedback.action(p,"\u00a77Selecci\u00f3n soltada (cambiaste de herramienta)");
+        }
     }
     private void giveMapEditorHotbar(Player p,MapEditorSession.Session ms){
         Material[] mats={
@@ -13363,8 +13390,14 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             return true;
         }
         if(slot==0){
+            if(ms.selectedNpc==nearest){
+                MatchFeedback.action(p,"\u00a7e\u25cf "+ms.lastAction+" \u00a78(Clic piso: mover \u00b7 Izq: soltar)");
+                return true;
+            }
             mapEditor.selectNpc(p.getUniqueId(),nearest);
-            MatchFeedback.action(p,"\u00a7e"+ms.lastAction);
+            Sound clk=resolveSound("UI_BUTTON_CLICK","CLICK");
+            if(clk!=null)try{p.playSound(p.getLocation(),clk,0.7f,1.25f);}catch(Throwable ignored){}
+            MatchFeedback.action(p,"\u00a7e\u25cf "+ms.lastAction+" \u00a78(Clic piso: mover \u00b7 Izq: soltar)");
             return true;
         }
         return true;
@@ -13381,14 +13414,25 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         e.setCancelled(true);
         Arena a=arenas.get(ms.arenaId);
         if(slot==0){
-            if(left){mapEditor.deselectAll(p.getUniqueId());MatchFeedback.action(p,"\u00a77Selecci\u00f3n limpiada");return true;}
+            if(left){mapEditor.deselectAll(p.getUniqueId());MatchFeedback.action(p,"\u00a77Selecci\u00f3n soltada");return true;}
             if(act==Action.RIGHT_CLICK_BLOCK&&e.getClickedBlock()!=null&&ms.selectedNpc>=0){
                 Block cb=e.getClickedBlock();
-                float yaw=p.isSneaking()?FalloutIntroCamera.lookAt(cb.getX()+0.5,cb.getY()+1,cb.getZ()+0.5,0.5,cb.getY()+1,0.5,1).yaw:p.getLocation().getYaw()+180f;
+                double tx=cb.getX()+0.5,ty=cb.getY()+1,tz=cb.getZ()+0.5;
+                if(mapEditor.needsCrossIslandConfirm(p.getUniqueId(),tx,ty,tz,System.currentTimeMillis(),p.isSneaking())){
+                    int dist=(int)Math.round(mapEditor.distanceToSelection(p.getUniqueId(),tx,ty,tz));
+                    String warn="\u00a7e\u26a0 Destino lejano ("+dist+"m). Repite clic der. en 5s o Shift+clic der. para mover all\u00ed.";
+                    MatchFeedback.action(p,warn);
+                    msg(p,warn);
+                    return true;
+                }
+                float yaw=p.isSneaking()?FalloutIntroCamera.lookAt(tx,ty,tz,0.5,ty,0.5,1).yaw:p.getLocation().getYaw()+180f;
                 mapEditor.moveSelectedNpc(p.getUniqueId(),cb.getX(),cb.getY()+1,cb.getZ(),yaw);
                 respawnEditorPreview(a,ms);
                 refreshEditorSlot5(p,ms);
-                MatchFeedback.action(p,"\u00a7a"+ms.lastAction);
+                if(a!=null&&a.world!=null)CosmeticsManager.spawnParticle(new Location(a.world,tx,ty+0.6,tz),"VILLAGER_HAPPY","HAPPY_VILLAGER",10,0.35);
+                Sound moved=resolveSound("ENTITY_EXPERIENCE_ORB_PICKUP","ORB_PICKUP");
+                if(moved!=null)try{p.playSound(p.getLocation(),moved,0.85f,1.3f);}catch(Throwable ignored){}
+                MatchFeedback.action(p,"\u00a7a\u2714 "+ms.lastAction);
                 auditEditorAction(p,"MOVE_NPC "+ms.arenaId+" "+ms.lastAction);
             }
             return true;
@@ -13412,22 +13456,45 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         }
         if(slot==3||slot==4){
             boolean em=(slot==4);
+            if(left){mapEditor.deselectAll(p.getUniqueId());MatchFeedback.action(p,"\u00a77Selecci\u00f3n soltada");return true;}
             if(act==Action.RIGHT_CLICK_BLOCK&&e.getClickedBlock()!=null){
                 Block cb=e.getClickedBlock();
-                if(p.isSneaking()){
-                    if(mapEditor.removeGenNear(p.getUniqueId(),em,cb.getX(),cb.getY()+1,cb.getZ(),9.0)){
+                int bx=cb.getX(),by=cb.getY()+1,bz=cb.getZ();
+                if(p.isSneaking()&&!mapEditor.hasSelection(p.getUniqueId())){
+                    if(mapEditor.removeGenNear(p.getUniqueId(),em,bx,by,bz,9.0)){
                         respawnEditorPreview(a,ms);
                         refreshEditorSlot5(p,ms);
                         MatchFeedback.action(p,"\u00a7c"+ms.lastAction);
                         auditEditorAction(p,"REMOVE_GEN "+ms.arenaId+" "+ms.lastAction);
                     }else MatchFeedback.action(p,"\u00a77No hay generador cerca.");
-                }else{
-                    String res=mapEditor.placeOrSelectGen(p.getUniqueId(),em,cb.getX(),cb.getY()+1,cb.getZ());
-                    respawnEditorPreview(a,ms);
-                    refreshEditorSlot5(p,ms);
-                    MatchFeedback.action(p,"\u00a7a"+res);
-                    auditEditorAction(p,"EDIT_GEN "+ms.arenaId+" "+res);
+                    return true;
                 }
+                int curSel=em?ms.selectedEmerald:ms.selectedDiamond;
+                int hit=mapEditor.findGenIndexNear(p.getUniqueId(),em,bx,by,bz);
+                boolean isMovingExisting=(curSel>=0&&hit<0);
+                if(isMovingExisting&&mapEditor.needsCrossIslandConfirm(p.getUniqueId(),bx+0.5,by,bz+0.5,System.currentTimeMillis(),p.isSneaking())){
+                    int dist=(int)Math.round(mapEditor.distanceToSelection(p.getUniqueId(),bx+0.5,by,bz+0.5));
+                    String warn="\u00a7e\u26a0 Destino lejano ("+dist+"m). Repite clic der. en 5s o Shift+clic der. para mover all\u00ed.";
+                    MatchFeedback.action(p,warn);
+                    msg(p,warn);
+                    return true;
+                }
+                String res=mapEditor.placeOrSelectGen(p.getUniqueId(),em,bx,by,bz);
+                respawnEditorPreview(a,ms);
+                refreshEditorSlot5(p,ms);
+                if(isMovingExisting){
+                    if(a!=null&&a.world!=null)CosmeticsManager.spawnParticle(new Location(a.world,bx+0.5,by+0.6,bz+0.5),"VILLAGER_HAPPY","HAPPY_VILLAGER",10,0.35);
+                    Sound moved=resolveSound("ENTITY_EXPERIENCE_ORB_PICKUP","ORB_PICKUP");
+                    if(moved!=null)try{p.playSound(p.getLocation(),moved,0.85f,1.3f);}catch(Throwable ignored){}
+                    MatchFeedback.action(p,"\u00a7a\u2714 "+res);
+                }else if(res.contains("seleccionado")){
+                    Sound clk=resolveSound("UI_BUTTON_CLICK","CLICK");
+                    if(clk!=null)try{p.playSound(p.getLocation(),clk,0.7f,1.25f);}catch(Throwable ignored){}
+                    MatchFeedback.action(p,"\u00a7e\u25cf "+res);
+                }else{
+                    MatchFeedback.action(p,"\u00a7a"+res);
+                }
+                auditEditorAction(p,"EDIT_GEN "+ms.arenaId+" "+res);
             }
             return true;
         }

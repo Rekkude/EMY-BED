@@ -26,6 +26,7 @@ public final class MapEditorSession {
     public static final int MAX_UNDO = 50;
     public static final int MAX_BATCH_STEPS = 10;
     public static final long CONFIRM_WINDOW_MS = 5000L;
+    public static final double CROSS_ISLAND_DRAG_LIMIT = 24.0;
 
     public enum NpcType {
         SHOP("TIENDA"),
@@ -271,6 +272,9 @@ public final class MapEditorSession {
         public long exitWarnedAtMs = 0L;
         public boolean revertWarned = false;
         public long revertWarnedAtMs = 0L;
+        public boolean dragConfirmPending = false;
+        public long dragConfirmAtMs = 0L;
+        public String dragConfirmKey = "";
         public String lastAction = "Editor abierto";
 
         Session(UUID adminId, String arenaId, List<NpcPoint> npcs, List<GenPoint> diamonds, List<GenPoint> emeralds) {
@@ -380,6 +384,112 @@ public final class MapEditorSession {
         s.selectedNpc = -1;
         s.selectedDiamond = -1;
         s.selectedEmerald = -1;
+        s.dragConfirmPending = false;
+        s.dragConfirmAtMs = 0L;
+        s.dragConfirmKey = "";
+    }
+
+    public boolean hasSelection(UUID adminId) {
+        Session s = get(adminId);
+        return s != null && (s.selectedNpc >= 0 || s.selectedDiamond >= 0 || s.selectedEmerald >= 0);
+    }
+
+    public boolean onSlotChange(UUID adminId, int newSlot) {
+        Session s = get(adminId);
+        if (s == null) return false;
+        if (s.selectedNpc >= 0 && newSlot != 0) {
+            deselectAll(adminId);
+            s.lastAction = "Selecci\u00f3n soltada";
+            return true;
+        }
+        if (s.selectedDiamond >= 0 && newSlot != 3) {
+            deselectAll(adminId);
+            s.lastAction = "Selecci\u00f3n soltada";
+            return true;
+        }
+        if (s.selectedEmerald >= 0 && newSlot != 4) {
+            deselectAll(adminId);
+            s.lastAction = "Selecci\u00f3n soltada";
+            return true;
+        }
+        return false;
+    }
+
+    public String activeSelectionLabel(UUID adminId) {
+        Session s = get(adminId);
+        if (s == null) return null;
+        if (s.selectedNpc >= 0 && s.selectedNpc < s.npcs.size()) {
+            NpcPoint p = s.npcs.get(s.selectedNpc);
+            return p.type.label + teamSuffix(p.team);
+        }
+        if (s.selectedDiamond >= 0 && s.selectedDiamond < s.diamonds.size()) {
+            return "Gen. Diamante #" + (s.selectedDiamond + 1);
+        }
+        if (s.selectedEmerald >= 0 && s.selectedEmerald < s.emeralds.size()) {
+            return "Gen. Esmeralda #" + (s.selectedEmerald + 1);
+        }
+        return null;
+    }
+
+    public double[] activeSelectionOrigin(UUID adminId) {
+        Session s = get(adminId);
+        if (s == null) return null;
+        if (s.selectedNpc >= 0 && s.selectedNpc < s.npcs.size()) {
+            NpcPoint p = s.npcs.get(s.selectedNpc);
+            return new double[]{p.x, p.y, p.z};
+        }
+        if (s.selectedDiamond >= 0 && s.selectedDiamond < s.diamonds.size()) {
+            GenPoint g = s.diamonds.get(s.selectedDiamond);
+            return new double[]{g.x + 0.5, g.y, g.z + 0.5};
+        }
+        if (s.selectedEmerald >= 0 && s.selectedEmerald < s.emeralds.size()) {
+            GenPoint g = s.emeralds.get(s.selectedEmerald);
+            return new double[]{g.x + 0.5, g.y, g.z + 0.5};
+        }
+        return null;
+    }
+
+    public double distanceToSelection(UUID adminId, double tx, double ty, double tz) {
+        double[] o = activeSelectionOrigin(adminId);
+        if (o == null) return 0.0;
+        double dx = tx - o[0], dy = ty - o[1], dz = tz - o[2];
+        return Math.sqrt(dx * dx + dy * dy + dz * dz);
+    }
+
+    public String formatSelectionReminder(UUID adminId, double px, double py, double pz) {
+        String label = activeSelectionLabel(adminId);
+        if (label == null) return null;
+        int dist = (int) Math.round(distanceToSelection(adminId, px, py, pz));
+        return "\u00a7e\u25cf Seleccionado: " + label + " \u00a77\u00b7 " + dist + "m \u00a78(Izq: soltar)";
+    }
+
+    /**
+     * Cross-island drag guard (> 24 blocks from current origin):
+     * - <= 24 blocks OR sneaking: false (moves immediately in 1 click).
+     * - > 24 blocks: 1st click returns true (ask confirmation); 2nd click to same block within 5s returns false.
+     */
+    public boolean needsCrossIslandConfirm(UUID adminId, double tx, double ty, double tz, long nowMs, boolean sneaking) {
+        Session s = get(adminId);
+        if (s == null || sneaking || !hasSelection(adminId)) return false;
+        double dist = distanceToSelection(adminId, tx, ty, tz);
+        if (dist <= CROSS_ISLAND_DRAG_LIMIT) {
+            s.dragConfirmPending = false;
+            return false;
+        }
+        String key = Math.round(tx) + "," + Math.round(ty) + "," + Math.round(tz);
+        if (s.dragConfirmPending && (nowMs - s.dragConfirmAtMs) <= CONFIRM_WINDOW_MS && key.equals(s.dragConfirmKey)) {
+            s.dragConfirmPending = false;
+            s.dragConfirmKey = "";
+            return false;
+        }
+        s.dragConfirmPending = true;
+        s.dragConfirmAtMs = nowMs;
+        s.dragConfirmKey = key;
+        return true;
+    }
+
+    public List<UUID> activeAdminIds() {
+        return new ArrayList<>(activeByAdmin.keySet());
     }
 
     public boolean selectNpc(UUID adminId, int index) {
@@ -388,7 +498,7 @@ public final class MapEditorSession {
         deselectAll(adminId);
         s.selectedNpc = index;
         NpcPoint p = s.npcs.get(index);
-        s.lastAction = "NPC seleccionado: " + p.type.label + teamSuffix(p.team);
+        s.lastAction = "Seleccionado: " + p.type.label + teamSuffix(p.team);
         return true;
     }
 
@@ -402,9 +512,12 @@ public final class MapEditorSession {
         p.z = HologramLayout.centerCoord(bz);
         p.yaw = yaw;
         Snapshot after = s.snapshotNow();
-        String desc = "Mover NPC " + p.type.label + teamSuffix(p.team);
+        String label = p.type.label + teamSuffix(p.team);
+        String desc = "Mover NPC " + label;
         s.pushEntry(new HistoryEntry(ActionType.MOVE_NPC, desc, before, after, null));
-        s.lastAction = desc + " -> (" + bx + ", " + by + ", " + bz + ")";
+        // Auto-deselect after one-shot move!
+        deselectAll(adminId);
+        s.lastAction = "Movido y deseleccionado: " + label;
         return true;
     }
 
@@ -434,22 +547,31 @@ public final class MapEditorSession {
         return true;
     }
 
+    public int findGenIndexNear(UUID adminId, boolean emerald, int bx, int by, int bz) {
+        Session s = get(adminId);
+        if (s == null) return -1;
+        List<GenPoint> list = emerald ? s.emeralds : s.diamonds;
+        for (int i = 0; i < list.size(); i++) {
+            GenPoint g = list.get(i);
+            int dx = g.x - bx, dy = g.y - by, dz = g.z - bz;
+            if (dx * dx + dy * dy + dz * dz <= 4) return i;
+        }
+        return -1;
+    }
+
     public String placeOrSelectGen(UUID adminId, boolean emerald, int bx, int by, int bz) {
         Session s = get(adminId);
         if (s == null) return "Sin sesión";
         List<GenPoint> list = emerald ? s.emeralds : s.diamonds;
         int sel = emerald ? s.selectedEmerald : s.selectedDiamond;
         String label = emerald ? "Esmeralda" : "Diamante";
+        int hit = findGenIndexNear(adminId, emerald, bx, by, bz);
         if (sel < 0) {
-            for (int i = 0; i < list.size(); i++) {
-                GenPoint g = list.get(i);
-                int dx = g.x - bx, dy = g.y - by, dz = g.z - bz;
-                if (dx * dx + dy * dy + dz * dz <= 4) {
-                    deselectAll(adminId);
-                    if (emerald) s.selectedEmerald = i; else s.selectedDiamond = i;
-                    s.lastAction = "Gen. " + label + " seleccionado #" + (i + 1) + " (clic piso para mover)";
-                    return s.lastAction;
-                }
+            if (hit >= 0) {
+                deselectAll(adminId);
+                if (emerald) s.selectedEmerald = hit; else s.selectedDiamond = hit;
+                s.lastAction = "Gen. " + label + " seleccionado #" + (hit + 1) + " (clic piso para mover)";
+                return s.lastAction;
             }
             Snapshot before = s.snapshotNow();
             list.add(new GenPoint(bx, by, bz));
@@ -458,6 +580,20 @@ public final class MapEditorSession {
             s.pushEntry(new HistoryEntry(ActionType.ADD_GEN, desc, before, after, null));
             s.lastAction = desc + " (" + bx + ", " + by + ", " + bz + ") · " + HologramLayout.formatHeightSummary(by);
             return s.lastAction;
+        }
+        // Already selected: clicking ANOTHER existing gen switches selection instead of dragging!
+        if (hit >= 0 && hit != sel) {
+            deselectAll(adminId);
+            if (emerald) s.selectedEmerald = hit; else s.selectedDiamond = hit;
+            s.lastAction = "Gen. " + label + " seleccionado #" + (hit + 1) + " (clic piso para mover)";
+            return s.lastAction;
+        }
+        if (hit == sel) {
+            GenPoint curG = list.get(sel);
+            if (curG.x == bx && curG.y == by && curG.z == bz) {
+                s.lastAction = "Gen. " + label + " #" + (sel + 1) + " ya seleccionado";
+                return s.lastAction;
+            }
         }
         if (sel < list.size()) {
             Snapshot before = s.snapshotNow();
@@ -469,7 +605,7 @@ public final class MapEditorSession {
             Snapshot after = s.snapshotNow();
             String desc = "Mover Gen. " + label;
             s.pushEntry(new HistoryEntry(ActionType.MOVE_GEN, desc, before, after, null));
-            s.lastAction = desc + " -> (" + bx + ", " + by + ", " + bz + ") · " + HologramLayout.formatHeightSummary(by);
+            s.lastAction = "Movido y deseleccionado: Gen. " + label + " (" + bx + ", " + by + ", " + bz + ")";
             return s.lastAction;
         }
         deselectAll(adminId);
@@ -670,6 +806,7 @@ public final class MapEditorSession {
         s.dirty = false;
         s.exitWarned = false;
         s.revertWarned = false;
+        deselectAll(adminId);
         s.lastAction = "Cambios guardados y validados";
     }
 
