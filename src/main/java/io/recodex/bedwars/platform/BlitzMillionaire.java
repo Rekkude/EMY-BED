@@ -370,4 +370,38 @@ public final class BlitzMillionaire {
         hits.clear();
         bedChargesRewarded.clear();
     }
+
+    public static String shortSidebarName(String name) {
+        if (name == null || name.isEmpty()) return "?";
+        return name.length() <= 12 ? name : name.substring(0, 12);
+    }
+
+    public static String[] crownChatLines(String name, int bounty) {
+        String safe = (name == null || name.isEmpty()) ? "?" : name;
+        return new String[]{
+            "\u00a78\u00a7m--------------------------------",
+            "\u00a76\u00a7l\u2605 EL MILLONARIO \u00a77\u2022 \u00a7e" + safe + " \u00a76" + TAG_BADGE,
+            "\u00a7fGana \u00a7a\u00d72 Oro \u00a77| \u00a7fPierde \u00a7c\u00d72 al morir \u00a77| \u00a76Caza: +" + Math.max(0, bounty) + " Oro"
+        };
+    }
+
+    public static String crownTitle() {
+        return "\u00a76\u00a7l\u2605 EL MILLONARIO \u2605";
+    }
+
+    public static String crownSubtitle(String name, int bounty) {
+        return "\u00a7e" + ((name == null || name.isEmpty()) ? "?" : name) + " \u00a77\u2022 \u00a76+" + Math.max(0, bounty) + " Oro";
+    }
+
+    public static String bossBarText(String name, int bounty, int remainingSec, int potGold) {
+        int s = Math.max(0, remainingSec);
+        String mmss = String.format("%02d:%02d", s / 60, s % 60);
+        String base = TAG_BADGE + " \u00a7e" + shortSidebarName(name) + " \u00a77\u2022 \u00a76Bono: +" + Math.max(0, bounty) + " Oro \u00a77\u2022 \u00a7f" + mmss;
+        return potGold > 0 ? base + " \u00a78| \u00a76Pozo: " + potGold : base;
+    }
+
+    public int remainingCycleSeconds(int matchSeconds) {
+        if (currentId == null) return 0;
+        return Math.max(0, CYCLE_SECONDS - Math.max(0, matchSeconds - crownedAtSec));
+    }
 }

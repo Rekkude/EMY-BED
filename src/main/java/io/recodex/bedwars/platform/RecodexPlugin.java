@@ -1242,8 +1242,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 Match.Member mm=ma.match.member(mp.getUniqueId());
                 if(mm==null){msg(mp,"\u00a7cNo est\u00e1s en la partida.");return true;}
                 blitzMillionaire.crown(mp.getUniqueId(),mm.team,ma.match.seconds());
-                effect(mp,"ABSORPTION","ABSORPTION",BlitzMillionaire.GRACE_SECONDS*20,0);
-                broadcastRaw(ma,"\u00a76\u2726 \u00a7e\u00a1El Millonario! \u00a7f"+mp.getName()+" \u00a76"+BlitzMillionaire.TAG_BADGE+" \u00a77(TEST)");
+                announceMillionaireCrowned(ma,mp,true);
             }else if(subM.equals("ciclo")){
                 if(!ma.match.test()){msg(mp,"\u00a7cSolo permitido en modo TEST.");return true;}
                 int div=blitzMillionaire.collectCycleDividend(ma.match.seconds()+BlitzMillionaire.CYCLE_SECONDS,true,100);
@@ -5356,6 +5355,31 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         inv.setItem(BedAdminGui.SLOT_CONFIRM_NO,item(Studio.material("RED_WOOL","WOOL"),"\u00a7c\u2716 Cancelar"));
         p.openInventory(inv);
     }
+    private void announceMillionaireCrowned(Arena a,Player pp,boolean isTest){
+        if(a==null||pp==null)return;
+        effect(pp,"ABSORPTION","ABSORPTION",BlitzMillionaire.GRACE_SECONDS*20,0);
+        int bounty=BlitzMillionaire.BASE_BOUNTY_GOLD;
+        for(String ln:BlitzMillionaire.crownChatLines(pp.getName(),bounty)){
+            broadcastRaw(a,ln+(isTest&&ln.contains("MILLONARIO")?" \u00a77(TEST)":""));
+        }
+        String sub=BlitzMillionaire.crownSubtitle(pp.getName(),bounty);
+        for(Match.Member mm:a.match.members()){
+            Player mp=Bukkit.getPlayer(mm.id);
+            if(mp!=null&&mp.isOnline())MatchFeedback.title(mp,BlitzMillionaire.crownTitle(),sub);
+        }
+        msg(pp,"\u00a76\u2726 \u00a7eEscudo de Gracia ("+BlitzMillionaire.GRACE_SECONDS+"s) \u00a77y \u00a7fSeguro (\u2264 40% HP) activos.");
+        String bbText=BlitzMillionaire.bossBarText(pp.getName(),bounty,BlitzMillionaire.CYCLE_SECONDS,blitzMillionaire.potGold());
+        bossBarService.pushArenaAlert(a.id,bbText,1.0,BossBarService.Color.YELLOW,BossBarService.Style.SOLID,BossBarService.Priority.EVENT,System.currentTimeMillis(),BlitzMillionaire.CYCLE_SECONDS*1000L);
+    }
+    private boolean hasInvisibility(Player p){
+        if(p==null)return false;
+        try{
+            for(org.bukkit.potion.PotionEffect pe:p.getActivePotionEffects()){
+                if(pe!=null&&pe.getType()!=null&&pe.getType().getName().contains("INVISIB"))return true;
+            }
+        }catch(Throwable ignored){}
+        return false;
+    }
     private void loadBedAdminConfig(){
         boolean rc=getConfig().getBoolean("radiation.classic-enabled",true);
         boolean rb=getConfig().getBoolean("radiation.blitz-enabled",true);
@@ -6351,11 +6375,16 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                                 blitzMillionaire.crown(picked,pickedM==null?0:pickedM.team,mSec);
                                 Player pp=Bukkit.getPlayer(picked);
                                 if(pp!=null){
-                                    effect(pp,"ABSORPTION","ABSORPTION",BlitzMillionaire.GRACE_SECONDS*20,0);
-                                    broadcastRaw(a,"\u00a76\u2726 \u00a7e\u00a1Nuevo Millonario! \u00a7f"+pp.getName()+" \u00a76"+BlitzMillionaire.TAG_BADGE);
+                                    announceMillionaireCrowned(a,pp,a.match.test());
                                 }
                             }
                         }else if(blitzMillionaire.isMillionaire(pm.id)){
+                            int remCycle=blitzMillionaire.remainingCycleSeconds(mSec);
+                            double progC=Math.max(0.0,Math.min(1.0,(double)remCycle/Math.max(1,BlitzMillionaire.CYCLE_SECONDS)));
+                            bossBarService.pushArenaAlert(a.id,BlitzMillionaire.bossBarText(pl.getName(),BlitzMillionaire.BASE_BOUNTY_GOLD,remCycle,blitzMillionaire.potGold()),progC,BossBarService.Color.YELLOW,BossBarService.Style.SOLID,BossBarService.Priority.EVENT,nowMs,1800L);
+                            if(!hasInvisibility(pl)){
+                                try{if(a.world!=null)a.world.playEffect(pl.getLocation().add(0,1.2,0),Effect.MOBSPAWNER_FLAMES,0);}catch(Throwable ignored){}
+                            }
                             boolean bedAlive=pm.team>=0&&blitz2Rules.getBedCharges(pm.team)>0;
                             int div=blitzMillionaire.collectCycleDividend(mSec,bedAlive,pm.credits());
                             if(div>0){
@@ -7770,10 +7799,10 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 if(bRes.victimLoss>0&&carried>0)a.match.spend(p.getUniqueId(),Math.min(bRes.victimLoss,carried));
                 if(bRes.poolAdded>0)blitzBank.addToPool(bRes.poolAdded);
                 if(resolvedKiller!=null&&bRes.killerGold>0){
-                    int scaledKill=blitzMillionaire.applyMultiplier(resolvedKiller,BlitzMillionaire.GoldSource.ENEMY_KILL,bRes.killerGold);
-                    a.match.grantBlitzGold(resolvedKiller,scaledKill);
+                    int bountyPayout=blitzMillionaire.applyMultiplier(resolvedKiller,BlitzMillionaire.GoldSource.POOL_PAYOUT,bRes.killerGold);
+                    a.match.grantBlitzGold(resolvedKiller,bountyPayout);
                     Player kp=Bukkit.getPlayer(resolvedKiller);
-                    if(kp!=null)MatchFeedback.action(kp,"\u00a76\u2726 \u00a1Caza del Millonario! \u00a7e+"+scaledKill+" Oro");
+                    if(kp!=null)MatchFeedback.action(kp,"\u00a76\u2726 \u00a1Caza del Millonario! \u00a7e+"+bountyPayout+" Oro");
                 }
                 if(bRes.assistId!=null&&bRes.assistGold>0){
                     a.match.grantBlitzGold(bRes.assistId,bRes.assistGold);

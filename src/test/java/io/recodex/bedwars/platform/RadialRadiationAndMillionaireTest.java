@@ -150,6 +150,19 @@ public final class RadialRadiationAndMillionaireTest {
         bm.resetArena();
         ok(bm.potGold() == 0 && bm.lastId() == null && bm.currentId() == null, "resetArena clears everything");
 
+        // Visibility formatting helpers (1.8.8-safe lengths & non-empty Spanish strings)
+        ok(BlitzMillionaire.shortSidebarName("VeryLongPlayerName123").length() == 12, "sidebar name truncated to 12");
+        String[] lines = BlitzMillionaire.crownChatLines("RKWORK", 30);
+        ok(lines.length == 3 && lines[1].contains("EL MILLONARIO") && lines[2].contains("30"), "crown chat lines formatted");
+        ok(BlitzMillionaire.crownTitle().contains("EL MILLONARIO"), "crown title non-empty");
+        ok(BlitzMillionaire.crownSubtitle("RKWORK", 30).contains("RKWORK"), "crown subtitle non-empty");
+        String bb = BlitzMillionaire.bossBarText("RKWORK", 30, 85, 20);
+        ok(bb.contains("01:25") && bb.contains("Pozo: 20") && bb.contains(BlitzMillionaire.TAG_BADGE), "bossbar text with timer and pot");
+        bm.crown(p1, 0, 40);
+        ok(bm.remainingCycleSeconds(55) == 75, "remaining cycle seconds computed");
+        ok(bm.applyMultiplier(p1, BlitzMillionaire.GoldSource.ENEMY_KILL, 20) == 40, "millionaire killing enemy gets x2");
+        ok(bm.applyMultiplier(p2, BlitzMillionaire.GoldSource.POOL_PAYOUT, 45) == 45, "hunting bounty never x2");
+
         System.out.println("PASS RadialRadiationAndMillionaireTest " + checks + " assertions");
     }
 }
