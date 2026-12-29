@@ -79,6 +79,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private final RadialRadiation radialRadiation=new RadialRadiation();
     private final BlitzMillionaire blitzMillionaire=new BlitzMillionaire();
     private final BedAdminGui bedAdminGui=new BedAdminGui();
+    private final EconomyStatsGui economyStatsGui=new EconomyStatsGui();
     private final Map<String,Long> blitzMiniEventEndsMs=new HashMap<>();
     private final Map<String,BlitzMiniEvents.MiniEvent> blitzLastCommonEvent=new HashMap<>();
     private final Set<String> blitzNightGoldUsed=new HashSet<>();
@@ -999,7 +1000,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         }
     }
     @Override public void onDisable(){
-        bedAdminGui.clearAll();radialRadiation.resetArena();blitzMillionaire.resetArena();
+        bedAdminGui.clearAll();economyStatsGui.clearAll();radialRadiation.resetArena();blitzMillionaire.resetArena();
         for(Arena ba:new ArrayList<>(arenas.values()))clearIslandBalloons(ba);
         if(lobbyAnnouncerTask!=null){lobbyAnnouncerTask.cancel();lobbyAnnouncerTask=null;}
         if(lobbyModeNpcManager!=null)lobbyModeNpcManager.cleanup();
@@ -1229,6 +1230,35 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(args.length>=1&&(args[0].equalsIgnoreCase("cajas")||args[0].equalsIgnoreCase("chests"))){
             if(!(s instanceof Player)){msg(s,"Solo jugadores");return true;}
             openBlitzChestsGui((Player)s);
+            return true;
+        }
+        if(args.length>=1&&(args[0].equalsIgnoreCase("gestion")||args[0].equalsIgnoreCase("economia"))){
+            if(!(s instanceof Player)){msg(s,"Solo jugadores.");return true;}
+            Player gp=(Player)s;
+            if(!gp.isOp()&&!gp.hasPermission("emy.admin")&&!permissions.has(gp,PermissionService.ADMIN)){msg(gp,"\u00a7cSin permiso.");return true;}
+            openEconomyStatsHome(gp);
+            return true;
+        }
+        if(args.length>=1&&args[0].equalsIgnoreCase("opstats")){
+            if(!isSuperOp(s)){msg(s,"\u00a7cSolo OP TOTAL (o consola) puede usar /bed opstats.");return true;}
+            if(args.length<4){msg(s,"Uso: /bed opstats <ver|dar|quitar|fijar> <victorias|eliminaciones|monedas> <jugador> [cantidad]");return true;}
+            String op=args[1].toLowerCase(Locale.ROOT);
+            String fRaw=args[2].toLowerCase(Locale.ROOT);
+            Player tp=Bukkit.getPlayer(args[3]);
+            if(tp==null){msg(s,"\u00a7cJugador offline o no encontrado: "+args[3]);return true;}
+            EconomyStatsGui.StatField fld=fRaw.startsWith("vic")?EconomyStatsGui.StatField.WINS:(fRaw.startsWith("eli")||fRaw.startsWith("kill")?EconomyStatsGui.StatField.KILLS:(fRaw.startsWith("mon")||fRaw.startsWith("coin")?EconomyStatsGui.StatField.COINS:null));
+            if(fld==null){msg(s,"\u00a7cCampo inv\u00e1lido: victorias|eliminaciones|monedas");return true;}
+            long cur=fld==EconomyStatsGui.StatField.WINS?statsRepo.getOrCreate(tp.getUniqueId()).wins:(fld==EconomyStatsGui.StatField.KILLS?statsRepo.getOrCreate(tp.getUniqueId()).kills:(economyManager==null?0L:economyManager.balance(tp.getUniqueId())));
+            if(op.equals("ver")){msg(s,"\u00a7e"+tp.getName()+" \u00b7 "+fld.label+": \u00a7f"+cur);return true;}
+            if(args.length<5){msg(s,"\u00a7cFalta cantidad.");return true;}
+            long amt;
+            try{amt=Long.parseLong(args[4]);}catch(NumberFormatException nfe){msg(s,"\u00a7cCantidad inv\u00e1lida.");return true;}
+            long after=op.equals("dar")?EconomyStatsGui.safeAdd(cur,Math.abs(amt)):(op.equals("quitar")?EconomyStatsGui.safeAdd(cur,-Math.abs(amt)):EconomyStatsGui.clampStat(amt));
+            if(fld==EconomyStatsGui.StatField.WINS)statsRepo.getOrCreate(tp.getUniqueId()).wins=(int)Math.min(Integer.MAX_VALUE,after);
+            else if(fld==EconomyStatsGui.StatField.KILLS)statsRepo.getOrCreate(tp.getUniqueId()).kills=(int)Math.min(Integer.MAX_VALUE,after);
+            else if(economyManager!=null){economyManager.set(tp.getUniqueId(),after);economyManager.save();}
+            appendAdminAudit(s.getName(),tp.getName(),tp.getUniqueId(),fld.name().toLowerCase(Locale.ROOT),cur,after,"CMD");
+            msg(s,"\u00a7a\u2713 "+tp.getName()+" \u00b7 "+fld.label+": \u00a7f"+cur+" \u2192 \u00a7e"+after+" \u00a77(auditado).");
             return true;
         }
         if(args.length>=1&&(args[0].equalsIgnoreCase("millonario")||args[0].equalsIgnoreCase("millionaire"))){
@@ -5304,6 +5334,81 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private static final String ADMIN_FEAT_TITLE="\u00a76EMY Admin \u00a78\u00b7 \u00a7fFunciones";
     private static final String ADMIN_COS_TITLE="\u00a76EMY Admin \u00a78\u00b7 \u00a7fCosm\u00e9ticos";
     private static final String ADMIN_LOC_TITLE="\u00a76EMY Admin \u00a78\u00b7 \u00a7fUbicaciones";
+    private boolean isSuperOp(CommandSender sender){
+        if(sender instanceof org.bukkit.command.ConsoleCommandSender)return true;
+        if(!(sender instanceof Player))return false;
+        Player sp=(Player)sender;
+        java.util.Set<UUID> owners=EconomyStatsGui.parseOwnerUuids(getConfig().getStringList("security.owner-uuids"));
+        return EconomyStatsGui.isSuperOp(false,sp.isOp(),sp.getUniqueId(),owners);
+    }
+    private void appendAdminAudit(String actor,String targetName,UUID targetId,String field,long before,long after,String origin){
+        String line=EconomyStatsGui.formatAuditLine(actor,targetName,targetId,field,before,after,origin);
+        try{
+            File f=new File(getDataFolder(),"admin-audit.log");
+            java.nio.file.Files.write(f.toPath(),(line+System.lineSeparator()).getBytes(java.nio.charset.StandardCharsets.UTF_8),java.nio.file.StandardOpenOption.CREATE,java.nio.file.StandardOpenOption.APPEND);
+        }catch(Throwable ignored){}
+    }
+    private void openEconomyStatsHome(Player p){
+        economyStatsGui.session(p.getUniqueId()).screen=EconomyStatsGui.Screen.HOME;
+        Inventory inv=Bukkit.createInventory(null,27,EconomyStatsGui.TITLE_HOME);
+        ItemStack pane=item(Studio.material("GRAY_STAINED_GLASS_PANE","STAINED_GLASS_PANE")," ");
+        for(int i=0;i<27;i++)inv.setItem(i,pane);
+        boolean sop=isSuperOp(p);
+        inv.setItem(4,item(Material.BOOK,"\u00a7fEconom\u00eda y Stats","\u00a77Online: \u00a7f"+Bukkit.getOnlinePlayers().size()+" \u00a78| \u00a77Arenas: \u00a7f"+arenas.size(),sop?"\u00a7aAcceso: OP TOTAL":"\u00a7eAcceso: Solo lectura / Match"));
+        inv.setItem(10,item(Material.COMPASS,"\u00a7bJugadores","\u00a77Ver tus stats y saldo actual"));
+        inv.setItem(12,item(Material.GOLD_INGOT,"\u00a76Oro de Partida","\u00a77Temporal de la arena (BLITZ/Classic)"));
+        inv.setItem(14,item(Material.EMERALD,"\u00a7aMonedas Globales","\u00a77Saldo persistente: \u00a7e"+(economyManager==null?0L:economyManager.balance(p.getUniqueId()))));
+        inv.setItem(16,item(sop?Material.REDSTONE_BLOCK:Material.BARRIER,sop?"\u00a7cEditor Cr\u00edtico \u2699":"\u00a7cEditor Cr\u00edtico (Bloqueado)",sop?"\u00a77Solo OP TOTAL (con auditor\u00eda)":"\u00a7cRequiere OP TOTAL"));
+        inv.setItem(18,item(Material.ARROW,"\u00a7e\u25c0 Volver"));
+        inv.setItem(22,item(Material.PAPER,"\u00a7fEstado","\u00a77Auditor\u00eda: \u00a7eadmin-audit.log"));
+        inv.setItem(26,item(Material.BARRIER,"\u00a7c\u2716 Cerrar"));
+        p.openInventory(inv);
+    }
+    private void openEconomyCriticalOpScreen(Player p,UUID targetId,String targetName,EconomyStatsGui.StatField field){
+        if(!isSuperOp(p)){p.closeInventory();msg(p,"\u00a7cSolo OP TOTAL puede abrir el Editor Cr\u00edtico.");return;}
+        long cur=0L;
+        if(field==EconomyStatsGui.StatField.WINS)cur=statsRepo.getOrCreate(targetId).wins;
+        else if(field==EconomyStatsGui.StatField.KILLS)cur=statsRepo.getOrCreate(targetId).kills;
+        else if(field==EconomyStatsGui.StatField.COINS)cur=economyManager==null?0L:economyManager.balance(targetId);
+        economyStatsGui.startDraft(p.getUniqueId(),targetId,targetName,field,cur);
+        renderEconomyCriticalOp(p);
+    }
+    private void renderEconomyCriticalOp(Player p){
+        if(!isSuperOp(p)){p.closeInventory();return;}
+        EconomyStatsGui.Session s=economyStatsGui.session(p.getUniqueId());
+        Inventory inv=Bukkit.createInventory(null,36,EconomyStatsGui.TITLE_CRITICAL_OP);
+        ItemStack pane=item(Studio.material("RED_STAINED_GLASS_PANE","STAINED_GLASS_PANE")," ");
+        for(int i=0;i<36;i++)inv.setItem(i,pane);
+        inv.setItem(4,item(Material.PAPER,"\u00a7f"+s.targetName,"\u00a77Campo: \u00a7e"+s.activeField.label,"\u00a77Se registra en \u00a7fadmin-audit.log"));
+        inv.setItem(11,item(Material.GOLD_INGOT,(s.activeField==EconomyStatsGui.StatField.WINS?"\u00a7a\u2713 ":"\u00a7f")+"Victorias"));
+        inv.setItem(13,item(Material.IRON_SWORD,(s.activeField==EconomyStatsGui.StatField.KILLS?"\u00a7a\u2713 ":"\u00a7f")+"Eliminaciones"));
+        inv.setItem(15,item(Material.EMERALD,(s.activeField==EconomyStatsGui.StatField.COINS?"\u00a7a\u2713 ":"\u00a7f")+"Monedas"));
+        inv.setItem(18,item(Studio.material("RED_WOOL","WOOL"),"\u00a7c-100"));
+        inv.setItem(19,item(Studio.material("RED_WOOL","WOOL"),"\u00a7c-10"));
+        inv.setItem(20,item(Studio.material("ORANGE_WOOL","WOOL"),"\u00a7e-1"));
+        inv.setItem(22,item(Material.NETHER_STAR,"\u00a7f"+s.currentValue+" \u00a78\u2192 \u00a7a"+s.draftValue,"\u00a77Borrador sin guardar"));
+        inv.setItem(24,item(Studio.material("LIME_WOOL","WOOL"),"\u00a7a+1"));
+        inv.setItem(25,item(Studio.material("GREEN_WOOL","WOOL"),"\u00a7a+10"));
+        inv.setItem(26,item(Studio.material("GREEN_WOOL","WOOL"),"\u00a72+100"));
+        inv.setItem(27,item(Material.ARROW,"\u00a7e\u25c0 Volver"));
+        inv.setItem(29,item(Material.TNT,"\u00a7cPoner en 0","\u00a77Solo prepara borrador"));
+        inv.setItem(31,item(Material.EMERALD_BLOCK,"\u00a7a\u2714 Aplicar cambio","\u00a77Abre confirmaci\u00f3n obligatoria"));
+        inv.setItem(33,item(Material.PAPER,"\u00a7eDescartar","\u00a77Restaurar valor actual"));
+        inv.setItem(35,item(Material.BARRIER,"\u00a7c\u2716 Cerrar"));
+        p.openInventory(inv);
+    }
+    private void applyEconomyCriticalChange(Player p){
+        if(!isSuperOp(p)){p.closeInventory();return;}
+        EconomyStatsGui.Session s=economyStatsGui.session(p.getUniqueId());
+        if(s.targetId==null)return;
+        long before=s.currentValue,after=EconomyStatsGui.clampStat(s.draftValue);
+        if(s.activeField==EconomyStatsGui.StatField.WINS)statsRepo.getOrCreate(s.targetId).wins=(int)Math.min(Integer.MAX_VALUE,after);
+        else if(s.activeField==EconomyStatsGui.StatField.KILLS)statsRepo.getOrCreate(s.targetId).kills=(int)Math.min(Integer.MAX_VALUE,after);
+        else if(s.activeField==EconomyStatsGui.StatField.COINS&&economyManager!=null){economyManager.set(s.targetId,after);economyManager.save();}
+        appendAdminAudit(p.getName(),s.targetName,s.targetId,s.activeField.name().toLowerCase(Locale.ROOT),before,after,"GUI");
+        msg(p,"\u00a7a\u2713 "+s.targetName+" \u00b7 "+s.activeField.label+": \u00a7f"+before+" \u2192 \u00a7e"+after+" \u00a77(auditado).");
+        openEconomyStatsHome(p);
+    }
     private void openBedAdminRadiationScreen(Player p){
         bedAdminGui.open(p.getUniqueId(),BedAdminGui.Screen.RADIATION);
         Inventory inv=Bukkit.createInventory(null,27,BedAdminGui.Screen.RADIATION.rawTitle);
@@ -5434,6 +5539,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             BedAdminGui.unsavedBadge(bedAdminGui.hasUnsavedChanges())));
         inv.setItem(16,item(Material.NETHER_STAR,"\u00a76Recargar todo","\u00a77Recarga config.yml, anuncios y Top 3D"));
         inv.setItem(19,item(Material.GOLD_BLOCK,"\u00a76BLITZ & Millonario","\u00a77Pozo: \u00a76"+blitzMillionaire.potGold()+"/"+blitzMillionaire.maxPotGold(),"\u00a77Acceso directo al panel BLITZ"));
+        inv.setItem(23,item(Material.EMERALD,"\u00a7aEconom\u00eda y Stats","\u00a77Abrir /bed gestion (OP total para editar)"));
         p.openInventory(inv);
     }
     private void openAdminFeaturesPanel(Player p){
@@ -6003,6 +6109,55 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 return;
             }
         }
+        if(title.equals(EconomyStatsGui.TITLE_HOME)){
+            e.setCancelled(true);
+            if(!economyStatsGui.allowClick(p.getUniqueId(),System.currentTimeMillis()))return;
+            int slot=e.getRawSlot();
+            if(slot==16){
+                if(!isSuperOp(p)){msg(p,"\u00a7cSolo OP TOTAL puede editar stats permanentes.");return;}
+                openEconomyCriticalOpScreen(p,p.getUniqueId(),p.getName(),EconomyStatsGui.StatField.WINS);
+            }else if(slot==18)openAdminMainPanel(p);
+            else if(slot==26)p.closeInventory();
+            return;
+        }
+        if(title.equals(EconomyStatsGui.TITLE_CRITICAL_OP)){
+            e.setCancelled(true);
+            if(!isSuperOp(p)){p.closeInventory();return;}
+            if(!economyStatsGui.allowClick(p.getUniqueId(),System.currentTimeMillis()))return;
+            EconomyStatsGui.Session es=economyStatsGui.session(p.getUniqueId());
+            int slot=e.getRawSlot();
+            if(slot==11)openEconomyCriticalOpScreen(p,es.targetId,es.targetName,EconomyStatsGui.StatField.WINS);
+            else if(slot==13)openEconomyCriticalOpScreen(p,es.targetId,es.targetName,EconomyStatsGui.StatField.KILLS);
+            else if(slot==15)openEconomyCriticalOpScreen(p,es.targetId,es.targetName,EconomyStatsGui.StatField.COINS);
+            else if(slot==18){economyStatsGui.stepDraft(p.getUniqueId(),-100L);renderEconomyCriticalOp(p);}
+            else if(slot==19){economyStatsGui.stepDraft(p.getUniqueId(),-10L);renderEconomyCriticalOp(p);}
+            else if(slot==20){economyStatsGui.stepDraft(p.getUniqueId(),-1L);renderEconomyCriticalOp(p);}
+            else if(slot==24){economyStatsGui.stepDraft(p.getUniqueId(),1L);renderEconomyCriticalOp(p);}
+            else if(slot==25){economyStatsGui.stepDraft(p.getUniqueId(),10L);renderEconomyCriticalOp(p);}
+            else if(slot==26){economyStatsGui.stepDraft(p.getUniqueId(),100L);renderEconomyCriticalOp(p);}
+            else if(slot==29){economyStatsGui.session(p.getUniqueId()).draftValue=0L;renderEconomyCriticalOp(p);}
+            else if(slot==33){economyStatsGui.discardDraft(p.getUniqueId());renderEconomyCriticalOp(p);}
+            else if(slot==31){
+                economyStatsGui.requestConfirm(p.getUniqueId());
+                Inventory cf=Bukkit.createInventory(null,27,EconomyStatsGui.TITLE_CONFIRM);
+                ItemStack cp=item(Studio.material("RED_STAINED_GLASS_PANE","STAINED_GLASS_PANE")," ");
+                for(int i=0;i<27;i++)cf.setItem(i,cp);
+                cf.setItem(4,item(Material.PAPER,"\u00a7e"+es.targetName+" \u00b7 "+es.activeField.label,"\u00a7f"+es.currentValue+" \u00a78\u2192 \u00a7a"+es.draftValue));
+                cf.setItem(11,item(Studio.material("LIME_WOOL","WOOL"),"\u00a7a\u2714 Confirmar y guardar"));
+                cf.setItem(15,item(Studio.material("RED_WOOL","WOOL"),"\u00a7c\u2716 Cancelar"));
+                p.openInventory(cf);
+            }else if(slot==27)openEconomyStatsHome(p);
+            else if(slot==35)p.closeInventory();
+            return;
+        }
+        if(title.equals(EconomyStatsGui.TITLE_CONFIRM)){
+            e.setCancelled(true);
+            if(!isSuperOp(p)){p.closeInventory();return;}
+            if(!economyStatsGui.allowClick(p.getUniqueId(),System.currentTimeMillis()))return;
+            if(e.getRawSlot()==11)applyEconomyCriticalChange(p);
+            else if(e.getRawSlot()==15)renderEconomyCriticalOp(p);
+            return;
+        }
         if(title.equals(ADMIN_MAIN_TITLE)){
             e.setCancelled(true);
             if(!bedAdminGui.allowClick(p.getUniqueId(),System.currentTimeMillis()))return;
@@ -6014,6 +6169,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             else if(slot==14)openAdminLocationsPanel(p);
             else if(slot==15)openBedAdminRadiationScreen(p);
             else if(slot==19)openBedAdminBlitzScreen(p);
+            else if(slot==23)openEconomyStatsHome(p);
             else if(slot==16){
                 CommandSurface.ReloadResult rr=reloadAllConfigsAtomic();
                 if(legendTop!=null){if(getConfig().getBoolean("features.top-3d-enabled",true))legendTop.respawnBalloons();else legendTop.cleanupWorldEntities();}
@@ -9632,7 +9788,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     }
     @EventHandler public void quit(PlayerQuitEvent e){
         Player p=e.getPlayer();UUID id=p.getUniqueId();Arena a=arena(p);
-        bedAdminGui.clearPlayer(id);
+        bedAdminGui.clearPlayer(id);economyStatsGui.clearPlayer(id);
         if(a!=null){
             radialRadiation.clearPlayer(id);
             if(a.mode==Match.Mode.BLITZ&&blitzMillionaire.isMillionaire(id)){
@@ -9693,7 +9849,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     }
     @EventHandler public void join(PlayerJoinEvent e){
         Player p=e.getPlayer();UUID id=p.getUniqueId();Arena a=arena(p);
-        bedAdminGui.clearPlayer(id);
+        bedAdminGui.clearPlayer(id);economyStatsGui.clearPlayer(id);
         if(a!=null){
             radialRadiation.clearPlayer(id);
             if(a.mode==Match.Mode.BLITZ&&blitzMillionaire.isMillionaire(id)){
