@@ -2296,7 +2296,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 Match.Mode mode=Match.Mode.valueOf(args[3].toUpperCase(Locale.ROOT));int cap=Integer.parseInt(args[4]),r=Integer.parseInt(args[5]),floor=Integer.parseInt(args[6]);
                 if(mode==Match.Mode.FRACTURE&&a.geometry==null){boolean bedsReady=true;for(ClassicBed cb:a.beds)if(cb==null)bedsReady=false;if(!bedsReady)throw new IllegalArgumentException("Crea mapa FRACTURE con /rx studio fracture <id> o marca una cama por equipo");}
                 if(cap<1||cap>4||r<16||r>256||floor<-64||floor>=a.world.getMaxHeight()-5)throw new IllegalArgumentException("Opciones invalidas");
-                a.capacity=cap;a.mode=mode;a.radius=r;a.floor=floor;a.resetMatch();a.save();msg(s,"Opciones guardadas");
+                a.capacity=cap;a.mode=mode;a.defaultMode=mode;a.radius=r;a.floor=floor;a.resetMatch();a.save();msg(s,"Opciones guardadas");
                 if(mode==Match.Mode.CLASSIC&&!a.physicalEconomy)msg(s,"Aviso: arena CLASSIC con nexo BEACON heredado (sin camas reales ni economia fisica). Para la experiencia completa usa /rx studio classic "+a.id+" <2-8>.");
                 break;}
             default:throw new IllegalArgumentException("Studio desconocido");
@@ -3848,17 +3848,15 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         int bestPlayers=-1;
         int bestRank=99;
         for(Arena ar:arenas.values()){
-            if(!ar.published||ar.resetting||ar.mode!=targetMode||ar.capacity!=cap)continue;
-            if(ar.match.state()!=Match.State.WAITING&&ar.match.state()!=Match.State.COUNTDOWN)continue;
+            if(!ar.canJoinInMode(targetMode)||ar.capacity!=cap)continue;
             int cur=ar.match.members().size();
-            int max=ar.capacity*ar.spawn.length;
-            if(cur>=max)continue;
             int rank=ArenaRouting.arenaPriorityRank(targetMode,ar.id);
             if(cur>bestPlayers||(cur==bestPlayers&&rank<bestRank)||(cur==bestPlayers&&rank==bestRank&&best!=null&&ar.id.compareToIgnoreCase(best.id)<0)){
                 best=ar;bestPlayers=cur;bestRank=rank;
             }
         }
         if(best==null){msg(p,"\u00a7cNo hay salas disponibles de \u00a7e"+targetMode.name()+" ("+cap+"v"+cap+")\u00a7c.");return;}
+        if(best.mode!=targetMode&&!best.switchModeForQueue(targetMode)){msg(p,"\u00a7cNo se pudo preparar la sala para \u00a7e"+targetMode.name()+"\u00a7c.");return;}
         joinWithParty(p,best);
     }
     private void removeBedHolo(Arena a,int team){
@@ -6223,7 +6221,8 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             e.setCancelled(true);
             if(lobbyModeNpcManager==null)return;
             int slot=e.getRawSlot();
-            Match.Mode targetMode=lobbyModeNpcManager.getViewerMode(p.getUniqueId());
+            Match.Mode titleMode=AdminArenaManager.parseMode(title.substring(LobbyModeNpcManager.GUI_MAPS_PREFIX.length()).trim());
+            Match.Mode targetMode=titleMode!=null?titleMode:lobbyModeNpcManager.getViewerMode(p.getUniqueId());
             int cap=lobbyModeNpcManager.getViewerCap(p.getUniqueId());
             if(slot==45){
                 p.closeInventory();
@@ -6243,7 +6242,12 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 if(slot<ids.size()){
                     Arena target=arenas.get(ids.get(slot));
                     if(target==null||!target.published||target.resetting){msg(p,"\u00a7cEse mapa ya no est\u00e1 disponible.");return;}
+                    if(targetMode!=null&&!target.supportsMode(targetMode)){msg(p,"\u00a7cEse mapa no est\u00e1 habilitado para \u00a7e"+targetMode.name()+"\u00a7c.");return;}
                     if(target.match.state()==Match.State.LIVE){msg(p,"\u00a7cEsa partida ya est\u00e1 en curso.");return;}
+                    if(targetMode!=null&&target.mode!=targetMode){
+                        if(!target.match.members().isEmpty()){msg(p,"\u00a7cEsa sala est\u00e1 en uso en modo \u00a7e"+target.mode.name()+"\u00a7c.");return;}
+                        if(!target.switchModeForQueue(targetMode)){msg(p,"\u00a7cNo se pudo cambiar la sala a \u00a7e"+targetMode.name()+"\u00a7c.");return;}
+                    }
                     p.closeInventory();
                     joinWithParty(p,target);
                 }
@@ -7834,6 +7838,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                     if(a.mode==Match.Mode.FRACTURE&&a.geometry!=null)a.geometry.restore(a);
                     Journal.finish(a);
                     int clearedContainers=purgeArenaContainers(a);
+                    if(a.defaultMode!=null)a.mode=a.defaultMode;
                     a.resetMatch();
                     getLogger().info(ArenaWorldResetter.formatResetLog(a.id,System.currentTimeMillis()-t0)+" (bloques="+blockCount+", entidades="+entCount+", contenedores="+clearedContainers+")");
                     jobs.remove();break;

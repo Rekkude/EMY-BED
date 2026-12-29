@@ -108,7 +108,7 @@ public final class LobbyModeNpcManager {
         if (arenas == null || mode == null) return 0;
         int total = 0;
         for (Arena a : arenas) {
-            if (a != null && a.published && !a.resetting && a.mode == mode) total++;
+            if (a != null && a.published && !a.resetting && a.supportsMode(mode)) total++;
         }
         return total;
     }
@@ -292,11 +292,9 @@ public final class LobbyModeNpcManager {
         for (int i = 0; i < 3; i++) {
             int playing = 0, rooms = 0;
             for (Arena a : arenas) {
-                if (!a.published || a.mode != mode) continue;
-                if (a.capacity == caps[i]) {
-                    rooms++;
-                    playing += a.match.members().size();
-                }
+                if (!a.published || a.capacity != caps[i]) continue;
+                if (a.supportsMode(mode)) rooms++;
+                if (a.mode == mode) playing += a.match.members().size();
             }
             inv.setItem(slots[i], makeItem(icons[i], "\u00a7e\u00a7l" + labels[i],
                 "\u00a77En cola / jugando: \u00a7a" + playing,
@@ -333,8 +331,9 @@ public final class LobbyModeNpcManager {
         List<Arena> empty = new ArrayList<>();
         List<Arena> live = new ArrayList<>();
         for (Arena a : arenas) {
-            if (!a.published || a.mode != mode || a.capacity != cap) continue;
-            if (a.match.state() == Match.State.LIVE) live.add(a);
+            if (!a.published || !a.supportsMode(mode) || a.capacity != cap) continue;
+            boolean busyOtherMode = a.mode != mode && (!a.match.members().isEmpty() || a.match.state() == Match.State.LIVE);
+            if (a.match.state() == Match.State.LIVE || busyOtherMode) live.add(a);
             else if (!a.match.members().isEmpty()) waiting.add(a);
             else empty.add(a);
         }
@@ -363,11 +362,12 @@ public final class LobbyModeNpcManager {
             ids.add(a.id);
             int cur = a.match.members().size();
             int max = a.capacity * a.spawn.length;
-            boolean isLive = a.match.state() == Match.State.LIVE;
+            boolean busyOtherMode = a.mode != mode && (!a.match.members().isEmpty() || a.match.state() == Match.State.LIVE);
+            boolean isLive = a.match.state() == Match.State.LIVE || busyOtherMode;
             boolean isWait = !isLive && cur > 0;
             ItemStack icon = woolIcon(isLive ? 14 : (isWait ? 4 : 5), isLive ? "RED_WOOL" : (isWait ? "YELLOW_WOOL" : "LIME_WOOL"));
             String dn = a.displayName != null ? a.displayName : a.id;
-            String status = isLive ? "\u00a7cEn juego" : (isWait ? "\u00a7eEsperando jugadores" : "\u00a7aDisponible");
+            String status = busyOtherMode ? ("\u00a7cEn uso (" + a.mode.name() + ")") : (isLive ? "\u00a7cEn juego" : (isWait ? "\u00a7eEsperando jugadores" : "\u00a7aDisponible"));
             ItemMeta im = icon.getItemMeta();
             if (im != null) {
                 im.setDisplayName((isLive ? "\u00a7c" : (isWait ? "\u00a7e" : "\u00a7a")) + dn);
@@ -376,7 +376,7 @@ public final class LobbyModeNpcManager {
                     "\u00a77Formato: \u00a7f" + a.spawn.length + " Equipos",
                     "\u00a77Modo: \u00a7f" + mode.name() + " \u00a78\u2502 \u00a7f" + catLabel,
                     "\u00a77Jugadores: \u00a7f" + cur + "/" + max,
-                    isLive ? "\u00a78Partida en curso" : "\u00a7aClic: entrar"
+                    busyOtherMode ? ("\u00a78Sala activa en " + a.mode.name()) : (isLive ? "\u00a78Partida en curso" : "\u00a7aClic: entrar")
                 ));
                 icon.setItemMeta(im);
             }

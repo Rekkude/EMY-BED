@@ -36,7 +36,28 @@ final class Arena {
     Location relay;
     int capacity=2, radius=80, floor=95;
     Match.Mode mode=Match.Mode.CLASSIC;
+    Match.Mode defaultMode=Match.Mode.CLASSIC;
+    final EnumSet<Match.Mode> lobbyModes=EnumSet.noneOf(Match.Mode.class);
     String displayName;
+    boolean supportsMode(Match.Mode target){
+        if(target==null)return false;
+        if(!lobbyModes.isEmpty())return lobbyModes.contains(target);
+        return mode==target;
+    }
+    boolean canJoinInMode(Match.Mode target){
+        if(target==null||!supportsMode(target)||resetting||!published)return false;
+        if(match.state()!=Match.State.WAITING&&match.state()!=Match.State.COUNTDOWN)return false;
+        if(match.members().size()>=capacity*spawn.length)return false;
+        return match.members().isEmpty()||mode==target;
+    }
+    boolean switchModeForQueue(Match.Mode target){
+        if(target==null||!supportsMode(target)||resetting)return false;
+        if(mode==target)return true;
+        if(!match.members().isEmpty()||match.state()!=Match.State.WAITING)return false;
+        mode=target;
+        resetMatch();
+        return true;
+    }
     boolean published,resetting;
     Match match;
     IncursionRules incursionRules;
@@ -111,7 +132,8 @@ final class Arena {
     }
     int anchorAt(Block b){for(int i=0;i<anchor.length;i++)if(anchor[i]!=null&&(new Cell(anchor[i]).equals(new Cell(b))||usesBeds()&&beds[i]!=null&&beds[i].head.equals(b)))return i;return -1;}
     void save() throws IOException{
-        YamlConfiguration y=new YamlConfiguration();y.set("schema",1);y.set("teams",spawn.length);y.set("capacity",capacity);y.set("radius",radius);y.set("floor",floor);y.set("mode",mode.name());y.set("published",published);
+        YamlConfiguration y=new YamlConfiguration();y.set("schema",1);y.set("teams",spawn.length);y.set("capacity",capacity);y.set("radius",radius);y.set("floor",floor);y.set("mode",(defaultMode!=null?defaultMode:mode).name());y.set("published",published);
+        if(!lobbyModes.isEmpty()){List<String> lm=new ArrayList<>();for(Match.Mode mm:lobbyModes)lm.add(mm.name());y.set("lobby-modes",lm);}
         put(y,"relay",relay);for(int i=0;i<spawn.length;i++){put(y,"team."+i+".spawn",spawn[i]);put(y,"team."+i+".anchor",anchor[i]);put(y,"team."+i+".generator",generator[i]);}
         for(int i=0;i<beds.length;i++)if(beds[i]!=null)y.set("team."+i+".bed",beds[i].descriptor());
         y.set("physical-economy",physicalEconomy);
@@ -134,7 +156,16 @@ final class Arena {
         int n=y.getInt("teams");if(n<2||n>8)throw new IOException("teams invalido");
         Arena a=new Arena(id,w,file,n);a.capacity=y.getInt("capacity",2);a.radius=y.getInt("radius",80);a.floor=y.getInt("floor",95);
         if(a.capacity<1||a.capacity>4||a.radius<16||a.radius>256)throw new IOException("limites invalidos");
-        a.mode=Match.Mode.valueOf(y.getString("mode","CLASSIC"));a.published=y.getBoolean("published");a.relay=get(y,"relay",w);
+        a.mode=Match.Mode.valueOf(y.getString("mode","CLASSIC"));a.defaultMode=a.mode;a.published=y.getBoolean("published");a.relay=get(y,"relay",w);
+        if(y.contains("lobby-modes")){
+            for(String ms:y.getStringList("lobby-modes")){
+                if(ms==null)continue;
+                try{a.lobbyModes.add(Match.Mode.valueOf(ms.trim().toUpperCase(Locale.ROOT)));}catch(IllegalArgumentException ignored){}
+            }
+        }
+        if(a.lobbyModes.isEmpty()&&VaultTecPrelobbyBuilder.isFalloutArena(id)){
+            a.lobbyModes.addAll(ArenaRouting.defaultLobbyModes(id,a.defaultMode));
+        }
         for(int i=0;i<n;i++){a.spawn[i]=get(y,"team."+i+".spawn",w);a.anchor[i]=get(y,"team."+i+".anchor",w);a.generator[i]=get(y,"team."+i+".generator",w);}
         for(int i=0;i<n;i++)if(y.contains("team."+i+".bed"))a.beds[i]=ClassicBed.parse(a.anchor[i],y.getString("team."+i+".bed"));
         if(a.mode==Match.Mode.BLITZ)for(int i=0;i<n;i++)if(a.beds[i]==null&&a.anchor[i]!=null&&a.spawn[i]!=null){double dx=a.spawn[i].getX()-a.anchor[i].getX(),dz=a.spawn[i].getZ()-a.anchor[i].getZ();io.recodex.bedwars.platform.defense.SmartDefense.Facing f=Math.abs(dx)>Math.abs(dz)?(dx>0?io.recodex.bedwars.platform.defense.SmartDefense.Facing.EAST:io.recodex.bedwars.platform.defense.SmartDefense.Facing.WEST):(dz>0?io.recodex.bedwars.platform.defense.SmartDefense.Facing.SOUTH:io.recodex.bedwars.platform.defense.SmartDefense.Facing.NORTH);String[] bc={"RED_BED","BLUE_BED","GREEN_BED","YELLOW_BED","CYAN_BED","WHITE_BED","PINK_BED","GRAY_BED"};org.bukkit.Material bm=Studio.material(bc[Math.floorMod(i,8)],"BED_BLOCK");a.beds[i]=new ClassicBed(a.anchor[i].getBlock(),f,bm);}

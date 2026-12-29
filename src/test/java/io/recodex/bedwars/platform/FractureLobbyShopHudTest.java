@@ -39,6 +39,28 @@ public final class FractureLobbyShopHudTest {
         check(ArenaRouting.arenaPriorityRank(Match.Mode.BLITZ, "blitz_casino_4t") < ArenaRouting.arenaPriorityRank(Match.Mode.BLITZ, "demo_blitz"),
             "blitz_casino_4t rank beats demo_blitz");
 
+        // 1b. fallout_4t multi-mode NPC routing: CLASSIC & FRACTURE only (NOT BLITZ)
+        Set<Match.Mode> falloutModes = ArenaRouting.defaultLobbyModes("fallout_4t", Match.Mode.CLASSIC);
+        check(falloutModes.contains(Match.Mode.CLASSIC), "fallout_4t enabled in CLASSIC NPC");
+        check(falloutModes.contains(Match.Mode.FRACTURE), "fallout_4t enabled in FRACTURE NPC");
+        check(!falloutModes.contains(Match.Mode.BLITZ), "fallout_4t excluded from BLITZ NPC");
+
+        ArenaRouting.Candidate falloutEmpty = new ArenaRouting.Candidate("fallout_4t", Match.Mode.CLASSIC, 2, 0, 8, true);
+        check(ArenaRouting.canJoinCandidateInMode(falloutEmpty, Match.Mode.CLASSIC), "empty fallout_4t joinable from CLASSIC");
+        check(ArenaRouting.canJoinCandidateInMode(falloutEmpty, Match.Mode.FRACTURE), "empty fallout_4t joinable from FRACTURE");
+        check(!ArenaRouting.canJoinCandidateInMode(falloutEmpty, Match.Mode.BLITZ), "empty fallout_4t NOT joinable from BLITZ");
+        check("fallout_4t".equals(ArenaRouting.pickBestArenaId(Match.Mode.CLASSIC, 2, Collections.singletonList(falloutEmpty))),
+            "CLASSIC quick-join picks fallout_4t");
+        check("fallout_4t".equals(ArenaRouting.pickBestArenaId(Match.Mode.FRACTURE, 2, Collections.singletonList(falloutEmpty))),
+            "FRACTURE quick-join picks fallout_4t");
+        check(ArenaRouting.pickBestArenaId(Match.Mode.BLITZ, 2, Collections.singletonList(falloutEmpty)) == null,
+            "BLITZ quick-join NEVER picks fallout_4t");
+
+        ArenaRouting.Candidate falloutBusyClassic = new ArenaRouting.Candidate("fallout_4t", Match.Mode.CLASSIC, 2, 2, 8, true);
+        check(ArenaRouting.canJoinCandidateInMode(falloutBusyClassic, Match.Mode.CLASSIC), "busy CLASSIC fallout_4t joinable from CLASSIC");
+        check(!ArenaRouting.canJoinCandidateInMode(falloutBusyClassic, Match.Mode.FRACTURE), "busy CLASSIC fallout_4t blocked from FRACTURE");
+        check(!ArenaRouting.canJoinCandidateInMode(falloutBusyClassic, Match.Mode.BLITZ), "busy CLASSIC fallout_4t blocked from BLITZ");
+
         // 2. FRACTURE Fishing Rod (5 Gold) + 5 Cartas de Grieta (costs, cooldowns, cleanup)
         check(FractureCards.FISHING_ROD_GOLD_COST == 5, "fishing rod costs 5 Gold");
         check(FractureCards.Card.values().length == 5, "5 Cartas de Grieta");
