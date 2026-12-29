@@ -290,6 +290,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private final Map<UUID,Long> npcReactionMs=new HashMap<>();
     private final Map<String,io.recodex.bedwars.platform.shop.PrelobbyState> prelobbies=new HashMap<>();
     private final Map<String,List<Arena.Cell>> activePrelobbyCells=new HashMap<>();
+    private final Map<UUID,Long> prelobbyRescueCooldownMs=new HashMap<>();
     private final Map<String,List<StudioBlueprint.BlockEntry>> prelobbyCache=new HashMap<>();
     private final Map<String,CustomIntroConfig> customIntroCache=new HashMap<>();
     private final BossBarService bossBarService=new BossBarService();
@@ -1000,7 +1001,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         }
     }
     @Override public void onDisable(){
-        bedAdminGui.clearAll();economyStatsGui.clearAll();radialRadiation.resetArena();blitzMillionaire.resetArena();lastMillionaireAnnounceMs.clear();
+        bedAdminGui.clearAll();economyStatsGui.clearAll();radialRadiation.resetArena();blitzMillionaire.resetArena();lastMillionaireAnnounceMs.clear();prelobbyRescueCooldownMs.clear();
         for(Arena ba:new ArrayList<>(arenas.values()))clearIslandBalloons(ba);
         if(lobbyAnnouncerTask!=null){lobbyAnnouncerTask.cancel();lobbyAnnouncerTask=null;}
         if(lobbyModeNpcManager!=null)lobbyModeNpcManager.cleanup();
@@ -2375,10 +2376,58 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         File fallback=new File(dir,modern?"prelobby_1_8_8.txt":"prelobby.txt");
         return fallback.isFile()?fallback:null;
     }
+    private void setPenthouseBlock(Block b,PenthousePrelobbyBuilder.BlockRole role){
+        if(b==null||role==null)return;
+        boolean modern=io.recodex.bedwars.platform.ClassicBed.supported();
+        Material mat=null;
+        if(modern){
+            try{mat=Material.valueOf(role.modernMaterial);}catch(Throwable ignored){}
+        }
+        if(mat==null){
+            try{mat=Material.valueOf(role.legacyMaterial);}catch(Throwable ignored){}
+        }
+        if(mat==null&&role==PenthousePrelobbyBuilder.BlockRole.LUZ){
+            mat=Material.GLOWSTONE;
+        }
+        if(mat==null)mat=Material.QUARTZ_BLOCK;
+        b.setType(mat,false);
+        if(!modern&&role.legacyData!=0){
+            try{b.getClass().getMethod("setData",byte.class,boolean.class).invoke(b,role.legacyData,false);}
+            catch(Throwable t){
+                try{b.getClass().getMethod("setData",byte.class).invoke(b,role.legacyData);}catch(Throwable ignored){}
+            }
+        }
+    }
     private int ensurePrelobbyBuilt(Arena a){
         if(a==null||a.world==null)return 0;
         List<Arena.Cell> prev=activePrelobbyCells.get(a.id);
         if(prev!=null&&!prev.isEmpty())return prev.size();
+        if(PenthousePrelobbyBuilder.usesPenthouse(a.mode==Match.Mode.BLITZ,a.id)){
+            int cy=PenthousePrelobbyBuilder.DEFAULT_Y;
+            // Clear any old floating BLITZ prelobby blocks inside safe sky zone [84..112] without touching map below
+            for(int sx=-11;sx<=11;sx++){
+                for(int sz=-11;sz<=11;sz++){
+                    int chx=sx>>4,chz=sz>>4;
+                    if(!a.world.isChunkLoaded(chx,chz))a.world.loadChunk(chx,chz);
+                    for(int sy=84;sy<=Math.min(a.world.getMaxHeight()-1,112);sy++){
+                        Block oldB=a.world.getBlockAt(sx,sy,sz);
+                        if(oldB.getType()!=Material.AIR)oldB.setType(Material.AIR,false);
+                    }
+                }
+            }
+            List<PenthousePrelobbyBuilder.BlockSpec> specs=PenthousePrelobbyBuilder.buildCasino(0,cy,0);
+            List<Arena.Cell> placed=new ArrayList<>(specs.size());
+            for(PenthousePrelobbyBuilder.BlockSpec sp:specs){
+                int chx=sp.x>>4,chz=sp.z>>4;
+                if(!a.world.isChunkLoaded(chx,chz))a.world.loadChunk(chx,chz);
+                Block blk=a.world.getBlockAt(sp.x,sp.y,sp.z);
+                setPenthouseBlock(blk,sp.role);
+                placed.add(new Arena.Cell(blk));
+            }
+            activePrelobbyCells.put(a.id,placed);
+            getLogger().info("[Prelobby] "+a.id+": Penthouse de Cristal ("+placed.size()+" bloques solidos, 0 BARRIER) en (0, "+cy+", 0)");
+            return placed.size();
+        }
         File f=prelobbyBlueprintFile(a);
         if(f==null)return 0;
         List<StudioBlueprint.BlockEntry> entries=prelobbyCache.get(a.id);
@@ -2452,7 +2501,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(!list.isEmpty())prelobbyHolos.put(a.id,list);
     }
     private boolean hasThematicPrelobby(Arena a){
-        return a!=null&&prelobbyBlueprintFile(a)!=null;
+        return a!=null&&(PenthousePrelobbyBuilder.usesPenthouse(a.mode==Match.Mode.BLITZ,a.id)||prelobbyBlueprintFile(a)!=null);
     }
     private void clearVaultGold(String arenaId){
         List<Item> list=vaultGoldItems.remove(arenaId);
@@ -2546,6 +2595,9 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         int cx0=0>>4,cz0=0>>4;
         if(!a.world.isChunkLoaded(cx0,cz0))a.world.loadChunk(cx0,cz0);
         boolean y95Prelobby=hasThematicPrelobby(a);
+        if(PenthousePrelobbyBuilder.usesPenthouse(a.mode==Match.Mode.BLITZ,a.id)&&a.world.getBlockAt(0,PenthousePrelobbyBuilder.DEFAULT_Y,0).getType().isSolid()){
+            return new Location(a.world,0.5,PenthousePrelobbyBuilder.DEFAULT_Y+1.0,0.5,0.0f,15.0f);
+        }
         if(y95Prelobby&&a.world.getBlockAt(0,95,0).getType().isSolid()){
             // La Bóveda del Cielo (blitz_citadel_8t): safe spawn at (0.5,96.0,5.5) facing skylight & mini-bazar
             if("blitz_citadel_8t".equalsIgnoreCase(a.id)&&!a.world.getBlockAt(0,96,5).getType().isSolid()&&!a.world.getBlockAt(0,97,5).getType().isSolid()){
@@ -9700,6 +9752,22 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 actionBarRouter.pushAlert(e.getPlayer().getUniqueId(),ChatColor.RED+"\u2717 Regreso a Base cancelado por movimiento",System.currentTimeMillis(),1800L);
             }
         }
+        if((a.match.state()==Match.State.WAITING||a.match.state()==Match.State.COUNTDOWN)&&PenthousePrelobbyBuilder.usesPenthouse(a.mode==Match.Mode.BLITZ,a.id)){
+            Location to=e.getTo();
+            if(to!=null&&PenthousePrelobbyBuilder.needsFallRescue(to.getX(),to.getY(),to.getZ(),0,PenthousePrelobbyBuilder.DEFAULT_Y,0)){
+                long nowR=System.currentTimeMillis();
+                UUID pid=e.getPlayer().getUniqueId();
+                Long lastR=prelobbyRescueCooldownMs.get(pid);
+                if(lastR==null||(nowR-lastR)>=PenthousePrelobbyBuilder.FALL_RESCUE_COOLDOWN_MS){
+                    prelobbyRescueCooldownMs.put(pid,nowR);
+                    Location back=new Location(a.world,0.5,PenthousePrelobbyBuilder.DEFAULT_Y+1.0,0.5,to.getYaw(),to.getPitch());
+                    e.getPlayer().setFallDistance(0f);
+                    e.getPlayer().setVelocity(new org.bukkit.util.Vector(0,0,0));
+                    teleport(e.getPlayer(),back);
+                }
+            }
+            return;
+        }
         if(downed(e.getPlayer(),a)){
             // Logical containment barrier for closed Y=95 thematic prelobbies (radius > 10 or Y < 94)
         if((a.match.state()==Match.State.WAITING||a.match.state()==Match.State.COUNTDOWN)&&hasThematicPrelobby(a)){
@@ -9814,7 +9882,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     }
     @EventHandler public void quit(PlayerQuitEvent e){
         Player p=e.getPlayer();UUID id=p.getUniqueId();Arena a=arena(p);
-        bedAdminGui.clearPlayer(id);economyStatsGui.clearPlayer(id);
+        bedAdminGui.clearPlayer(id);economyStatsGui.clearPlayer(id);prelobbyRescueCooldownMs.remove(id);
         if(a!=null){
             radialRadiation.clearPlayer(id);
             if(a.mode==Match.Mode.BLITZ&&blitzMillionaire.isMillionaire(id)){
@@ -9875,7 +9943,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     }
     @EventHandler public void join(PlayerJoinEvent e){
         Player p=e.getPlayer();UUID id=p.getUniqueId();Arena a=arena(p);
-        bedAdminGui.clearPlayer(id);economyStatsGui.clearPlayer(id);
+        bedAdminGui.clearPlayer(id);economyStatsGui.clearPlayer(id);prelobbyRescueCooldownMs.remove(id);
         if(a!=null){
             radialRadiation.clearPlayer(id);
             if(a.mode==Match.Mode.BLITZ&&blitzMillionaire.isMillionaire(id)){
