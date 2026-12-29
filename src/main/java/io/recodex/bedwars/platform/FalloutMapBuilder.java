@@ -131,10 +131,9 @@ public final class FalloutMapBuilder {
 
     private static BlockRole rockMix(int x, int y, int z) {
         int n = hash(x, y, z);
-        if (n < 44) return BlockRole.ROCK_STONE;
-        if (n < 72) return BlockRole.ROCK_COBBLE;
-        if (n < 92) return BlockRole.ROCK_ANDESITE;
-        return BlockRole.STEEL_DARK;
+        if (n < 55) return BlockRole.ROCK_STONE;
+        if (n < 80) return BlockRole.ROCK_ANDESITE;
+        return BlockRole.ROCK_COBBLE;
     }
 
     private static BlockRole dirtCapMix(int x, int y, int z) {
@@ -350,7 +349,7 @@ public final class FalloutMapBuilder {
         }
 
         // D. Massive Atomic Reactor Tower ([-3..+3], Y=68..93, height 25 blocks above pedestal + rod Y=94..95)
-        // Industrial base Y=68..73 with cross buttresses & 8 vertical metallic pipes rising to Y=74
+        // Industrial base Y=68..73 with cross buttresses & 8 industrial grey vertical pipes rising to Y=74
         for (int y = 68; y <= 73; y++) {
             for (int x = -3; x <= 3; x++) {
                 for (int z = -3; z <= 3; z++) {
@@ -371,7 +370,7 @@ public final class FalloutMapBuilder {
                             put(map, x, y, z, y == 68 ? BlockRole.STEEL_DARK : (hash(x, y, z) < 55 ? BlockRole.RUST_BROWN : BlockRole.RUST_ORANGE));
                         }
                     } else if ((ax == 2 && az == 3) || (az == 2 && ax == 3)) {
-                        put(map, x, y, z, BlockRole.STEEL_IRON);
+                        put(map, x, y, z, (y % 2 == 0) ? BlockRole.DECK_BRICK : BlockRole.ROCK_ANDESITE);
                     }
                 }
             }
@@ -403,13 +402,13 @@ public final class FalloutMapBuilder {
             }
         }
 
-        // Widened metallic crown / chimney Y=90..93 + 2-block lightning rod Y=94..95
+        // Brutalist dark industrial crown / chimney Y=90..93 (no white collar!) + lightning rod Y=94..95
         for (int y = 90; y <= REACTOR_TOP_Y; y++) {
             for (int x = -3; x <= 3; x++) {
                 for (int z = -3; z <= 3; z++) {
                     int ax = Math.abs(x), az = Math.abs(z);
                     if (y == 90 && (ax == 3 || az == 3) && (ax <= 2 || az <= 2)) {
-                        put(map, x, y, z, BlockRole.STEEL_BLACK);
+                        put(map, x, y, z, (ax + az) % 2 == 0 ? BlockRole.STEEL_BLACK : BlockRole.STEEL_DARK);
                     } else if (ax <= 2 && az <= 2) {
                         if (x == 0 && z == 0 && y == 90) {
                             put(map, x, y, z, BlockRole.ACID_GLOW);
@@ -417,11 +416,11 @@ public final class FalloutMapBuilder {
                             put(map, x, y, z, BlockRole.ACID_GLASS_TOP);
                         } else if (ax == 2 || az == 2) {
                             if (y == REACTOR_TOP_Y && ax == 2 && az == 2) {
-                                put(map, x, y, z, BlockRole.STEEL_IRON);
+                                put(map, x, y, z, BlockRole.STEEL_BLACK);
                             } else if (y == REACTOR_TOP_Y && ((x + z) & 1) == 0) {
-                                put(map, x, y, z, BlockRole.STEEL_DARK);
+                                put(map, x, y, z, BlockRole.RUST_BROWN);
                             } else {
-                                put(map, x, y, z, y == 92 ? BlockRole.STEEL_IRON : BlockRole.STEEL_BLACK);
+                                put(map, x, y, z, y == 92 ? BlockRole.STEEL_DARK : BlockRole.STEEL_BLACK);
                             }
                         } else if (y == 90) {
                             put(map, x, y, z, BlockRole.STEEL_DARK);
@@ -430,8 +429,8 @@ public final class FalloutMapBuilder {
                 }
             }
         }
-        put(map, 2, REACTOR_TOP_Y + 1, 2, BlockRole.STEEL_IRON);
-        put(map, 2, REACTOR_TOP_Y + 2, 2, BlockRole.STEEL_DARK);
+        put(map, 2, REACTOR_TOP_Y + 1, 2, BlockRole.STEEL_DARK);
+        put(map, 2, REACTOR_TOP_Y + 2, 2, BlockRole.RUST_BROWN);
 
         // E. 4 Broken Highway Viaduct Stubs from Crater (r=27..31 asphalt, beams r=32..33 -> 16 AIR gap to Base!)
         for (int[] d : cardDirs) {
@@ -500,72 +499,72 @@ public final class FalloutMapBuilder {
                         if (top == BlockRole.GLASS_BLUE_PAD) put(map, cx + dx, DIAMOND_Y - 1, cz + dz, BlockRole.ACID_GLOW);
                     } else if (r > DIAMOND_RADIUS - 1.6) {
                         top = dirtCapMix(cx + dx, DIAMOND_Y, cz + dz);
-                    } else if (Math.abs(dx) <= 1 || Math.abs(dz) <= 1) {
-                        top = ((dx + dz) & 1) == 0 ? BlockRole.ASPHALT_LINE : BlockRole.ASPHALT_DARK;
+                    } else if (dx == 0 || dz == 0) {
+                        int along = (dx == 0) ? Math.abs(dz) : Math.abs(dx);
+                        top = (Math.floorMod(along, 4) < 2) ? BlockRole.ASPHALT_LINE : BlockRole.ASPHALT_DARK;
                     } else {
-                        top = (hash(cx + dx, DIAMOND_Y, cz + dz) < 58) ? BlockRole.ASPHALT_DARK : BlockRole.DECK_BRICK;
+                        top = (Math.abs(dx) <= 2 || Math.abs(dz) <= 2) ? BlockRole.ASPHALT_DARK
+                            : (hash(cx + dx, DIAMOND_Y, cz + dz) < 62 ? BlockRole.ASPHALT_DARK : BlockRole.DECK_BRICK);
                     }
                     put(map, cx + dx, DIAMOND_Y, cz + dz, top);
                 }
             }
 
-            // Ruined Red Rocket Gas Station + cantilevered 10x7 red/white canopy
+            // Stylized Red Rocket Gas Station + elongated 9x6 cantilevered canopy
             for (int ox = 0; ox <= 8; ox++) {
-                for (int oz = 1; oz <= 7; oz++) {
+                for (int oz = 1; oz <= 6; oz++) {
                     int bx = cx + sx * ox;
                     int bz = cz + sz * oz;
-                    if (Math.hypot(ox, oz) > DIAMOND_RADIUS - 0.6) continue;
-                    // Back kiosk cabin (ox in 3..8, oz in 3..7)
-                    if (ox >= 3 && oz >= 3 && (ox == 3 || ox == 8 || oz == 3 || oz == 7)) {
-                        for (int y = DIAMOND_Y + 1; y <= DIAMOND_Y + 5; y++) {
-                            if (ox == 3 && oz == 5 && y <= DIAMOND_Y + 2) continue; // doorway
-                            if ((ox == 5 || ox == 6) && oz == 3 && y == DIAMOND_Y + 2) {
+                    if (Math.hypot(ox, oz) > DIAMOND_RADIUS - 0.5) continue;
+                    // Compact rear kiosk cabin (ox in 4..8, oz in 3..6)
+                    if (ox >= 4 && oz >= 3 && (ox == 4 || ox == 8 || oz == 3 || oz == 6)) {
+                        for (int y = DIAMOND_Y + 1; y <= DIAMOND_Y + 4; y++) {
+                            if (ox == 4 && oz == 4 && y <= DIAMOND_Y + 2) continue; // doorway
+                            if ((ox == 6 || ox == 7) && oz == 3 && y == DIAMOND_Y + 2) {
                                 put(map, bx, y, bz, BlockRole.GLASS_CLEAR);
-                            } else if (y == DIAMOND_Y + 5) {
-                                put(map, bx, y, bz, BlockRole.RED_ROCKET_RED);
                             } else if (y == DIAMOND_Y + 4) {
+                                put(map, bx, y, bz, BlockRole.RED_ROCKET_RED);
+                            } else if (y == DIAMOND_Y + 3) {
                                 put(map, bx, y, bz, BlockRole.VAULT_WHITE);
                             } else {
                                 put(map, bx, y, bz, (hash(bx, y, bz) < 55) ? BlockRole.RUST_BROWN : BlockRole.STEEL_DARK);
                             }
                         }
                     }
-                    // Iconic cantilevered canopy roof Y=78 (red border + quartz roof + skylight dot)
-                    if (ox <= 8 && oz <= 7) {
-                        boolean edge = (ox == 0 || oz == 1 || ox == 8 || oz == 7);
-                        BlockRole roof = edge ? BlockRole.RED_ROCKET_RED
-                            : ((ox == 4 && oz == 4) ? BlockRole.RED_ROCKET_RED : BlockRole.VAULT_WHITE);
-                        put(map, bx, DIAMOND_Y + 6, bz, roof);
-                    }
+                    // Elongated 9x6 cantilevered canopy roof Y=77 (red edge + crisp quartz interior)
+                    boolean edge = (ox == 0 || oz == 1 || ox == 8 || oz == 6);
+                    BlockRole roof = edge ? BlockRole.RED_ROCKET_RED : BlockRole.VAULT_WHITE;
+                    put(map, bx, DIAMOND_Y + 5, bz, roof);
                 }
             }
-            // Canopy steel pillar & pump island
-            for (int y = DIAMOND_Y + 1; y <= DIAMOND_Y + 5; y++) {
-                put(map, cx + sx * 1, y, cz + sz * 2, y <= DIAMOND_Y + 2 ? BlockRole.RED_ROCKET_RED : BlockRole.STEEL_IRON);
+            // 2 slim front steel canopy pillars (leaving wide open overhang) + light under canopy
+            for (int y = DIAMOND_Y + 1; y <= DIAMOND_Y + 4; y++) {
+                put(map, cx + sx * 1, y, cz + sz * 2, y == DIAMOND_Y + 1 ? BlockRole.RED_ROCKET_RED : BlockRole.STEEL_IRON);
+                put(map, cx + sx * 1, y, cz + sz * 5, y == DIAMOND_Y + 1 ? BlockRole.RED_ROCKET_RED : BlockRole.STEEL_IRON);
             }
-            put(map, cx + sx * 2, DIAMOND_Y + 5, cz + sz * 3, BlockRole.ACID_GLOW);
+            put(map, cx + sx * 2, DIAMOND_Y + 4, cz + sz * 3, BlockRole.ACID_GLOW);
 
-            // Tall Metal Lattice Radio / Rocket Tower (Y = 73..90, height 18 blocks!)
+            // Refined Open-Frame Lattice Radio / Rocket Tower (Y = 73..90, slim stepped base!)
             int tx = cx + sx * 6;
             int tz = cz - sz * 4;
             for (int y = DIAMOND_Y + 1; y <= DIAMOND_Y + 18; y++) {
-                if (y <= DIAMOND_Y + 6) {
-                    // 3x3 lattice rusty base
+                if (y <= DIAMOND_Y + 5) {
+                    // Open-frame 3x3 lattice legs (no chunky solid blocks)
                     for (int lx = -1; lx <= 1; lx++) {
                         for (int lz = -1; lz <= 1; lz++) {
                             if (Math.abs(lx) == 1 && Math.abs(lz) == 1) {
-                                put(map, tx + lx, y, tz + lz, (y % 2 == 0) ? BlockRole.RUST_BROWN : BlockRole.STEEL_DARK);
-                            } else if (lx == 0 && lz == 0 && y % 3 == 0) {
-                                put(map, tx, y, tz, BlockRole.STEEL_IRON);
-                            } else if (y == DIAMOND_Y + 6 && (lx == 0 || lz == 0)) {
+                                put(map, tx + lx, y, tz + lz, (y % 2 == 0) ? BlockRole.STEEL_DARK : BlockRole.RUST_BROWN);
+                            } else if (y == DIAMOND_Y + 3 && (lx == 0 || lz == 0) && !(lx == 0 && lz == 0)) {
+                                put(map, tx + lx, y, tz + lz, BlockRole.STEEL_DARK);
+                            } else if (y == DIAMOND_Y + 5 && (lx == 0 || lz == 0)) {
                                 put(map, tx + lx, y, tz + lz, BlockRole.RUST_ORANGE);
                             }
                         }
                     }
                 } else if (y <= DIAMOND_Y + 13) {
-                    // Narrow industrial mast
-                    put(map, tx, y, tz, (y % 2 == 0) ? BlockRole.RUST_BROWN : BlockRole.STEEL_DARK);
-                    if (y == DIAMOND_Y + 9 || y == DIAMOND_Y + 12) {
+                    // Slim tapered industrial mast with clean crossbars
+                    put(map, tx, y, tz, (y % 2 == 0) ? BlockRole.STEEL_DARK : BlockRole.RUST_BROWN);
+                    if (y == DIAMOND_Y + 8 || y == DIAMOND_Y + 11) {
                         put(map, tx - sx, y, tz, BlockRole.STEEL_DARK);
                         put(map, tx + sx, y, tz, BlockRole.STEEL_DARK);
                     }
@@ -719,12 +718,14 @@ public final class FalloutMapBuilder {
             }
         }
 
-        // Side cliff buttresses hugging outer flanks behind the team stalls (|lx| = 13..16, lz = -3..+2)
+        // Horseshoe cliff shoulders wrapping deeply around the Vault-Tec base flanks (|lx|=13..17, lz=-4..+4)
         for (int side : new int[]{-1, 1}) {
-            for (int ox = 13; ox <= 16; ox++) {
-                for (int lz = -3; lz <= 2; lz++) {
-                    int h = Math.max(2, 13 - (2 - lz) * 2 - (ox - 13) * 2 + (hash(ox * side, 5, lz) % 2));
-                    for (int ly = 1; ly <= h; ly++) {
+            for (int ox = 13; ox <= 17; ox++) {
+                for (int lz = -4; lz <= 6; lz++) {
+                    double slope = (4 - Math.min(4, lz + 4)) * 1.4;
+                    int h = Math.max(3, (int) Math.round(16 - (ox - 13) * 2.1 - (lz < 0 ? (-lz) * 1.8 : 0) - slope * 0.3 + (hash(ox * side, 5, lz) % 2)));
+                    for (int ly = -2; ly <= h; ly++) {
+                        if (ly < 0 && ox > 15) continue;
                         BlockRole br = (ly >= h - 1 && h >= 5) ? dirtCapMix(ox * side, ly, lz) : rockMix(ox * side, ly, lz);
                         putLocal(map, rot, side * ox, ly, lz, br);
                     }
@@ -778,42 +779,40 @@ public final class FalloutMapBuilder {
             }
         }
 
-        // D. 2 Team-Colored Shop & Upgrade Stalls (lx in [-12..-8] & [+8..+12], lz in [-5..-1], 2-layer canopy)
+        // D. 2 Team-Colored Shop & Upgrade Stalls shifted outward & forward (lx in [-13..-9] & [+9..+13], lz in [-8..-4])
+        // Leaves the entire 15x15 Vault-Tec circular gear door 100% unobstructed!
         BlockRole tMain = teamMain(rot);
         BlockRole tTrim = teamTrim(rot);
         for (int side : new int[]{-1, 1}) {
-            int xMin = (side < 0) ? -12 : 8;
-            int xMax = (side < 0) ? -8 : 12;
+            int xMin = (side < 0) ? -13 : 9;
+            int xMax = (side < 0) ? -9 : 13;
             int xMid = (xMin + xMax) / 2;
             for (int lx = xMin; lx <= xMax; lx++) {
-                for (int lz = -5; lz <= -1; lz++) {
+                for (int lz = -8; lz <= -4; lz++) {
                     // Clear interior first
                     for (int ly = 1; ly <= 5; ly++) {
                         removeLocal(map, rot, lx, ly, lz);
                     }
-                    boolean isCorner = (lx == xMin || lx == xMax) && (lz == -5 || lz == -1);
+                    boolean isCorner = (lx == xMin || lx == xMax) && (lz == -8 || lz == -4);
                     if (isCorner) {
                         for (int ly = 1; ly <= 3; ly++) {
                             putLocal(map, rot, lx, ly, lz, BlockRole.CRATE_DARK);
                         }
-                    } else if (lz == -1 && lx >= xMin + 1 && lx <= xMax - 1) {
+                    } else if (lz == -4 && lx >= xMin + 1 && lx <= xMax - 1) {
                         // Vault-Tec blue/yellow accent back panel
                         putLocal(map, rot, lx, 1, lz, BlockRole.VAULT_BLUE_BRIGHT);
                         putLocal(map, rot, lx, 2, lz, lx == xMid ? BlockRole.VAULT_YELLOW : BlockRole.VAULT_BLUE);
-                    } else if (lz == -4 && lx == xMid) {
+                    } else if (lz == -7 && lx == xMid) {
                         // Low wooden counter for NPC
                         putLocal(map, rot, lx, 1, lz, BlockRole.CRATE_WOOD);
                     }
                     // Overhead light inside stall
-                    if (lx == xMid && lz == -3) {
+                    if (lx == xMid && lz == -6) {
                         putLocal(map, rot, lx, 3, lz, BlockRole.ACID_GLOW);
                     }
-                    // 2-layer team-colored canopy awning (ly=4 full 5x5 + ly=5 raised 3x3)
-                    boolean outerEdge = (lx == xMin || lx == xMax || lz == -5 || lz == -1);
+                    // Sleek flat 1-layer canopy awning with crisp team-color trim (no boxy cap block!)
+                    boolean outerEdge = (lx == xMin || lx == xMax || lz == -8 || lz == -4);
                     putLocal(map, rot, lx, 4, lz, outerEdge ? tTrim : tMain);
-                    if (!outerEdge) {
-                        putLocal(map, rot, lx, 5, lz, tMain);
-                    }
                 }
             }
         }

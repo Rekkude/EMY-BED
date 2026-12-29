@@ -123,15 +123,29 @@ public final class FalloutMapAndPrelobbyTest {
         ok(!map.containsKey(k(-4, 81, -70)) && !map.containsKey(k(-4, 81, -71)) && map.containsKey(k(-4, 81, -72)),
             "Vault gear 3-layer shaded recess depth verified");
 
-        // Verify 2 team-colored stall canopies per team (ly=4 -> Y=76, lx=+-10, lz=-3)
-        ok(map.get(k(-10, 76, -65)) == FalloutMapBuilder.BlockRole.TEAM_RED
-            && map.get(k(10, 76, -65)) == FalloutMapBuilder.BlockRole.TEAM_RED, "North team RED canopies");
-        ok(map.get(k(10, 76, 65)) == FalloutMapBuilder.BlockRole.TEAM_BLUE
-            && map.get(k(-10, 76, 65)) == FalloutMapBuilder.BlockRole.TEAM_BLUE, "South team BLUE canopies");
-        ok(map.get(k(-65, 76, 10)) == FalloutMapBuilder.BlockRole.TEAM_GREEN
-            && map.get(k(-65, 76, -10)) == FalloutMapBuilder.BlockRole.TEAM_GREEN, "West team GREEN canopies");
-        ok(map.get(k(65, 76, -10)) == FalloutMapBuilder.BlockRole.TEAM_YELLOW
-            && map.get(k(65, 76, 10)) == FalloutMapBuilder.BlockRole.TEAM_YELLOW, "East team YELLOW canopies");
+        // Verify 2 team-colored stall canopies per team (ly=4 -> Y=76, shifted outward/forward lx=+-11, lz=-6)
+        ok(map.get(k(-11, 76, -62)) == FalloutMapBuilder.BlockRole.TEAM_RED
+            && map.get(k(11, 76, -62)) == FalloutMapBuilder.BlockRole.TEAM_RED, "North team RED canopies");
+        ok(map.get(k(11, 76, 62)) == FalloutMapBuilder.BlockRole.TEAM_BLUE
+            && map.get(k(-11, 76, 62)) == FalloutMapBuilder.BlockRole.TEAM_BLUE, "South team BLUE canopies");
+        ok(map.get(k(-62, 76, 11)) == FalloutMapBuilder.BlockRole.TEAM_GREEN
+            && map.get(k(-62, 76, -11)) == FalloutMapBuilder.BlockRole.TEAM_GREEN, "West team GREEN canopies");
+        ok(map.get(k(62, 76, -11)) == FalloutMapBuilder.BlockRole.TEAM_YELLOW
+            && map.get(k(62, 76, 11)) == FalloutMapBuilder.BlockRole.TEAM_YELLOW, "East team YELLOW canopies");
+
+        // Polish assertions: ZERO STEEL_DARK speckles in cliff rock & 1-block wide yellow dashed line on Red Rocket!
+        for (int ly = 2; ly <= 10; ly++) {
+            for (int lx = 9; lx <= 12; lx++) {
+                FalloutMapBuilder.BlockRole rr = map.get(k(lx, 72 + ly, -74));
+                if (rr != null) {
+                    ok(rr != FalloutMapBuilder.BlockRole.STEEL_DARK, "no STEEL_DARK speckles in cliff rock at " + lx + "," + (72 + ly));
+                }
+            }
+        }
+        // At Red Rocket (48, 72, -48), dx=+-1 off the center road MUST be ASPHALT_DARK (not yellow checker!)
+        ok(map.get(k(48 + 1, 72, -48 - 7)) == FalloutMapBuilder.BlockRole.ASPHALT_DARK
+            && map.get(k(48 - 1, 72, -48 - 7)) == FalloutMapBuilder.BlockRole.ASPHALT_DARK,
+            "Red Rocket road has clean 1-block wide center line (no checkerboard)");
 
         // 2. VaultTecPrelobbyBuilder at (0, 114, 0), >= 1,500 blocks, 0 BARRIER/CARPET, dy=+7 crest, dy=+17 antenna
         ok(VaultTecPrelobbyBuilder.DEFAULT_Y == 114, "Vault-Tec prelobby floats at Y=114");

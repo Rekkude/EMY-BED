@@ -103,7 +103,7 @@ public final class VaultTecPrelobbyBuilder {
             }
         }
 
-        // dy = 0: walkable flat deck + Vault-Tec blue ring around circular clear GLASS mirador
+        // dy = 0: sober metallic Vault-Tec floor, circular GLASS mirador + blue ring, clean white cross + yellow tips
         for (int dx = -HALF; dx <= HALF; dx++) {
             for (int dz = -HALF; dz <= HALF; dz++) {
                 int ax = Math.abs(dx), az = Math.abs(dz);
@@ -117,12 +117,14 @@ public final class VaultTecPrelobbyBuilder {
                     r = MaterialRole.STEEL_BLACK;
                 } else if (ax == HALF || az == HALF) {
                     r = MaterialRole.DARK_STEEL;
-                } else if (ax == 6 || az == 6) {
-                    r = ((dx + dz) & 1) == 0 ? MaterialRole.VAULT_YELLOW : MaterialRole.QUARTZ;
-                } else if (((dx + dz) & 1) == 0) {
-                    r = MaterialRole.POLISHED_ANDESITE;
-                } else {
+                } else if ((ax == 0 && az == 7) || (az == 0 && ax == 7)) {
+                    r = MaterialRole.VAULT_YELLOW;
+                } else if (ax == 0 || az == 0 || (ax <= 1 && az >= 5) || (az <= 1 && ax >= 5)) {
                     r = MaterialRole.QUARTZ;
+                } else if ((ax == 6 || az == 6) && (ax <= 6 && az <= 6)) {
+                    r = MaterialRole.STONE_BRICKS;
+                } else {
+                    r = ((ax + az) % 3 == 0) ? MaterialRole.STONE_BRICKS : MaterialRole.POLISHED_ANDESITE;
                 }
                 out.add(new BlockSpec(cx + dx, cy, cz + dz, dx, 0, dz, r));
             }
@@ -161,6 +163,14 @@ public final class VaultTecPrelobbyBuilder {
                     out.add(new BlockSpec(cx + dx, cy + dy, cz + dz, dx, dy, dz, r));
                 }
             }
+        }
+
+        // 4 compact 1-block-deep Vault-Tec corner control consoles tucked against inner corner towers (dy = +1)
+        int[][] corners = {{-1, -1}, {1, -1}, {-1, 1}, {1, 1}};
+        for (int[] c : corners) {
+            out.add(new BlockSpec(cx + c[0] * 6, cy + 1, cz + c[1] * 6, c[0] * 6, 1, c[1] * 6, MaterialRole.DARK_STEEL));
+            out.add(new BlockSpec(cx + c[0] * 6, cy + 1, cz + c[1] * 7, c[0] * 6, 1, c[1] * 7, MaterialRole.VAULT_YELLOW));
+            out.add(new BlockSpec(cx + c[0] * 7, cy + 1, cz + c[1] * 6, c[0] * 7, 1, c[1] * 6, MaterialRole.VAULT_BLUE));
         }
 
         // dy = +5: closed steel/quartz roof deck with central circular glass skylight

@@ -1318,7 +1318,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             else if(idx==2||idx==5)ensurePrelobbyBuilt(fa);
             double[][] cams={
                 {-86.5,126.0,-86.5,0.5,72.0,0.5},
-                {-42.5,102.0,-42.5,0.5,88.0,0.5},
+                {-52.5,108.0,-52.5,0.5,92.0,0.5},
                 {-16.5,82.0,-44.5,0.5,77.0,-69.0},
                 {-24.5,86.0,-68.5,-48.0,75.0,-48.0},
                 {-5.5,116.5,-5.5,0.5,115.0,0.5}
