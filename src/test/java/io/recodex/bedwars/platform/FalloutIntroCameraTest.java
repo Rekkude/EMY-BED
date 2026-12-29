@@ -38,7 +38,7 @@ public final class FalloutIntroCameraTest {
         // Presentation strings: always FALLOUT hero title, mode-specific subtitles
         ok(FalloutIntroCamera.HERO_TITLE.contains("FALLOUT"), "hero title is FALLOUT");
         ok(!FalloutIntroCamera.HERO_TITLE.contains("CL\u00c1SICO"), "hero title never CLASICO");
-        ok(FalloutIntroCamera.shot1Subtitle("CLASSIC").contains("Cl\u00e1sico"), "shot1 classic");
+        ok(FalloutIntroCamera.shot1Subtitle("CLASSIC").contains("Equipos"), "shot1 classic");
         ok(FalloutIntroCamera.shot1Subtitle("BLITZ").contains("Blitz"), "shot1 blitz");
         ok(FalloutIntroCamera.shot1Subtitle("FRACTURE").contains("Fracture"), "shot1 fracture");
         ok(FalloutIntroCamera.shot2Subtitle("CLASSIC").contains("Protege tu cama"), "shot2 classic rules");

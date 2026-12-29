@@ -1292,7 +1292,9 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             if(!rp.isOp()&&!rp.hasPermission("emy.admin")&&!permissions.has(rp,PermissionService.ADMIN)){msg(rp,"\u00a7cSolo administradores.");return true;}
             if(ra==null){msg(rp,"\u00a7cEntra primero a una arena.");return true;}
             double cx=ra.relay!=null?ra.relay.getX():0.0;double cz=ra.relay!=null?ra.relay.getZ():0.0;double cy=ra.relay!=null?ra.relay.getY():64.0;
-            double sr=radialRadiation.safeRadiusFor(RadialRadiation.DEFAULT_BASE_RADIUS,ra.match.seconds());
+            if(VaultTecPrelobbyBuilder.isFalloutArena(ra.id)){cx=0.5;cz=0.5;cy=FalloutMapBuilder.MID_Y;}
+            double baseR=VaultTecPrelobbyBuilder.isFalloutArena(ra.id)?Math.max(RadialRadiation.DEFAULT_BASE_RADIUS,FalloutMapBuilder.RADIAL_BASE_RADIUS):RadialRadiation.DEFAULT_BASE_RADIUS;
+            double sr=radialRadiation.safeRadiusFor(baseR,ra.match.seconds());
             double ceil=radialRadiation.ceilingYFor(cy);
             String subR=args.length>=2?args[1].toLowerCase(Locale.ROOT):"estado";
             if(subR.equals("forzar")&&ra.match.test()){
@@ -1302,6 +1304,32 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 boolean out=radialRadiation.isOutsideCylinder(rp.getLocation().getX(),rp.getLocation().getY(),rp.getLocation().getZ(),cx,cz,sr,ceil);
                 msg(rp,"\u00a7e\u26a0 Radiaci\u00f3n \u00b7 radio: \u00a7f"+(int)sr+"\u00a77, techo Y: \u00a7f"+(int)ceil+"\u00a77, fuera: \u00a7"+(out?"cS\u00cd":"aNO")+"\u00a77, gracia: \u00a7f"+radialRadiation.graceSecondsFor(rp.getUniqueId())+"s");
             }
+            return true;
+        }
+        if(args.length>=1&&args[0].equalsIgnoreCase("falloutcam")){
+            if(!(s instanceof Player)){msg(s,"Solo jugadores.");return true;}
+            Player cp=(Player)s;
+            if(!isSuperOp(cp)){msg(cp,"\u00a7cSolo OP TOTAL puede usar /bed falloutcam.");return true;}
+            Arena fa=arenas.get("fallout_4t");
+            if(fa==null||fa.world==null){msg(cp,"\u00a7cArena fallout_4t no cargada.");return true;}
+            int idx=1;if(args.length>=2){try{idx=Integer.parseInt(args[1]);}catch(NumberFormatException ignored){idx=-1;}}
+            if(idx<1||idx>5){msg(cp,"\u00a7eUso: /bed falloutcam <1|2|3|4|5>");return true;}
+            if(idx==1)clearPrelobby(fa);
+            else if(idx==2||idx==5)ensurePrelobbyBuilt(fa);
+            double[][] cams={
+                {-86.5,126.0,-86.5,0.5,72.0,0.5},
+                {-42.5,102.0,-42.5,0.5,88.0,0.5},
+                {-16.5,82.0,-44.5,0.5,77.0,-69.0},
+                {-24.5,86.0,-68.5,-48.0,75.0,-48.0},
+                {-5.5,116.5,-5.5,0.5,115.0,0.5}
+            };
+            double[] fc=cams[idx-1];
+            int chx=((int)Math.floor(fc[0]))>>4,chz=((int)Math.floor(fc[2]))>>4;
+            if(!fa.world.isChunkLoaded(chx,chz))fa.world.loadChunk(chx,chz);
+            FalloutIntroCamera.CameraFrame fr=FalloutIntroCamera.lookAt(fc[0],fc[1],fc[2],fc[3],fc[4],fc[5],idx);
+            cp.setGameMode(GameMode.SPECTATOR);
+            teleport(cp,new Location(fa.world,fr.x,fr.y,fr.z,fr.yaw,fr.pitch));
+            msg(cp,"\u00a7e\u2605 falloutcam \u00a7a#"+idx+"\u00a77 ("+fc[0]+", "+fc[1]+", "+fc[2]+") \u2192 ("+fc[3]+", "+fc[4]+", "+fc[5]+")");
             return true;
         }
         if(args.length>=1&&(args[0].equalsIgnoreCase("victories")||args[0].equalsIgnoreCase("victorias"))){
@@ -2900,6 +2928,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                     Sound pip=resolveSound("BLOCK_NOTE_BLOCK_PLING","NOTE_PLING");
                     if(pip!=null)try{vp.playSound(vp.getLocation(),pip,0.9f,1.6f);}catch(Throwable ignored){}
                     vp.sendMessage(FalloutIntroCamera.CHAT_HEADER);
+                    vp.sendMessage(FalloutIntroCamera.shot2Subtitle(a.mode.name()));
                 }
                 finish.run();
                 return;
@@ -6676,12 +6705,16 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                     }
                     // RadialRadiation tick (BLITZ "Impuesto de Cobardía")
                     if(a.relay!=null&&pl.getWorld()==a.world){
-                        double rSafe=radialRadiation.safeRadiusFor(RadialRadiation.DEFAULT_BASE_RADIUS,mSec);
-                        double rCeil=radialRadiation.ceilingYFor(a.relay.getY());
+                        double rxC=VaultTecPrelobbyBuilder.isFalloutArena(a.id)?0.5:a.relay.getX();
+                        double rzC=VaultTecPrelobbyBuilder.isFalloutArena(a.id)?0.5:a.relay.getZ();
+                        double ryC=VaultTecPrelobbyBuilder.isFalloutArena(a.id)?FalloutMapBuilder.MID_Y:a.relay.getY();
+                        double rBase=VaultTecPrelobbyBuilder.isFalloutArena(a.id)?Math.max(RadialRadiation.DEFAULT_BASE_RADIUS,FalloutMapBuilder.RADIAL_BASE_RADIUS):RadialRadiation.DEFAULT_BASE_RADIUS;
+                        double rSafe=radialRadiation.safeRadiusFor(rBase,mSec);
+                        double rCeil=radialRadiation.ceilingYFor(ryC);
                         RadialRadiation.TickResult rrRes=radialRadiation.tickPlayer(
                             pm.id,RadialRadiation.Mode.BLITZ,true,
                             pl.getLocation().getX(),pl.getLocation().getY(),pl.getLocation().getZ(),
-                            a.relay.getX(),a.relay.getZ(),rSafe,rCeil,
+                            rxC,rzC,rSafe,rCeil,
                             pm.credits(),blitzMillionaire.isMillionaire(pm.id),nowMs);
                         if(rrRes.outsideSafeCylinder){
                             if(rrRes.goldDrainedToBank>0){
@@ -7284,8 +7317,12 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(match.state()!=Match.State.LIVE)return;
         Match.ClassicPhase phase=match.classicPhase();
         if(bedAdminGui.isRadiationEnabled(RadialRadiation.Mode.CLASSIC)&&a.relay!=null){
-            double cRad=radialRadiation.safeRadiusFor(bedAdminGui.getParam(BedAdminGui.NumericParam.RAD_BASE_RADIUS),match.seconds());
-            double cCeil=radialRadiation.ceilingYFor(a.relay.getY());
+            double cxC=VaultTecPrelobbyBuilder.isFalloutArena(a.id)?0.5:a.relay.getX();
+            double czC=VaultTecPrelobbyBuilder.isFalloutArena(a.id)?0.5:a.relay.getZ();
+            double cyC=VaultTecPrelobbyBuilder.isFalloutArena(a.id)?FalloutMapBuilder.MID_Y:a.relay.getY();
+            double cBase=VaultTecPrelobbyBuilder.isFalloutArena(a.id)?Math.max(bedAdminGui.getParam(BedAdminGui.NumericParam.RAD_BASE_RADIUS),FalloutMapBuilder.RADIAL_BASE_RADIUS):bedAdminGui.getParam(BedAdminGui.NumericParam.RAD_BASE_RADIUS);
+            double cRad=radialRadiation.safeRadiusFor(cBase,match.seconds());
+            double cCeil=radialRadiation.ceilingYFor(cyC);
             long cNowMs=System.currentTimeMillis();
             for(Match.Member cm:match.members()){
                 if(!cm.alive())continue;
@@ -7294,7 +7331,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 RadialRadiation.TickResult cr=radialRadiation.tickPlayer(
                     cm.id,RadialRadiation.Mode.CLASSIC,true,
                     cp.getLocation().getX(),cp.getLocation().getY(),cp.getLocation().getZ(),
-                    a.relay.getX(),a.relay.getZ(),cRad,cCeil,0,false,cNowMs);
+                    cxC,czC,cRad,cCeil,0,false,cNowMs);
                 if(cr.outsideSafeCylinder){
                     if(cr.damage>0.0){
                         double nh=Math.max(0.0,cp.getHealth()-cr.damage);
@@ -10208,8 +10245,12 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         tickFractureEvents(a,now);
         expireFractureBridgeCells(a);
         if(bedAdminGui.isRadiationEnabled(RadialRadiation.Mode.FRACTURE)&&a.relay!=null){
-            double fRad=radialRadiation.safeRadiusFor(bedAdminGui.getParam(BedAdminGui.NumericParam.RAD_BASE_RADIUS),now);
-            double fCeil=radialRadiation.ceilingYFor(a.relay.getY());
+            double fxC=VaultTecPrelobbyBuilder.isFalloutArena(a.id)?0.5:a.relay.getX();
+            double fzC=VaultTecPrelobbyBuilder.isFalloutArena(a.id)?0.5:a.relay.getZ();
+            double fyC=VaultTecPrelobbyBuilder.isFalloutArena(a.id)?FalloutMapBuilder.MID_Y:a.relay.getY();
+            double fBase=VaultTecPrelobbyBuilder.isFalloutArena(a.id)?Math.max(bedAdminGui.getParam(BedAdminGui.NumericParam.RAD_BASE_RADIUS),FalloutMapBuilder.RADIAL_BASE_RADIUS):bedAdminGui.getParam(BedAdminGui.NumericParam.RAD_BASE_RADIUS);
+            double fRad=radialRadiation.safeRadiusFor(fBase,now);
+            double fCeil=radialRadiation.ceilingYFor(fyC);
             long fNowMs=System.currentTimeMillis();
             for(Match.Member fm:a.match.members()){
                 if(!fm.alive())continue;
@@ -10218,7 +10259,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 RadialRadiation.TickResult fr=radialRadiation.tickPlayer(
                     fm.id,RadialRadiation.Mode.FRACTURE,true,
                     fp.getLocation().getX(),fp.getLocation().getY(),fp.getLocation().getZ(),
-                    a.relay.getX(),a.relay.getZ(),fRad,fCeil,0,false,fNowMs);
+                    fxC,fzC,fRad,fCeil,0,false,fNowMs);
                 if(fr.outsideSafeCylinder){
                     if(fr.damage>0.0){
                         double nh=Math.max(0.0,fp.getHealth()-fr.damage);

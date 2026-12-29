@@ -43,11 +43,11 @@ public final class FalloutIntroCamera {
     }
 
     public static String modeLabel(String modeName) {
-        if (modeName == null) return "Cl\u00e1sico";
+        if (modeName == null) return "Equipos";
         String m = modeName.toUpperCase();
         if (m.contains("BLITZ")) return "Blitz";
         if (m.contains("FRACTURE")) return "Fracture";
-        return "Cl\u00e1sico";
+        return "Equipos";
     }
 
     public static String shot1Subtitle(String modeName) {
@@ -92,30 +92,30 @@ public final class FalloutIntroCamera {
         int t = Math.max(0, Math.min(TOTAL_TICKS, tick));
         if (t < SHOT1_END) {
             double u = (double) t / Math.max(1, SHOT1_END);
-            double x = lerp(-32.0, -20.0, u);
-            double y = lerp(92.0, 86.0, u);
-            double z = lerp(-32.0, -30.0, u);
-            return lookAt(x, y, z, 0.5, 74.0, 0.5, 1);
+            double x = lerp(-36.0, -20.0, u);
+            double y = lerp(98.0, 92.0, u);
+            double z = lerp(-36.0, -38.0, u);
+            return lookAt(x, y, z, 0.5, 80.0, 0.5, 1);
         }
         if (t < SHOT2_END) {
             double u = (double) (t - SHOT1_END) / Math.max(1, SHOT2_END - SHOT1_END);
-            double x = lerp(24.0, 32.0, u);
-            double y = lerp(80.0, 77.0, u);
-            double z = lerp(-24.0, -30.0, u);
-            return lookAt(x, y, z, 40.5, 73.0, -39.5, 2);
+            double x = lerp(28.0, 36.0, u);
+            double y = lerp(86.0, 80.0, u);
+            double z = lerp(22.0, 34.0, u);
+            return lookAt(x, y, z, 48.5, 76.0, 48.5, 2);
         }
-        // Shot 3: dynamic per-team approach toward own 15x15 Vault-Tec gear door & bed
+        // Shot 3: dynamic per-team approach toward own 15x15 Vault-Tec door, 2 stalls & bed
         double u = (double) (t - SHOT2_END) / Math.max(1, SHOT3_END - SHOT2_END);
         double vx = 0.5 - baseX;
         double vz = 0.5 - baseZ;
         double len = Math.sqrt(vx * vx + vz * vz);
         double nx = len < 1e-6 ? 1.0 : vx / len;
         double nz = len < 1e-6 ? 0.0 : vz / len;
-        double dist = lerp(20.0, 11.0, u);
+        double dist = lerp(24.0, 14.0, u);
         double camX = baseX + nx * dist;
         double camZ = baseZ + nz * dist;
-        double camY = lerp(82.0, 76.0, u);
-        return lookAt(camX, camY, camZ, baseX, baseY + 4.0, baseZ, 3);
+        double camY = lerp(86.0, 78.0, u);
+        return lookAt(camX, camY, camZ, baseX, baseY + 5.0, baseZ, 3);
     }
 
     public void startViewer(UUID id) {
