@@ -104,6 +104,12 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private static final VoidGuard voidGuard=new VoidGuard();
     private static PassiveRiftCards passiveRiftCards=new PassiveRiftCards();
     private static final String RIFT_DECK_TITLE="\u00a7d\u2726 \u00a7lMazo de Cartas";
+    private static final BlitzAbilityVote blitzAbilityVote=new BlitzAbilityVote();
+    private static final class BlitzAbilityVoteMenu implements InventoryHolder {
+        final Arena arena; final UUID owner; Inventory inv;
+        BlitzAbilityVoteMenu(Arena arena,UUID owner){this.arena=arena;this.owner=owner;}
+        @Override public Inventory getInventory(){return inv;}
+    }
     private static BlitzChests blitzChests=new BlitzChests();
     private static final String BLITZ_CHESTS_TITLE="\u00a76\u2726 \u00a7lCajas Fuertes";
     private final Map<String,List<ArmorStand>> blitzChestHolos=new HashMap<>();
@@ -658,19 +664,14 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         menu.inv.setItem(12,item(Material.IRON_INGOT,ChatColor.GREEN+"Normal","Generadores y eventos est\u00e1ndar",io.recodex.bedwars.platform.shop.ShopCatalog.progressBar(mN,tM,5)+" "+mN+" votos",myMod==io.recodex.bedwars.platform.shop.PrelobbyState.GameModifier.NORMAL?ChatColor.GREEN+"\u2713 Tu voto":ChatColor.GRAY+"Clic para votar (default)"));
         menu.inv.setItem(13,item(Material.EMERALD,ChatColor.GOLD+"Doble Generador","Generadores a velocidad x2",io.recodex.bedwars.platform.shop.ShopCatalog.progressBar(mD,tM,5)+" "+mD+" votos",myMod==io.recodex.bedwars.platform.shop.PrelobbyState.GameModifier.DOUBLE_GEN?ChatColor.GREEN+"\u2713 Tu voto":ChatColor.GRAY+"Clic para votar"));
         menu.inv.setItem(14,item(Material.REDSTONE,ChatColor.LIGHT_PURPLE+"Eventos R\u00e1pidos","Eventos de mapa m\u00e1s frecuentes",io.recodex.bedwars.platform.shop.ShopCatalog.progressBar(mF,tM,5)+" "+mF+" votos",myMod==io.recodex.bedwars.platform.shop.PrelobbyState.GameModifier.FAST_EVENTS?ChatColor.GREEN+"\u2713 Tu voto":ChatColor.GRAY+"Clic para votar"));
-        // Row 2 (BLITZ only): Caja Fuerte de Equipo
+        // Row 2 (BLITZ only): Habilidades BLITZ (votación real)
         if(isBlitz){
-            menu.inv.setItem(19,item(Material.CHEST,ChatColor.GOLD+""+ChatColor.BOLD+"Caja Fuerte","\u00a77Elige la caja de tu equipo"));
-            BlitzChests.BlitzChestType myChest=blitzChests.voteOf(a.id,p.getUniqueId());
-            BlitzChests.BlitzChestType[] ctypes=BlitzChests.BlitzChestType.values();
-            int[] cslots={21,22,23};
-            Material[] cmats={Material.CHEST,Material.GOLD_BLOCK,Studio.material("TNT","TNT")};
-            for(int ci=0;ci<ctypes.length&&ci<cslots.length;ci++){
-                BlitzChests.BlitzChestType ct=ctypes[ci];
-                boolean unl=blitzChests.isUnlocked(p.getUniqueId(),ct);
-                String stLine=unl?(myChest==ct?ChatColor.GREEN+"\u2713 Tu voto":ChatColor.YELLOW+"Clic para votar por tu equipo"):("\u00a7cBloqueado \u00b7 Desbloquéalo en el Lobby por \u00a76"+ct.price+" Monedas");
-                menu.inv.setItem(cslots[ci],item(cmats[ci],(unl?"\u00a76\u2726 ":"\u00a77\u2717 ")+ct.displayName,"\u00a77"+ct.description,stLine));
-            }
+            BlitzAbilityVote.Ability myAb=blitzAbilityVote.voteOf(a.id,p.getUniqueId());
+            menu.inv.setItem(19,item(Material.NETHER_STAR,ChatColor.GOLD+""+ChatColor.BOLD+"Habilidad BLITZ","\u00a77Vota la habilidad de la partida"));
+            menu.inv.setItem(22,item(Material.BLAZE_POWDER,ChatColor.GOLD+""+ChatColor.BOLD+"Abrir Votaci\u00f3n de Habilidades",
+                "\u00a776 habilidades disponibles en vivo",
+                "\u00a77Tu voto actual: \u00a7e"+(myAb==null?"Sin votar":myAb.displayName),
+                "\u00a7a\u25b8 Clic para abrir (o usa /bed vote)"));
             menu.inv.setItem(31,item(Material.BARRIER,ChatColor.RED+"Cerrar","Cerrar votaciones"));
         }else{
             menu.inv.setItem(22,item(Material.BARRIER,ChatColor.RED+"Cerrar","Cerrar votaciones"));
@@ -1040,6 +1041,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         vaultRules.clearAll();
         for(String bid:new ArrayList<>(blitzChestHolos.keySet()))clearBlitzChestHolos(bid);
         blitzChests.clearAll();
+        blitzAbilityVote.clearAll();
         suddenDeathAnnounced.clear();grandFinalAnnounced.clear();tieBreakReason.clear();outsideZoneTracker.clearAll();
         for(String pid:new ArrayList<>(prelobbyHolos.keySet()))clearPrelobbyHolo(pid);
         parkourCooldownMs.clear();
@@ -1261,7 +1263,36 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         }
         if(args.length>=1&&(args[0].equalsIgnoreCase("cajas")||args[0].equalsIgnoreCase("chests"))){
             if(!(s instanceof Player)){msg(s,"Solo jugadores");return true;}
-            openBlitzChestsGui((Player)s);
+            msg(s,"\u00a7e\u26a0 Las Cajas Fuertes fueron retiradas de BLITZ. Ahora vota \u00a76Habilidades BLITZ\u00a7e en el prelobby con \u00a7a/bed vote\u00a7e.");
+            return true;
+        }
+        if(args.length>=1&&(args[0].equalsIgnoreCase("vote")||args[0].equalsIgnoreCase("votar"))){
+            if(!(s instanceof Player)){msg(s,"Solo jugadores");return true;}
+            Player vp=(Player)s;Arena va=arena(vp);
+            if(va==null){msg(vp,"\u00a7cDebes estar en el prelobby de una arena para votar.");return true;}
+            if(va.match.state()!=Match.State.WAITING&&va.match.state()!=Match.State.COUNTDOWN){msg(vp,"\u00a7cLa votaci\u00f3n solo est\u00e1 abierta antes de iniciar la partida.");return true;}
+            if(va.mode==Match.Mode.BLITZ)openBlitzAbilityVoteGui(vp,va);
+            else openVotesMenu(vp,va);
+            return true;
+        }
+        if(args.length>=1&&args[0].equalsIgnoreCase("blitz")){
+            if(!isSuperOp(s)){msg(s,"\u00a7cSolo OP TOTAL puede ajustar opciones de BLITZ.");return true;}
+            if(args.length>=3&&(args[1].equalsIgnoreCase("ability")||args[1].equalsIgnoreCase("habilidad"))){
+                Arena ta=args.length>=4?arenas.get(args[3]):(s instanceof Player?arena((Player)s):null);
+                if(ta==null||ta.mode!=Match.Mode.BLITZ){msg(s,"\u00a7cUso: /bed blitz ability <id|auto|on|off> [arena_blitz]");return true;}
+                String val=args[2].toLowerCase(Locale.ROOT);
+                if(val.equals("on")){blitzAbilityVote.setVotingEnabled(true);if(s instanceof Player)auditEditorAction((Player)s,"BLITZ_VOTE ON "+ta.id);msg(s,"\u00a7a\u2713 Votaci\u00f3n de habilidades BLITZ ACTIVADA.");return true;}
+                if(val.equals("off")){blitzAbilityVote.setVotingEnabled(false);if(s instanceof Player)auditEditorAction((Player)s,"BLITZ_VOTE OFF "+ta.id);msg(s,"\u00a7e\u26a0 Votaci\u00f3n de habilidades BLITZ DESACTIVADA.");return true;}
+                if(val.equals("auto")||val.equals("clear")){blitzAbilityVote.forceAbility(ta.id,null);if(s instanceof Player)auditEditorAction((Player)s,"BLITZ_ABILITY AUTO "+ta.id);msg(s,"\u00a7a\u2713 Habilidad forzada limpiada en "+ta.id+" (volver\u00e1 a usar votaci\u00f3n).");return true;}
+                BlitzAbilityVote.Ability ab=BlitzAbilityVote.Ability.parse(args[2]);
+                if(ab==null){msg(s,"\u00a7cHabilidad inv\u00e1lida. Opciones: PURE, GOLD_RUSH, SAFE_VAULT, LIGHT_STEP, ARENA_SURGE, VIGOR, auto, on, off");return true;}
+                blitzAbilityVote.forceAbility(ta.id,ab);
+                if(ta.match.state()==Match.State.LIVE)blitzAbilityVote.freezeWinner(ta.id);
+                if(s instanceof Player)auditEditorAction((Player)s,"BLITZ_ABILITY FORCE "+ta.id+" "+ab.name());
+                msg(s,"\u00a7a\u2713 Habilidad BLITZ forzada en \u00a7e"+ta.id+"\u00a7a: \u00a76"+ab.displayName);
+                return true;
+            }
+            msg(s,"\u00a7eUso: /bed blitz ability <PURE|GOLD_RUSH|SAFE_VAULT|LIGHT_STEP|ARENA_SURGE|VIGOR|auto|on|off> [arena]");
             return true;
         }
         if(args.length>=1&&(args[0].equalsIgnoreCase("gestion")||args[0].equalsIgnoreCase("economia"))){
@@ -2441,6 +2472,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         try{sessions.capture(p);}catch(IOException e){a.match.leave(p.getUniqueId());throw e;}
         players.put(p.getUniqueId(),a);
         try{Sessions.clear(p);ensurePrelobbyBuilt(a);Location joinLoc=findPrelobbyPlatform(a);if(!teleport(p,joinLoc))throw new IOException("Teleport fallido");Hud hud=huds.get(p.getUniqueId());if(hud==null){hud=new Hud(p);huds.put(p.getUniqueId(),hud);}clearIpShineFromBoard(hud.board);CarrierFeedback.clear(p);giveWaitingHotbar(p);Match.Member jm=a.match.member(p.getUniqueId());int initTeam=jm.team;syncTeamWool(p,initTeam);
+        if(a.mode==Match.Mode.BLITZ){p.getInventory().setItem(2,item(Material.NETHER_STAR,"\u00a76\u2726 Votar Habilidad BLITZ","\u00a77Clic derecho: elegir habilidad","\u00a77Tambi\u00e9n: /bed vote"));}
         if(a.mode==Match.Mode.FRACTURE){p.getInventory().setItem(2,item(Material.BOOK,"\u00a7d\u2726 Mazo de Cartas","\u00a77Clic derecho: elegir carta pasiva"));p.getInventory().setItem(3,item(Material.NETHER_STAR,"\u00a7d\u2726 Elegir Poder","\u00a77Clic derecho: pre-elegir poder en prelobby"));}hud.update(p,a,jm,experience.directorFor(p.getUniqueId(),40),scoreboardTitleAnim());getServer().getScheduler().runTaskLater(this,()->{if(p.isOnline()&&arena(p)==a){Match.Member m2=a.match.member(p.getUniqueId());Hud h2=huds.get(p.getUniqueId());if(m2!=null&&h2!=null){clearIpShineFromBoard(h2.board);h2.update(p,a,m2,experience.directorFor(p.getUniqueId(),40),scoreboardTitleAnim());}}},1L);lastJoinNoticeMs.put(p.getUniqueId(),System.currentTimeMillis());syncVisibilityFor(p);}
         catch(Exception e){leave(p);throw new IOException("Entrada cancelada: "+e.getMessage(),e);}
     }
@@ -3519,7 +3551,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     }
     private void leave(Player p){
         stopTour(p,false);
-        Arena a=players.remove(p.getUniqueId());if(a!=null){a.shopLastPurchase.remove(p.getUniqueId());a.regenSessions.remove(p.getUniqueId());a.classicBorderView.detach(p);a.reconnectUntil.remove(p.getUniqueId());a.match.leave(p.getUniqueId());if(a.mode==Match.Mode.FRACTURE&&a.match.state()!=Match.State.WAITING)syncGeometry(a);CarrierFeedback.clear(a);if(a.match.members().isEmpty()&&!a.resetting&&a.match.state()!=Match.State.WAITING)abort(a);}
+        Arena a=players.remove(p.getUniqueId());if(a!=null){if(a.mode==Match.Mode.BLITZ){blitzAbilityVote.removeVote(a.id,p.getUniqueId());try{PotionEffectType sp=effectType("SPEED","SPEED");if(sp!=null)p.removePotionEffect(sp);PotionEffectType ab=effectType("ABSORPTION","ABSORPTION");if(ab!=null)p.removePotionEffect(ab);}catch(Throwable ignored){}}a.shopLastPurchase.remove(p.getUniqueId());a.regenSessions.remove(p.getUniqueId());a.classicBorderView.detach(p);a.reconnectUntil.remove(p.getUniqueId());a.match.leave(p.getUniqueId());if(a.mode==Match.Mode.FRACTURE&&a.match.state()!=Match.State.WAITING)syncGeometry(a);CarrierFeedback.clear(a);if(a.match.members().isEmpty()&&!a.resetting&&a.match.state()!=Match.State.WAITING)abort(a);}
         bossBarService.removePlayer(p.getUniqueId());BossBarAdapter.remove(p.getUniqueId());CarrierFeedback.clear(p);actionLimiter.clearPlayer(p.getUniqueId());
         Hud hud=huds.get(p.getUniqueId());if(hud!=null){hud.notifications.clearAll();hud.lastNotification=null;hud.lobbyBarLabel=null;hud.lobbyBarFraction=-1;Arrays.fill(hud.old,null);Arrays.fill(hud.shown,false);for(String en:new HashSet<>(hud.board.getEntries()))hud.board.resetScores(en);}try{p.resetPlayerTime();}catch(Throwable ignored){}clearClassicPlayerState(p.getUniqueId());clearTablist(p);experience.removePlayer(p.getUniqueId());soundDirectors.remove(p.getUniqueId());lastJoinNoticeMs.remove(p.getUniqueId());if(a!=null){io.recodex.bedwars.platform.shop.PrelobbyState pre=prelobbies.get(a.id);if(pre!=null)pre.removePlayer(p.getUniqueId());}
         sessions.discard(p);
@@ -4132,8 +4164,8 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         initClassicWaystones(a);
         spawnBedHolos(a);
         if(a.mode==Match.Mode.BLITZ){
-            blitzChests.freezeArenaWinners(a.id,a.spawn.length);
-            spawnBlitzBridgeChests(a);
+            clearBlitzChestHolos(a.id);
+            blitzAbilityVote.freezeWinner(a.id);
         }
         clearPrelobby(a);
         syncGeometry(a);
@@ -4167,9 +4199,16 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 blitzBank.clearAll();
                 radialRadiation.resetArena();
                 blitzMillionaire.resetArena();
-                MatchFeedback.title(p,BlitzMessages.START_TITLE,BlitzMessages.START_SUBTITLE);
+                BlitzAbilityVote.Ability winAb=blitzAbilityVote.activeOf(a.id);
+                if(winAb==BlitzAbilityVote.Ability.LIGHT_STEP)effect(p,"SPEED","SPEED",12000,0);
+                if(winAb==BlitzAbilityVote.Ability.VIGOR)effect(p,"ABSORPTION","ABSORPTION",BlitzAbilityVote.VIGOR_ABSORPTION_TICKS,0);
+                MatchFeedback.title(p,BlitzMessages.START_TITLE,"\u00a7eHabilidad: \u00a76"+winAb.displayName);
                 p.sendMessage(BlitzMessages.START_CHAT);
                 p.sendMessage(BlitzMessages.VAULT_START_CHAT);
+                p.sendMessage("\u00a76\u2726 \u00a7fHabilidad BLITZ activa: \u00a7e"+winAb.displayName+" \u00a78\u00b7 \u00a77"+winAb.line1);
+                Sound winSnd=resolveSound("ENTITY_PLAYER_LEVELUP","LEVEL_UP");
+                if(winSnd!=null)try{p.playSound(p.getLocation(),winSnd,0.85f,1.25f);}catch(Throwable ignored){}
+                bossBarService.pushArenaAlert(a.id,"\u00a76BLITZ \u00a78\u00b7 \u00a7e"+winAb.displayName,1.0,BossBarService.Color.YELLOW,BossBarService.Style.SOLID,BossBarService.Priority.EVENT,System.currentTimeMillis(),4500L);
             }else{
                 int myTeamSize=0;
                 for(Match.Member tm:a.match.members())if(tm.team==m.team)myTeamSize++;
@@ -7560,8 +7599,9 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                             boolean bedAlive=pm.team>=0&&blitz2Rules.getBedCharges(pm.team)>0;
                             int div=blitzMillionaire.collectCycleDividend(mSec,bedAlive,pm.credits());
                             if(div>0){
-                                a.match.grantBlitzGold(pm.id,div);
-                                MatchFeedback.action(pl,"\u00a76\u2726 Dividendo Millonario \u00a7e+"+div+" Oro");
+                                int divBoosted=blitzAbilityVote.applyGoldBonus(a.id,div);
+                                a.match.grantBlitzGold(pm.id,divBoosted);
+                                MatchFeedback.action(pl,"\u00a76\u2726 Dividendo Millonario \u00a7e+"+divBoosted+" Oro");
                             }
                         }
                     }
@@ -7753,6 +7793,12 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                             p.setGameMode(GameMode.SURVIVAL);
                             p.setCanPickupItems(true);
                             kit(p,a,m);
+                            if(a.mode==Match.Mode.BLITZ){
+                                BlitzAbilityVote.Ability rAb=blitzAbilityVote.activeOf(a.id);
+                                if(rAb==BlitzAbilityVote.Ability.LIGHT_STEP)effect(p,"SPEED","SPEED",12000,0);
+                                else if(rAb==BlitzAbilityVote.Ability.SAFE_VAULT)effect(p,"RESISTANCE","DAMAGE_RESISTANCE",BlitzAbilityVote.SAFE_VAULT_RESPAWN_RES_TICKS,0);
+                                else if(rAb==BlitzAbilityVote.Ability.VIGOR)effect(p,"ABSORPTION","ABSORPTION",BlitzAbilityVote.VIGOR_ABSORPTION_TICKS,0);
+                            }
                             if(a.mode==Match.Mode.FRACTURE){
                                 effect(p,"SPEED","SPEED",passiveRiftCards.respawnSpeedTicks(m.id),0);
                                 if(passiveRiftCards.activeCard(m.id)==PassiveRiftCards.Card.SUPPLY_FAST)p.getInventory().addItem(teamBlock(false,m.team,PassiveRiftCards.RESPAWN_EXTRA_WOOL));
@@ -8640,7 +8686,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         golemCooldowns.clearAll();silverfishCooldowns.clearAll();slimePadCooldowns.clearAll();
         for(Map.Entry<Arena.Cell,ArmorStand> en:new ArrayList<>(slimePadHolos.entrySet())){if(en.getValue()!=null&&en.getValue().isValid())en.getValue().remove();}
         slimePadHolos.clear();slimePadOwners.clear();bridgeAnchors.clear();firstBloodDone.remove(a.id);firstBedDone.remove(a.id);
-        cancelIntro(a);awardsTracker.clearAll();teamPings.clearAll();teamPingService.clearAll();clutchPulse.clearAll();underdogBalance.clearArena(a.id);cameraService.clearArena(a.id);blitzState.clearArena(a.id);blitz2Rules.clearAll();blitzBank.clearAll();clearBlitzChestHolos(a.id);blitzChests.clearArena(a.id);suddenDeathAnnounced.remove(a.id);grandFinalAnnounced.remove(a.id);tieBreakReason.remove(a.id);nemesisFeed.clearArena(a.id);for(Match.Member omm:a.match.members())outsideZoneTracker.clear(omm.id);blitzActiveMiniEvent.remove(a.id);blitzMiniEventEndsMs.remove(a.id);blitzLastCommonEvent.remove(a.id);blitzNightGoldUsed.remove(a.id);blitzWindowTriggered.removeIf(k->k.startsWith(a.id+":"));spectatorSocial.clearAll();spectatorTargets.clear();prelobbies.remove(a.id);activeMatchMode.remove(a.id);activeMatchCombat.remove(a.id);activeMatchPace.remove(a.id);activeMatchFragile.remove(a.id);activeMatchAtmosphere.remove(a.id);fragileBridges.clearArena(a.id);restoreVisualAtmosphere(a);
+        cancelIntro(a);awardsTracker.clearAll();teamPings.clearAll();teamPingService.clearAll();clutchPulse.clearAll();underdogBalance.clearArena(a.id);cameraService.clearArena(a.id);blitzState.clearArena(a.id);blitz2Rules.clearAll();blitzBank.clearAll();clearBlitzChestHolos(a.id);blitzChests.clearArena(a.id);blitzAbilityVote.clearArena(a.id);suddenDeathAnnounced.remove(a.id);grandFinalAnnounced.remove(a.id);tieBreakReason.remove(a.id);nemesisFeed.clearArena(a.id);for(Match.Member omm:a.match.members())outsideZoneTracker.clear(omm.id);blitzActiveMiniEvent.remove(a.id);blitzMiniEventEndsMs.remove(a.id);blitzLastCommonEvent.remove(a.id);blitzNightGoldUsed.remove(a.id);blitzWindowTriggered.removeIf(k->k.startsWith(a.id+":"));spectatorSocial.clearAll();spectatorTargets.clear();prelobbies.remove(a.id);activeMatchMode.remove(a.id);activeMatchCombat.remove(a.id);activeMatchPace.remove(a.id);activeMatchFragile.remove(a.id);activeMatchAtmosphere.remove(a.id);fragileBridges.clearArena(a.id);restoreVisualAtmosphere(a);
         for(Match.Member tm:a.match.members()){tacticalEmyRules.clearPlayer(tm.id);trackerTargets.remove(tm.id);}
         if(a.resetting)return;a.resetting=true;incursions.finish(a);experience.removeArena(a.id);clearProjectiles(a);clearArenaTnts(a);clearArenaUtilities(a);clearIslandNpcs(a);a.clearEconomy();CarrierFeedback.clear(a);
         for(Match.Member m:new ArrayList<>(a.match.members())){clearClassicPlayerState(m.id);Player p=Bukkit.getPlayer(m.id);if(p!=null){try{p.resetPlayerTime();}catch(Throwable ignored){}leave(p);}else{players.remove(m.id,a);a.reconnectUntil.remove(m.id);a.match.leave(m.id);}}
@@ -8984,7 +9030,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 if(bRes.victimLoss>0&&carried>0)a.match.spend(p.getUniqueId(),Math.min(bRes.victimLoss,carried));
                 if(bRes.poolAdded>0)blitzBank.addToPool(bRes.poolAdded);
                 if(resolvedKiller!=null&&bRes.killerGold>0){
-                    int bountyPayout=blitzMillionaire.applyMultiplier(resolvedKiller,BlitzMillionaire.GoldSource.POOL_PAYOUT,bRes.killerGold);
+                    int bountyPayout=blitzAbilityVote.applyGoldBonus(a.id,blitzMillionaire.applyMultiplier(resolvedKiller,BlitzMillionaire.GoldSource.POOL_PAYOUT,bRes.killerGold));
                     a.match.grantBlitzGold(resolvedKiller,bountyPayout);
                     Player kp=Bukkit.getPlayer(resolvedKiller);
                     if(kp!=null)MatchFeedback.action(kp,"\u00a76\u2726 \u00a1Caza del Millonario! \u00a7e+"+bountyPayout+" Oro");
@@ -9110,6 +9156,12 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 int lost=member==null?0:Math.max(0,vBefore-member.credits());
                 if(lost>0)actionBarRouter.pushAlert(p.getUniqueId(),ChatColor.RED+"-"+lost+" Oro",ActionBarRouter.P2_ALERT,nowMs,1800L);
                 if(blitz2Rules.claimFirstBlood())a.match.rewardIncursion(kMem.id,Blitz2Rules.FIRST_BONUS_GOLD);
+                int abKillBonus=blitzAbilityVote.killGoldBonus(a.id);
+                if(abKillBonus>0)a.match.grantBlitzGold(kMem.id,abKillBonus);
+                if(blitzAbilityVote.isActive(a.id,BlitzAbilityVote.Ability.VIGOR)){
+                    Player kpv=Bukkit.getPlayer(kMem.id);
+                    if(kpv!=null&&kpv.isOnline())effect(kpv,"ABSORPTION","ABSORPTION",BlitzAbilityVote.VIGOR_ABSORPTION_TICKS,0);
+                }
                 int gained=Math.max(0,kMem.credits()-kBefore);
                 if(gained>0)actionBarRouter.pushAlert(kMem.id,ChatColor.GOLD+"+"+gained+" Oro",ActionBarRouter.P2_ALERT,nowMs,1800L);
             }else if(member!=null){
@@ -9134,7 +9186,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                         broadcastRaw(a,BlitzMessages.bedDestroyed(teamColorCode(member.team)+tNameD,"Deuda"));
                     }
                 }
-                int targetLoss=Blitz2Rules.fallLossAmount(vBefore);
+                int targetLoss=blitzAbilityVote.applyDeathLoss(a.id,Blitz2Rules.fallLossAmount(vBefore));
                 int alreadyLost=Math.max(0,vBefore-member.credits());
                 int extra=Math.max(0,targetLoss-alreadyLost);
                 if(extra>0&&member.credits()>0){
@@ -10020,7 +10072,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                         actionBarRouter.pushAlert(p.getUniqueId(),BlitzMessages.bedCooldown(cdMs),ActionBarRouter.P2_ALERT,nowMs,1200L);
                         return;
                     }
-                    int siegeBonus=blitzMillionaire.claimSiegeBonus(t,rem,false,true);
+                    int siegeBonus=blitzAbilityVote.applyGoldBonus(a.id,blitzMillionaire.claimSiegeBonus(t,rem,false,true)+blitzAbilityVote.bedChargeGoldBonus(a.id));
                     if(siegeBonus>0)a.match.grantBlitzGold(p.getUniqueId(),siegeBonus);
                     int hitBonus=blitz2Rules.claimFirstNexusHit()?Blitz2Rules.FIRST_BONUS_GOLD:0;
                     blitz2Rules.resetDebtFalls(p.getUniqueId());
@@ -10314,6 +10366,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                     e.setUseItemInHand(Event.Result.DENY);
                     if(name.contains("Salir")){leave(p);return;}
                     if(name.contains("Equipo")){openTeamsMenu(p,a);return;}
+                    if(name.contains("Votar Habilidad")){openBlitzAbilityVoteGui(p,a);return;}
                     if(name.contains("Votaciones")){openVotesMenu(p,a);return;}
                     if(isDebug())getLogger().info("[EMY-BED] Prelobby item click: "+name+" action="+e.getAction()+" arena="+a.id);
                     return;
@@ -10328,13 +10381,6 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             }
         }
         if(a==null||editor(p,a))return;
-        if(a.mode==Match.Mode.BLITZ&&a.match.state()==Match.State.LIVE&&live(p,a)
-                &&e.getAction()==Action.RIGHT_CLICK_BLOCK&&e.getClickedBlock()!=null
-                &&handleBlitzBridgeChestClick(p,a,e.getClickedBlock())){
-            e.setCancelled(true);
-            e.setUseInteractedBlock(Event.Result.DENY);
-            return;
-        }
         if(a.mode==Match.Mode.BLITZ&&a.match.state()==Match.State.LIVE&&live(p,a)
                 &&(e.getAction()==Action.RIGHT_CLICK_AIR||e.getAction()==Action.RIGHT_CLICK_BLOCK)){
             ItemStack h=p.getItemInHand();
@@ -11634,6 +11680,49 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         inv.setItem(22,item(Material.BARRIER,ChatColor.RED+"Cerrar"));
         p.openInventory(inv);
     }
+    private void openBlitzAbilityVoteGui(Player p,Arena a){
+        if(a==null||(a.match.state()!=Match.State.WAITING&&a.match.state()!=Match.State.COUNTDOWN))return;
+        BlitzAbilityVoteMenu menu=new BlitzAbilityVoteMenu(a,p.getUniqueId());
+        menu.inv=Bukkit.createInventory(menu,27,BlitzAbilityVote.GUI_TITLE);
+        ItemStack bg=glassPane(false);
+        for(int i=0;i<27;i++)menu.inv.setItem(i,bg);
+        BlitzAbilityVote.Ability myVote=blitzAbilityVote.voteOf(a.id,p.getUniqueId());
+        BlitzAbilityVote.Ability forced=blitzAbilityVote.forcedOf(a.id);
+        int total=blitzAbilityVote.totalVotes(a.id);
+        menu.inv.setItem(4,item(Material.NETHER_STAR,"\u00a76\u00a7lVotar Habilidad BLITZ",
+            "\u00a771 voto por jugador (cambiables hasta iniciar)",
+            "\u00a77Votos totales: \u00a7e"+total+(forced!=null?" \u00a78| \u00a7cForzada: "+forced.displayName:" \u00a78| \u00a77Empate: orden / 0 votos: Modo Puro")));
+        BlitzAbilityVote.Ability[] all=BlitzAbilityVote.Ability.values();
+        int[] slots=BlitzAbilityVote.GUI_SLOTS;
+        for(int i=0;i<all.length&&i<slots.length;i++){
+            BlitzAbilityVote.Ability ab=all[i];
+            int cnt=blitzAbilityVote.countFor(a.id,ab);
+            int pct=blitzAbilityVote.percentFor(a.id,ab);
+            boolean chosen=(myVote==ab);
+            Material mat=Studio.material(ab.modernIcon,ab.legacyIcon);
+            if(mat==null)mat=Material.GOLD_INGOT;
+            ItemStack it=item(mat,(chosen?"\u00a7a\u2713 ":"\u00a76\u2726 ")+ab.displayName,
+                "\u00a77"+ab.line1,
+                "\u00a77"+ab.line2,
+                "\u00a78\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500",
+                "\u00a7eVotos: \u00a7f"+cnt+" \u00a77("+pct+"%)",
+                chosen?"\u00a7a\u2713 Tu voto actual":"\u00a7e\u25b8 Clic para votar");
+            if(chosen){
+                try{
+                    ItemMeta im=it.getItemMeta();
+                    if(im!=null){
+                        org.bukkit.enchantments.Enchantment glow=org.bukkit.enchantments.Enchantment.getByName("DURABILITY");
+                        if(glow==null)glow=org.bukkit.enchantments.Enchantment.getByName("UNBREAKING");
+                        if(glow!=null)im.addEnchant(glow,1,true);
+                        it.setItemMeta(im);
+                    }
+                }catch(Throwable ignored){}
+            }
+            menu.inv.setItem(slots[i],it);
+        }
+        menu.inv.setItem(22,item(Material.BARRIER,ChatColor.RED+"Cerrar","Cerrar votaci\u00f3n"));
+        p.openInventory(menu.inv);
+    }
     private void openBlitzChestsGui(Player p){
         Inventory inv=Bukkit.createInventory(null,27,BLITZ_CHESTS_TITLE);
         ItemStack bg=glassPane(false);
@@ -12673,6 +12762,37 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             }
             return;
         }
+        if(top.getHolder() instanceof BlitzAbilityVoteMenu){
+            e.setCancelled(true);
+            if(!actionLimiter.allow(p.getUniqueId(),"vote",System.currentTimeMillis()))return;
+            BlitzAbilityVoteMenu bm=(BlitzAbilityVoteMenu)top.getHolder();
+            Arena ba=bm.arena;
+            int slot=e.getRawSlot();
+            if(slot==22){p.closeInventory();return;}
+            BlitzAbilityVote.Ability[] all=BlitzAbilityVote.Ability.values();
+            int[] slots=BlitzAbilityVote.GUI_SLOTS;
+            for(int i=0;i<all.length&&i<slots.length;i++){
+                if(slot==slots[i]){
+                    BlitzAbilityVote.Ability picked=all[i];
+                    if(ba.match.state()!=Match.State.WAITING&&ba.match.state()!=Match.State.COUNTDOWN){
+                        MatchFeedback.action(p,"\u00a7cLa votaci\u00f3n ya cerr\u00f3.");
+                        p.closeInventory();return;
+                    }
+                    if(blitzAbilityVote.vote(ba.id,p.getUniqueId(),picked)){
+                        Sound clk=resolveSound("ENTITY_EXPERIENCE_ORB_PICKUP","ORB_PICKUP");
+                        if(clk!=null)try{p.playSound(p.getLocation(),clk,0.8f,1.35f);}catch(Throwable ignored){}
+                        String vm="\u00a7a\u2713 Votaste: \u00a76"+picked.displayName;
+                        actionBarRouter.pushAlert(p.getUniqueId(),vm,ActionBarRouter.P2_ALERT,System.currentTimeMillis(),2000L);
+                        MatchFeedback.action(p,vm);
+                    }else{
+                        MatchFeedback.action(p,"\u00a7eVotaci\u00f3n desactivada por admin.");
+                    }
+                    openBlitzAbilityVoteGui(p,ba);
+                    return;
+                }
+            }
+            return;
+        }
         if(top.getHolder() instanceof VotesMenu){
             e.setCancelled(true);
             if(!actionLimiter.allow(p.getUniqueId(),"vote",System.currentTimeMillis()))return;
@@ -12689,22 +12809,8 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             else if(slot==12)vr=pre.voteModifier(p.getUniqueId(),io.recodex.bedwars.platform.shop.PrelobbyState.GameModifier.NORMAL,cd);
             else if(slot==13)vr=pre.voteModifier(p.getUniqueId(),io.recodex.bedwars.platform.shop.PrelobbyState.GameModifier.DOUBLE_GEN,cd);
             else if(slot==14)vr=pre.voteModifier(p.getUniqueId(),io.recodex.bedwars.platform.shop.PrelobbyState.GameModifier.FAST_EVENTS,cd);
-            else if(isBlitz&&slot>=21&&slot<=23){
-                BlitzChests.BlitzChestType[] ctypes=BlitzChests.BlitzChestType.values();
-                BlitzChests.BlitzChestType ct=ctypes[slot-21];
-                Match.Member vm2=va.match.member(p.getUniqueId());
-                int myTeam=vm2==null?0:vm2.team;
-                BlitzChests.VoteResult cvr=blitzChests.voteForTeam(va.id,myTeam,p.getUniqueId(),ct);
-                if(cvr==BlitzChests.VoteResult.LOCKED){
-                    String lmsg="\u00a7cBloqueado \u00b7 Desbloquéalo en el Lobby por \u00a76"+ct.price+" Monedas";
-                    actionBarRouter.pushAlert(p.getUniqueId(),lmsg,ActionBarRouter.P2_ALERT,System.currentTimeMillis(),2200L);
-                    MatchFeedback.action(p,lmsg);
-                }else if(cvr==BlitzChests.VoteResult.OK){
-                    String omsg="\u00a7a\u2713 Caja Fuerte votada: \u00a76"+ct.displayName;
-                    actionBarRouter.pushAlert(p.getUniqueId(),omsg,ActionBarRouter.P2_ALERT,System.currentTimeMillis(),1800L);
-                    MatchFeedback.action(p,omsg);
-                }
-                openVotesMenu(p,va);
+            else if(isBlitz&&slot==22){
+                openBlitzAbilityVoteGui(p,va);
                 return;
             }
             if(vr==io.recodex.bedwars.platform.shop.PrelobbyState.VoteResult.LOCKED){
