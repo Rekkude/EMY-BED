@@ -38,14 +38,19 @@ public final class FractureEventsTest {
         check(fe.advance("fracture_rift_4t", 229).dropShards, "shard drops again after 4s");
         check(fe.advance("fracture_rift_4t", 245).endEvent == FractureEvents.EventType.SHARD_RAIN, "SHARD_RAIN ends at 245s");
 
-        // Third event: VOID_PULSE at 245 + 105 = 350s (warn at 340s)
+        // Third event: VOID_PULSE at 245 + 105 = 350s (warn at 340s) — Doble Grieta active (>= 300s)
         check(fe.advance("fracture_rift_4t", 340).warnEvent == FractureEvents.EventType.VOID_PULSE, "warn VOID_PULSE at 340s");
         FractureEvents.TickAction s3 = fe.advance("fracture_rift_4t", 350);
         check(s3.startEvent == FractureEvents.EventType.VOID_PULSE && s3.remainingSeconds == 15, "VOID_PULSE starts 15s");
+        check(s3.doubleRift && s3.secondaryEvent == FractureEvents.EventType.SHARD_RAIN, "Doble Grieta pairs VOID_PULSE with SHARD_RAIN");
         check(fe.advance("fracture_rift_4t", 365).endEvent == FractureEvents.EventType.VOID_PULSE, "VOID_PULSE ends at 365s");
 
-        // Wraps back to RIFT_COLLAPSE
-        check(fe.advance("fracture_rift_4t", 460).warnEvent == FractureEvents.EventType.RIFT_COLLAPSE, "cycles back to RIFT_COLLAPSE");
+        // Fourth event: ABYSS_WIND at 365 + 105 = 470s (warn at 460s)
+        check(fe.advance("fracture_rift_4t", 460).warnEvent == FractureEvents.EventType.ABYSS_WIND, "advances to ABYSS_WIND");
+        check(FractureEvents.EventType.values().length == 7, "7 FRACTURE events registered");
+        check(FractureEvents.countdownColor(12) == BossBarService.Color.PURPLE, "countdown > 10s purple");
+        check(FractureEvents.countdownColor(8) == BossBarService.Color.YELLOW, "countdown 6..10s yellow");
+        check(FractureEvents.countdownColor(3) == BossBarService.Color.RED, "countdown <= 5s red");
 
         // 2. Fast events modifier interval
         fe.configureArena("fast_test", true);

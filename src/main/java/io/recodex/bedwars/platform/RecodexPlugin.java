@@ -2289,7 +2289,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         try{sessions.capture(p);}catch(IOException e){a.match.leave(p.getUniqueId());throw e;}
         players.put(p.getUniqueId(),a);
         try{Sessions.clear(p);ensurePrelobbyBuilt(a);Location joinLoc=findPrelobbyPlatform(a);if(!teleport(p,joinLoc))throw new IOException("Teleport fallido");Hud hud=huds.get(p.getUniqueId());if(hud==null){hud=new Hud(p);huds.put(p.getUniqueId(),hud);}clearIpShineFromBoard(hud.board);CarrierFeedback.clear(p);giveWaitingHotbar(p);Match.Member jm=a.match.member(p.getUniqueId());int initTeam=jm.team;syncTeamWool(p,initTeam);
-        if(a.mode==Match.Mode.FRACTURE)p.getInventory().setItem(2,item(Material.BOOK,"\u00a7d\u2726 Mazo de Cartas","\u00a77Clic derecho: elegir carta pasiva"));hud.update(p,a,jm,experience.directorFor(p.getUniqueId(),40),scoreboardTitleAnim());getServer().getScheduler().runTaskLater(this,()->{if(p.isOnline()&&arena(p)==a){Match.Member m2=a.match.member(p.getUniqueId());Hud h2=huds.get(p.getUniqueId());if(m2!=null&&h2!=null){clearIpShineFromBoard(h2.board);h2.update(p,a,m2,experience.directorFor(p.getUniqueId(),40),scoreboardTitleAnim());}}},1L);lastJoinNoticeMs.put(p.getUniqueId(),System.currentTimeMillis());syncVisibilityFor(p);}
+        if(a.mode==Match.Mode.FRACTURE){p.getInventory().setItem(2,item(Material.BOOK,"\u00a7d\u2726 Mazo de Cartas","\u00a77Clic derecho: elegir carta pasiva"));p.getInventory().setItem(3,item(Material.NETHER_STAR,"\u00a7d\u2726 Elegir Poder","\u00a77Clic derecho: pre-elegir poder en prelobby"));}hud.update(p,a,jm,experience.directorFor(p.getUniqueId(),40),scoreboardTitleAnim());getServer().getScheduler().runTaskLater(this,()->{if(p.isOnline()&&arena(p)==a){Match.Member m2=a.match.member(p.getUniqueId());Hud h2=huds.get(p.getUniqueId());if(m2!=null&&h2!=null){clearIpShineFromBoard(h2.board);h2.update(p,a,m2,experience.directorFor(p.getUniqueId(),40),scoreboardTitleAnim());}}},1L);lastJoinNoticeMs.put(p.getUniqueId(),System.currentTimeMillis());syncVisibilityFor(p);}
         catch(Exception e){leave(p);throw new IOException("Entrada cancelada: "+e.getMessage(),e);}
     }
     private boolean teleport(Player p,Location loc){internal.add(p.getUniqueId());try{return p.teleport(loc);}finally{internal.remove(p.getUniqueId());}}
@@ -3759,13 +3759,17 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 p.sendMessage(BlitzMessages.START_CHAT);
                 p.sendMessage(BlitzMessages.VAULT_START_CHAT);
             }else{
+                int myTeamSize=0;
+                for(Match.Member tm:a.match.members())if(tm.team==m.team)myTeamSize++;
                 p.sendMessage(LobbyAnnouncer.SEPARATOR);
                 p.sendMessage(" \u00a7d\u2726 FRACTURE \u00a77\u00b7 \u00a7f"+ExperienceService.shortMapLabel(a.id));
                 p.sendMessage(" \u00a7d\u2726 \u00a7fCarta activa: \u00a7d"+passiveRiftCards.activeCard(p.getUniqueId()).displayName);
-                p.sendMessage(" \u00a77Protege tu cama y usa tu \u00a7d\u00daltimo Aliento\u00a77.");
+                if(a.lastBreath()){
+                    if(myTeamSize>1)p.sendMessage(" \u00a7d\u2726 \u00daltimo Aliento: \u00a7fsin cama, reanima a un aliado con \u00a7eShift\u00a7f (3s).");
+                    else p.sendMessage(" \u00a7d\u2726 \u00daltimo Aliento: \u00a7factivo (modo solitario: sin aliado que reanimar).");
+                }
                 p.sendMessage(LobbyAnnouncer.SEPARATOR);
             }
-            if(a.lastBreath())msg(p,"\u00a7d\u2726 \u00daltimo Aliento: \u00a7ftras perder tu cama, reanima a un aliado derribado con \u00a7eShift\u00a7f o clic derecho (3s).");
             if(a.innerRegen())msg(p,"Inner Regen: mant�n Shift sin moverte. Tras 3 s, cada pulso cura un coraz�n y cuesta 2 puntos de hambre.");
         }
     }
@@ -3959,7 +3963,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 ItemStack st=pi.getItem(si);
                 if(st!=null&&st.hasItemMeta()&&st.getItemMeta().hasDisplayName()){
                     String dn=st.getItemMeta().getDisplayName();
-                    if((st.getType()==Material.BOOK&&dn.contains("Mazo de Cartas"))||(st.getType()==Material.NETHER_STAR&&dn.contains("Cartas de Fractura")))pi.setItem(si,null);
+                    if((st.getType()==Material.BOOK&&dn.contains("Mazo de Cartas"))||(st.getType()==Material.NETHER_STAR&&(dn.contains("Cartas de Fractura")||dn.contains("Elegir Poder"))))pi.setItem(si,null);
                 }
             }
         }
@@ -6788,7 +6792,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(a.match.members().isEmpty())throw new IllegalArgumentException("Entra primero a la arena (/bed jugar "+a.id+")");
         if(!a.match.startTest())throw new IllegalArgumentException("No se pudo iniciar TEST");
         startPlayers(a);
-        broadcast(a,"Partida TEST iniciada: sin estadisticas ni recompensas.");
+        broadcast(a,"\u00a7e\u2699 Partida TEST iniciada: \u00a7fsin estad\u00edsticas ni recompensas.");
         getLogger().info("TEST iniciado en "+a.id+" con "+a.match.members().size()+" jugador(es)");
     }
     private void finishTest(Arena a){
@@ -9421,8 +9425,6 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private void updateFracture(Arena a,Fracture.Phase old){
         Fracture f=a.match.fracture();int now=a.match.seconds();
         if(f.phase()!=old&&!a.usesBeds()){broadcast(a,"\u00a7d\u2726 FASE "+f.phase());}
-        if(now==Fracture.OPEN_AT-10||now==Fracture.COLLAPSE_AT-10)broadcast(a,"AVISO: cambio de fase en 10 s");
-        if(now==5||now==180||now==360){broadcastRaw(a,"\u00a7b\u2605 \u00a7fElige tu poder con la \u00a7bEstrella \u00a77(35s)");}
         StringBuilder carriers=new StringBuilder();int remaining=35;
         for(int i=0;i<a.spawn.length;i++){
             LivingCore c=f.core(i);if(c.carrier()==null)continue;
@@ -9453,27 +9455,78 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             broadcastRaw(a,wMsg);
             for(Match.Member mm:a.match.members()){
                 Player pl=Bukkit.getPlayer(mm.id);
-                if(pl!=null)MatchFeedback.title(pl,act.warnEvent.title,"\u00a7eInicia en 10 s");
+                if(pl!=null)MatchFeedback.title(pl,act.warnEvent.title,"\u00a7eInicia en "+FractureEvents.WARN_BEFORE_SEC+"s");
+            }
+        }
+        if(act.warnEvent==null&&act.activeEvent==null&&act.warnSecondsRemaining>0&&act.warnSecondsRemaining<=FractureEvents.WARN_BEFORE_SEC){
+            FractureEvents.EventType nxt=fractureEvents.nextEvent(a.id);
+            double wProg=Math.max(0.0,Math.min(1.0,(double)act.warnSecondsRemaining/FractureEvents.WARN_BEFORE_SEC));
+            BossBarService.Color wCol=FractureEvents.countdownColor(act.warnSecondsRemaining);
+            bossBarService.pushArenaAlert(a.id,FractureEvents.warnBossBarText(nxt,act.warnSecondsRemaining),wProg,wCol,BossBarService.Style.SOLID,BossBarService.Priority.EVENT,System.currentTimeMillis(),1800L);
+            if(act.warnSecondsRemaining<=5){
+                for(Match.Member mm:a.match.members()){
+                    Player pl=Bukkit.getPlayer(mm.id);
+                    if(pl!=null){try{pl.playSound(pl.getLocation(),Sound.valueOf("BLOCK_NOTE_BLOCK_HAT"),0.6F,1.2F);}catch(Throwable t1){try{pl.playSound(pl.getLocation(),Sound.valueOf("NOTE_STICKS"),0.6F,1.2F);}catch(Throwable ignored){}}}
+                }
             }
         }
         if(act.startEvent!=null){
-            String sMsg=FractureEvents.bossBarText(act.startEvent,act.startEvent.durationSeconds);
+            String sMsg=FractureEvents.bossBarText(act.startEvent,act.secondaryEvent,act.startEvent.durationSeconds,act.madnessGrade);
             bossBarService.pushArenaAlert(a.id,sMsg,1.0,FractureEvents.bossBarColor(act.startEvent),BossBarService.Style.SEGMENTED_10,BossBarService.Priority.EVENT,System.currentTimeMillis(),act.startEvent.durationSeconds*1000L);
             for(Match.Member mm:a.match.members()){
                 Player pl=Bukkit.getPlayer(mm.id);
-                if(pl!=null)MatchFeedback.title(pl,act.startEvent.title,act.startEvent.subtitle);
+                if(pl!=null)MatchFeedback.title(pl,act.startEvent.title,act.doubleRift?"\u00a7c\u26a1 DOBLE GRIETA: +"+act.secondaryEvent.displayName:act.startEvent.subtitle);
             }
-            if(act.startEvent==FractureEvents.EventType.RIFT_COLLAPSE){
+            if(act.startEvent==FractureEvents.EventType.RIFT_COLLAPSE||act.secondaryEvent==FractureEvents.EventType.RIFT_COLLAPSE){
                 collectFractureCollapseCandidates(a);
-            }else if(act.startEvent==FractureEvents.EventType.SHARD_RAIN){
+            }
+            if(act.startEvent==FractureEvents.EventType.SHARD_RAIN||act.secondaryEvent==FractureEvents.EventType.SHARD_RAIN){
                 spawnFractureShards(a);
-            }else if(act.startEvent==FractureEvents.EventType.VOID_PULSE){
+            }
+            if(act.startEvent==FractureEvents.EventType.VOID_PULSE||act.secondaryEvent==FractureEvents.EventType.VOID_PULSE){
                 applyVoidPulse(a);
+            }
+            if(act.startEvent==FractureEvents.EventType.RIFT_SWAP){
+                List<Player> eligible=new ArrayList<>();
+                for(Match.Member mm:a.match.members()){
+                    if(!mm.alive())continue;
+                    Player pl=Bukkit.getPlayer(mm.id);
+                    if(pl==null||!a.inside(pl.getLocation()))continue;
+                    if(mm.team>=0&&mm.team<a.spawn.length&&a.spawn[mm.team]!=null&&pl.getLocation().distanceSquared(a.spawn[mm.team])<25.0)continue;
+                    eligible.add(pl);
+                }
+                if(eligible.size()<2){
+                    broadcastRaw(a,"\u00a7d\u21c4 Intercambio omitido: \u00a77menos de 2 jugadores elegibles.");
+                }else{
+                    List<Location> locs=new ArrayList<>();
+                    for(Player ep:eligible)locs.add(ep.getLocation().clone());
+                    for(int i=0;i<eligible.size();i++){
+                        Location dst=locs.get((i+1)%locs.size());
+                        teleport(eligible.get(i),dst);
+                        try{eligible.get(i).playSound(eligible.get(i).getLocation(),Sound.valueOf("ENTITY_ENDERMAN_TELEPORT"),0.8F,1.1F);}catch(Throwable t1){try{eligible.get(i).playSound(eligible.get(i).getLocation(),Sound.valueOf("ENDERMAN_TELEPORT"),0.8F,1.1F);}catch(Throwable ignored){}}
+                    }
+                    broadcastRaw(a,"\u00a7d\u21c4 \u00a1Intercambio de Grieta completado!");
+                }
             }
         }
         if(act.activeEvent!=null&&act.startEvent==null){
             double prog=Math.max(0.0,Math.min(1.0,(double)act.remainingSeconds/Math.max(1,act.activeEvent.durationSeconds)));
-            bossBarService.pushArenaAlert(a.id,FractureEvents.bossBarText(act.activeEvent,act.remainingSeconds),prog,FractureEvents.bossBarColor(act.activeEvent),BossBarService.Style.SEGMENTED_10,BossBarService.Priority.EVENT,System.currentTimeMillis(),1800L);
+            String barText=FractureEvents.bossBarText(act.activeEvent,act.secondaryEvent,act.remainingSeconds,act.madnessGrade);
+            if(fractureEvents.isAbyssWindActive(a.id)){
+                barText+=" \u00a78\u00b7 \u00a7b"+FractureEvents.windDirectionLabel(now);
+            }
+            bossBarService.pushArenaAlert(a.id,barText,prog,FractureEvents.bossBarColor(act.activeEvent),BossBarService.Style.SEGMENTED_10,BossBarService.Priority.EVENT,System.currentTimeMillis(),1800L);
+        }
+        if(fractureEvents.isAbyssWindActive(a.id)){
+            double wx=((now/4)%2==0)?-0.18:0.18;
+            for(Match.Member mm:a.match.members()){
+                if(!mm.alive())continue;
+                Player pl=Bukkit.getPlayer(mm.id);
+                if(pl!=null&&a.inside(pl.getLocation())){
+                    org.bukkit.util.Vector v=pl.getVelocity();
+                    pl.setVelocity(new org.bukkit.util.Vector(v.getX()+wx,v.getY(),v.getZ()));
+                }
+            }
         }
         if(act.activeEvent==FractureEvents.EventType.RIFT_COLLAPSE&&act.collapseWaveIndex>=0){
             removeFractureCollapseWave(a,act.collapseWaveIndex);

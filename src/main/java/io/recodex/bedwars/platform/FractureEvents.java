@@ -24,7 +24,11 @@ public final class FractureEvents {
     public enum EventType {
         RIFT_COLLAPSE("Colapso de Puentes", 25, "\u00a75\u26a0 COLAPSO DE PUENTES", "\u00a7dLos fragmentos exteriores colapsan"),
         SHARD_RAIN("Lluvia de Fragmentos", 20, "\u00a7d\u2726 LLUVIA DE FRAGMENTOS", "\u00a7fRecoge cristales en el centro"),
-        VOID_PULSE("Pulso de Gravedad", 15, "\u00a7b\u2726 PULSO DE GRAVEDAD", "\u00a7fGravedad reducida en el n\u00facleo");
+        VOID_PULSE("Pulso de Gravedad", 15, "\u00a7b\u2726 PULSO DE GRAVEDAD", "\u00a7fGravedad reducida en el n\u00facleo"),
+        ABYSS_WIND("Viento del Abismo", 18, "\u00a7b\u2601 VIENTO DEL ABISMO", "\u00a7fR\u00e1fagas laterales en las islas"),
+        RIFT_OVERLOAD("Sobrecarga de Grieta", 20, "\u00a76\u26a1 SOBRECARGA DE GRIETA", "\u00a7fGeneradores acelerados"),
+        UNSTABLE_FLOOR("Suelo Inestable", 22, "\u00a7e\u26a0 SUELO INESTABLE", "\u00a7fLos bloques colocados se rompen al pisarlos"),
+        RIFT_SWAP("Intercambio de Grieta", 6, "\u00a7d\u21c4 INTERCAMBIO DE GRIETA", "\u00a7fPreparando intercambio de posiciones");
 
         public final String displayName;
         public final int durationSeconds;
@@ -74,28 +78,46 @@ public final class FractureEvents {
         }
     }
 
+    public static final int DOUBLE_RIFT_AT_SEC = 300;
+    public static final int GENERATOR_OVERLOAD_FACTOR = 3;
+    public static final double UNSTABLE_BREAK_SECONDS = 2.7;
+
     public static final class TickAction {
         public final EventType warnEvent;
         public final EventType startEvent;
         public final EventType endEvent;
         public final EventType activeEvent;
+        public final EventType secondaryEvent;
+        public final boolean doubleRift;
         public final int remainingSeconds;
+        public final int warnSecondsRemaining;
         public final int collapseWaveIndex; // -1 when not collapsing
         public final boolean dropShards;
+        public final int madnessGrade; // 1..3
 
         TickAction(EventType warnEvent, EventType startEvent, EventType endEvent,
                    EventType activeEvent, int remainingSeconds, int collapseWaveIndex, boolean dropShards) {
+            this(warnEvent, startEvent, endEvent, activeEvent, null, false, remainingSeconds, 0, collapseWaveIndex, dropShards, 1);
+        }
+
+        TickAction(EventType warnEvent, EventType startEvent, EventType endEvent,
+                   EventType activeEvent, EventType secondaryEvent, boolean doubleRift,
+                   int remainingSeconds, int warnSecondsRemaining, int collapseWaveIndex, boolean dropShards, int madnessGrade) {
             this.warnEvent = warnEvent;
             this.startEvent = startEvent;
             this.endEvent = endEvent;
             this.activeEvent = activeEvent;
+            this.secondaryEvent = secondaryEvent;
+            this.doubleRift = doubleRift;
             this.remainingSeconds = remainingSeconds;
+            this.warnSecondsRemaining = warnSecondsRemaining;
             this.collapseWaveIndex = collapseWaveIndex;
             this.dropShards = dropShards;
+            this.madnessGrade = madnessGrade;
         }
 
         public static TickAction idle() {
-            return new TickAction(null, null, null, null, 0, -1, false);
+            return new TickAction(null, null, null, null, null, false, 0, 0, -1, false, 1);
         }
     }
 
@@ -104,6 +126,7 @@ public final class FractureEvents {
         int nextStartSec;
         int warnedForStartSec = -1;
         EventType active = null;
+        EventType secondary = null;
         int activeStartSec = -1;
         int activeEndSec = -1;
         int lastProcessedSec = -1;
@@ -160,10 +183,12 @@ public final class FractureEvents {
         EventType end = null;
         int waveIdx = -1;
         boolean dropShards = false;
+        int warnRem = 0;
 
         if (st.active != null && matchSeconds >= st.activeEndSec) {
             end = st.active;
             st.active = null;
+            st.secondary = null;
             st.activeStartSec = -1;
             st.activeEndSec = -1;
             st.lastShardDropSec = -1;
@@ -174,13 +199,17 @@ public final class FractureEvents {
 
         if (st.active == null) {
             int warnAt = st.nextStartSec - WARN_BEFORE_SEC;
-            if (matchSeconds >= warnAt && matchSeconds < st.nextStartSec && st.warnedForStartSec != st.nextStartSec) {
-                warn = EventType.values()[st.nextIndex];
-                st.warnedForStartSec = st.nextStartSec;
+            if (matchSeconds >= warnAt && matchSeconds < st.nextStartSec) {
+                warnRem = Math.max(0, st.nextStartSec - matchSeconds);
+                if (st.warnedForStartSec != st.nextStartSec) {
+                    warn = EventType.values()[st.nextIndex];
+                    st.warnedForStartSec = st.nextStartSec;
+                }
             }
             if (matchSeconds >= st.nextStartSec) {
                 start = EventType.values()[st.nextIndex];
                 st.active = start;
+                st.secondary = (matchSeconds >= DOUBLE_RIFT_AT_SEC) ? pickCompatibleSecondary(start) : null;
                 st.activeStartSec = matchSeconds;
                 st.activeEndSec = matchSeconds + start.durationSeconds;
                 st.lastShardDropSec = -1;
@@ -188,14 +217,18 @@ public final class FractureEvents {
             }
         }
 
-        if (st.active == EventType.RIFT_COLLAPSE) {
+        boolean isDouble = st.secondary != null;
+        int grade = madnessGrade(matchSeconds);
+
+        if (st.active == EventType.RIFT_COLLAPSE || st.secondary == EventType.RIFT_COLLAPSE) {
             int elapsed = Math.max(0, matchSeconds - st.activeStartSec);
             int w = Math.min(COLLAPSE_WAVES - 1, elapsed / Math.max(1, (EventType.RIFT_COLLAPSE.durationSeconds - 5) / COLLAPSE_WAVES));
             if (w > st.lastCollapseWave && elapsed < EventType.RIFT_COLLAPSE.durationSeconds - 3) {
                 st.lastCollapseWave = w;
                 waveIdx = w;
             }
-        } else if (st.active == EventType.SHARD_RAIN) {
+        }
+        if (st.active == EventType.SHARD_RAIN || st.secondary == EventType.SHARD_RAIN) {
             if (st.lastShardDropSec < 0 || matchSeconds - st.lastShardDropSec >= SHARD_DROP_EVERY_SEC) {
                 st.lastShardDropSec = matchSeconds;
                 dropShards = true;
@@ -203,7 +236,68 @@ public final class FractureEvents {
         }
 
         int rem = st.active == null ? 0 : Math.max(0, st.activeEndSec - matchSeconds);
-        return new TickAction(warn, start, end, st.active, rem, waveIdx, dropShards);
+        return new TickAction(warn, start, end, st.active, st.secondary, isDouble, rem, warnRem, waveIdx, dropShards, grade);
+    }
+
+    public static int madnessGrade(int matchSeconds) {
+        if (matchSeconds >= DOUBLE_RIFT_AT_SEC) return 3;
+        if (matchSeconds >= 180) return 2;
+        return 1;
+    }
+
+    public static String gradeRoman(int grade) {
+        if (grade >= 3) return "III";
+        if (grade == 2) return "II";
+        return "I";
+    }
+
+    public static EventType pickCompatibleSecondary(EventType primary) {
+        if (primary == null) return null;
+        switch (primary) {
+            case RIFT_COLLAPSE: return EventType.ABYSS_WIND;
+            case SHARD_RAIN: return EventType.RIFT_OVERLOAD;
+            case VOID_PULSE: return EventType.SHARD_RAIN;
+            case ABYSS_WIND: return EventType.UNSTABLE_FLOOR;
+            case RIFT_OVERLOAD: return EventType.VOID_PULSE;
+            case UNSTABLE_FLOOR: return EventType.ABYSS_WIND;
+            case RIFT_SWAP: return EventType.VOID_PULSE;
+            default: return null;
+        }
+    }
+
+    public EventType secondaryEvent(String arenaId) {
+        ArenaState st = states.get(arenaId);
+        return st == null ? null : st.secondary;
+    }
+
+    public boolean isOverloadActive(String arenaId) {
+        ArenaState st = states.get(arenaId);
+        return st != null && (st.active == EventType.RIFT_OVERLOAD || st.secondary == EventType.RIFT_OVERLOAD);
+    }
+
+    public boolean isUnstableFloorActive(String arenaId) {
+        ArenaState st = states.get(arenaId);
+        return st != null && (st.active == EventType.UNSTABLE_FLOOR || st.secondary == EventType.UNSTABLE_FLOOR);
+    }
+
+    public boolean isAbyssWindActive(String arenaId) {
+        ArenaState st = states.get(arenaId);
+        return st != null && (st.active == EventType.ABYSS_WIND || st.secondary == EventType.ABYSS_WIND);
+    }
+
+    public EventType nextEvent(String arenaId) {
+        ArenaState st = ensureState(arenaId);
+        return EventType.values()[st.nextIndex];
+    }
+
+    public static BossBarService.Color countdownColor(int remainingSeconds) {
+        if (remainingSeconds <= 5) return BossBarService.Color.RED;
+        if (remainingSeconds <= 10) return BossBarService.Color.YELLOW;
+        return BossBarService.Color.PURPLE;
+    }
+
+    public static String windDirectionLabel(int matchSeconds) {
+        return ((matchSeconds / 4) % 2 == 0) ? "\u00ab OESTE" : "ESTE \u00bb";
     }
 
     public EventType activeEvent(String arenaId) {
@@ -217,6 +311,10 @@ public final class FractureEvents {
             case RIFT_COLLAPSE: return "\u00a7c\u00a1COLAPSO!";
             case SHARD_RAIN: return "\u00a7d\u00a1FRAGMENTOS!";
             case VOID_PULSE: return "\u00a7b\u00a1PULSO!";
+            case ABYSS_WIND: return "\u00a7b\u00a1VIENTO!";
+            case RIFT_OVERLOAD: return "\u00a76\u00a1SOBRECARGA!";
+            case UNSTABLE_FLOOR: return "\u00a7e\u00a1INESTABLE!";
+            case RIFT_SWAP: return "\u00a7d\u00a1INTERCAMBIO!";
             default: return type.displayName;
         }
     }
@@ -227,18 +325,34 @@ public final class FractureEvents {
             case RIFT_COLLAPSE: return BossBarService.Color.RED;
             case SHARD_RAIN: return BossBarService.Color.PURPLE;
             case VOID_PULSE: return BossBarService.Color.BLUE;
+            case ABYSS_WIND: return BossBarService.Color.BLUE;
+            case RIFT_OVERLOAD: return BossBarService.Color.YELLOW;
+            case UNSTABLE_FLOOR: return BossBarService.Color.YELLOW;
+            case RIFT_SWAP: return BossBarService.Color.PURPLE;
             default: return BossBarService.Color.PURPLE;
         }
     }
 
     public static String bossBarText(EventType type, int remainingSeconds) {
+        return bossBarText(type, null, remainingSeconds, 1);
+    }
+
+    public static String bossBarText(EventType type, EventType secondary, int remainingSeconds, int grade) {
         int s = Math.max(0, remainingSeconds);
         if (type == null) return "";
+        String g = " \u00a77[GRADO " + gradeRoman(grade) + "]";
+        if (secondary != null) {
+            return "\u00a7c\u26a1 DOBLE GRIETA \u00a78\u00b7 \u00a7f" + type.displayName + " + " + secondary.displayName + " \u00b7 \u00a7e" + s + "s";
+        }
         switch (type) {
-            case RIFT_COLLAPSE: return "\u00a7c\u2716 COLAPSO DE PUENTES \u00b7 \u00a7f" + s + "s";
-            case SHARD_RAIN: return "\u00a7d\u2726 LLUVIA DE FRAGMENTOS \u00b7 \u00a7f" + s + "s";
-            case VOID_PULSE: return "\u00a7b\u2604 PULSO DE GRAVEDAD \u00b7 \u00a7f" + s + "s";
-            default: return type.displayName + " \u00b7 " + s + "s";
+            case RIFT_COLLAPSE: return "\u00a7c\u2716 COLAPSO DE PUENTES \u00b7 \u00a7f" + s + "s" + g;
+            case SHARD_RAIN: return "\u00a7d\u2726 LLUVIA DE FRAGMENTOS \u00b7 \u00a7f" + s + "s" + g;
+            case VOID_PULSE: return "\u00a7b\u2604 PULSO DE GRAVEDAD \u00b7 \u00a7f" + s + "s" + g;
+            case ABYSS_WIND: return "\u00a7b\u2601 VIENTO DEL ABISMO \u00b7 \u00a7f" + s + "s" + g;
+            case RIFT_OVERLOAD: return "\u00a76\u26a1 SOBRECARGA x3 \u00b7 \u00a7f" + s + "s" + g;
+            case UNSTABLE_FLOOR: return "\u00a7e\u26a0 SUELO INESTABLE \u00b7 \u00a7f" + s + "s" + g;
+            case RIFT_SWAP: return "\u00a7d\u21c4 INTERCAMBIO EN \u00a7f" + s + "s" + g;
+            default: return type.displayName + " \u00b7 " + s + "s" + g;
         }
     }
 
