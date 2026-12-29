@@ -2376,32 +2376,53 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         File fallback=new File(dir,modern?"prelobby_1_8_8.txt":"prelobby.txt");
         return fallback.isFile()?fallback:null;
     }
-    private void setPenthouseBlock(Block b,PenthousePrelobbyBuilder.BlockRole role){
-        if(b==null||role==null)return;
+    private void setCompatBlock(Block b,String modernMat,String legacyMat,byte legacyData){
+        if(b==null)return;
         boolean modern=io.recodex.bedwars.platform.ClassicBed.supported();
         Material mat=null;
-        if(modern){
-            try{mat=Material.valueOf(role.modernMaterial);}catch(Throwable ignored){}
-        }
-        if(mat==null){
-            try{mat=Material.valueOf(role.legacyMaterial);}catch(Throwable ignored){}
-        }
-        if(mat==null&&role==PenthousePrelobbyBuilder.BlockRole.LUZ){
-            mat=Material.GLOWSTONE;
-        }
-        if(mat==null)mat=Material.QUARTZ_BLOCK;
+        if(modern){try{mat=Material.valueOf(modernMat);}catch(Throwable ignored){}}
+        if(mat==null){try{mat=Material.valueOf(legacyMat);}catch(Throwable ignored){}}
+        if(mat==null&&"SEA_LANTERN".equals(modernMat))mat=Material.GLOWSTONE;
+        if(mat==null)mat=Material.STONE;
         b.setType(mat,false);
-        if(!modern&&role.legacyData!=0){
-            try{b.getClass().getMethod("setData",byte.class,boolean.class).invoke(b,role.legacyData,false);}
+        if(!modern&&legacyData!=0){
+            try{b.getClass().getMethod("setData",byte.class,boolean.class).invoke(b,legacyData,false);}
             catch(Throwable t){
-                try{b.getClass().getMethod("setData",byte.class).invoke(b,role.legacyData);}catch(Throwable ignored){}
+                try{b.getClass().getMethod("setData",byte.class).invoke(b,legacyData);}catch(Throwable ignored){}
             }
         }
+    }
+    private void setPenthouseBlock(Block b,PenthousePrelobbyBuilder.BlockRole role){
+        if(b==null||role==null)return;
+        setCompatBlock(b,role.modernMaterial,role.legacyMaterial,role.legacyData);
     }
     private int ensurePrelobbyBuilt(Arena a){
         if(a==null||a.world==null)return 0;
         List<Arena.Cell> prev=activePrelobbyCells.get(a.id);
         if(prev!=null&&!prev.isEmpty())return prev.size();
+        if(VaultTecPrelobbyBuilder.isFalloutArena(a.id)){
+            int cy=VaultTecPrelobbyBuilder.DEFAULT_Y;
+            // Ensure Refugio 77 map geometry exists when arena is freshly bootstrapped
+            if(a.world.getBlockAt(0,FalloutMapBuilder.MID_Y,0).getType()==Material.AIR){
+                for(FalloutMapBuilder.BlockSpec ms:FalloutMapBuilder.buildArena()){
+                    int chx=ms.x>>4,chz=ms.z>>4;
+                    if(!a.world.isChunkLoaded(chx,chz))a.world.loadChunk(chx,chz);
+                    setCompatBlock(a.world.getBlockAt(ms.x,ms.y,ms.z),ms.role.modernMaterial,ms.role.legacyMaterial,ms.role.legacyData);
+                }
+            }
+            List<VaultTecPrelobbyBuilder.BlockSpec> specs=VaultTecPrelobbyBuilder.buildControlChamber(0,cy,0);
+            List<Arena.Cell> placed=new ArrayList<>(specs.size());
+            for(VaultTecPrelobbyBuilder.BlockSpec sp:specs){
+                int chx=sp.x>>4,chz=sp.z>>4;
+                if(!a.world.isChunkLoaded(chx,chz))a.world.loadChunk(chx,chz);
+                Block blk=a.world.getBlockAt(sp.x,sp.y,sp.z);
+                setCompatBlock(blk,sp.role.modernMaterial,sp.role.legacyMaterial,sp.role.legacyData);
+                placed.add(new Arena.Cell(blk));
+            }
+            activePrelobbyCells.put(a.id,placed);
+            getLogger().info("[Prelobby] "+a.id+": Camara de Control Vault-Tec ("+placed.size()+" bloques solidos, 0 BARRIER) en (0, "+cy+", 0)");
+            return placed.size();
+        }
         if(PenthousePrelobbyBuilder.usesPenthouse(a.mode==Match.Mode.BLITZ,a.id)){
             int cy=PenthousePrelobbyBuilder.DEFAULT_Y;
             // Clear any old floating BLITZ prelobby blocks inside safe sky zone [84..112] without touching map below
@@ -2501,7 +2522,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         if(!list.isEmpty())prelobbyHolos.put(a.id,list);
     }
     private boolean hasThematicPrelobby(Arena a){
-        return a!=null&&(PenthousePrelobbyBuilder.usesPenthouse(a.mode==Match.Mode.BLITZ,a.id)||prelobbyBlueprintFile(a)!=null);
+        return a!=null&&(VaultTecPrelobbyBuilder.isFalloutArena(a.id)||PenthousePrelobbyBuilder.usesPenthouse(a.mode==Match.Mode.BLITZ,a.id)||prelobbyBlueprintFile(a)!=null);
     }
     private void clearVaultGold(String arenaId){
         List<Item> list=vaultGoldItems.remove(arenaId);
@@ -2595,6 +2616,9 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         int cx0=0>>4,cz0=0>>4;
         if(!a.world.isChunkLoaded(cx0,cz0))a.world.loadChunk(cx0,cz0);
         boolean y95Prelobby=hasThematicPrelobby(a);
+        if(VaultTecPrelobbyBuilder.isFalloutArena(a.id)&&a.world.getBlockAt(0,VaultTecPrelobbyBuilder.DEFAULT_Y,0).getType().isSolid()){
+            return new Location(a.world,0.5,VaultTecPrelobbyBuilder.DEFAULT_Y+1.0,0.5,0.0f,15.0f);
+        }
         if(PenthousePrelobbyBuilder.usesPenthouse(a.mode==Match.Mode.BLITZ,a.id)&&a.world.getBlockAt(0,PenthousePrelobbyBuilder.DEFAULT_Y,0).getType().isSolid()){
             return new Location(a.world,0.5,PenthousePrelobbyBuilder.DEFAULT_Y+1.0,0.5,0.0f,15.0f);
         }
@@ -9751,6 +9775,22 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             if(activeRecallStart.remove(e.getPlayer().getUniqueId())!=null){
                 actionBarRouter.pushAlert(e.getPlayer().getUniqueId(),ChatColor.RED+"\u2717 Regreso a Base cancelado por movimiento",System.currentTimeMillis(),1800L);
             }
+        }
+        if((a.match.state()==Match.State.WAITING||a.match.state()==Match.State.COUNTDOWN)&&VaultTecPrelobbyBuilder.isFalloutArena(a.id)){
+            Location to=e.getTo();
+            if(to!=null&&VaultTecPrelobbyBuilder.needsFallRescue(to.getX(),to.getY(),to.getZ(),0,VaultTecPrelobbyBuilder.DEFAULT_Y,0)){
+                long nowR=System.currentTimeMillis();
+                UUID pid=e.getPlayer().getUniqueId();
+                Long lastR=prelobbyRescueCooldownMs.get(pid);
+                if(lastR==null||(nowR-lastR)>=VaultTecPrelobbyBuilder.FALL_RESCUE_COOLDOWN_MS){
+                    prelobbyRescueCooldownMs.put(pid,nowR);
+                    Location back=new Location(a.world,0.5,VaultTecPrelobbyBuilder.DEFAULT_Y+1.0,0.5,to.getYaw(),to.getPitch());
+                    e.getPlayer().setFallDistance(0f);
+                    e.getPlayer().setVelocity(new org.bukkit.util.Vector(0,0,0));
+                    teleport(e.getPlayer(),back);
+                }
+            }
+            return;
         }
         if((a.match.state()==Match.State.WAITING||a.match.state()==Match.State.COUNTDOWN)&&PenthousePrelobbyBuilder.usesPenthouse(a.mode==Match.Mode.BLITZ,a.id)){
             Location to=e.getTo();
