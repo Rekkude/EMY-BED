@@ -999,6 +999,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         }
     }
     @Override public void onDisable(){
+        bedAdminGui.clearAll();radialRadiation.resetArena();blitzMillionaire.resetArena();
         for(Arena ba:new ArrayList<>(arenas.values()))clearIslandBalloons(ba);
         if(lobbyAnnouncerTask!=null){lobbyAnnouncerTask.cancel();lobbyAnnouncerTask=null;}
         if(lobbyModeNpcManager!=null)lobbyModeNpcManager.cleanup();
@@ -5408,6 +5409,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             "\u00a77Rad.: "+(bedAdminGui.isRadiationEnabled(RadialRadiation.Mode.BLITZ)?"\u00a7aON":"\u00a7cOFF")+" \u00a78| \u00a77Mil.: "+(bedAdminGui.isMillionaireEnabled()?"\u00a7aON":"\u00a7cOFF"),
             BedAdminGui.unsavedBadge(bedAdminGui.hasUnsavedChanges())));
         inv.setItem(16,item(Material.NETHER_STAR,"\u00a76Recargar todo","\u00a77Recarga config.yml, anuncios y Top 3D"));
+        inv.setItem(19,item(Material.GOLD_BLOCK,"\u00a76BLITZ & Millonario","\u00a77Pozo: \u00a76"+blitzMillionaire.potGold()+"/"+blitzMillionaire.maxPotGold(),"\u00a77Acceso directo al panel BLITZ"));
         p.openInventory(inv);
     }
     private void openAdminFeaturesPanel(Player p){
@@ -5987,6 +5989,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             else if(slot==13)openAdminCosmeticsPanel(p);
             else if(slot==14)openAdminLocationsPanel(p);
             else if(slot==15)openBedAdminRadiationScreen(p);
+            else if(slot==19)openBedAdminBlitzScreen(p);
             else if(slot==16){
                 CommandSurface.ReloadResult rr=reloadAllConfigsAtomic();
                 if(legendTop!=null){if(getConfig().getBoolean("features.top-3d-enabled",true))legendTop.respawnBalloons();else legendTop.cleanupWorldEntities();}
@@ -7767,9 +7770,10 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 if(bRes.victimLoss>0&&carried>0)a.match.spend(p.getUniqueId(),Math.min(bRes.victimLoss,carried));
                 if(bRes.poolAdded>0)blitzBank.addToPool(bRes.poolAdded);
                 if(resolvedKiller!=null&&bRes.killerGold>0){
-                    a.match.grantBlitzGold(resolvedKiller,bRes.killerGold);
+                    int scaledKill=blitzMillionaire.applyMultiplier(resolvedKiller,BlitzMillionaire.GoldSource.ENEMY_KILL,bRes.killerGold);
+                    a.match.grantBlitzGold(resolvedKiller,scaledKill);
                     Player kp=Bukkit.getPlayer(resolvedKiller);
-                    if(kp!=null)MatchFeedback.action(kp,"\u00a76\u2726 \u00a1Caza del Millonario! \u00a7e+"+bRes.killerGold+" Oro");
+                    if(kp!=null)MatchFeedback.action(kp,"\u00a76\u2726 \u00a1Caza del Millonario! \u00a7e+"+scaledKill+" Oro");
                 }
                 if(bRes.assistId!=null&&bRes.assistGold>0){
                     a.match.grantBlitzGold(bRes.assistId,bRes.assistGold);
