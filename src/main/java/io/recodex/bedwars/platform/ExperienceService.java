@@ -112,6 +112,7 @@ public final class ExperienceService {
         if (low.contains("citadel") || low.contains("ciudadela")) return "Ciudadela";
         if (low.contains("rift")) return "Grieta";
         if (low.contains("seasons") || low.contains("estaciones")) return "Estaciones";
+        if (low.contains("fallout")) return "Refugio 77";
         return prettyArenaName(arenaId);
     }
 

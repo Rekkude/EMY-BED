@@ -2574,6 +2574,20 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 if(b.getType()!=Material.AIR){b.setType(Material.AIR,false);cleared++;}
             }
         }
+        // Safety sweep for Vault-Tec Control Chamber prelobby (rx_fallout_4t at Y=114, antenna up to Y=131)
+        if(VaultTecPrelobbyBuilder.isFalloutArena(a.id)){
+            int vMaxY=Math.min(a.world.getMaxHeight()-1,132);
+            for(int x=-10;x<=10;x++){
+                for(int z=-10;z<=10;z++){
+                    int cx=x>>4,cz=z>>4;
+                    if(!a.world.isChunkLoaded(cx,cz))a.world.loadChunk(cx,cz);
+                    for(int y=111;y<=vMaxY;y++){
+                        Block b=a.world.getBlockAt(x,y,z);
+                        if(b.getType()!=Material.AIR){b.setType(Material.AIR,false);cleared++;}
+                    }
+                }
+            }
+        }
         // Safety sweep for any thematic Y=95 prelobby (FRACTURE, BLITZ, or CLASSIC Observatory)
         if(hasThematicPrelobby(a)){
             int tMaxY=Math.min(a.world.getMaxHeight()-1,112);
@@ -2888,22 +2902,21 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     }
     private void runFalloutIntro(Arena a,Runnable finish){
         final List<UUID> viewers=new ArrayList<>();
-        final Map<UUID,GameMode> prevModes=new HashMap<>();
-        final Map<UUID,double[]> teamBases=new HashMap<>();
+        final Map<UUID,Integer> teamIdxMap=new HashMap<>();
+        final Map<UUID,Float> lastYawMap=new HashMap<>();
         for(Match.Member mm:a.match.members()){
             Player mp=Bukkit.getPlayer(mm.id);
             if(mp==null||!mp.isOnline())continue;
             viewers.add(mp.getUniqueId());
-            prevModes.put(mp.getUniqueId(),mp.getGameMode());
+            int tIdx=Math.max(0,Math.min(3,mm.team));
+            teamIdxMap.put(mp.getUniqueId(),tIdx);
             falloutIntroCamera.startViewer(mp.getUniqueId());
             introActivePlayers.add(mp.getUniqueId());
-            Location sp=(mm.team>=0&&mm.team<a.spawn.length&&a.spawn[mm.team]!=null)?a.spawn[mm.team]:a.relay;
-            teamBases.put(mp.getUniqueId(),new double[]{sp.getX(),sp.getY(),sp.getZ()});
             mp.setGameMode(GameMode.SPECTATOR);
             mp.setFallDistance(0f);
             MatchFeedback.title(mp,FalloutIntroCamera.HERO_TITLE,FalloutIntroCamera.shot1Subtitle(a.mode.name()));
-            Sound door=resolveSound("BLOCK_IRON_DOOR_OPEN","IRON_DOOR_OPEN");
-            if(door!=null)try{mp.playSound(mp.getLocation(),door,0.9f,0.6f);}catch(Throwable ignored){}
+            Sound anvil=resolveSound("BLOCK_ANVIL_LAND","ANVIL_LAND");
+            if(anvil!=null)try{mp.playSound(mp.getLocation(),anvil,0.7f,0.6f);}catch(Throwable ignored){}
         }
         final int[] tick={0};
         final org.bukkit.scheduler.BukkitTask[] ref=new org.bukkit.scheduler.BukkitTask[1];
@@ -2919,7 +2932,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                     Match.Member vm=a.match.member(uid);
                     if(vm!=null&&vm.team>=0&&vm.team<a.spawn.length&&a.spawn[vm.team]!=null){
                         Location base=a.spawn[vm.team].clone();
-                        FalloutIntroCamera.CameraFrame look=FalloutIntroCamera.lookAt(base.getX(),base.getY(),base.getZ(),0.5,FalloutMapBuilder.MID_Y+2.0,0.5,3);
+                        FalloutIntroCamera.CameraFrame look=FalloutIntroCamera.lookAt(base.getX(),base.getY(),base.getZ(),0.5,FalloutMapBuilder.MID_Y,0.5,3);
                         base.setYaw(look.yaw);base.setPitch(0f);
                         teleport(vp,base);
                     }
@@ -2927,8 +2940,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                     vp.setFallDistance(0f);
                     Sound pip=resolveSound("BLOCK_NOTE_BLOCK_PLING","NOTE_PLING");
                     if(pip!=null)try{vp.playSound(vp.getLocation(),pip,0.9f,1.6f);}catch(Throwable ignored){}
-                    vp.sendMessage(FalloutIntroCamera.CHAT_HEADER);
-                    vp.sendMessage(FalloutIntroCamera.shot2Subtitle(a.mode.name()));
+                    vp.sendMessage(FalloutIntroCamera.chatHeader(a.mode.name()));
                 }
                 finish.run();
                 return;
@@ -2941,18 +2953,24 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                     introActivePlayers.remove(uid);
                     continue;
                 }
-                double[] tb=teamBases.getOrDefault(uid,new double[]{0.5,FalloutMapBuilder.BASE_Y+1.0,0.5});
-                FalloutIntroCamera.CameraFrame fr=FalloutIntroCamera.frameAt(t,tb[0],tb[1],tb[2]);
-                teleport(vp,new Location(a.world,fr.x,fr.y,fr.z,fr.yaw,fr.pitch));
+                int tIdx=teamIdxMap.getOrDefault(uid,0);
+                FalloutIntroCamera.CameraFrame fr=FalloutIntroCamera.frameAtTeam(t,tIdx);
+                Float prevYaw=lastYawMap.get(uid);
+                float smoothYaw=(prevYaw==null||t==FalloutIntroCamera.SHOT1_END||t==FalloutIntroCamera.SHOT2_END)
+                    ?fr.yaw:FalloutIntroCamera.lerpAngle(prevYaw,fr.yaw,0.45);
+                lastYawMap.put(uid,smoothYaw);
+                teleport(vp,new Location(a.world,fr.x,fr.y,fr.z,smoothYaw,fr.pitch));
                 if(t==FalloutIntroCamera.SHOT1_END){
                     MatchFeedback.title(vp,FalloutIntroCamera.HERO_TITLE,FalloutIntroCamera.shot2Subtitle(a.mode.name()));
+                    Sound clk=resolveSound("UI_BUTTON_CLICK","CLICK");
+                    if(clk!=null)try{vp.playSound(vp.getLocation(),clk,0.8f,1.2f);}catch(Throwable ignored){}
                 }else if(t==FalloutIntroCamera.SHOT2_END){
                     Match.Member vm=a.match.member(uid);
                     String tc=vm==null?"Equipo":ExperienceService.teamName(vm.team);
                     MatchFeedback.action(vp,FalloutIntroCamera.shot3ActionBar(tc));
                 }
             }
-            tick[0]=t+2;
+            tick[0]=t+FalloutIntroCamera.BEDROCK_TICK_STEP;
         },0L,2L);
     }
     private void runIntroThenStart(Arena a,Runnable finish){
@@ -7446,6 +7464,9 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
                 mv.put("countdown",String.valueOf(a.match.countdown()));
                 mv.put("mode",a.mode.name());
                 renderedTitle=BossBarService.formatPlaceholders(cfg.title,mv);
+            }
+            if(VaultTecPrelobbyBuilder.isFalloutArena(a.id)){
+                renderedTitle=FalloutIntroCamera.formatBossBar(renderedTitle);
             }
             if(prio.weight>=BossBarService.Priority.EVENT.weight)bossBarService.pushArenaAlert(a.id,renderedTitle,top.progress,col,sty,prio,nowMs,cfg.durationMs);
             else bossBarService.setArenaBase(a.id,renderedTitle,top.progress,col,sty,prio);
