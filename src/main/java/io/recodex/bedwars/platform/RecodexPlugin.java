@@ -922,7 +922,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
     private static final int COMBAT_RECONNECT_LOCK_SECONDS=8;
     private static final String PREFIX=io.recodex.bedwars.platform.shop.ClassicMechanics.EpicMessages.PREFIX_SYSTEM;
     @Override public void onEnable(){
-        saveDefaultConfig();ExperienceService.setServerIp(serverIpDisplay());loadPvpConfig();nativeDraft=new FloodgatePresenter(this);maxArenas=Math.max(1,Math.min(64,getConfig().getInt("max-arenas",16)));maxPlaced=Math.max(100,Math.min(40000,getConfig().getInt("max-placed-blocks",10000)));
+        saveDefaultConfig();ExperienceService.setServerIp(serverIpDisplay());loadPvpConfig();loadBedAdminConfig();nativeDraft=new FloodgatePresenter(this);maxArenas=Math.max(1,Math.min(64,getConfig().getInt("max-arenas",16)));maxPlaced=Math.max(100,Math.min(40000,getConfig().getInt("max-placed-blocks",10000)));
         try{visualProfile=VisualProfile.valueOf(getConfig().getString("experience.visual-profile","FULL").toUpperCase(Locale.ROOT));}
         catch(IllegalArgumentException invalid){getLogger().warning("Invalid visual profile; using FULL");}
         try{soundProfile=io.recodex.bedwars.platform.audio.SoundDirector.Profile.valueOf(getConfig().getString("experience.sound-profile","NORMAL").toUpperCase(Locale.ROOT));}
@@ -5355,6 +5355,35 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         inv.setItem(BedAdminGui.SLOT_CONFIRM_NO,item(Studio.material("RED_WOOL","WOOL"),"\u00a7c\u2716 Cancelar"));
         p.openInventory(inv);
     }
+    private void loadBedAdminConfig(){
+        boolean rc=getConfig().getBoolean("radiation.classic-enabled",true);
+        boolean rb=getConfig().getBoolean("radiation.blitz-enabled",true);
+        boolean rf=getConfig().getBoolean("radiation.fracture-enabled",true);
+        if(bedAdminGui.isRadiationEnabled(RadialRadiation.Mode.CLASSIC)!=rc)bedAdminGui.toggleRadiation(RadialRadiation.Mode.CLASSIC);
+        if(bedAdminGui.isRadiationEnabled(RadialRadiation.Mode.BLITZ)!=rb)bedAdminGui.toggleRadiation(RadialRadiation.Mode.BLITZ);
+        if(bedAdminGui.isRadiationEnabled(RadialRadiation.Mode.FRACTURE)!=rf)bedAdminGui.toggleRadiation(RadialRadiation.Mode.FRACTURE);
+        int baseRad=getConfig().getInt("radiation.base-radius",(int)RadialRadiation.DEFAULT_BASE_RADIUS);
+        bedAdminGui.stepParam(BedAdminGui.NumericParam.RAD_BASE_RADIUS,baseRad-bedAdminGui.getParam(BedAdminGui.NumericParam.RAD_BASE_RADIUS));
+        boolean milOn=getConfig().getBoolean("millionaire.enabled",true);
+        if(bedAdminGui.isMillionaireEnabled()!=milOn)bedAdminGui.toggleMillionaire();
+        int milStart=getConfig().getInt("millionaire.start-seconds",BlitzMillionaire.START_DELAY_SEC);
+        bedAdminGui.stepParam(BedAdminGui.NumericParam.MIL_START_SEC,milStart-bedAdminGui.getParam(BedAdminGui.NumericParam.MIL_START_SEC));
+        bedAdminGui.markSaved();
+    }
+    private void openBedAdminFractureScreen(Player p){
+        bedAdminGui.open(p.getUniqueId(),BedAdminGui.Screen.FRACTURE);
+        Inventory inv=Bukkit.createInventory(null,27,BedAdminGui.Screen.FRACTURE.rawTitle);
+        ItemStack pane=item(Studio.material("GRAY_STAINED_GLASS_PANE","STAINED_GLASS_PANE")," ");
+        for(int i=0;i<27;i++)inv.setItem(i,pane);
+        FractureEvents.EventType[] evs=FractureEvents.EventType.values();
+        int[] slots={10,11,12,13,14,15,16};
+        for(int i=0;i<evs.length&&i<slots.length;i++){
+            inv.setItem(slots[i],item(Material.ENDER_PEARL,"\u00a7d"+evs[i].displayName,"\u00a77Clic para anunciar en sala"));
+        }
+        inv.setItem(BedAdminGui.SLOT_BACK,item(Material.ARROW,"\u00a7e\u25c0 Volver"));
+        inv.setItem(BedAdminGui.SLOT_SUB_CLOSE,item(Material.BARRIER,"\u00a7cCerrar"));
+        p.openInventory(inv);
+    }
     private void saveBedAdminConfig(){
         getConfig().set("radiation.classic-enabled",bedAdminGui.isRadiationEnabled(RadialRadiation.Mode.CLASSIC));
         getConfig().set("radiation.blitz-enabled",bedAdminGui.isRadiationEnabled(RadialRadiation.Mode.BLITZ));
@@ -5370,6 +5399,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         ItemStack pane=item(Studio.material("GRAY_STAINED_GLASS_PANE","STAINED_GLASS_PANE")," ");
         for(int i=0;i<27;i++)inv.setItem(i,pane);
         inv.setItem(10,item(Material.COMPASS,"\u00a7eMapas","\u00a77Abrir gestor de arenas (54 slots)"));
+        inv.setItem(11,item(Material.ENDER_PEARL,"\u00a7dFRACTURE","\u00a77Disparar eventos de Grieta (1 clic)"));
         inv.setItem(12,item(Material.LEVER,"\u00a7bFunciones","\u00a77Toggles ON/OFF en config.yml"));
         inv.setItem(13,item(Studio.material("BLAZE_POWDER","FIREWORK"),"\u00a7dCosm\u00e9ticos","\u00a77Activar/desactivar por categor\u00eda"));
         inv.setItem(14,item(Material.ENDER_PEARL,"\u00a7aUbicaciones","\u00a77Fijar Top 3D y Lobby BedWars"));
@@ -5952,6 +5982,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             if(!bedAdminGui.allowClick(p.getUniqueId(),System.currentTimeMillis()))return;
             int slot=e.getRawSlot();
             if(slot==10)openAdminGui(p,0,"ALL");
+            else if(slot==11)openBedAdminFractureScreen(p);
             else if(slot==12)openAdminFeaturesPanel(p);
             else if(slot==13)openAdminCosmeticsPanel(p);
             else if(slot==14)openAdminLocationsPanel(p);
@@ -5993,6 +6024,28 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
             else if(slot==BedAdminGui.SLOT_BACK)openAdminMainPanel(p);
             else if(slot==BedAdminGui.SLOT_SAVE){saveBedAdminConfig();msg(p,"\u00a7a\u2713 Configuraci\u00f3n guardada.");openBedAdminBlitzScreen(p);}
             else if(slot==BedAdminGui.SLOT_SUB_CLOSE)p.closeInventory();
+            return;
+        }
+        if(title.equals(BedAdminGui.Screen.FRACTURE.rawTitle)){
+            e.setCancelled(true);
+            if(!bedAdminGui.allowClick(p.getUniqueId(),System.currentTimeMillis()))return;
+            int slot=e.getRawSlot();
+            if(slot==BedAdminGui.SLOT_BACK){openAdminMainPanel(p);return;}
+            if(slot==BedAdminGui.SLOT_SUB_CLOSE){p.closeInventory();return;}
+            FractureEvents.EventType[] evs=FractureEvents.EventType.values();
+            int[] slots={10,11,12,13,14,15,16};
+            for(int i=0;i<evs.length&&i<slots.length;i++){
+                if(slot==slots[i]){
+                    Arena fa=arena(p);
+                    if(fa!=null&&fa.mode==Match.Mode.FRACTURE){
+                        broadcastRaw(fa,evs[i].title+" \u00a78\u00b7 "+evs[i].subtitle);
+                        bossBarService.pushArenaAlert(fa.id,FractureEvents.bossBarText(evs[i],evs[i].durationSeconds),1.0,FractureEvents.bossBarColor(evs[i]),BossBarService.Style.SEGMENTED_10,BossBarService.Priority.EVENT,System.currentTimeMillis(),evs[i].durationSeconds*1000L);
+                    }else{
+                        msg(p,"\u00a7d\u2726 "+evs[i].displayName+" \u00a77(entra a una arena FRACTURE para dispararlo)");
+                    }
+                    return;
+                }
+            }
             return;
         }
         if(title.equals(BedAdminGui.Screen.CONFIRM.rawTitle)){
@@ -6863,6 +6916,28 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         Match match=a.match;
         if(match.state()!=Match.State.LIVE)return;
         Match.ClassicPhase phase=match.classicPhase();
+        if(bedAdminGui.isRadiationEnabled(RadialRadiation.Mode.CLASSIC)&&a.relay!=null){
+            double cRad=radialRadiation.safeRadiusFor(bedAdminGui.getParam(BedAdminGui.NumericParam.RAD_BASE_RADIUS),match.seconds());
+            double cCeil=radialRadiation.ceilingYFor(a.relay.getY());
+            long cNowMs=System.currentTimeMillis();
+            for(Match.Member cm:match.members()){
+                if(!cm.alive())continue;
+                Player cp=Bukkit.getPlayer(cm.id);
+                if(cp==null||!cp.isOnline()||cp.getWorld()!=a.world)continue;
+                RadialRadiation.TickResult cr=radialRadiation.tickPlayer(
+                    cm.id,RadialRadiation.Mode.CLASSIC,true,
+                    cp.getLocation().getX(),cp.getLocation().getY(),cp.getLocation().getZ(),
+                    a.relay.getX(),a.relay.getZ(),cRad,cCeil,0,false,cNowMs);
+                if(cr.outsideSafeCylinder){
+                    if(cr.damage>0.0){
+                        double nh=Math.max(0.0,cp.getHealth()-cr.damage);
+                        if(nh<=0.0)defeat(cp,a,cr.killAttribution);
+                        else cp.setHealth(nh);
+                    }
+                    if(cr.actionBar!=null)actionBarRouter.pushAlert(cm.id,cr.actionBar,ActionBarRouter.P1_CRITICAL,cNowMs,1400L);
+                }
+            }
+        }
         // Idempotent guard: destroy all beds even if a tick skipped directly past NO_RESPAWN.
         if(match.anchorsExpired()||phase==Match.ClassicPhase.NO_RESPAWN||phase==Match.ClassicPhase.SHRINKING||phase==Match.ClassicPhase.FINAL){
             destroyAllClassicBeds(a);
@@ -10369,7 +10444,7 @@ public final class RecodexPlugin extends JavaPlugin implements Listener,TabCompl
         for(Match.Member rm:recipients){
             int addedGold=0;
             if(rw.gold>0){
-                addedGold=a.match.grantBlitzGold(rm.id,rw.gold);
+                addedGold=a.match.grantBlitzGold(rm.id,blitzMillionaire.applyMultiplier(rm.id,BlitzMillionaire.GoldSource.GENERATOR,rw.gold));
                 if(rm.credits()>=Blitz2Rules.DEBT_RESET_GOLD)blitz2Rules.resetDebtFalls(rm.id);
                 blitz2Rules.checkBankruptcy(rm.id,rm.credits(),nowMs);
             }
